@@ -183,6 +183,9 @@ var _pilot: Autopilot = null
 ## click that opened the page also presses its START (Enter), so the scenarios written before it
 ## still start their races with one press; the menu scenario turns it off to look at the page.
 var auto_start := true
+## (v6.42) A key that opens the race page from the menu also presses Enter there (its first card, the
+## time trial), as Enter alone did before the race page; false to stop on the race page.
+var through_races := true
 
 
 func _initialize() -> void:
@@ -246,6 +249,8 @@ func _main() -> void:
 			await cup_run()
 		"looks":
 			await looks_run()
+		"race_page":
+			await race_page_run()
 		_:
 			check(false, "unknown scenario " + scenario)
 	print("E2E %s: %d passed, %d failed (%.1f s)" % [scenario, passed, failed, (Time.get_ticks_msec() - t0) / 1000.0])
@@ -285,6 +290,7 @@ func wait_until(cond: Callable, timeout: float) -> bool:
 ## A press and release of physical key `k` (with Shift held when `shift`).
 func key(k: Key, shift: bool = false) -> void:
 	var page_was := _car_page_open()
+	var race_was := _race_page_open()
 	if shift:
 		_key_event(KEY_SHIFT, true, false)
 	_key_event(k, true, shift)
@@ -293,12 +299,20 @@ func key(k: Key, shift: bool = false) -> void:
 	if shift:
 		_key_event(KEY_SHIFT, false, false)
 	await frames(1)
+	if through_races and not race_was and _race_page_open() and not _car_page_open():
+		await key(KEY_ENTER) # (v6.42: the race page's first card, the time trial)
+		return
 	if auto_start and not page_was and _car_page_open():
 		await key(KEY_ENTER) # (the car page's START)
 
 
 func _car_page_open() -> bool:
 	return app != null and app.ui != null and app.ui.menu.car_page.is_open
+
+
+## (v6.42) The race page is open (over the menu, under the car page).
+func _race_page_open() -> bool:
+	return app != null and app.ui != null and app.ui.menu.race_page.is_open
 
 
 func _key_event(k: Key, down: bool, shift: bool) -> void:
@@ -332,6 +346,10 @@ func pad_axis(axis: JoyAxis, v: float) -> void:
 ## Click the middle of a Control with the left mouse button (scrolled into view first, as a
 ## player would).
 func click(c: Control) -> void:
+	# (v6.42) the race buttons and the AI levels are on the race page: open it first, as a player would
+	if through_races and app != null and app.ui != null and app.ui.menu.race_page.is_ancestor_of(c) and not _race_page_open():
+		app.ui.menu.open_races()
+		await frames(3)
 	var page_was := _car_page_open()
 	await scroll_to(c)
 	# (the interface layer is scaled: the screen transform maps the control to window pixels)
@@ -851,19 +869,25 @@ func menu_nav() -> void:
 		inp.pad_active = true
 		inp.press("NavDown")
 		await frames(2)
-		if menu.pad_target() == menu.get("_drive_btn"):
+		if menu.pad_target() == menu.get("_race_btn"):
 			break
 		rows_seen[menu.selected_track / maxi(1, menu.columns)] = true
 	var at: Control = menu.pad_target()
-	check(at == menu.get("_drive_btn") and rows_seen.size() == 4,
-		"pad: down through the %d rows of tiles reaches TIME TRIAL (%s)" % [rows_seen.size(), at.name if at else "none"])
+	check(at == menu.get("_race_btn") and rows_seen.size() == 4,
+		"pad: down through the %d rows of tiles reaches RACE (%s)" % [rows_seen.size(), at.name if at else "none"])
 	inp.pad_active = true
 	inp.press("PadB")
 	await frames(2)
 	check(menu.pad_target() == menu.get("_tiles")[menu.selected_track], "pad B: back to the track tiles")
 	await shot("menu_home")
-	# (v6.19) A on a tile chooses a time trial: the car page comes first, and fits the window
+	# (v6.19) A on a tile chooses a time trial: the car page comes first, and fits the window; v6.42: the race
+	# page before it, with the highlight on TIME TRIAL
 	auto_start = false
+	inp.pad_active = true
+	inp.press("PadA")
+	await frames(4)
+	check(menu.race_page.is_open and menu.race_page.target() == menu.get("_drive_btn") and not menu.car_page.is_open,
+		"pad A on a tile: the race page, the highlight on TIME TRIAL")
 	inp.pad_active = true
 	inp.press("PadA")
 	await frames(4)
@@ -882,9 +906,13 @@ func menu_nav() -> void:
 	inp.pad_active = true
 	inp.press("PadB")
 	await frames(2)
-	check(not page.is_open and app.mode == app.menu_mode and UiData.picked_car() == car1, "pad B: back to the menu, the pick stays")
+	check(not page.is_open and menu.race_page.is_open and app.mode == app.menu_mode and UiData.picked_car() == car1, "pad B: back to the race page, the pick stays")
+	inp.pad_active = true
+	inp.press("PadB")
+	await frames(2)
+	check(not menu.race_page.is_open and app.mode == app.menu_mode, "pad B again: back to the menu")
 	await key(KEY_ENTER)
-	check(page.is_open, "Enter on the menu: the car page again")
+	check(page.is_open, "Enter on the menu, Enter on the race page: the car page again")
 	await key(KEY_C, true)
 	check(UiData.picked_car() == car0, "Shift+C on the car page: the previous car")
 	inp.pad_active = true
@@ -2437,6 +2465,71 @@ func upgrades() -> void:
 	await key(KEY_ESCAPE)
 	await frames(6)
 	check(app.mode == app.menu_mode, "back on the menu")
+
+
+# ---------------------------------------------------------------- the race page (v6.42.0)
+
+## (v6.42) The race page: a click on the selected track opens it (a click on another track only picks
+## that one); four cards (Time trial, Race the AI, Race the field, Watch the AI) and the AI driver row;
+## arrows move the highlight, Enter presses it; the car page opens over it and its Back returns to it;
+## Esc goes back to the tracks; Enter on the menu opens it too, 1-4 choose a card.
+func race_page_run() -> void:
+	var menu: MainMenu = app.ui.menu
+	var rp: RaceScreen = menu.race_page
+	var tiles: Array = menu.get("_tiles")
+	through_races = false
+	auto_start = false
+	var tid := str(opts.get("track", "seaside-stunts"))
+	var i := Tracks.ids().find(tid)
+	menu.select_opponent("pro")
+	await click(tiles[(i + 1) % tiles.size()])
+	await click(tiles[i])
+	check(menu.selected_track == i and not rp.is_open, "a click on another track picks it (%s): no race page yet" % Tracks.def(tid).name)
+	await click(tiles[i])
+	await frames(3)
+	var cards: Array = rp.cards
+	var titles: Array = cards.map(func(c: Dictionary) -> String: return String(((c.panel as Control).get_child(0).get_child(0).get_child(0) as Label).text))
+	check(rp.is_open and cards.size() == 4 and titles == ["Time trial", "Race the AI", "Race the field", "Watch the AI"] and rp.target() == menu.get("_drive_btn") and
+		str(rp.event_text).begins_with("%s %s" % [UiFormat.track_number(i), Tracks.def(tid).name]),
+		"a click on the selected track: the race page (%s) with four cards (%s), the highlight on TIME TRIAL" % [rp.event_text, ", ".join(titles)])
+	var win := Vector2(root.size)
+	var inside := true
+	for c: Dictionary in cards:
+		var r := (c.panel as Control).get_global_rect()
+		inside = inside and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and r.end.y <= win.y + 0.5 and (c.button as Control).is_visible_in_tree()
+	for b: Control in (menu.get("_opp_btns") as Dictionary).values():
+		inside = inside and b.is_visible_in_tree() and b.get_global_rect().end.y <= win.y + 0.5
+	check(inside and (menu.get("_ai_status") as Control).is_visible_in_tree(), "1280 x 720: the four cards and the AI driver row on screen")
+	await shot("race_page")
+	await key(KEY_RIGHT)
+	var right := rp.target()
+	await key(KEY_DOWN)
+	var down := rp.target()
+	check(right == menu.get("_ghost_check") or right == menu.get("_ghost_btn"), "→: the highlight moves right (%s)" % (right.name if right != null else "none"))
+	check(down != null and down != right, "↓: and down (%s)" % (down.name if down != null else "none"))
+	await key(KEY_2)
+	await frames(3)
+	check(menu.car_page.is_open and menu.pending == "race_ghost" and rp.is_open, "2: Race the AI, the car page over the race page")
+	await key(KEY_ESCAPE)
+	await frames(3)
+	check(not menu.car_page.is_open and rp.is_open, "Esc on the car page: back to the race page")
+	await key(KEY_ESCAPE)
+	await frames(3)
+	check(not rp.is_open and menu.visible, "Esc on the race page: back to the tracks")
+	await key(KEY_ENTER)
+	await frames(3)
+	check(rp.is_open and rp.target() == menu.get("_drive_btn"), "Enter on the menu: the race page, the highlight on TIME TRIAL")
+	await key(KEY_ENTER)
+	await frames(3)
+	check(menu.car_page.is_open and menu.pending == "drive", "Enter there: the time trial's car page")
+	await key(KEY_ENTER)
+	await frames(30)
+	check(app.mode != app.menu_mode and not rp.is_open and not menu.visible, "START: the time trial starts; the race page is closed")
+	await key(KEY_ESCAPE)
+	await frames(10)
+	check(app.mode == app.menu_mode and not rp.is_open, "back on the menu after the race: the tracks, no race page")
+	through_races = true
+	auto_start = true
 
 
 # ---------------------------------------------------------------- looks (v6.41.0)

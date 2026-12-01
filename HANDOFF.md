@@ -4,7 +4,11 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-11-21 (v6.41.0: round 9, item 7 of 8: looks per car (`sim/looks.gd` `Looks`): 14 paints, five
+_Last updated: 2026-12-01 (v6.42.0: round 10, item 1 of 2: the race page (`ui/race_screen.gd` `RaceScreen`, a DialogScreen
+over the menu like the car page): a click on the selected track, Enter or the side panel's RACE button opens it; four
+cards (Time trial with the ghost option, Race the AI, Race the field, Watch the AI) and the AI driver row, all the
+menu's own controls reparented into it (`add_card`, `add_ai`); 1-4, arrows, Enter, Esc; the car page opens over it and
+its Back returns to it; v6.41.0: round 9, item 7 of 8: looks per car (`sim/looks.gd` `Looks`): 14 paints, five
 liveries drawn by the car shader inside the body's box (`livery`, `body_box`, `trim` uniforms; `CarBuild.body_box`)
 and on the card's silhouette (`UiWidgets.livery_shapes`), and an underglow (a Decal and an OmniLight3D under the car);
 kept in `career.looks {car: {paint?, livery?, glow?}}` (`SaveData.get_looks` / `set_look`), the car page's Looks row
@@ -94,9 +98,11 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v6.41.0, round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner); next: item 8, presets, as v6.42.0 (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v6.42.0, round 10 item 1 of 2 done (the race page); next: item 2, the garage window with a turning car, as v6.43.0 (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
-Round 9 (asked on 2026-11-20): eight upgrade ideas, one release each (v6.36.0 to v6.42.0, the gearbox skipped): see [Round 9](#round-9-eight-upgrade-ideas-v6360-on).
+Round 10 (asked on 2026-12-01): the race page (v6.42.0, done) and a garage window for the upgrades and looks with a turning car (v6.43.0): see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on).
+
+Round 9 (asked on 2026-11-20): eight upgrade ideas, one release each (v6.36.0 to v6.41.0, the gearbox skipped, presets paused): see [Round 9](#round-9-eight-upgrade-ideas-v6360-on).
 
 Round 8 (asked on 2026-11-20): the supercharger with a trial (v6.34.0, done) and the aero tune (v6.35.0, done): see [Round 8](#round-8-supercharger-and-aero-tune-v6340-on).
 
@@ -1654,6 +1660,34 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   Ride them the AI uses walls as brakes on twisty tracks; tracks can't cross themselves (no bridges). See
   web/HANDOFF.md for the full list.
 
+## Round 10: the race page and the garage (v6.42.0 on)
+
+Asked on 2026-12-01, two messages: (1) "add another menu so the race type is decided after clicking on the selected
+map ... a separate race type window similar to the car choosing window"; (2) "a separate upgrade / customization window
+for the cars so you don't have to squish and resize every time you have a new upgrade, add the upgrades which require
+different things to be levelled. Also add the car model which rotates and shows your current configuration". One push
+each, a check-in about the weekly usage limit between them.
+
+### Item 1: the race page (v6.42.0, done)
+
+- `ui/race_screen.gd` `RaceScreen` (extends `ui/dialog_screen.gd`), added by `MainMenu._build_go` right after the
+  scroll, so the car page and the other dialogs draw over it. Its controls are the menu's own (`_drive_btn`,
+  `_ghost_check`, `_ghost_btn`, `_field_btn`, `_watch_btn`, the AI driver caption, `_opp_row`, `_ai_status`): MainMenu
+  still builds, refreshes and wires them; `add_card` / `add_ai` only reparent them, so every older code path (and test
+  that reads `menu.get("_ghost_btn")`) still works.
+- Opening: `MainMenu.open_races()` (a click on the selected tile, `activated`, Enter, pad A on a tile, the side
+  panel's `_race_btn`). `show_race_page(false)` and `show_menu(false)` close it. A refused start on a locked track
+  closes it (`ask_car`).
+- Keys (`RaceScreen.handle_keys`, forwarded by MainMenu after the car page): 1-4 `choose(k)`, arrows / WASD / pad
+  move with `PadNav.nearest_control` over `_nav()` (buttons, the ghost option, the AI levels), Enter / Space / A press,
+  Esc / Backspace / B close. The highlight starts on TIME TRIAL, so Enter, Enter, Enter is still a time trial.
+- Tests: test_ui (`_menu_keys`, `_menu_pad`, the locked track, the chips' fit measured on the page's panel), test_game
+  (nitro note, locked Enter), e2e `race_page` (clicks, cards, fit in 1280 x 720, keys, Esc chain, Enter chain) and
+  the e2e helpers: `key(KEY_ENTER)` on the menu presses Enter again on the race page, and `click()` opens the page
+  first for a control on it (`through_races`).
+- Also in 6.42.0: a locked tile too narrow for its difficulty bars and its note ("Bronze on 02", six tiles a row
+  at 1280 x 720) drops the bars, so the two no longer overlap (`ui/track_tile.gd`).
+
 ## Round 9: eight upgrade ideas (v6.36.0 on)
 
 Asked on 2026-11-20: the owner answered "all of them" to a list of eight upgrade ideas offered in the project chat:
@@ -1678,7 +1712,8 @@ items; AI cars and medal times stay stock):
 6. **Nitro (v6.40.0, done)**: the Nitro part already is a bigger tank with a faster refill, so instead a five-level
    nitro tune opened at Nitro 5 for a stronger push, fitted with the arrow trial.
 7. **Cosmetics (v6.41.0, done)**: paint, five liveries, underglow; looks only.
-8. **Presets (v6.42.0)**: up to three named setups per car (wing, tyres), loaded on any track.
+8. **Presets (paused)**: up to three named setups per car (wing, tyres), loaded on any track. The owner tapped "Stop
+   here" on 2026-11-21 before it was started; build it only when asked (its version number will be a later one).
 
 ### Item 1: the brakes (v6.36.0, done)
 

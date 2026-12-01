@@ -128,9 +128,13 @@ func _draw() -> void:
 	# foot: difficulty bars (narrow ones, so a ten-minute best still fits) and the best time, or
 	# what opens a locked track
 	var foot_top := name_top + name_lh + (UiStyle.S2 if name_size > UiStyle.FS_M else UiStyle.S1)
-	UiStyle.draw_difficulty(self, Vector2(pad_x + 1, foot_top + 6.5), difficulty, 6.0, 2.0)
+	var lf := UiStyle.font("text", UiStyle.FS_S, 0, true)
+	# (v6.42) on a narrow locked tile the note needs the whole foot: no bars there (the panel shows them)
+	var note_w := lf.get_string_size(lock_note, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.FS_S).x if locked else 0.0
+	if not locked or note_w + 46.0 <= w - 2 * pad_x:
+		UiStyle.draw_difficulty(self, Vector2(pad_x + 1, foot_top + 6.5), difficulty, 6.0, 2.0)
 	if locked:
-		W.text(self, UiStyle.font("text", UiStyle.FS_S, 0, true), UiStyle.FS_S, w - pad_x, foot_top + 2.5, UiStyle.FS_S,
+		W.text(self, lf, UiStyle.FS_S, w - pad_x, foot_top + 2.5, UiStyle.FS_S,
 			lock_note, UiStyle.TEXT_2 if selected else UiStyle.TEXT_3, true)
 	elif best_text != "":
 		W.text(self, UiStyle.font("display", UiStyle.FS_S, 0, true), UiStyle.FS_S, w - pad_x, foot_top + 2.5, UiStyle.FS_S,

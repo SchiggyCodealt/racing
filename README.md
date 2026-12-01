@@ -156,7 +156,7 @@ nine AI drivers) for **10, 20, 30 or 40 laps**, with a chequered flag that ends 
 (lapped cars finish a lap or more short), a pause on Esc and pay by place (see [Le Mans](#le-mans-version-6330) and
 [Endurance races](#endurance-races-version-6330)).
 
-![The menu: money and career points in the header, 22 track tiles with minimaps in four rows (a shot from version 6.28.0, before Le Mans) (Forest Rally just opened and marked NEW, the last nine tracks, the four rally stages and Monaco, Silverstone and Spielberg among them, still locked with a padlock and "Bronze on 13" to "Bronze on 21"), the selected track's panel with a record, its medal and the medal times, and under it TIME TRIAL, the AI driver row with the Expert picked, Race the Expert AI, Race the field and the AI's tools](docs/screenshots/menu.png)
+![The menu after a first bronze: $735 and 242 points in the header, 23 track tiles with minimaps in four rows of six (Rookie Oval picked with its bronze and best time, Hairpin Valley just opened and marked NEW, the other 21 still locked with a padlock and "Bronze on 02" to "Bronze on 22"), the selected track's panel with its record, ghost and the medal times, and under it 2 Race with the Records and Cups buttons, the big RACE button and the AI lab's Train AI, Load AI… and Save AI…](docs/screenshots/menu.png)
 
 | Driving at night (headlights, nitro flames, the score on the left) | The finish panel |
 | --- | --- |
@@ -224,20 +224,22 @@ On the menu:
 | Key | Gamepad | Action |
 | --- | --- | --- |
 | Arrows or W A S D, 1-9, 0, -, = | d-pad / left stick | Pick a track (0, - and = are tracks 10-12; tracks 13-15 with the arrows, the mouse or the pad). A locked track can be picked too: its panel says what opens it |
-| Enter or Space | A | A time trial on the picked track: the **car page** opens first |
+| Enter or Space | A | The **race page** for the picked track (so does a click on the selected tile or the **RACE** button): choose the race there, then the **car page** opens |
+| On the race page: 1-4 | | Time trial, Race the AI, Race the field, Watch the AI |
+| On the race page: arrows or W A S D, Enter or Space / Esc | d-pad / left stick, A / B | Move the highlight (the four races, the ghost option, the AI levels), press it / back to the tracks |
 | C / Shift+C | RB / LB | Next / previous car (on the menu: whose records you look at; on the car page: the car you drive) |
 | On the car page: arrows or W A S D | d-pad / left stick | Pick a car (down from the cars: its upgrades, then START) |
 | On the car page: 1-9, 0, - | A on a part | Buy the next level of that part (it asks first; the supercharger, the aero tune and the nitro tune then have their trial of arrows) |
 | On the car page: F / Shift+F | A on More / Less | More / less [wing](#the-wing) for the race's track (free, kept per car and track) |
 | On the car page: T / Shift+T | A on a compound | The next / previous [tyres](#tyres) for the race's track: Soft, Medium, Hard, Rally (free, kept per car and track) |
 | On the car page: P / V / G (Shift: back) | A on a Looks button | The next paint / livery / underglow for the picked car (its [looks](#looks-version-6410): free, kept per car; a right click on a button goes back) |
-| On the car page: Enter or Space / Esc | A / B | START (BUY when the car is not yours yet) / back to the menu |
+| On the car page: Enter or Space / Esc | A / B | START (BUY when the car is not yours yet) / back to the race page |
 | H or ? | View | The **Controls** screen: every key and button (Esc, H or B closes it) |
 | O | highlight **Settings**, then A | The **Settings** screen |
 | `` ` `` (the key under Esc) | Settings, highlight **Terminal**, then A | The **terminal**: commands for money, points and cars (not during a race) |
 | T | highlight **Cups**, then A | The **championships**: pick a cup and a level, or the standings of the cup you are in (v6.14.0) |
 | R | highlight **Records**, then A | The **records**: the top 10s of the menu's track (its ten fastest laps and sector times, v6.32.0; left / right or LB / RB for another track) and every track's sector records, with the car and its upgrades (v6.26.0; Esc, R or B closes it) |
-| Mouse | | Click a track tile or a car card to pick it, double-click to drive straight away |
+| Mouse | | Click a track tile to pick it and click it again (or double-click it) for its race page; click a car card to pick it, double-click to start straight away |
 
 Each run starts with a 3-2-1-GO countdown. Circuits are 3 laps, and a lap only counts when you pass
 every checkpoint in order. At each checkpoint you see your split time ("SPLIT 2"; since 6.27.0 the checkpoints have
@@ -254,19 +256,34 @@ padlock and what opens it ("Bronze on 02": a bronze on track 02), and a track th
 (see [Unlocking tracks](#unlocking-tracks)). The panel on the right is the
 selected track: its description, length and laps, then with the picked car ("With the Racer"; C or RB / LB looks at
 another car's) your best time, best score, whether a ghost is saved, the AI's best and the four medal times.
-Under it is **2 Race**: **TIME TRIAL** (alone against the clock, called **Drive** in the rest of this file and in earlier versions; **LOCKED** on a locked track) with the **Race my
-best-run ghost** option, the **AI driver** row (**Rookie** to **Elite**, or **My AI**, the picked car's own network)
-with what that driver does on this track and what beating it pays, **Race the AI** and **Race the field** (five AI
-drivers of the picked level on a grid with you). Next to the **2 Race** heading the **Cups** button shows your
-trophy cabinet and opens the championships, and the **Records** button beside it opens the records (the top 10s and the sector records). Under a thin line are the AI's tools: **Watch AI**, **Train AI**,
-**Load AI…** and **Save AI…**. The header shows your money and career points and a few key hints; the **Controls**
-button lists the rest, and the **Settings** button opens the settings.
+Under it is **2 Race**: the **RACE** button, which opens the race page (so do Enter and a click on the selected
+track's tile). Next to the **2 Race** heading the **Cups** button shows your trophy cabinet and opens the
+championships, and the **Records** button beside it opens the records (the top 10s and the sector records). Under a
+thin line are the AI lab's tools: **Train AI**, **Load AI…** and **Save AI…**. The header shows your money and career
+points and a few key hints; the **Controls** button lists the rest, and the **Settings** button opens the settings.
 
-**The car page** opens when you have chosen a race (a button, Enter, a double-click on a track tile, START CUP or a
-cup's next race). Its first line says what is about to start. It shows the nine cars, the picked car's upgrades and
+**The race page** (version 6.42.0) opens over the menu for the selected track, and it is where you choose what to
+race. Its first line says which track (and, on a locked one, what opens it). Under it are four cards, each with what
+the race is and its button:
+
+- **Time trial**: alone against the clock, for medals, records and score (called **Drive** in the rest of this file
+  and in earlier versions; **LOCKED** on a locked track), with the **Race my best-run ghost** option.
+- **Race the AI**: one see-through AI car beside you; the button names the level ("Race the Pro AI").
+- **Race the field**: five AI drivers of the picked level on a grid with you (on a circuit also an endurance race).
+- **Watch the AI**: the AI drives the track on its own, with its sensors and network on screen.
+
+Under the cards is the **AI driver** row (**Rookie** to **Elite**, or **My AI**, the picked car's own network) with
+what that driver does on this track and what beating it pays; it sets the AI for the last three cards. Keys 1-4 choose
+a card's race, the arrows move the highlight and Enter presses it (it starts on TIME TRIAL, so Enter, Enter is a time
+trial), Esc goes back to the tracks. A click on a card highlights it, a double-click chooses its race.
+
+![The race page over the menu for Seaside Stunts: "Choose your race", the line "12 Seaside Stunts · Sprint · 3.02 km · Asphalt", four cards two by two (Time trial, picked, with the yellow TIME TRIAL button and the ticked "Race my best-run ghost"; Race the AI with "Race the Pro AI"; Race the field; Watch the AI), each with its number key and what it is, and under them the AI driver row with Pro picked and what the Pro AI does and pays here](docs/screenshots/race-page.png)
+
+**The car page** opens when you have chosen a race (a button or Enter on the race page, START CUP or a cup's next
+race), over the race page. Its first line says what is about to start. It shows the nine cars, the picked car's upgrades and
 description, your money and **START**. A car you don't own shows a padlock and its price, and START reads **BUY
-$10,000** (or **LOCKED** when your money is short). Esc goes back without starting. Watch AI and Train AI start
-directly, with the car that is picked.
+$10,000** (or **LOCKED** when your money is short). Esc goes back to the race page without starting. Watch the AI
+and Train AI start directly, with the car that is picked.
 
 ![The car page after choosing a time trial on Seaside Stunts: nine car cards three to a row with their stat bars, eight of them locked with a padlock and a price (the Apex $40,000, the Quadra $26,000, the Sarthe $50,000), the Kestrel picked, its upgrade chips and description, $13,820 and the button reading BUY $10,000](docs/screenshots/car-page.png)
 
@@ -406,7 +423,7 @@ without nitro, so the nitro is your edge.
 
 **No nitro in field races** (version 6.15.0). In Race the field and the championships nobody has nitro, you
 included: every car starts with an empty tank and nothing refills it. The nitro gauge is hidden there, the HUD reads
-"No nitro in field races" in its place, and the menu's AI driver line says "No nitro in the field". Your time still
+"No nitro in field races" in its place, and the race page's AI driver line says "No nitro in the field". Your time still
 counts for medals, records and opening tracks. Drive, Race the AI, your own ghost, Watch the AI and training keep
 your nitro.
 
@@ -574,7 +591,7 @@ new track's tile says **NEW** until you pick it or leave the menu.
   the training screen needs an open track, Watch best works anywhere.
 - The terminal's `unlock tracks` (or `unlock all`) opens every track at once (see [The terminal](#the-terminal)).
 
-![Hairpin Valley picked in a new career: its tile and the seventeen after it locked (padlock, "Bronze on 01" to "Bronze on 18"), the panel saying a bronze on Rookie Oval opens it and that Watch AI and Train AI work there anyway, the big button reading LOCKED](docs/screenshots/locked.png)
+![Hairpin Valley picked in a new career: its tile and the 21 after it locked (padlock, "Bronze on 01" to "Bronze on 22"), the panel saying a bronze on Rookie Oval opens it and that Watch AI and Train AI work there anyway; RACE opens the race page, where TIME TRIAL reads LOCKED](docs/screenshots/locked.png)
 
 A save from an earlier version (when every track was open) keeps every track you have a best time on, with any car
 (including best times kept from an older version of a track), and opens the track after every one where a best time
@@ -612,7 +629,7 @@ lists what a run earned and why.
   (see [Points for clean driving](#points-for-clean-driving)), every time, rounded down: a 23,450-point run pays
   $234. This one adds no career points.
 
-**The AI opponents.** Pick one in the menu's AI driver block, then **Race the ... AI**: its car drives next to yours
+**The AI opponents.** Pick one in the race page's AI driver block, then **Race the ... AI**: its car drives next to yours
 (see-through: you can drive through it) and you win by finishing ahead of it. Every track and car has its own
 opponents, driven by AI networks shipped with the game (trained on that track with that car; your own network is
 not touched). Since version 6.25.0 every opponent drives its car with every part at upgrade level 3 (see
@@ -1168,7 +1185,7 @@ see-through light-blue car (the same model as yours, with flames where you used 
 alongside you, so you can see where you gain or lose time. It is only drawn: you can drive through it, and it
 never affects your race. It fades out while it is right on top of your car (every race starts that way) and
 disappears once it has finished. **G** (or **Y** on a gamepad) shows or hides it during a race, and the
-**Race my best-run ghost** option (on the menu and in Settings) sets the same choice; it is remembered. The menu's
+**Race my best-run ghost** option (on the race page and in Settings) sets the same choice; it is remembered. The menu's
 track panel says "Ghost: Saved" when the picked car has one saved. Runs in **Race the AI ghost** count too (that
 race shows the AI; your own ghost appears in Drive).
 
@@ -1645,10 +1662,10 @@ and are refused with a message.
 
 ### Watching and racing the AI
 
-The menu's AI driver block races either an **AI opponent** (Rookie to Elite, shipped with the game, see
+The race page's AI driver block races either an **AI opponent** (Rookie to Elite, shipped with the game, see
 [Money, points and cars](#money-points-and-cars)) or **My AI**, the network you trained for the picked car.
 
-- **Watch the AI** (menu) or **Watch best** (training screen): the AI drives a full race on the selected track
+- **Watch the AI** (race page) or **Watch best** (training screen): the AI drives a full race on the selected track
   with its car (on the menu the picked car, on the training screen the session's car), with its network and
   sensor rays shown live. If it gets stuck for 3 s it is put back at its last checkpoint.
 - **Race the AI** (menu: "Race the Pro AI", "Race my AI") or **Race best (ghost)** (training screen): you race the
@@ -1726,7 +1743,7 @@ The **Settings** screen (the button in the menu's header, or **O**) has:
 | Fullscreen | On / Off | Fill the whole screen instead of a window. |
 | Vertical sync | On (default) / Off | Match the monitor's refresh rate: no tearing, a little more input lag. |
 | Interface size | Auto (default), 100 %-200 % | The size of the menus and the HUD. Auto: 100 % up to 1920x1080, bigger on larger screens. |
-| Race my best-run ghost | On (default) / Off | The same as the option on the menu and **G** in a race. |
+| Race my best-run ghost | On (default) / Off | The same as the option on the race page and **G** in a race. |
 | Master volume | 0-100 % (default 100 %) | (Version 6.12.0) Everything the game plays. |
 | Music | 0-100 % (default 70 %) | The menu and race music. |
 | Effects | 0-100 % (default 80 %) | Tyres, ground, walls, wind, the race's sounds and the menus' clicks. |

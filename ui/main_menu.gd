@@ -11,14 +11,17 @@ extends Control
 ##   window is tall, your best time, best score and ghost with the picked car ("With the Racer":
 ##   C / Shift+C or LB / RB look at another car's records), the AI's best from training and the four
 ##   medal times.
-## - "2 Race": TIME TRIAL (with the best-run ghost option), the AI driver row (an AI level, Rookie to
-##   Elite: its finish time on this track with the picked car and what beating it pays now; or My AI,
-##   the picked car's own trained network), Race the AI, Race the field (five AI drivers at the picked
-##   level on a starting grid; off with My AI), and on the heading's right the Cups button, which is
+## - "2 Race": RACE (v6.42.0), which opens the race page (ui/race_screen.gd, `race_page`; so do Enter and
+##   a click on the selected tile), and on the heading's right Records and the Cups button, which is
 ##   also the trophy cabinet (ui/cup_cabinet.gd; it, or T, opens ui/cup_screen.gd, `cups`). Under a
-##   rule, the AI's tools: Watch AI, Train AI, Load AI…, Save AI… (the picked car's network).
-## - Choosing a race (the buttons, Enter, a double click on a tile, START CUP or a cup's next race)
-##   opens the car page: the car cards (a car you don't own shows a lock and its price: START reads BUY
+##   rule, the AI's tools: Train AI, Load AI…, Save AI… (the picked car's network).
+## - The race page: a card each for TIME TRIAL (with the best-run ghost option), Race the AI, Race the
+##   field (five AI drivers at the picked level on a starting grid; off with My AI) and Watch the AI,
+##   and the AI driver row (an AI level, Rookie to Elite: its finish time on this track with the picked
+##   car and what beating it pays now; or My AI, the picked car's own trained network). The menu builds
+##   and refreshes those buttons; the page lays them out.
+## - Choosing a race (a card's button, START CUP or a cup's next race) opens the car page (over the
+##   race page, whose Back it returns to): the car cards (a car you don't own shows a lock and its price: START reads BUY
 ##   there), the picked car's upgrades and START. START emits the signal of the race chosen (`drive`,
 ##   `race_ghost`, `race_field`, `cup_start`, `cup_next`); before a cup's next race the page shows the
 ##   cup's car, and another pick changes the car for the rest of the cup. On a locked track the signal
@@ -34,8 +37,8 @@ extends Control
 ## Every bit of game data comes through UiData; the buttons only emit signals.
 ##
 ## Keyboard: arrows / WASD / 1-9, 0, -, = (tracks 1-12; further tracks by arrows, mouse or pad),
-## C / Shift+C (next / previous car for the records shown), Enter or Space a time trial (the car page
-## first), H or ? opens Controls, O opens Settings, ` opens the terminal, T the cups, R the sector
+## C / Shift+C (next / previous car for the records shown), Enter or Space the race page (v6.42; a
+## time trial before), H or ? opens Controls, O opens Settings, ` opens the terminal, T the cups, R the sector
 ## records (v6.26.0: ui/records_screen.gd).
 ## Gamepad: a highlight moved with the d-pad / stick over the track tiles (moving onto one
 ## selects it) and the buttons (down from the bottom row of tiles); A races or presses, B goes back
@@ -99,6 +102,8 @@ var cups: CupScreen
 var car_page: CarScreen
 ## (v6.34) the trial that fits a supercharger, (v6.35) aero tune or (v6.40) nitro tune level (ui/trial_screen.gd), over the car page
 var trial: TrialScreen
+## (v6.42) the race page (ui/race_screen.gd): opens when the selected track is picked; the kind of race is chosen there
+var race_page: RaceScreen
 ## what the car page's START starts: "drive", "race_ghost", "race_field", "cup_start" (args: cup id,
 ## level) or "cup_next"
 var pending := ""
@@ -149,12 +154,15 @@ var _ghost_btn: Button
 var _watch_btn: Button
 var _train_btn: Button
 var _field_btn: Button   # (v6.13) Race the field
+var _race_btn: Button    # (v6.42) RACE: the race page
+var _race_note: Label
 var _cups_btn: CupCabinet   # (v6.14) the Cups button and trophy cabinet
 ## (v6.15) the note beside it: no nitro in races against the AI (v6.31: only in the field and the cups)
 var nitro_note: Label
 const NITRO_NOTE := "No nitro in the field" # (v6.31; "No nitro vs AI" in v6.16-v6.30)
 ## (v6.19) the primary button of Home: a time trial (the car page comes first)
 const DRIVE_TEXT := "TIME TRIAL"
+const RACE_TEXT := "RACE" # (v6.42: opens the race page)
 ## The opponent buttons (v6.5.0): AI level id or UiData.MY_AI -> Button.
 var _opp_btns: Dictionary = {}
 var _opp_row: HBoxContainer
@@ -361,11 +369,13 @@ func _build_tracks() -> void:
 		var m := UiData.track_map(i)
 		_maps.append(m)
 		tile.setup(i, UiData.track_info(i), m)
-		tile.picked.connect(func() -> void:
+		tile.picked.connect(func() -> void: # (v6.42) a click on the selected track opens the race page
 			if i != selected_track:
 				UiSound.play("ui_move")
-			select(i))
-		tile.activated.connect(func() -> void: ask_car("drive"))
+				select(i)
+			else:
+				open_races())
+		tile.activated.connect(open_races)
 		_grid.add_child(tile)
 		_tiles.append(tile)
 
@@ -533,22 +543,43 @@ func _build_go() -> void:
 		UiSound.play("ui_confirm")
 		show_cups(true))
 	head_row.add_child(_cups_btn)
-	var actions := UiStyle.hbox(UiStyle.S5)
+	# (v6.42) RACE opens the race page (ui/race_screen.gd), where the kind of race is chosen
+	race_page = RaceScreen.new()
+	add_child(race_page)
+	var actions := UiStyle.hbox(UiStyle.S4)
+	_race_btn = UiStyle.button(RACE_TEXT, "PrimaryButton", 46)
+	_race_btn.custom_minimum_size.x = 190
+	_race_btn.pressed.connect(open_races)
+	actions.add_child(_race_btn)
+	_race_note = UiStyle.label("Pick the race next: a time trial, the AI or the field; then the car", "text", UiStyle.FS_S, UiStyle.TEXT_3, 0.0, false, false, false, 18)
+	_race_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_race_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_race_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_race_note.custom_minimum_size.x = 1
+	actions.add_child(_race_note)
+	_side.add_child(actions)
+	_gaps.ai = _spacer(_side, UiStyle.S3)
+	# the race page's cards: the menu builds the buttons and keeps them up to date
 	_drive_btn = UiStyle.button("Time trial", "PrimaryButton", 46)
 	_drive_btn.text = DRIVE_TEXT
-	_drive_btn.custom_minimum_size.x = 190
 	_drive_btn.pressed.connect(func() -> void: ask_car("drive"))
-	actions.add_child(_drive_btn)
 	_ghost_check = CheckToggle.new()
 	_ghost_check.text = "Race my best-run ghost"
 	_ghost_check.tooltip_text = "In a time trial, a see-through copy of your best run on the track with the car you drive races with you (G switches it during a race)"
 	_ghost_check.toggled.connect(func(on: bool) -> void:
 		UiSound.play("ui_move")
 		UiData.set_setting("ghost", on))
-	actions.add_child(_ghost_check)
-	_side.add_child(actions)
-	_gaps.ai = _spacer(_side, UiStyle.S3)
-	# the AI driver: an AI level, or the car's own network (v6.5.0)
+	race_page.add_card("Time trial", "Alone against the clock, for medals, records and score, with your nitro.", _drive_btn, _ghost_check)
+	_ghost_btn = UiStyle.button("Race the AI", "", 46)
+	_ghost_btn.pressed.connect(func() -> void: ask_car("race_ghost"))
+	race_page.add_card("Race the AI", "One AI car beside you, see-through: finish ahead of it to win. You have your nitro, the AI has none.", _ghost_btn)
+	_field_btn = UiStyle.button("Race the field", "", 46)
+	_field_btn.pressed.connect(func() -> void: ask_car("race_field"))
+	race_page.add_card("Race the field", "Five AI drivers on a starting grid, you start last; on a circuit also endurance races of 10 to 40 laps. No nitro.", _field_btn)
+	_watch_btn = UiStyle.button("Watch the AI", "", 46)
+	_watch_btn.pressed.connect(func() -> void: watch_ai.emit())
+	race_page.add_card("Watch the AI", "The AI drives this track on its own, with its sensors and its network on screen.", _watch_btn)
+	# the AI driver: an AI level, or the car's own network (v6.5.0); on the race page since v6.42
 	_ai_cap = UiStyle.label("AI driver", "display_bold", UiStyle.FS_S, UiStyle.TEXT_2, 0.1, true, false, false, UiStyle.FS_S)
 	_ai_cap.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_ai_cap.custom_minimum_size.x = 1
@@ -557,7 +588,7 @@ func _build_go() -> void:
 	var cap_row := UiStyle.hbox(UiStyle.S3)
 	cap_row.add_child(_ai_cap)
 	cap_row.add_child(nitro_note) # (v6.26: moved here from beside Cups, where the Records button went)
-	_side.add_child(cap_row)
+	race_page.add_ai(cap_row)
 	_opp_row = UiStyle.hbox(UiStyle.S1)
 	var ids: Array = Array(Opponents.ids())
 	ids.append(UiData.MY_AI)
@@ -573,7 +604,7 @@ func _build_go() -> void:
 		_opp_btns[id] = b
 	var om := UiStyle.margin([0, UiStyle.S2, 0, 0])
 	om.add_child(_opp_row)
-	_side.add_child(om)
+	race_page.add_ai(om)
 	_ai_status = RichTextLabel.new()
 	_ai_status.bbcode_enabled = true
 	_ai_status.fit_content = true
@@ -591,21 +622,8 @@ func _build_go() -> void:
 	var sm := UiStyle.margin([0, UiStyle.S1, 0, UiStyle.S2])
 	sm.add_child(_ai_status)
 	_gaps.status = sm
-	_side.add_child(sm)
-	# the races against the AI: one car beside you, or five on a grid (v6.13)
-	var pair := UiStyle.hbox(UiStyle.S3)
-	_ghost_btn = UiStyle.button("Race the AI")
-	_field_btn = UiStyle.button("Race the field")
-	for b in [_ghost_btn, _field_btn]:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.size_flags_stretch_ratio = 1.0
-		b.custom_minimum_size.x = 1
-		b.clip_text = true
-		pair.add_child(b)
-	_ghost_btn.pressed.connect(func() -> void: ask_car("race_ghost"))
-	_field_btn.pressed.connect(func() -> void: ask_car("race_field"))
-	_side.add_child(pair)
-	# the AI's tools under a rule (v6.19: they start directly, no car page)
+	race_page.add_ai(sm)
+	# the AI's tools under a rule (Watch the AI moved to the race page in v6.42)
 	var rule := ColorRect.new()
 	rule.color = UiStyle.LINE
 	rule.custom_minimum_size = Vector2(0, 1)
@@ -615,18 +633,16 @@ func _build_go() -> void:
 	_gaps.lab = rm
 	_side.add_child(rm)
 	var lab := UiStyle.hbox(UiStyle.S1)
-	_watch_btn = UiStyle.button("Watch AI", "SmallButton", 30)
 	_train_btn = UiStyle.button("Train AI", "SmallButton", 30)
 	_load_btn = UiStyle.button("Load AI…", "SmallButton", 30)
 	_save_btn = UiStyle.button("Save AI…", "SmallButton", 30)
 	_load_btn.tooltip_text = "Load a network file as the picked car's own AI (My AI)"
 	_save_btn.tooltip_text = "Save the picked car's own AI network to a file"
-	for b in [_watch_btn, _train_btn, _load_btn, _save_btn]:
+	for b in [_train_btn, _load_btn, _save_btn]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.x = 1
 		b.clip_text = true
 		lab.add_child(b)
-	_watch_btn.pressed.connect(func() -> void: watch_ai.emit())
 	_train_btn.pressed.connect(func() -> void: train_ai.emit())
 	_load_btn.pressed.connect(func() -> void: load_network.emit())
 	_save_btn.pressed.connect(func() -> void: save_network.emit())
@@ -668,6 +684,7 @@ func refresh() -> void:
 	_drive_btn.text = DRIVE_TEXT
 	_drive_btn.theme_type_variation = "PrimaryButton"
 	_drive_btn.tooltip_text = "Drive %s alone against the clock, for medals, records and score. You pick the car next." % UiData.track_info(selected_track).name
+	_race_btn.tooltip_text = "Race on %s: choose a time trial, the AI or the field next (Enter, or a click on the selected track), then the car" % UiData.track_info(selected_track).name
 	if opp != UiData.MY_AI:
 		_render_opponent(opp, car, cname)
 		_render_track_lock()
@@ -894,6 +911,7 @@ func ask_car(kind: String, args: Array = []) -> void:
 	pending = kind
 	pending_args = args
 	if kind in ["drive", "race_ghost", "race_field"] and not UiData.track_lock(selected_track).is_empty():
+		race_page.close()
 		_start_pending()
 		return
 	if kind == "cup_next":
@@ -909,6 +927,27 @@ func ask_car(kind: String, args: Array = []) -> void:
 	UiSound.play("ui_confirm")
 	_ring.set_target(null)
 	car_page.open()
+
+
+## (v6.42) Open the race page for the selected track: the kind of race is chosen there, then the car.
+func open_races() -> void:
+	if race_page.is_open:
+		return
+	var t := UiData.track_info(selected_track)
+	var lock := UiData.track_lock(selected_track)
+	race_page.event_text = "%s %s · %s%s" % [UiFormat.track_number(selected_track), t.name, _td_meta.text,
+		"" if lock.is_empty() else " · locked: %s on %s opens it" % [str(UiStyle.MEDAL_NAMES[lock.medal]).to_lower(), lock.name]]
+	UiSound.play("ui_confirm")
+	_ring.set_target(null)
+	_pad_at = null
+	race_page.open()
+
+
+func show_race_page(on: bool) -> void:
+	if on:
+		open_races()
+	else:
+		race_page.close()
 
 
 ## (v6.38) The track race `kind` runs on (a cup: its first race, or the next one): the car page's wing
@@ -1001,6 +1040,7 @@ func show_menu(on: bool) -> void:
 		show_terminal(false)
 		show_cups(false)
 		show_car_page(false)
+		show_race_page(false)
 
 
 func show_controls(on: bool) -> void:
@@ -1090,6 +1130,10 @@ func handle_keys(inp: Object) -> void:
 		car_page.handle_keys(inp)
 		inp.clear_pressed()
 		return
+	if race_page.visible: # (v6.42) the race page, under the car page
+		race_page.handle_keys(inp)
+		inp.clear_pressed()
+		return
 	if cups.visible:
 		cups.handle_keys(inp)
 		inp.clear_pressed()
@@ -1144,7 +1188,7 @@ func handle_keys(inp: Object) -> void:
 	if selected_track != was_track or UiData.picked_car() != was_car:
 		UiSound.play("ui_move") # (v6.12.0: ui/ui_sound.gd)
 	if inp.consume(["Enter", "Space", "NumpadEnter"]):
-		ask_car("drive")
+		open_races() # (v6.42: the race page; a time trial straight away before)
 	else:
 		handle_pad(inp)
 	inp.clear_pressed()
@@ -1181,8 +1225,7 @@ func _fit_hint() -> void:
 ## The controls the pad highlight can go to (shown and enabled).
 func _pad_controls() -> Array:
 	var out: Array = []
-	var list: Array = [_controls_btn, _settings_btn, _records_btn, _cups_btn, _drive_btn, _ghost_btn, _field_btn, _watch_btn, _train_btn, _ghost_check, _save_btn]
-	list.append_array(_opp_btns.values())
+	var list: Array = [_controls_btn, _settings_btn, _records_btn, _cups_btn, _race_btn, _train_btn, _save_btn]
 	for c in list:
 		if c.is_visible_in_tree() and not (c is BaseButton and c.disabled):
 			out.append(c)
@@ -1210,7 +1253,7 @@ func handle_pad(inp: Object) -> void:
 	var step := (1 if inp.consume(["PadRB"]) else 0) - (1 if inp.consume(["PadLB"]) else 0)
 	if step != 0:
 		cycle_car(step)
-	var drive_btn: Control = _drive_btn if ctrls.has(_drive_btn) else null
+	var drive_btn: Control = _race_btn if ctrls.has(_race_btn) else null
 	if dir != "" and shown:
 		var card: Control = _tiles[selected_track]
 		if (at == _controls_btn or at == _settings_btn) and dir == "down":
@@ -1237,7 +1280,7 @@ func handle_pad(inp: Object) -> void:
 			_press(at)
 			return
 		else:
-			ask_car("drive")
+			open_races()
 			return
 	if b:
 		if at != null:
@@ -1337,14 +1380,7 @@ func _layout() -> void:
 	_detail.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.PANEL, false,
 		[UiStyle.S5, UiStyle.S4 if compact else UiStyle.S5, UiStyle.S5, UiStyle.S4 if compact else UiStyle.S5]))
 	_td_desc.custom_minimum_size.y = 0.0 if compact else ceilf(UiStyle.FS_M * 1.45 * 3)
-	_drive_btn.custom_minimum_size.y = 46.0 if compact else 52.0
-	# the ghost check box wraps its label beside the primary button when the side column is narrow
-	var row_sep := float(_ghost_check.get_parent().get_theme_constant("separation"))
-	var room := side_w - _drive_btn.custom_minimum_size.x - row_sep - 18 - UiStyle.S2
-	_ghost_check.wrap_width = room if (not one_col and room < UiStyle.text_width(_ghost_check.text, "text", UiStyle.FS_S)) else 0.0
-	# the two race buttons side by side in the 340 px side column: tighter padding
-	for b in [_ghost_btn, _field_btn]:
-		b.theme_type_variation = "TightButton" if (side_w < 360.0 and not one_col) else ""
+	_race_btn.custom_minimum_size.y = 46.0 if compact else 52.0
 	# the stats two a row in the narrower side column (1000-1199 px)
 	_stats[0].box.get_parent().columns = 2 if (w < 1200 and w >= 1000) else 4
 	_place()

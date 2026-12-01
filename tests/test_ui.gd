@@ -335,9 +335,12 @@ func _menu_keys(t) -> void:
 	var drives := [0]
 	menu.drive.connect(func() -> void: drives[0] += 1)
 	menu.handle_keys(_press(inp, ["Enter"]))
-	t.check(menu.car_page.is_open and drives[0] == 0 and menu.pending == "drive" and
+	var rp_open: bool = menu.race_page.is_open and not menu.car_page.is_open and menu.race_page.target() == menu.get("_drive_btn") and \
+		menu.race_page.event_text.begins_with("%s %s · " % [UiFormat.track_number(0), UiData.track_info(0).name])
+	menu.handle_keys(_press(inp, ["Enter"]))
+	t.check(rp_open and menu.car_page.is_open and drives[0] == 0 and menu.pending == "drive" and
 		menu.car_page.event_text == "Time trial · %s %s" % [UiFormat.track_number(0), UiData.track_info(0).name],
-		"v6.19: Enter chooses a time trial and the car page opens first (\"%s\"); nothing starts yet" % menu.car_page.event_text)
+		"v6.42: Enter opens the race page (the highlight on TIME TRIAL); Enter there chooses a time trial and the car page opens (\"%s\"); nothing starts yet" % menu.car_page.event_text)
 	menu.handle_keys(_press(inp, ["KeyC"]))
 	var c_next := UiData.picked_car()
 	menu.handle_keys(_press(inp, ["ArrowLeft"]))
@@ -351,7 +354,9 @@ func _menu_keys(t) -> void:
 	menu.handle_keys(_press(inp, ["NumpadEnter"]))
 	t.check(drives[0] == 1 and menu.car_page.start_btn.text == "START", "Enter on the car page starts (START): drive goes out")
 	menu.handle_keys(_press(inp, ["Escape"]))
-	t.check(not menu.car_page.is_open and drives[0] == 1, "Esc goes back to the menu without starting")
+	var back_rp: bool = not menu.car_page.is_open and menu.race_page.is_open
+	menu.handle_keys(_press(inp, ["Escape"]))
+	t.check(back_rp and not menu.race_page.is_open and drives[0] == 1, "Esc goes back to the race page without starting (v6.42), Esc again to the tracks")
 	(menu.get("_ghost_btn") as Button).pressed.emit()
 	var ghosts := [0]
 	menu.race_ghost.connect(func() -> void: ghosts[0] += 1)
@@ -402,14 +407,14 @@ func _menu_pad(t) -> void:
 	menu.handle_keys(_press(inp, ["NavDown"], true))
 	t.check(menu.pad_target() == menu.get("_tiles")[21] and menu.selected_track == 21, "down again: track 22 (Spielberg), under it in the fourth row (five tiles since v6.33)")
 	menu.handle_keys(_press(inp, ["NavDown"], true))
-	t.check(menu.pad_target() == menu.get("_drive_btn"), "down from the bottom row: TIME TRIAL (v6.19: the race buttons)")
+	t.check(menu.pad_target() == menu.get("_race_btn"), "down from the bottom row: RACE (v6.42: the race page's button)")
 	menu.handle_keys(_press(inp, ["NavDown"], true))
 	var under: Control = menu.pad_target()
 	menu.handle_keys(_press(inp, ["NavUp"], true))
-	t.check(under != menu.get("_drive_btn") and under != null and menu.pad_target() == menu.get("_drive_btn"), "down and up along the race buttons")
+	t.check(under == menu.get("_train_btn") and menu.pad_target() == menu.get("_race_btn"), "down to Train AI and back up")
 	menu.handle_keys(_press(inp, ["PadRB"], true))
 	menu.handle_keys(_press(inp, ["PadRB"], true))
-	t.check(UiData.picked_car() == "thunder" and menu.pad_target() == menu.get("_drive_btn"), "RB picks the next car (the records shown), the highlight stays")
+	t.check(UiData.picked_car() == "thunder" and menu.pad_target() == menu.get("_race_btn"), "RB picks the next car (the records shown), the highlight stays")
 	menu.handle_keys(_press(inp, ["NavLeft"], true))
 	t.check(menu.pad_target() == menu.get("_tiles")[21], "left from the buttons goes back to the tracks (the picked one)")
 	menu.handle_keys(_press(inp, ["NavLeft"], true))
@@ -436,7 +441,9 @@ func _menu_pad(t) -> void:
 	var drives := [0]
 	menu.drive.connect(func() -> void: drives[0] += 1)
 	menu.handle_keys(_press(inp, ["PadA"], true))
-	t.check(menu.car_page.is_open and drives[0] == 0 and menu.pad_target() == null, "A on a track chooses a time trial: the car page opens")
+	var rp_a: bool = menu.race_page.is_open and menu.race_page.target() == menu.get("_drive_btn") and not menu.car_page.is_open
+	menu.handle_keys(_press(inp, ["PadA"], true))
+	t.check(rp_a and menu.car_page.is_open and drives[0] == 0 and menu.pad_target() == null, "A on a track opens the race page (v6.42), A there chooses a time trial: the car page opens")
 	UiData.set_setting("car", "racer")
 	menu.refresh()
 	_settle(hm[0])
@@ -457,7 +464,9 @@ func _menu_pad(t) -> void:
 	menu.handle_keys(_press(inp, ["PadA"], true))
 	t.check(drives[0] == 1, "A on START starts")
 	menu.handle_keys(_press(inp, ["PadB"], true))
-	t.check(not menu.car_page.is_open, "B goes back to the menu")
+	var b_rp: bool = not menu.car_page.is_open and menu.race_page.is_open
+	menu.handle_keys(_press(inp, ["PadB"], true))
+	t.check(b_rp and not menu.race_page.is_open, "B goes back to the race page, B again to the menu")
 	menu.handle_keys(_press(inp, ["ArrowRight"], false))
 	t.check(menu.pad_target() == null, "a key press hides the highlight")
 	UiData.set_setting("car", "racer")
@@ -752,7 +761,9 @@ func _terminal(t) -> void:
 	menu.handle_keys(_press(inp, ["Enter"])) # (the Enter that ran exit, read by the menu in the same frame)
 	t.check(not menu.terminal.is_open and drives[0] == 0 and not menu.car_page.is_open, "exit + Enter closes it without choosing a race (that frame's keys were typed into it)")
 	menu.handle_keys(_press(inp, ["Enter"]))
-	t.check(menu.car_page.is_open and drives[0] == 0, "the next Enter chooses a time trial again (the car page)")
+	var rp_next: bool = menu.race_page.is_open and not menu.car_page.is_open
+	menu.handle_keys(_press(inp, ["Enter"]))
+	t.check(rp_next and menu.car_page.is_open and drives[0] == 0, "the next Enter opens the race page again, and Enter there a time trial (the car page)")
 	menu.show_car_page(false)
 	menu.show_terminal(true)
 	menu.show_menu(false)
@@ -892,7 +903,7 @@ func _career(t) -> void:
 	var pays := Economy.payout(tid, "", "pro", PackedStringArray())
 	var st := str(menu.get("_ai_status_text"))
 	t.check(UiData.opponent() == "pro" and (btns["pro"] as Button).theme_type_variation == "ChipOnButton" and (menu.get("_ghost_btn") as Button).text == "Race the Pro AI" and
-		(menu.get("_watch_btn") as Button).text == "Watch AI" and (menu.get("_watch_btn") as Button).tooltip_text.begins_with("Watch the Pro AI") and st.contains("Pro AI") and st.contains(UiFormat.time(pro_t)) and
+		(menu.get("_watch_btn") as Button).text == "Watch the AI" and (menu.get("_watch_btn") as Button).tooltip_text.begins_with("Watch the Pro AI") and st.contains("Pro AI") and st.contains(UiFormat.time(pro_t)) and
 		st.contains("+" + UiFormat.money(int(pays.money))) and not (menu.get("_ghost_btn") as Button).disabled,
 		"Pro picked: Race / Watch the Pro AI; it finishes %s in %s; beating it pays %s (Rookie, Amateur and Pro)" % [tid, UiFormat.time(pro_t), UiFormat.money(int(pays.money))])
 	UiData.store.career.paid["%s|racer" % tid] = ["ai-rookie", "ai-amateur", "ai-pro"]
@@ -903,11 +914,12 @@ func _career(t) -> void:
 	t.check(UiData.opponent() == "rookie", "an unknown stored opponent reads as the Rookie")
 	menu.select_opponent(UiData.MY_AI)
 	t.check((menu.get("_ghost_btn") as Button).text == "Race my AI" and (btns[UiData.MY_AI] as Button).theme_type_variation == "ChipOnButton", "My AI: the car's own network")
-	# 1280 x 720: the six opponent chips share the side panel's width in one row (the heights need
-	# real frames: the e2e menu and economy scenarios check that the whole menu fits)
+	# 1280 x 720: the six opponent chips share the race page's width in one row (v6.42; the side panel
+	# before; the heights need real frames: the e2e menu and economy scenarios check that the whole menu fits)
+	menu.open_races()
 	_settle(hm[0])
 	var fit := true
-	var side: Rect2 = (menu.get("_side") as Control).get_global_rect()
+	var side: Rect2 = menu.race_page.panel.get_global_rect()
 	var y0: float = (btns["rookie"] as Button).get_global_rect().position.y
 	for b: Button in btns.values():
 		var r := b.get_global_rect()
@@ -915,7 +927,8 @@ func _career(t) -> void:
 			is_equal_approx(r.position.y, y0) and \
 			b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x + \
 			b.get_theme_stylebox("normal").get_minimum_size().x <= r.size.x + 0.5
-	t.check(fit, "1280 x 720: the six opponent chips in one row across the side panel, each name whole (each %d px wide)" % roundi((btns["rookie"] as Button).size.x))
+	t.check(fit, "1280 x 720: the six opponent chips in one row across the race page, each name whole (each %d px wide)" % roundi((btns["rookie"] as Button).size.x))
+	menu.show_race_page(false)
 	hm[0].free()
 
 	# the finish panel's payout
@@ -1270,8 +1283,11 @@ func _unlocks(t) -> void:
 		drive_btn.tooltip_text.begins_with("Ramp Rally is locked: win bronze or better on Hairpin Valley"),
 		"3 picks locked Ramp Rally: its panel says what opens it and that the AI lab works there; Drive reads LOCKED")
 	menu.handle_keys(_press(inp, ["Enter"]))
+	var rp_locked: bool = menu.race_page.is_open and menu.race_page.event_text.contains("locked: bronze on Hairpin Valley opens it")
+	menu.handle_keys(_press(inp, ["Enter"]))
 	menu.handle_keys(_press(inp, ["ArrowRight"]))
-	t.check(drives[0] == 1 and not menu.car_page.is_open and menu.selected_track == 3 and tiles[3].locked, "Enter still asks to drive, with no car page (the game refuses with a message); the arrows move on over locked tiles")
+	t.check(rp_locked and drives[0] == 1 and not menu.car_page.is_open and not menu.race_page.is_open and menu.selected_track == 3 and tiles[3].locked,
+		"Enter: the race page says the track is locked (v6.42); its TIME TRIAL still asks to drive, with no car page (the game refuses with a message); the arrows move on over locked tiles")
 	var ghost_btn: Button = menu.get("_ghost_btn")
 	var watch_btn: Button = menu.get("_watch_btn")
 	UiData.set_setting("opponent", "rookie")

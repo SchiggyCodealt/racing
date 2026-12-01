@@ -449,8 +449,10 @@ func _app_nitro(t, app: GameApp, fixture: String) -> void:
 	menu.select_car("racer")
 	menu.select(0)
 	var note: Label = menu.get("nitro_note")
+	menu.open_races() # (v6.42: the AI driver row is on the race page)
 	t.check(note != null and note.text == "No nitro in the field" and note.is_visible_in_tree() and note.tooltip_text.contains("no nitro for anyone") and
-		note.tooltip_text.contains("Racing a single AI you have your nitro"), "the menu says: No nitro in the field (v6.31; the tooltip says a single AI race has yours)")
+		note.tooltip_text.contains("Racing a single AI you have your nitro"), "the race page says: No nitro in the field (v6.31; the tooltip says a single AI race has yours)")
+	menu.show_race_page(false)
 	# a network that leans on nitro: the test file's network with its nitro output's bias raised
 	var parsed := AiLink.parse_network_file(JSON.parse_string(FileAccess.get_file_as_string(fixture)))
 	var net: NeuralNetwork = (parsed.net as NeuralNetwork).clone()
@@ -961,7 +963,9 @@ func _app_unlock(t, app: GameApp) -> void:
 	t.check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("Hairpin Valley opens"), "Race the Rookie AI there: refused too")
 	app.message.close()
 	inp_enter(app)
-	t.check(app.mode == app.menu_mode and app.message.visible, "Enter on the locked tile: the same message")
+	var rp_open: bool = app.ui.menu.race_page.is_open
+	inp_enter(app)
+	t.check(rp_open and app.mode == app.menu_mode and app.message.visible and not app.ui.menu.race_page.is_open, "Enter on the locked tile: the race page (v6.42); Enter there: the same message")
 	app.message.close()
 	if AiLink.ready():
 		app.play("ai", false)
