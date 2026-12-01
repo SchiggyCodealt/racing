@@ -251,6 +251,8 @@ func _main() -> void:
 			await looks_run()
 		"race_page":
 			await race_page_run()
+		"garage":
+			await garage_run()
 		_:
 			check(false, "unknown scenario " + scenario)
 	print("E2E %s: %d passed, %d failed (%.1f s)" % [scenario, passed, failed, (Time.get_ticks_msec() - t0) / 1000.0])
@@ -349,6 +351,10 @@ func click(c: Control) -> void:
 	# (v6.42) the race buttons and the AI levels are on the race page: open it first, as a player would
 	if through_races and app != null and app.ui != null and app.ui.menu.race_page.is_ancestor_of(c) and not _race_page_open():
 		app.ui.menu.open_races()
+		await frames(3)
+	# (v6.43) the chips and the looks buttons are in the garage: open it first (over the car page when it is open)
+	if app != null and app.ui != null and app.ui.menu.garage.is_ancestor_of(c) and not app.ui.menu.garage.is_open:
+		app.ui.menu.show_garage(true)
 		await frames(3)
 	var page_was := _car_page_open()
 	await scroll_to(c)
@@ -2319,11 +2325,13 @@ func upgrades() -> void:
 	auto_start = false
 	await key(KEY_ENTER)
 	await frames(4)
-	var shown: bool = chips.size() == 11 and page.is_open and chips[5].call("price_text") == "Engine 5" and chips[6].call("price_text") == "Weight 5" and \
+	await key(KEY_U) # (v6.43) the garage, over the car page
+	await frames(4)
+	var shown: bool = chips.size() == 11 and page.is_open and menu.garage.is_open and chips[5].call("price_text") == "Engine 5" and chips[6].call("price_text") == "Weight 5" and \
 		chips[10].call("price_text") == "Nitro 5"
 	for c: Button in chips:
 		shown = shown and c.is_visible_in_tree() and not c.disabled and int(c.get("level")) == 0 and not bool(c.get("affordable"))
-	check(shown, "Enter (a time trial): the car page with the Racer's eleven part chips (Weight since v6.21; the Supercharger since v6.34, reading Engine 5; the Aero tune since v6.35, reading Weight 5; the Brakes since v6.36; the Suspension since v6.37; the Wing since v6.38; the Nitro tune since v6.40, reading Nitro 5): level 0, the next level's price (grey: $0)")
+	check(shown, "Enter (a time trial): the car page; U: the garage with the Racer's eleven part chips (Weight since v6.21; the Supercharger since v6.34, reading Engine 5; the Aero tune since v6.35, reading Weight 5; the Brakes since v6.36; the Suspension since v6.37; the Wing since v6.38; the Nitro tune since v6.40, reading Nitro 5): level 0, the next level's price (grey: $0)")
 	# the Kestrel (not yours): its chips are off and its description shows
 	while UiData.picked_car() != "kestrel":
 		await key(KEY_C)
@@ -2333,6 +2341,9 @@ func upgrades() -> void:
 	while UiData.picked_car() != "racer":
 		await key(KEY_C)
 	await frames(4)
+	await key(KEY_ESCAPE)
+	await frames(4)
+	check(not menu.garage.is_open and page.is_open, "Esc: back to the car page")
 	# the stock Racer: the author run
 	var track: BuiltTrack = app.tracks[0]
 	var medals := Medals.medal_times(track, "racer")
@@ -2362,14 +2373,20 @@ func upgrades() -> void:
 	await key(KEY_ENTER)
 	await frames(6)
 	check(UiData.money() == need + 5000 and page.is_open and bool(chips[0].get("affordable")), "the terminal's money: %s; Enter: the car page, the chips' prices in the accent" % money_l.text)
-	# the car page fits 1280 x 720
+	# the car page fits 1280 x 720; then the garage (U) with the chips
 	var win := Vector2(root.size)
 	var inside := true
-	for c: Control in chips + [page.start_btn, menu.car_card()]:
+	for c: Control in [page.start_btn, menu.car_card(), page.garage_btn]:
 		var r := c.get_global_rect()
 		inside = inside and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and c.is_visible_in_tree()
-	check(win == Vector2(1280, 720) and inside, "1280 x 720: the part chips, the cars and START on screen")
 	await shot("upgrades_menu")
+	await key(KEY_U)
+	await frames(4)
+	for c: Control in chips + [menu.garage.stand]:
+		var r := c.get_global_rect()
+		inside = inside and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and c.is_visible_in_tree()
+	check(win == Vector2(1280, 720) and inside and menu.garage.is_open, "1280 x 720: the cars, the Garage button and START on screen; U: the garage, its part chips and the car on screen")
+	await shot("upgrades_garage")
 	var money0 := UiData.money()
 	await click(chips[0])
 	await frames(6)
@@ -2417,6 +2434,8 @@ func upgrades() -> void:
 		"the Racer's card: speed %.2f -> %.2f, acceleration %.2f -> %.2f, grip %.2f -> %.2f, nitro %.2f -> %.2f (green on top of the stock bars)" % [
 		float(b0.speed), float(bu.speed), float(b0.acceleration), float(bu.acceleration), float(b0.grip), float(bu.grip), float(b0.nitro), float(bu.nitro)])
 	await shot("upgrades_max")
+	await key(KEY_ESCAPE) # (v6.43) out of the garage
+	await frames(4)
 	# the upgraded Racer, the same autopilot: faster than the author time
 	await key(KEY_ENTER)
 	auto_start = true
@@ -2465,6 +2484,81 @@ func upgrades() -> void:
 	await key(KEY_ESCAPE)
 	await frames(6)
 	check(app.mode == app.menu_mode, "back on the menu")
+
+
+# ---------------------------------------------------------------- the garage (v6.43.0)
+
+## The garage: U on the menu opens it for the picked car (upgraded and dressed up): the car on its
+## turntable in that configuration, turning; the part rows with what the shut ones need; a part key asks
+## to buy; C another car (the stand follows); Esc back; then from the car page (its Garage button) and back.
+func garage_run() -> void:
+	var menu: MainMenu = app.ui.menu
+	var page: CarScreen = menu.car_page
+	var g: GarageScreen = menu.garage
+	var st: CarStand = g.stand
+	var car := str(opts.get("car", "thunder"))
+	var cname := String(Cars.get_car(car).name)
+	var lv := PackedInt32Array([10, 6, 4, 2, 5, 0, 3, 5, 2, 3, 0])
+	SaveData.set_upgrades(car, lv)
+	SaveData.set_look(car, "paint", int(opts.get("paint", "7")))
+	SaveData.set_look(car, "livery", int(opts.get("livery", "1")))
+	SaveData.set_look(car, "glow", int(opts.get("glow", "1")))
+	SaveData.add_money(150000)
+	auto_start = false
+	await pick(str(opts.get("track", "seaside-stunts")), car)
+	await key(KEY_U)
+	await frames(6)
+	var m: CarModel = st.model
+	check(g.is_open and not page.is_open and m != null and st.car_id == car and m.levels == lv and m.upgrade_mesh != null and int(m.looks.paint) == 7 and
+		int(m.looks.livery) == 1 and m.glow_decal != null and g.info_l.text == "%s · 40 of 80 upgrade levels" % cname,
+		"U on the menu: the garage for the %s (%s), the car on its stand with its upgrades' parts, blue paint, stripes and a cyan underglow" % [cname, g.info_l.text])
+	var a0 := st.angle()
+	await frames(90)
+	check(absf(angle_difference(a0, st.angle())) > 0.05, "the stand turns (%.2f -> %.2f rad)" % [a0, st.angle()])
+	var lines: Array = g.rows.map(func(r: Dictionary) -> String: return (r.line as Label).text)
+	check(str(lines[5]).begins_with("Level 1: +") and str(lines[5]).contains("arrow trial") and
+		str(lines[10]).begins_with("Needs Nitro 5 (now 4)") and str(lines[0]).begins_with("All 10 levels") and str(lines[1]).begins_with("Level 7: +22 % asphalt grip (now +20 %)"),
+		"the rows: the engine full (%s), the supercharger open at engine 10 (%s), the nitro tune needs Nitro 5 (%s)" % [lines[0], lines[5], lines[10]])
+	var win := Vector2(root.size)
+	var inside := true
+	for c: Control in g.rows.map(func(r: Dictionary) -> Control: return r.chip) + [st, page.look_btns.paint, page.look_btns.glow]:
+		var r := c.get_global_rect()
+		inside = inside and c.is_visible_in_tree() and r.position.x >= 0.0 and r.position.y >= 0.0 and r.end.x <= win.x + 0.5 and r.end.y <= win.y + 0.5
+	check(inside, "1280 x 720: the car, the eleven chips and the looks on screen")
+	await frames(30)
+	await shot("garage")
+	# a part key asks first (the tyres: 2), Cancel
+	await key(KEY_2)
+	await frames(4)
+	var msg: Label = app.message.get("_text")
+	check(app.message.asking and msg.text.begins_with("Level 7 of 10") and g.target() == g.rows[1].chip, "2: the tyres' next level asks first (%s); the highlight on its chip" % msg.text.left(60))
+	app.message.close()
+	await frames(4)
+	# C: the next car; the stand follows
+	await key(KEY_C)
+	await frames(4)
+	var next := UiData.picked_car()
+	check(next != car and st.car_id == next and g.info_l.text.begins_with(String(Cars.get_car(next).name)), "C: the next car (%s) on the stand" % next)
+	await key(KEY_C, true)
+	await frames(4)
+	await key(KEY_ESCAPE)
+	await frames(4)
+	check(not g.is_open and app.mode == app.menu_mode and UiData.picked_car() == car, "Esc: back to the menu with the %s" % cname)
+	# from the car page: the Garage button; Esc back to the car page, the race page, the menu
+	await key(KEY_ENTER)
+	await frames(4)
+	check(page.is_open and page.garage_btn.is_visible_in_tree() and page.upgrades_l.text.begins_with("40 of 80 levels"), "Enter, Enter: the car page with its upgrades line (%s) and the Garage button" % page.upgrades_l.text)
+	await shot("garage_car_page")
+	await click(page.garage_btn)
+	await frames(4)
+	check(g.is_open and page.is_open, "the Garage button: the garage over the car page")
+	await key(KEY_ESCAPE)
+	await frames(3)
+	check(not g.is_open and page.is_open, "Esc: back to the car page")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	await frames(3)
+	check(not page.is_open and not menu.race_page.is_open and app.mode == app.menu_mode, "Esc, Esc: the race page, the menu")
 
 
 # ---------------------------------------------------------------- the race page (v6.42.0)
@@ -2551,12 +2645,14 @@ func looks_run() -> void:
 	auto_start = false
 	await key(KEY_ENTER)
 	await frames(4)
+	await key(KEY_U) # (v6.43) the looks are in the garage
+	await frames(4)
 	var btns: Dictionary = page.look_btns
 	var pb: Button = btns.paint
 	var lb: Button = btns.livery
 	var gb: Button = btns.glow
 	check(page.is_open and pb.is_visible_in_tree() and pb.text == "Factory paint" and lb.text == "Factory livery" and gb.text == "No glow" and not pb.disabled,
-		"the car page for the %s: the Looks row reads Factory paint, Factory livery, No glow" % cname)
+		"the garage for the %s: the Looks row reads Factory paint, Factory livery, No glow" % cname)
 	for i in 7:
 		await key(KEY_P)
 	await key(KEY_V)
@@ -2585,8 +2681,12 @@ func looks_run() -> void:
 	for c: Control in [pb, lb, gb, page.start_btn]:
 		var r := c.get_global_rect()
 		inside = inside and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and r.end.y <= win.y + 0.5 and c.is_visible_in_tree()
-	check(inside, "1280 x 720: the looks buttons and START on screen")
+	var st: CarStand = menu.garage.stand
+	var mdl: CarModel = st.model
+	inside = inside and mdl != null and int(mdl.looks.paint) == 7 and int(mdl.looks.livery) == 1 and int(mdl.looks.glow) == 1 and mdl.glow_decal != null
+	check(inside, "1280 x 720: the looks buttons and START on screen; the car on the garage's stand wears them (blue, stripes, cyan underglow)")
 	await shot("looks_page")
+	await key(KEY_ESCAPE)
 	await key(KEY_ENTER)
 	await frames(30)
 	var m: Node = app.mode

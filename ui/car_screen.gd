@@ -7,7 +7,10 @@ extends "res://ui/dialog_screen.gd"
 ## - The car cards (ui/car_card.gd: side view, name, top speed, mass, five bars with the upgrades in
 ##   green; a car you don't own shows a padlock and its price). Three a row, four for seven or eight cars (v6.29: three again for nine).
 ## - The picked car's upgrades (ui/part_chip.gd: level and the next level's price; a chip buys that
-##   level, the game asks first) and its description line.
+##   level, the game asks first) and its description line. (v6.43) The chips and the looks buttons live in
+##   the garage (ui/garage_screen.gd, its own page); here a line says how far the car is upgraded and what
+##   it wears, with the Garage button (U) beside it (`garage_asked`). This page still builds, refreshes and
+##   wires them, and its keys (1-9, 0, -, P, V, G) still work.
 ## - Your money, and START: it reads BUY and the price for a car you don't own (the game asks first),
 ##   LOCKED when the money is short.
 ## The pick is the "car" setting (UiData.picked_car()); the buttons only emit signals.
@@ -23,9 +26,9 @@ extends "res://ui/dialog_screen.gd"
 ## kept per car (on every track; shown on its card and on the car in the race); a button (or P, V, G)
 ## the next one, a right click (or Shift) the one before (`look_picked`).
 ##
-## Keys: arrows / WASD move over the cars, C / Shift+C next / previous car, 1-9, 0 and - buy the next level
-## of that part, F / Shift+F the wing, T / Shift+T the tyres, P / V / G the paint, livery and underglow
-## (Shift: back), Enter or Space starts, Esc or Backspace goes back. Gamepad: d-pad / stick over the cars
+## Keys: arrows / WASD move over the cars, C / Shift+C next / previous car, U the garage, 1-9, 0 and - buy the
+## next level of that part, F / Shift+F the wing, T / Shift+T the tyres, P / V / G the paint, livery and
+## underglow (Shift: back), Enter or Space starts, Esc or Backspace goes back. Gamepad: d-pad / stick over the cars
 ## (down to the parts, then to START), LB / RB the car, A starts or presses, B goes back.
 
 ## START was pressed (the menu starts what was chosen; the game refuses a car you don't own).
@@ -40,13 +43,13 @@ signal laps_picked(laps: int)
 signal setup_picked(key: String, value: int)
 ## (v6.41) the picked car's looks changed (key "paint", "livery" or "glow": Looks' index; 0 factory)
 signal look_picked(key: String, value: int)
+## (v6.43) the Garage button or U: open the garage for the picked car
+signal garage_asked
 
 const CarCard := preload("res://ui/car_card.gd")
 const PartChip := preload("res://ui/part_chip.gd")
 const PadRing := preload("res://ui/pad_ring.gd")
 const PadNav := preload("res://ui/pad_nav.gd")
-## The width a part chip needs for its name, ten pips and a price; narrower: the chips wrap.
-const CHIP_MIN_W := 172.0
 const PART_KEYS := [["Digit1", "Numpad1"], ["Digit2", "Numpad2"], ["Digit3", "Numpad3"], ["Digit4", "Numpad4"], ["Digit5", "Numpad5"],
 	["Digit6", "Numpad6"], ["Digit7", "Numpad7"], ["Digit8", "Numpad8"], ["Digit9", "Numpad9"], ["Digit0", "Numpad0"],
 	["Minus", "NumpadSubtract"]] # (v6.40: the eleventh part, the nitro tune)
@@ -63,8 +66,11 @@ var cards: Array = []
 var cars_grid: GridContainer
 var part_chips: Array = []
 var parts_row: HBoxContainer
-var parts_grid: GridContainer   # (v6.21) the chips: one row, or three a row when narrow
-var _parts_cap: Control
+## (v6.43) the upgrades line (levels bought, the looks) and the Garage button
+var upgrades_l: Label
+var garage_btn: Button
+## (v6.43) where the chips and the looks buttons wait until the garage takes them (hidden)
+var _store: Control
 var desc_row: HBoxContainer
 var car_lock: Label
 var car_desc_name: Label
@@ -74,6 +80,7 @@ var money_l: Label
 var _event_l: Label
 var _ring: Control
 var _pad_at: Control = null   # the chip or START the pad highlight is on (null: the picked car's card)
+var _hidden_at: Control = null  # (v6.43) where the highlight was when the garage opened over the page
 ## (v6.33) the race length: the row, its chips (Normal first), the pick (0 normal), and whether it shows
 var laps_row: HBoxContainer
 var laps_btns: Array = []
@@ -145,29 +152,37 @@ func _init() -> void:
 	var cap := UiStyle.label("Upgrades", "display_bold", UiStyle.FS_S, UiStyle.TEXT_2, 0.1, true, false, false, UiStyle.FS_S)
 	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cap.mouse_filter = Control.MOUSE_FILTER_PASS
-	cap.tooltip_text = "Upgrade the picked car, ten levels a part (the last ones dear), bought in order with your money. Medal times stay the stock car's and the AI opponents keep their own car (every part at level 3), so upgrades make medals and wins easier."
+	cap.tooltip_text = "Upgrade the picked car, ten levels a part (the last ones dear), bought in order with your money, in the garage. Medal times stay the stock car's and the AI opponents keep their own car (every part at level 3), so upgrades make medals and wins easier."
 	var cm := UiStyle.margin([0, 0, UiStyle.S2, 0])
 	cm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cm.mouse_filter = Control.MOUSE_FILTER_PASS
 	cm.add_child(cap)
 	parts_row.add_child(cm)
-	_parts_cap = cm
-	# (v6.21: five parts) the chips in a grid: one row where they fit, three a row in a narrow window
-	parts_grid = GridContainer.new()
-	parts_grid.columns = UiData.upgrade_parts().size()
-	parts_grid.add_theme_constant_override("h_separation", UiStyle.S1)
-	parts_grid.add_theme_constant_override("v_separation", UiStyle.S1)
-	parts_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parts_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parts_row.add_child(parts_grid)
+	# (v6.43) the chips are laid out by the garage; here a line and the Garage button
+	_store = Control.new()
+	_store.name = "GarageStore"
+	_store.visible = false
+	add_child(_store)
 	for p: Dictionary in UiData.upgrade_parts():
 		var chip: Button = PartChip.new()
 		chip.part_id = String(p.id)
 		chip.part_name = String(p.name)
 		chip.short_name = String(p.get("chip", ""))
 		chip.pressed.connect(func() -> void: upgrade.emit(String(p.id)))
-		parts_grid.add_child(chip)
+		_store.add_child(chip)
 		part_chips.append(chip)
+	upgrades_l = UiStyle.label("", "text", UiStyle.FS_S, UiStyle.TEXT_2, 0.0, false, false, false, 18)
+	upgrades_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	upgrades_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	upgrades_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	upgrades_l.custom_minimum_size.x = 1
+	upgrades_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	parts_row.add_child(upgrades_l)
+	garage_btn = button_with_cap("Garage", "U")
+	garage_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	garage_btn.tooltip_text = "The garage: every upgrade part with what it does and what it needs, the looks, and the car turning in its current configuration (U)"
+	garage_btn.pressed.connect(func() -> void: garage_asked.emit())
+	parts_row.add_child(garage_btn)
 	var pm := UiStyle.margin([0, UiStyle.S4, 0, 0])
 	pm.add_child(parts_row)
 	body.add_child(pm)
@@ -199,7 +214,7 @@ func _init() -> void:
 	var wcap := UiStyle.label("Wing", "display_bold", UiStyle.FS_S, UiStyle.TEXT_2, 0.1, true, false, false, UiStyle.FS_S)
 	wcap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wcap.mouse_filter = Control.MOUSE_FILTER_PASS
-	wcap.tooltip_text = "How much of its wing the car uses on this track, free and kept for each car and track: more grips harder in fast corners, less is quicker on the straights. Buy wing levels with the Wing chip. Medal times stay stock."
+	wcap.tooltip_text = "How much of its wing the car uses on this track, free and kept for each car and track: more grips harder in fast corners, less is quicker on the straights. Buy wing levels in the garage (U). Medal times stay stock."
 	var wm := UiStyle.margin([0, 0, UiStyle.S1, 0])
 	wm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wm.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -245,7 +260,8 @@ func _init() -> void:
 	_tyre_box = tyre_box
 	wing_box.visible = track_id != ""
 	tyre_box.visible = track_id != ""
-	# (v6.41) the picked car's looks: paint, livery, underglow (a click the next, a right click the one before)
+	# (v6.41) the picked car's looks: paint, livery, underglow (a click the next, a right click the one before);
+	# (v6.43) shown in the garage
 	var looks_box := UiStyle.hbox(UiStyle.S1)
 	var lkcap := UiStyle.label("Looks", "display_bold", UiStyle.FS_S, UiStyle.TEXT_2, 0.1, true, false, false, UiStyle.FS_S)
 	lkcap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -268,7 +284,7 @@ func _init() -> void:
 				step_look(key, -1))
 		looks_box.add_child(b)
 		look_btns[key] = b
-	setup_row.add_child(looks_box)
+	_store.add_child(looks_box)
 	wing_note = UiStyle.label("", "text", UiStyle.FS_S, UiStyle.TEXT_3, 0.0, false, false, false, 18)
 	wing_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	wing_note.custom_minimum_size.x = 1
@@ -327,7 +343,7 @@ func _init() -> void:
 	money_l.mouse_filter = Control.MOUSE_FILTER_PASS
 	money_l.tooltip_text = "Your money: it buys cars and upgrades. Medals and wins against the AI pay it."
 	foot.add_child(money_l)
-	var hint := UiStyle.label("C next car · %s upgrade a part · Enter start" % _part_keys_text(), "text", UiStyle.FS_S, UiStyle.TEXT_3)
+	var hint := UiStyle.label("C next car · U garage · Enter start", "text", UiStyle.FS_S, UiStyle.TEXT_3)
 	_hint = hint
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -369,13 +385,7 @@ func _style_laps() -> void:
 
 func _hint_text() -> void:
 	if _hint != null:
-		_hint.text = "C next car · %s upgrade a part · %sP V G looks · %sEnter start" % [_part_keys_text(), "F wing · T tyres · " if track_id != "" else "", "L laps · " if laps_choice else ""]
-
-
-## (v6.38) The part keys in the hint: "1-9", "1-9, 0" with a tenth part, (v6.40) "1-9, 0, -" with an eleventh.
-func _part_keys_text() -> String:
-	var n := mini(part_chips.size(), PART_KEYS.size())
-	return "1-%d" % n if n <= 9 else ("1-9, 0" if n == 10 else "1-9, 0, -")
+		_hint.text = "C next car · U garage (upgrades, looks) · %s%sEnter start" % ["F wing · T tyres · " if track_id != "" else "", "L laps · " if laps_choice else ""]
 
 
 ## (v6.38) The picked car's wing on `track_id` one level more (1) or less (-1), between off and all it
@@ -437,6 +447,19 @@ func close() -> void:
 	super()
 
 
+## (v6.43) Hide the pad highlight while the garage covers this page (the ring draws above its siblings),
+## and show it again where it was when the garage closes.
+func clear_highlight() -> void:
+	_hidden_at = _ring.target
+	_ring.set_target(null)
+
+
+func restore_highlight() -> void:
+	if visible and _hidden_at != null and is_instance_valid(_hidden_at):
+		_ring.set_target(_hidden_at, _hidden_at != card(), 3.0)
+	_hidden_at = null
+
+
 ## Redraw from UiData: the cards (picked, locks, upgrades), the parts, the description, START.
 func refresh() -> void:
 	var car := UiData.picked_car()
@@ -480,6 +503,14 @@ func refresh() -> void:
 				p.name, cname, p.what, now, level + 1, Upgrades.effect(String(p.id), level + 1), UiFormat.money(nxt), UiFormat.money(have),
 				"" if have >= nxt else " %s more to go." % UiFormat.money(nxt - have), trial_note]
 	_refresh_setup(car, owned, cname, lv)
+	# (v6.43) the upgrades line
+	var got := 0
+	var all := 0
+	for k in parts.size():
+		got += lv[k]
+		all += int(parts[k].max)
+	upgrades_l.text = ("%d of %d levels · %s" % [got, all, Looks.text(UiData.get_looks(car))]) if owned else "Buy the %s to upgrade it and choose its looks" % cname
+	upgrades_l.tooltip_text = ("The %s: %s. The garage (U) has every part, what it does and what it needs." % [cname, Upgrades.text(lv)]) if owned else upgrades_l.text
 	car_desc_name.text = cname
 	car_desc.text = info.description
 	car_desc.tooltip_text = "%s: %s" % [cname, info.description]
@@ -528,7 +559,7 @@ func _refresh_setup(car: String, owned: bool, cname: String, lv: PackedInt32Arra
 		wing_note.text = "Buy the %s to fit a wing and choose its tyres" % cname
 	else:
 		if have == 0:
-			wing_text = "no wing yet (the Wing chip buys one)"
+			wing_text = "no wing yet (the garage's Wing chip buys one)"
 		else:
 			var used := Upgrades.with_setup(lv, {"wing": use})
 			var off := lv.duplicate()
@@ -599,11 +630,10 @@ func press_start() -> void:
 ## The part chips the pad highlight can go to (enabled).
 ## (v6.33) And the race length chips, when they show.
 func _pad_parts() -> Array:
-	var all: Array = part_chips.duplicate()
+	var all: Array = [garage_btn]
 	if track_id != "": # (v6.38) the wing buttons, (v6.39) the tyres
 		all.append_array([wing_less, wing_more])
 		all.append_array(tyre_btns)
-	all.append_array([look_btns.paint, look_btns.livery, look_btns.glow]) # (v6.41)
 	if laps_choice:
 		all.append_array(laps_btns)
 	return all.filter(func(c: Control) -> bool: return c.is_visible_in_tree() and not (c as BaseButton).disabled)
@@ -634,6 +664,9 @@ func handle_keys(inp: Object) -> void:
 		pick(cards[at - cols if at - cols >= 0 else at].car_id)
 	if inp.consume(["KeyC"]):
 		cycle(-1 if inp.consume(["Shift+KeyC"]) else 1)
+	if inp.consume(["KeyU"]): # (v6.43) the garage
+		garage_asked.emit()
+		return
 	if track_id != "" and inp.consume(["KeyF"]): # (v6.38) the wing: F more, Shift+F less
 		step_wing(-1 if inp.consume(["Shift+KeyF"]) else 1)
 	if track_id != "" and inp.consume(["KeyT"]): # (v6.39) the tyres: T next, Shift+T previous
@@ -719,18 +752,6 @@ func _on_layout(w: float) -> void:
 		cols = 2
 	cars_grid.columns = cols
 	var card_w := (inner - (cols - 1) * UiStyle.S2) / cols
-	# the part chips: one row while a chip keeps room for its name, pips and price
-	var np := part_chips.size()
-	var chips_w := inner - _parts_cap.get_combined_minimum_size().x - UiStyle.S1
-	# (v6.34-6.40: eleven parts) one row while they fit, else two rows (six and five), else rows of
-	# four or three, the widest that keeps every chip CHIP_MIN_W wide
-	var tries: Array[int] = [np, ceili(np / 2.0), ceili(np / 3.0), ceili(np / 4.0), ceili(np / 5.0)]
-	var cols_p: int = tries[-1]
-	for c: int in tries:
-		if (chips_w - (c - 1) * UiStyle.S1) / c >= CHIP_MIN_W:
-			cols_p = c
-			break
-	parts_grid.columns = cols_p
 	for c in cards:
 		c.stacked = card_w < 330.0
 		c.short_spec = card_w < 300.0

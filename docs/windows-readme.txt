@@ -1,4 +1,4 @@
-Track Rush 6.42.0 for Windows (64-bit)
+Track Rush 6.43.0 for Windows (64-bit)
 ======================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
@@ -10,13 +10,17 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 6.42.0: a race page. Pick a track, then click it again (or press
-Enter, or the RACE button) and a page like the car page opens with four
-cards: Time trial, Race the AI, Race the field and Watch the AI, with the
-AI driver levels under them. Keys 1-4 choose one, Enter takes the
-highlighted one, Esc goes back to the tracks. The car page comes after it.
+New in 6.43.0: the garage, a page of its own for the picked car's upgrades
+and looks (the Garage button beside RACE, on the car page, or U). The car
+turns on a stand in its paint, livery and underglow with the parts its
+upgrades show (drag it to turn it); every part has a row with its key, its
+price and what the next level does, and the supercharger, the aero tune and
+the nitro tune say what they need first. C shows another car, Esc goes back.
 
 Earlier versions, newest first:
+6.42.0  a race page: click the selected track again (or Enter, or RACE)
+        for four cards, Time trial, Race the AI, Race the field and Watch
+        the AI, with the AI levels under them; 1-4 choose, Esc goes back.
 6.41.0  looks for every car you own, free, on the car page's Looks row:
         14 paints, five liveries and an underglow in seven colours (P, V
         and G; Shift or a right click goes back). Looks only.
@@ -139,7 +143,7 @@ Arrows or W A S D drive, Space is the handbrake, Shift is nitro, R restarts,
 Enter respawns at the last checkpoint, G shows or hides your ghost, Esc goes
 back to the menu. On the menu Enter opens the race page (1-4 or Enter
 choose the race; then the car page: arrows or C pick the car, Enter
-starts, Esc goes back), T opens the
+starts, Esc goes back), U the garage (upgrades and looks), T opens the
 cups, R the records (top 10s). Press H for every key and gamepad button, and
 O for the settings (graphics quality, screen dirt and snow, fullscreen,
 vertical sync, interface size, the volumes, the terminal, the reset). The `

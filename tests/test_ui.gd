@@ -34,6 +34,7 @@ func run(t) -> bool:
 	_finish(t)
 	_career(t)
 	_upgrades(t)
+	_garage_ui(t)
 	_trial_ui(t)
 	_unlocks(t)
 	_field_ui(t)
@@ -222,21 +223,32 @@ func _menu_cars(t) -> void:
 			for r in rects:
 				all_shown = all_shown and r.end.y <= sz.y + 0.5
 			all_shown = all_shown and menu.car_page.start_btn.get_global_rect().end.y <= sz.y + 0.5 and menu.car_page.parts_row.is_visible_in_tree()
-		# (v6.34-6.40: eleven parts) the chips: one row where each keeps the room for its name, pips and price, else two rows of six and five, else rows of four or three
-		var chips: Array = menu.car_page.part_chips
-		var pg: GridContainer = menu.car_page.parts_grid
-		var chips_ok := chips.size() == 11 and pg.columns in [11, 6, 4, 3]
+		# (v6.43) the upgrades line with the Garage button, inside the panel (the chips and the looks are in the garage)
 		var pr := menu.car_page.panel.get_global_rect()
-		for c: Control in chips:
-			var r := c.get_global_rect()
-			chips_ok = chips_ok and r.size.x >= CarScreen.CHIP_MIN_W - 0.5 and r.position.x >= pr.position.x and r.end.x <= pr.end.x + 0.5
-		# (v6.41) the looks buttons beside the wing and the tyres, inside the panel
-		for b: Control in (menu.car_page.look_btns as Dictionary).values():
-			var r := b.get_global_rect()
-			chips_ok = chips_ok and b.is_visible_in_tree() and r.position.x >= pr.position.x and r.end.x <= pr.end.x + 0.5 and (sz.x < 1280 or r.end.y <= sz.y + 0.5)
+		var gbr := (menu.car_page.garage_btn as Control).get_global_rect()
+		var chips_ok: bool = menu.car_page.garage_btn.is_visible_in_tree() and gbr.position.x >= pr.position.x and gbr.end.x <= pr.end.x + 0.5 and \
+			(sz.x < 1280 or gbr.end.y <= sz.y + 0.5) and not (menu.car_page.part_chips[0] as Control).is_visible_in_tree()
 		t.check(menu.car_page.is_open and cards.size() == 9 and inside and not overlap and cols_ok and all_shown and chips_ok,
-			"%dx%d: %d cards, %d a row, inside the window and apart%s; the eleven part chips %d a row, each %d px or wider" % [sz.x, sz.y, cards.size(), grid.columns,
-			", all on screen" if sz.x >= 1280 else "", pg.columns, roundi((chips[0] as Control).size.x)])
+			"%dx%d: %d cards, %d a row, inside the window and apart%s; the Garage button inside the panel, the chips not on the page" % [sz.x, sz.y, cards.size(), grid.columns,
+			", all on screen" if sz.x >= 1280 else ""])
+		# (v6.43) the garage over it: the car on its stand, eleven rows of a key, a chip (172 px or wider) and a line, the looks; inside the panel
+		menu.show_garage(true)
+		_settle(h)
+		var gp := menu.garage.panel.get_global_rect()
+		var stand_r := (menu.garage.stand as Control).get_global_rect()
+		var g_ok: bool = menu.garage.is_open and menu.garage.rows.size() == 11 and (menu.garage.stand as Control).is_visible_in_tree() and stand_r.size.x >= 300.0 and \
+			stand_r.position.x >= gp.position.x - 0.5 and stand_r.end.x <= gp.end.x + 0.5
+		for r: Dictionary in menu.garage.rows:
+			var cr := (r.chip as Control).get_global_rect()
+			var lr2 := (r.line as Control).get_global_rect()
+			g_ok = g_ok and (r.chip as Control).is_visible_in_tree() and cr.size.x >= 171.5 and cr.position.x >= gp.position.x - 0.5 and lr2.end.x <= gp.end.x + 0.5 and \
+				(sz.x < 1280 or cr.end.y <= sz.y + 0.5)
+		for b: Control in (menu.car_page.look_btns as Dictionary).values():
+			var br2 := b.get_global_rect()
+			g_ok = g_ok and b.is_visible_in_tree() and br2.position.x >= gp.position.x - 0.5 and br2.end.x <= gp.end.x + 0.5 and (sz.x < 1280 or br2.end.y <= sz.y + 0.5)
+		t.check(g_ok, "%dx%d: the garage: the car on its stand (%d px wide), eleven part rows and the looks inside the panel%s" % [sz.x, sz.y, roundi(stand_r.size.x),
+			", all on screen" if sz.x >= 1280 else ""])
+		menu.show_garage(false)
 		# (v6.33) Race the field on a circuit: the race length row over the money and START, inside the panel
 		var hidden_before := not menu.car_page.laps_row.is_visible_in_tree()
 		menu.car_page.close()
@@ -457,10 +469,10 @@ func _menu_pad(t) -> void:
 	menu.handle_keys(_press(inp, ["NavDown"], true))
 	var bottom := UiData.picked_car()
 	menu.handle_keys(_press(inp, ["NavDown"], true))
-	var on_chip: bool = menu.car_page.part_chips.has(menu.car_page.pad_target())
+	var on_chip: bool = menu.car_page.pad_target() == menu.car_page.garage_btn # (v6.43: the Garage button in place of the chips)
 	menu.handle_keys(_press(inp, ["NavDown"], true))
-	t.check(bottom == "apex" and (on_chip or menu.car_page.pad_target() == menu.car_page.start_btn), "down again: the Apex (the bottom row of three), then down from it: its parts, or START for a car you don't own (%s)" % bottom)
-	t.check(menu.car_page.pad_target() == menu.car_page.start_btn, "down from the parts: START")
+	t.check(bottom == "apex" and (on_chip or menu.car_page.pad_target() == menu.car_page.start_btn), "down again: the Apex (the bottom row of three), then down from it: the Garage button, or START (%s)" % bottom)
+	t.check(menu.car_page.pad_target() == menu.car_page.start_btn, "down from the Garage button: START")
 	menu.handle_keys(_press(inp, ["PadA"], true))
 	t.check(drives[0] == 1, "A on START starts")
 	menu.handle_keys(_press(inp, ["PadB"], true))
@@ -968,6 +980,67 @@ func _career(t) -> void:
 ## a chip per part (levels, the next price, MAX), a locked car's chips off, the bars with what the
 ## upgrades add, the parts row or the description in a short window (both in a taller one), the
 ## pad highlight to the chips and back, the store's buy_upgrade.
+## (v6.43) The garage: U on the menu and on the car page opens it for the picked car; the stand shows the car
+## in its configuration; the part keys, Enter on a chip and P / V / G work there; C changes the car; the
+## arrows move the highlight; Esc goes back to where it opened.
+func _garage_ui(t) -> void:
+	t.section("the garage (v6.43.0)")
+	Fx.save_data_v5()
+	UiData.store.career.money = 20000
+	UiData.store.career.upgrades = {"racer": [5, 0, 2, 0, 0, 1]}
+	UiData.set_setting("car", "racer")
+	var hm := _menu(t)
+	var menu: MainMenu = hm[1]
+	var inp := Fx.FakeInput.new()
+	var asked := []
+	menu.upgrade.connect(func(part: String) -> void: asked.append(part))
+	menu.handle_keys(_press(inp, ["KeyU"]))
+	_settle(hm[0])
+	var g: GarageScreen = menu.garage
+	var st: CarStand = g.stand
+	t.check(g.is_open and not menu.car_page.is_open and st.car_id == "racer" and st.model != null and st.model.levels[0] == 5 and st.model.upgrade_mesh != null and
+		g.target() == g.rows[0].chip and g.info_l.text == "Racer · 8 of 80 upgrade levels",
+		"U on the menu: the garage for the Racer (%s), the car on its stand with its upgrades, the highlight on the Engine chip" % g.info_l.text)
+	t.check((g.rows[5].line as Label).text == "Level 2: +12 % power (now +6 %) · arrow trial" and
+		(g.rows[10].line as Label).text.begins_with("Needs Nitro 5 (now 2)"),
+		"the lines: the supercharger (engine 5) at level 1 says what level 2 adds and that it is fitted with a trial; the nitro tune needs Nitro 5 (%s)" % (g.rows[10].line as Label).text)
+	menu.handle_keys(_press(inp, ["Digit3"]))
+	t.check(asked == ["nitro"] and g.target() == g.rows[2].chip, "3: asks to buy the nitro's next level, the highlight on its chip")
+	menu.handle_keys(_press(inp, ["ArrowDown"]))
+	menu.handle_keys(_press(inp, ["Enter"]))
+	t.check(g.target() == g.rows[3].chip and asked == ["nitro", "loose"], "down: the Loose grip chip; Enter asks to buy it")
+	menu.handle_keys(_press(inp, ["KeyP"]))
+	menu.handle_keys(_press(inp, ["KeyG"]))
+	_settle(hm[0])
+	t.check(UiData.get_looks("racer") == {paint = 1, livery = 0, glow = 1} and int(st.model.looks.paint) == 1 and st.model.glow_decal != null and
+		(menu.car_page.look_btns.paint as Button).is_visible_in_tree() and g.looks_note.text == Looks.text(UiData.get_looks("racer")),
+		"P and G: red paint and a cyan underglow, on the car on the stand (%s)" % g.looks_note.text)
+	menu.handle_keys(_press(inp, ["KeyC"]))
+	t.check(UiData.picked_car() == "kestrel" and st.car_id == "kestrel" and g.info_l.text.contains("not yours yet") and
+		(g.rows[0].chip as Button).disabled and _garage_nav_empty(g), "C: the Kestrel (not yours) on the stand, its chips and looks off")
+	menu.handle_keys(_press(inp, ["KeyC", "Shift+KeyC"]))
+	menu.handle_keys(_press(inp, ["Escape"]))
+	t.check(not g.is_open and UiData.picked_car() == "racer", "Shift+C: the Racer again; Esc: back to the menu")
+	menu.ask_car("drive")
+	menu.handle_keys(_press(inp, ["KeyU"]))
+	t.check(g.is_open and menu.car_page.is_open, "U on the car page: the garage over it")
+	menu.handle_keys(_press(inp, ["PadB"], true))
+	t.check(not g.is_open and menu.car_page.is_open and menu.car_page.upgrades_l.text.begins_with("8 of 80 levels · Red paint"),
+		"B: back to the car page; its upgrades line: %s" % menu.car_page.upgrades_l.text)
+	(menu.car_page.garage_btn as Button).pressed.emit()
+	t.check(g.is_open, "the car page's Garage button opens it too")
+	menu.show_garage(false)
+	menu.car_page.close()
+	for k: String in ["paint", "livery", "glow"]:
+		UiData.set_look("racer", k, 0)
+	UiData.store.career.upgrades = {}
+	hm[0].free()
+
+
+func _garage_nav_empty(g: GarageScreen) -> bool:
+	return g.call("_nav").is_empty()
+
+
 func _upgrades(t) -> void:
 	t.section("car upgrades on the car picker (v6.11.0)")
 	Fx.save_data_v5()
@@ -986,13 +1059,22 @@ func _upgrades(t) -> void:
 		var pid: String = UiData.upgrade_parts()[k].id
 		prices_ok = prices_ok and int(chips[k].get("price")) == Upgrades.price("racer", pid, 1) and int(chips[k].get("level")) == 0 and \
 			bool(chips[k].get("affordable")) and not (chips[k] as Button).disabled
-	var chips_in := true
-	var page_rect: Rect2 = menu.car_page.panel.get_global_rect()
-	var pcols: int = menu.car_page.parts_grid.columns
+	# (v6.43) the chips are in the garage: one a row, each under the one before, inside its panel, each with its line
+	menu.show_garage(true)
+	_settle(hm[0])
+	var chips_in: bool = menu.garage.is_open
+	var page_rect: Rect2 = menu.garage.panel.get_global_rect()
 	for k in chips.size():
 		var cr: Rect2 = (chips[k] as Control).get_global_rect()
-		chips_in = chips_in and cr.position.x >= page_rect.position.x and cr.end.x <= page_rect.end.x + 0.5 and \
-			(k % pcols == 0 or cr.position.x >= (chips[k - 1] as Control).get_global_rect().end.x - 0.5)
+		chips_in = chips_in and (chips[k] as Control).is_visible_in_tree() and cr.position.x >= page_rect.position.x and cr.end.x <= page_rect.end.x + 0.5 and \
+			(k == 0 or cr.position.y >= (chips[k - 1] as Control).get_global_rect().end.y - 0.5)
+	var glines: Array = menu.garage.rows.map(func(r: Dictionary) -> String: return (r.line as Label).text)
+	var lines_ok: bool = str(glines[0]).begins_with("Level 1: +5 % power · more power") and \
+		str(glines[5]).begins_with("Needs Engine 5 (now 0), then level 1: +") and str(glines[5]).ends_with(" · arrow trial") and \
+		str(glines[6]).begins_with("Needs Weight 5 (now 0)") and str(glines[10]).begins_with("Needs Nitro 5 (now 0)") and \
+		not str(glines[7]).contains("trial") and menu.garage.info_l.text == "Racer · 0 of 80 upgrade levels"
+	t.check(lines_ok, "the garage's lines: what a part does and its first level; the supercharger, the aero tune and the nitro tune say what they need (Engine 5, Weight 5, Nitro 5) and that they are fitted with a trial (%s; %s)" % [glines[0], glines[5]])
+	menu.show_garage(false)
 	# (v6.34) the sixth, the Supercharger, shut until the engine is at level 5: it says so in place of the price
 	var sc: Button = chips[5]
 	var sc_shut: bool = int(sc.get("level")) == 0 and int(sc.get("max_level")) == 5 and sc.call("price_text") == "Engine 5" and \
@@ -1021,7 +1103,7 @@ func _upgrades(t) -> void:
 		nt.tooltip_text.contains("Opens once the Racer's nitro is at level 5") and nt.tooltip_text.contains("nitro push") and nt.tooltip_text.contains("half the price back")
 	t.check(chips.size() == 11 and names == ["Engine", "Tyres", "Nitro", "Loose grip", "Weight", "Supercharger", "Aero tune", "Brakes", "Suspension", "Wing", "Nitro tune"] and prices_ok and chips_in and sc_shut and ae_shut and
 		bk_open and su_open and wg_open and nt_shut and parts_row.is_visible_in_tree() and desc_row.is_visible_in_tree(),
-		"the Racer (yours) at 1280 x 720: eleven part chips (Engine, Tyres, Nitro, Loose grip, Weight, since v6.34 the Supercharger, reading \"Engine 5\" until the engine is there, since v6.35 the Aero tune, reading \"Weight 5\", since v6.36 the Brakes, since v6.37 the Suspension and since v6.38 the Wing, open, five levels, since v6.40 the Nitro tune, reading \"Nitro 5\") %d a row inside the page, at level 0 with the next level's price, over the description line" % pcols)
+		"the Racer (yours) at 1280 x 720: eleven part chips (Engine, Tyres, Nitro, Loose grip, Weight, since v6.34 the Supercharger, reading \"Engine 5\" until the engine is there, since v6.35 the Aero tune, reading \"Weight 5\", since v6.36 the Brakes, since v6.37 the Suspension and since v6.38 the Wing, open, five levels, since v6.40 the Nitro tune, reading \"Nitro 5\"), one a row in the garage (v6.43), at level 0 with the next level's price; the car page's upgrades line over the description line")
 	# (v6.38) the wing row for the race's track: no wing yet; three levels bought; turned down to 2 there; back up
 	var cp: Control = menu.car_page
 	var tid := String(cp.get("track_id"))
@@ -1059,7 +1141,7 @@ func _upgrades(t) -> void:
 	# card wears them; a car you don't own: the buttons off, nothing kept
 	var lbt: Dictionary = cp.get("look_btns")
 	var l_def: bool = (lbt.paint as Button).text == "Factory paint" and (lbt.livery as Button).text == "Factory livery" and (lbt.glow as Button).text == "No glow" and \
-		(lbt.paint as Button).theme_type_variation == "ChipButton" and not (lbt.paint as Button).disabled and str(cp.get("_hint").text).contains("P V G looks")
+		(lbt.paint as Button).theme_type_variation == "ChipButton" and not (lbt.paint as Button).disabled and str(cp.get("_hint").text).contains("U garage")
 	cp.call("handle_keys", _press(tinp, ["KeyP"]))
 	var l_p: bool = UiData.get_looks("racer") == {paint = 1, livery = 0, glow = 0} and (lbt.paint as Button).text == "Red paint" and \
 		(lbt.paint as Button).icon != null and (menu.car_card().get("paint") as Color).is_equal_approx(Color("#d7263d"))
@@ -1145,7 +1227,7 @@ func _upgrades(t) -> void:
 	var off := true
 	for c: Button in chips:
 		off = off and c.disabled and bool(c.get("locked"))
-	t.check(off and desc_row.is_visible_in_tree() and (chips[0] as Control).tooltip_text.contains("Buy the Vortex first") and menu.car_page._pad_parts().is_empty(),
+	t.check(off and desc_row.is_visible_in_tree() and (chips[0] as Control).tooltip_text.contains("Buy the Vortex first") and menu.car_page._pad_parts() == [menu.car_page.garage_btn],
 		"the Vortex (not yours): its description shows, its parts are off (buy the car first)")
 	# the pad: down from the picked car (bottom row) to its parts, up back to the car
 	UiData.set_setting("car", "quadra")
@@ -1155,18 +1237,26 @@ func _upgrades(t) -> void:
 	var inp := Fx.FakeInput.new()
 	menu.handle_keys(_press(inp, ["NavDown"], true))
 	var on_car: bool = menu.car_page.pad_target() == menu.car_card()
+	# (v6.43) down: the tyres below the Quadra (the wing and tyre row), up: the Garage button, A: the garage
 	menu.handle_keys(_press(inp, ["NavDown"], true))
-	var first_chip: Control = menu.car_page.pad_target()
-	menu.handle_keys(_press(inp, ["NavRight"], true))
-	var right_chip: bool = chips.has(menu.car_page.pad_target()) and menu.car_page.pad_target() != first_chip
+	var below: Control = menu.car_page.pad_target()
+	var on_setup: bool = (menu.car_page.tyre_btns as Array).has(below) or below == menu.car_page.wing_less or below == menu.car_page.wing_more
+	menu.handle_keys(_press(inp, ["NavUp"], true))
+	var on_garage: bool = menu.car_page.pad_target() == menu.car_page.garage_btn
 	var asked := []
 	menu.upgrade.connect(func(part: String) -> void: asked.append(part))
 	menu.handle_keys(_press(inp, ["PadA"], true))
+	_settle(hm[0])
+	var g_open: bool = menu.garage.is_open and menu.garage.target() == chips[0]
+	menu.handle_keys(_press(inp, ["NavDown"], true))
+	menu.handle_keys(_press(inp, ["PadA"], true))
+	var g_buy: bool = menu.garage.target() == chips[1] and asked == ["tyres"]
+	menu.handle_keys(_press(inp, ["PadB"], true))
 	menu.handle_keys(_press(inp, ["NavUp"], true))
-	t.check(on_car and chips.has(first_chip) and right_chip and asked.size() == 1 and asked[0] != "" and menu.car_page.pad_target() == menu.car_card() and UiData.picked_car() == "quadra",
-		"the pad: down from the Quadra (bottom row) to its part chips, right along them, A asks to buy one (%s), up back to the car" % [asked])
+	t.check(on_car and on_setup and on_garage and g_open and g_buy and not menu.garage.is_open and menu.car_page.pad_target() == menu.car_card() and UiData.picked_car() == "quadra",
+		"the pad: down from the Quadra (bottom row) to its tyres, up to the Garage button, A: the garage on the Engine chip; down and A ask to buy the tyres (%s); B back, up to the car" % [asked])
 	menu.handle_keys(_press(inp, ["Digit2"]))
-	t.check(asked.size() == 2 and asked[1] == "tyres", "the 2 key asks to buy the second part's next level (tyres)")
+	t.check(asked.size() == 2 and asked[1] == "tyres", "the 2 key on the car page still asks to buy the second part's next level (tyres)")
 	hm[0].free()
 	UiData.reset()
 

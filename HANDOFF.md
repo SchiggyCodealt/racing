@@ -4,7 +4,13 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-01 (v6.42.0: round 10, item 1 of 2: the race page (`ui/race_screen.gd` `RaceScreen`, a DialogScreen
+_Last updated: 2026-12-01 (v6.43.0: round 10, item 2 of 2, the last: the garage (`ui/garage_screen.gd` `GarageScreen`, a
+DialogScreen after the car page in the menu's children, so it draws over it): the picked car on a turntable
+(`ui/car_stand.gd` `CarStand`: a CarModel with its levels and looks in a SubViewport with its own world), the looks
+buttons and the eleven part chips, both the car page's own controls reparented into it, each chip on a row with its
+key and a line from `GarageScreen.part_line` (the next level, now, what a shut part needs, the arrow trial); opened by
+U or the Garage button on the menu and on the car page (`CarScreen.garage_asked`, `MainMenu.show_garage`); the car page
+shows an upgrades line instead of the chips; v6.42.0: round 10, item 1 of 2: the race page (`ui/race_screen.gd` `RaceScreen`, a DialogScreen
 over the menu like the car page): a click on the selected track, Enter or the side panel's RACE button opens it; four
 cards (Time trial with the ghost option, Race the AI, Race the field, Watch the AI) and the AI driver row, all the
 menu's own controls reparented into it (`add_card`, `add_ai`); 1-4, arrows, Enter, Esc; the car page opens over it and
@@ -98,9 +104,9 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v6.42.0, round 10 item 1 of 2 done (the race page); next: item 2, the garage window with a turning car, as v6.43.0 (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v6.43.0, round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
-Round 10 (asked on 2026-12-01): the race page (v6.42.0, done) and a garage window for the upgrades and looks with a turning car (v6.43.0): see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on).
+Round 10 (asked on 2026-12-01): the race page (v6.42.0, done) and a garage window for the upgrades and looks with a turning car (v6.43.0, done): see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on).
 
 Round 9 (asked on 2026-11-20): eight upgrade ideas, one release each (v6.36.0 to v6.41.0, the gearbox skipped, presets paused): see [Round 9](#round-9-eight-upgrade-ideas-v6360-on).
 
@@ -1687,6 +1693,27 @@ each, a check-in about the weekly usage limit between them.
   first for a control on it (`through_races`).
 - Also in 6.42.0: a locked tile too narrow for its difficulty bars and its note ("Bronze on 02", six tiles a row
   at 1280 x 720) drops the bars, so the two no longer overlap (`ui/track_tile.gd`).
+
+### Item 2: the garage (v6.43.0, done)
+
+- `ui/garage_screen.gd` `GarageScreen(car_page)`: added by MainMenu right after the car page (before the trial
+  screen, which must draw over it; the message box is above everything). It reparents the car page's `part_chips`
+  (one row each: `KeyCap`, chip 236 px, a line) and `look_btns`; CarScreen still builds, refreshes and wires them
+  (they wait in its hidden `_store` until the garage takes them). `GarageScreen.refresh()` runs with
+  `MainMenu.refresh()` while it is open.
+- `ui/car_stand.gd` `CarStand`: SubViewportContainer (stretch) + SubViewport (`own_world_3d`, MSAA 4x, update when
+  visible): a sky for reflections, three directional lights, a floor disc that fades out (the underglow decal and the
+  contact shadow land on it), the model centred on the body box, turning at 0.4 rad/s, a drag turns it. `show_car()`
+  rebuilds only when the car, levels or looks changed. The model is CarModel as in a race; it shows the first five
+  parts' pieces (CarBuild.upgrades), not the later parts (no pieces for them yet).
+- Keys (`GarageScreen.handle_keys`, forwarded by MainMenu before the car page): the part keys, P / V / G, C / Shift+C
+  and LB / RB, arrows / pad over the chips and looks (`PadNav`), Enter / A, Esc / B. The car page keeps its part and
+  look keys (shortcuts) and adds U; its pad list has the Garage button instead of the chips and looks.
+- Pad rings draw above their siblings (z 10), so a covered page hides its own: `RaceScreen.cover()` while the car page
+  is over it, `CarScreen.clear_highlight()` / `restore_highlight()` around the garage.
+- Tests: test_ui `_garage_ui` (keys, pad, stand, lines, C, Esc), the car page sizes (the garage at six window sizes),
+  `_upgrades` (chips one a row in the garage, the lines), test_game unchanged; e2e `garage` (new), `upgrades` and
+  `looks` go through the garage (`click()` opens it for a control on it).
 
 ## Round 9: eight upgrade ideas (v6.36.0 on)
 

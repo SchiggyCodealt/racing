@@ -148,6 +148,15 @@ func close() -> void:
 	super()
 
 
+## (v6.43) Hide the highlight while another page covers this one (the car page; the ring draws above its
+## siblings), and show it again when that page closes.
+func cover(on: bool) -> void:
+	if on:
+		_ring.set_target(null)
+	elif visible and _at != null:
+		_ring.set_target(_at, true, 3.0)
+
+
 ## Press card `k`'s button (0-3), if it is on.
 func choose(k: int) -> void:
 	if k < 0 or k >= cards.size():

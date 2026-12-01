@@ -156,7 +156,7 @@ nine AI drivers) for **10, 20, 30 or 40 laps**, with a chequered flag that ends 
 (lapped cars finish a lap or more short), a pause on Esc and pay by place (see [Le Mans](#le-mans-version-6330) and
 [Endurance races](#endurance-races-version-6330)).
 
-![The menu after a first bronze: $735 and 242 points in the header, 23 track tiles with minimaps in four rows of six (Rookie Oval picked with its bronze and best time, Hairpin Valley just opened and marked NEW, the other 21 still locked with a padlock and "Bronze on 02" to "Bronze on 22"), the selected track's panel with its record, ghost and the medal times, and under it 2 Race with the Records and Cups buttons, the big RACE button and the AI lab's Train AI, Load AI… and Save AI…](docs/screenshots/menu.png)
+![The menu after a first bronze: $735 and 242 points in the header, 23 track tiles with minimaps in four rows of six (Rookie Oval picked with its bronze and best time, Hairpin Valley just opened and marked NEW, the other 21 still locked with a padlock and "Bronze on 02" to "Bronze on 22"), the selected track's panel with its record, ghost and the medal times, and under it 2 Race with the Records and Cups buttons, the big RACE button with the Garage button beside it, and the AI lab's Train AI, Load AI… and Save AI…](docs/screenshots/menu.png)
 
 | Driving at night (headlights, nitro flames, the score on the left) | The finish panel |
 | --- | --- |
@@ -228,12 +228,14 @@ On the menu:
 | On the race page: 1-4 | | Time trial, Race the AI, Race the field, Watch the AI |
 | On the race page: arrows or W A S D, Enter or Space / Esc | d-pad / left stick, A / B | Move the highlight (the four races, the ghost option, the AI levels), press it / back to the tracks |
 | C / Shift+C | RB / LB | Next / previous car (on the menu: whose records you look at; on the car page: the car you drive) |
-| On the car page: arrows or W A S D | d-pad / left stick | Pick a car (down from the cars: its upgrades, then START) |
-| On the car page: 1-9, 0, - | A on a part | Buy the next level of that part (it asks first; the supercharger, the aero tune and the nitro tune then have their trial of arrows) |
+| U | highlight **Garage**, then A | The **garage** (version 6.43.0): the picked car's upgrades and looks, with the car turning in its current configuration; on the menu and on the car page |
+| On the car page: arrows or W A S D | d-pad / left stick | Pick a car (down from the cars: the wing and tyres, the Garage button, then START) |
+| In the garage (and on the car page): 1-9, 0, - | A on a part | Buy the next level of that part (it asks first; the supercharger, the aero tune and the nitro tune then have their trial of arrows) |
 | On the car page: F / Shift+F | A on More / Less | More / less [wing](#the-wing) for the race's track (free, kept per car and track) |
 | On the car page: T / Shift+T | A on a compound | The next / previous [tyres](#tyres) for the race's track: Soft, Medium, Hard, Rally (free, kept per car and track) |
-| On the car page: P / V / G (Shift: back) | A on a Looks button | The next paint / livery / underglow for the picked car (its [looks](#looks-version-6410): free, kept per car; a right click on a button goes back) |
+| In the garage (and on the car page): P / V / G (Shift: back) | A on a Looks button | The next paint / livery / underglow for the picked car (its [looks](#looks-version-6410): free, kept per car; a right click on a button goes back) |
 | On the car page: Enter or Space / Esc | A / B | START (BUY when the car is not yours yet) / back to the race page |
+| In the garage: C / Shift+C, arrows, Enter or Space / Esc | LB / RB, d-pad, A / B | Another car, move the highlight (the parts, the looks), press it / back to where it opened |
 | H or ? | View | The **Controls** screen: every key and button (Esc, H or B closes it) |
 | O | highlight **Settings**, then A | The **Settings** screen |
 | `` ` `` (the key under Esc) | Settings, highlight **Terminal**, then A | The **terminal**: commands for money, points and cars (not during a race) |
@@ -257,7 +259,7 @@ padlock and what opens it ("Bronze on 02": a bronze on track 02), and a track th
 selected track: its description, length and laps, then with the picked car ("With the Racer"; C or RB / LB looks at
 another car's) your best time, best score, whether a ghost is saved, the AI's best and the four medal times.
 Under it is **2 Race**: the **RACE** button, which opens the race page (so do Enter and a click on the selected
-track's tile). Next to the **2 Race** heading the **Cups** button shows your trophy cabinet and opens the
+track's tile), and beside it the **Garage** button (U), which opens the garage for the picked car. Next to the **2 Race** heading the **Cups** button shows your trophy cabinet and opens the
 championships, and the **Records** button beside it opens the records (the top 10s and the sector records). Under a
 thin line are the AI lab's tools: **Train AI**, **Load AI…** and **Save AI…**. The header shows your money and career
 points and a few key hints; the **Controls** button lists the rest, and the **Settings** button opens the settings.
@@ -280,12 +282,33 @@ trial), Esc goes back to the tracks. A click on a card highlights it, a double-c
 ![The race page over the menu for Seaside Stunts: "Choose your race", the line "12 Seaside Stunts · Sprint · 3.02 km · Asphalt", four cards two by two (Time trial, picked, with the yellow TIME TRIAL button and the ticked "Race my best-run ghost"; Race the AI with "Race the Pro AI"; Race the field; Watch the AI), each with its number key and what it is, and under them the AI driver row with Pro picked and what the Pro AI does and pays here](docs/screenshots/race-page.png)
 
 **The car page** opens when you have chosen a race (a button or Enter on the race page, START CUP or a cup's next
-race), over the race page. Its first line says what is about to start. It shows the nine cars, the picked car's upgrades and
+race), over the race page. Under the cards a line says how far the picked car is upgraded and what it wears
+("40 of 80 levels · Blue paint, Stripes livery, cyan underglow"), with the **Garage** button (U) beside it; then the
+car's description, the wing and tyres for the race's track, and START. Its first line says what is about to start. It shows the nine cars, the picked car's upgrades and
 description, your money and **START**. A car you don't own shows a padlock and its price, and START reads **BUY
 $10,000** (or **LOCKED** when your money is short). Esc goes back to the race page without starting. Watch the AI
 and Train AI start directly, with the car that is picked.
 
-![The car page after choosing a time trial on Seaside Stunts: nine car cards three to a row with their stat bars, eight of them locked with a padlock and a price (the Apex $40,000, the Quadra $26,000, the Sarthe $50,000), the Kestrel picked, its upgrade chips and description, $13,820 and the button reading BUY $10,000](docs/screenshots/car-page.png)
+![The car page after choosing a time trial on Seaside Stunts: nine car cards three to a row with their stat bars, the Thunder picked (green on its bars and 347 km/h · 1.43 t with its upgrades), under the cards the upgrades line "40 of 80 levels · Blue paint, Stripes livery, cyan underglow" with the Garage button, the description, the Wing row (3 of 3) and the Tyres row (Medium), $150,000 and START](docs/screenshots/car-page.png)
+
+**The garage** (version 6.43.0) is a page of its own for the picked car's upgrades and looks, so the car page keeps
+its room however many parts there are. It opens from the menu (the **Garage** button beside RACE, or U) and from the
+car page (its Garage button, or U), over either, and Back (Esc) returns there.
+
+- **The car on a turntable**, in its current configuration: the paint, the livery and the underglow, and the parts its
+  upgrades show (bigger exhaust tips, tyre rings, nitro bands, carbon wheel covers, mud flaps). It turns slowly; drag it
+  with the mouse to turn it by hand. Under it the car's top speed and weight with its upgrades.
+- **Looks**: the paint, livery and underglow buttons (see [Looks](#looks-version-6410)).
+- **Upgrades**: every part on a row of its own, with its key (1-9, 0, -), its chip (the level pips and the next
+  level's price, or MAX) and a line on what the next level does and what the part does now ("Level 7: +22 % asphalt
+  grip (now +20 %)"). A part that another one opens says what it needs ("Needs Engine 5 (now 3), then level 1: +6 %
+  power · arrow trial": the supercharger needs the engine at 5, the aero tune the weight at 5, the nitro tune the nitro
+  at 5), and the parts fitted with the trial of arrows say so.
+
+C (or LB / RB) shows another car, the arrows (or the d-pad) move the highlight over the parts and the looks, and Enter
+(or A) presses it. A part's key buys its next level straight away (it asks first).
+
+![The garage for the Thunder: on the left the blue Thunder with twin white stripes on a turntable, its cyan underglow lighting the floor, "Thunder · 347 km/h · 1.43 t with its upgrades" and the Looks buttons (Blue paint, Stripes livery, Cyan glow); on the right the eleven parts, each with its key, its chip and a line: the engine and the brakes MAX, the tyres "Level 7: +22 % asphalt grip (now +20 %)", the supercharger "Level 1: +6 % power · arrow trial", the nitro tune "Needs Nitro 5 (now 4)"; $150,000 at the bottom](docs/screenshots/garage.png)
 
 **Drifting:** pull the handbrake (Space) into a corner to make the rear step out, then countersteer
 and use the throttle to hold the slide. Braking hard while turning only tightens the line a little.
@@ -591,7 +614,7 @@ new track's tile says **NEW** until you pick it or leave the menu.
   the training screen needs an open track, Watch best works anywhere.
 - The terminal's `unlock tracks` (or `unlock all`) opens every track at once (see [The terminal](#the-terminal)).
 
-![Hairpin Valley picked in a new career: its tile and the 21 after it locked (padlock, "Bronze on 01" to "Bronze on 22"), the panel saying a bronze on Rookie Oval opens it and that Watch AI and Train AI work there anyway; RACE opens the race page, where TIME TRIAL reads LOCKED](docs/screenshots/locked.png)
+![Hairpin Valley picked in a new career: its tile and the 21 after it locked (padlock, "Bronze on 01" to "Bronze on 22"), the panel saying a bronze on Rookie Oval opens it and that Watch AI and Train AI work there anyway; RACE (with Garage beside it) opens the race page, where TIME TRIAL reads LOCKED](docs/screenshots/locked.png)
 
 A save from an earlier version (when every track was open) keeps every track you have a best time on, with any car
 (including best times kept from an older version of a track), and opens the track after every one where a best time
@@ -826,14 +849,13 @@ Money also buys **upgrades** for the cars you own: eleven parts per car (weight 
 since 6.36.0, the [suspension](#the-suspension) since 6.37.0, the [wing](#the-wing) since 6.38.0, the
 [nitro tune](#the-nitro-tune) since 6.40.0), ten levels each (version 6.16.0; three before; the supercharger, the aero
 tune, the brakes, the suspension, the wing and the nitro tune five), bought one
-level at a time and in order. They are on the car page (it opens when you choose a race): the picked car shows eleven chips under the
-cards, each with the part's name, a pip per level (green: bought; levels 8-10 in a lighter green) and the next level's
+level at a time and in order. They are in the [garage](#playing) (version 6.43.0; on the car page before it): the picked car shows eleven chips,
+one a row with what the next level does, each with the part's name, a pip per level (green: bought; levels 8-10 in a lighter green) and the next level's
 price (yellow when you can afford it, grey when not, MAX when all ten are bought; from $100,000 it is shortened, like
-$105k). Click a chip (or press its number, 1 to 9, 0 for the tenth and - for the eleventh, or highlight it with the gamepad: down from the cars, then A) to buy the next level: it asks
+$105k). Click a chip (or press its number, 1 to 9, 0 for the tenth and - for the eleventh, or highlight it with the gamepad and press A) to buy the next level: it asks
 first and says what the level does and what is left. A car you don't own shows its parts greyed out: buy the car
 first. The car's stat bars then show the stock car in white (yellow when picked) and what the upgrades add in green;
-its top speed and weight turn green when the top speed is higher or the car lighter (at 1280 x 720 and in narrower
-windows the eleven chips stand in rows of four, the last row three; in narrower windows, rows of three). The `upgrade` and `buy <car> <part>` commands of
+its top speed and weight turn green when the top speed is higher or the car lighter. The `upgrade` and `buy <car> <part>` commands of
 [the terminal](#the-terminal) do the same.
 
 Levels 1-3 each add the part's full step (as in versions 6.11-6.15, exactly); levels 4-10 add less and less (0.8,
@@ -1150,14 +1172,14 @@ moment you fire it: out of a slow corner, after a respawn, at the start.
 `buy <car> nitrotune` points to the car page; `upgrade <car> nitrotune <0-5>` sets it for free, on nitro 5 or above
 (a nitro part set below 5 takes the tune off). The AI opponents have no nitro tune, and the medal times stay stock.
 
-| The car page, every part of the Racer bought | On the car |
+| The garage, every part of the Racer bought | On the car |
 | --- | --- |
-| ![The car page with the Racer fully upgraded (every part at its top): its card's stat bars with green on top of the stock values, 324 km/h and 1.01 t in green, and the Upgrades rows under the cards with Engine, Tyres, Nitro, Loose grip and Weight all at MAX with ten pips each and the Supercharger, the Aero tune, the Brakes, the Suspension, the Wing and the Nitro tune at MAX with five, in rows of four, and under them the Wing row for Rookie Oval (5 of 5) beside the Tyres row (Soft, Medium lit, Hard, Rally) and the Looks row (Factory paint, Factory livery, No glow), with a line saying what the wing and the tyres do there](docs/screenshots/upgrades.png) | ![The Racer from behind, stock and with every part at level 3: bigger exhaust tips with blue nitro bands and a yellow ring on the tyre](docs/screenshots/upgrades-car.png) |
+| ![The garage with the Racer fully upgraded (80 of 80 levels): the red Racer from the front on its turntable, "Racer · 324 km/h · 1.01 t with its upgrades", the Looks buttons at Factory paint, Factory livery and No glow, and the eleven part rows all at MAX, each line saying what all its levels add (+33 % power, +26 % asphalt grip ... +60 % nitro push); $5,000 left](docs/screenshots/upgrades.png) | ![The Racer from behind, stock and with every part at level 3: bigger exhaust tips with blue nitro bands and a yellow ring on the tyre](docs/screenshots/upgrades-car.png) |
 
 ### Looks (version 6.41.0)
 
-Version 6.41.0 lets you dress up every car you own. Beside the Wing and Tyres rows on the car page, a **Looks** row
-has three buttons for the picked car:
+Version 6.41.0 lets you dress up every car you own. A **Looks** row (in the garage since version 6.43.0; beside the
+Wing and Tyres rows on the car page before it) has three buttons for the picked car:
 
 - **Paint**: the car's factory colour or one of 13 others (Red, Orange, Yellow, Lime, Green, Teal, Blue, Navy, Purple,
   Pink, White, Silver, Black).
@@ -1174,9 +1196,9 @@ every race you drive, the field races and the cups included, and when you watch 
 They are looks only: the car drives exactly the same, and the AI opponents' cars and the ghosts stay as they
 come.
 
-| The car page with looks | The Thunder at night |
+| The garage with looks (version 6.43.0) | The Thunder at night |
 | --- | --- |
-| ![The car page for a time trial on Night Highway: the cards show the Racer in purple with the Fade livery, the Drifter in yellow with the Chequer, the Vortex in black with the Sash, the Quadra in white with the Two-tone and the Sarthe with the Stripes; the Thunder is picked, in blue, and under the Upgrades the Looks row beside the Wing and the Tyres reads Blue paint (a blue swatch), Stripes livery and Cyan glow (a cyan swatch)](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 133 km/h, twin white stripes down its tail and a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
+| ![The garage for the Thunder on Night Highway: the Thunder from behind on its turntable, blue with twin white stripes, its tail lights and a cyan underglow on the floor; the Looks buttons read Blue paint (a blue swatch), Stripes livery and Cyan glow (a cyan swatch), and the eleven part rows at level 0 with what their first level does](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 133 km/h, twin white stripes down its tail and a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
 
 ### Your ghost
 
