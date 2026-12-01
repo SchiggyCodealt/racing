@@ -13,8 +13,10 @@ extends Control
 ##   medal times.
 ## - "2 Race": RACE (v6.42.0), which opens the race page (ui/race_screen.gd, `race_page`; so do Enter and
 ##   a click on the selected tile), and on the heading's right Records and the Cups button, which is
-##   also the trophy cabinet (ui/cup_cabinet.gd; it, or T, opens ui/cup_screen.gd, `cups`). Under a
-##   rule, the AI's tools: Train AI, Load AI…, Save AI… (the picked car's network).
+##   also the trophy cabinet (ui/cup_cabinet.gd; it, or T, opens ui/cup_screen.gd, `cups`). Beside RACE the
+##   Garage button (v6.43.0, or U; also on the car page): ui/garage_screen.gd (`garage`), the picked car's
+##   upgrades and looks with the car turning. Under a rule, the AI's tools: Train AI, Load AI…, Save AI…
+##   (the picked car's network).
 ## - The race page: a card each for TIME TRIAL (with the best-run ghost option), Race the AI, Race the
 ##   field (five AI drivers at the picked level on a starting grid; off with My AI) and Watch the AI,
 ##   and the AI driver row (an AI level, Rookie to Elite: its finish time on this track with the picked
@@ -22,7 +24,7 @@ extends Control
 ##   and refreshes those buttons; the page lays them out.
 ## - Choosing a race (a card's button, START CUP or a cup's next race) opens the car page (over the
 ##   race page, whose Back it returns to): the car cards (a car you don't own shows a lock and its price: START reads BUY
-##   there), the picked car's upgrades and START. START emits the signal of the race chosen (`drive`,
+##   there), the picked car's upgrades line with the Garage button, the wing and tyres for the track and START. START emits the signal of the race chosen (`drive`,
 ##   `race_ghost`, `race_field`, `cup_start`, `cup_next`); before a cup's next race the page shows the
 ##   cup's car, and another pick changes the car for the rest of the cup. On a locked track the signal
 ##   goes out at once, so the game says what opens it. Watch AI and Train AI start directly.
@@ -104,6 +106,8 @@ var car_page: CarScreen
 var trial: TrialScreen
 ## (v6.42) the race page (ui/race_screen.gd): opens when the selected track is picked; the kind of race is chosen there
 var race_page: RaceScreen
+## (v6.43) the garage: the picked car's upgrades and looks, with the car turning (ui/garage_screen.gd)
+var garage: GarageScreen
 ## what the car page's START starts: "drive", "race_ghost", "race_field", "cup_start" (args: cup id,
 ## level) or "cup_next"
 var pending := ""
@@ -155,7 +159,7 @@ var _watch_btn: Button
 var _train_btn: Button
 var _field_btn: Button   # (v6.13) Race the field
 var _race_btn: Button    # (v6.42) RACE: the race page
-var _race_note: Label
+var _garage_btn: Button  # (v6.43) the garage, beside RACE
 var _cups_btn: CupCabinet   # (v6.14) the Cups button and trophy cabinet
 ## (v6.15) the note beside it: no nitro in races against the AI (v6.31: only in the field and the cups)
 var nitro_note: Label
@@ -222,6 +226,10 @@ func _init() -> void:
 	car_page.car_picked.connect(func(id: String) -> void:
 		car_selected.emit(id)
 		refresh())
+	# (v6.43) the garage, over the car page (its chips and looks buttons are the car page's)
+	garage = GarageScreen.new(car_page)
+	add_child(garage)
+	car_page.garage_asked.connect(func() -> void: show_garage(true))
 	trial = TrialScreen.new() # (v6.34: over the car page)
 	add_child(trial)
 	terminal = TerminalScreen.new() # (over Settings when opened from it)
@@ -551,12 +559,13 @@ func _build_go() -> void:
 	_race_btn.custom_minimum_size.x = 190
 	_race_btn.pressed.connect(open_races)
 	actions.add_child(_race_btn)
-	_race_note = UiStyle.label("Pick the race next: a time trial, the AI or the field; then the car", "text", UiStyle.FS_S, UiStyle.TEXT_3, 0.0, false, false, false, 18)
-	_race_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_race_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_race_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_race_note.custom_minimum_size.x = 1
-	actions.add_child(_race_note)
+	# (v6.43) the garage: the picked car's upgrades and looks on a page of their own
+	_garage_btn = Dialog.button_with_cap("Garage", "U", "")
+	_garage_btn.custom_minimum_size.y = 46
+	_garage_btn.custom_minimum_size.x = maxf(_garage_btn.custom_minimum_size.x, 140)
+	_garage_btn.tooltip_text = "The garage: the picked car's upgrades (what each does and what it needs) and its looks, with the car turning in its current configuration (U)"
+	_garage_btn.pressed.connect(func() -> void: show_garage(true))
+	actions.add_child(_garage_btn)
 	_side.add_child(actions)
 	_gaps.ai = _spacer(_side, UiStyle.S3)
 	# the race page's cards: the menu builds the buttons and keeps them up to date
@@ -670,6 +679,8 @@ func refresh() -> void:
 	_render_wallet()
 	_cups_btn.refresh()
 	car_page.refresh()
+	if garage != null and garage.is_open:
+		garage.refresh()
 	# the AI block is the picked car's: the opponent picked (an AI level, or its own network: that
 	# network's status, two lines at most (the whole text is in the tooltip), or that it has none yet)
 	var st := UiData.ai_status()
@@ -1017,6 +1028,20 @@ func car_card() -> Control:
 	return car_page.card()
 
 
+## (v6.43) Open or close the garage (the picked car's upgrades and looks), over whatever is open.
+func show_garage(on: bool) -> void:
+	if on:
+		if garage.is_open:
+			return
+		UiSound.play("ui_confirm")
+		_ring.set_target(null)
+		_pad_at = null
+		car_page.refresh()
+		garage.open()
+	else:
+		garage.close()
+
+
 ## (v6.19) Close the car page (a race started, or the menu is left).
 func show_car_page(on: bool) -> void:
 	if on:
@@ -1039,6 +1064,7 @@ func show_menu(on: bool) -> void:
 		show_settings(false)
 		show_terminal(false)
 		show_cups(false)
+		show_garage(false)
 		show_car_page(false)
 		show_race_page(false)
 
@@ -1126,6 +1152,10 @@ func handle_keys(inp: Object) -> void:
 		trial.handle_keys(inp)
 		inp.clear_pressed()
 		return
+	if garage.visible: # (v6.43) the garage, over the car page
+		garage.handle_keys(inp)
+		inp.clear_pressed()
+		return
 	if car_page.visible:
 		car_page.handle_keys(inp)
 		inp.clear_pressed()
@@ -1171,6 +1201,10 @@ func handle_keys(inp: Object) -> void:
 	if inp.consume(["KeyR"]):
 		UiSound.play("ui_confirm")
 		show_records(true)
+		inp.clear_pressed()
+		return
+	if inp.consume(["KeyU"]): # (v6.43) the garage
+		show_garage(true)
 		inp.clear_pressed()
 		return
 	var n := _tiles.size()
@@ -1225,7 +1259,7 @@ func _fit_hint() -> void:
 ## The controls the pad highlight can go to (shown and enabled).
 func _pad_controls() -> Array:
 	var out: Array = []
-	var list: Array = [_controls_btn, _settings_btn, _records_btn, _cups_btn, _race_btn, _train_btn, _save_btn]
+	var list: Array = [_controls_btn, _settings_btn, _records_btn, _cups_btn, _race_btn, _garage_btn, _train_btn, _save_btn]
 	for c in list:
 		if c.is_visible_in_tree() and not (c is BaseButton and c.disabled):
 			out.append(c)
@@ -1381,6 +1415,7 @@ func _layout() -> void:
 		[UiStyle.S5, UiStyle.S4 if compact else UiStyle.S5, UiStyle.S5, UiStyle.S4 if compact else UiStyle.S5]))
 	_td_desc.custom_minimum_size.y = 0.0 if compact else ceilf(UiStyle.FS_M * 1.45 * 3)
 	_race_btn.custom_minimum_size.y = 46.0 if compact else 52.0
+	_garage_btn.custom_minimum_size.y = _race_btn.custom_minimum_size.y
 	# the stats two a row in the narrower side column (1000-1199 px)
 	_stats[0].box.get_parent().columns = 2 if (w < 1200 and w >= 1000) else 4
 	_place()
