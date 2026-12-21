@@ -3,11 +3,14 @@ extends Control
 ## tower.gd (v7.0.0): the table every page and the race display use, like a race's timing tower: rows of a
 ## name on the left and a number on the right over a dark panel.
 ##   rows   [{text, value, dot (a medal), off (that medal isn't won: a ring), tag (a number in a white block
-##          at the left), bar (a Color: the driver's), on (yellow), head (a small heading row), tone (the
-##          value's Color), tick, dim, tip, big}]
+##          at the left; `quiet`: grey, without the block), bar (a Color: the driver's), on (yellow), head (a
+##          small heading row), tone (the value's Color), tick, dim, tip,
+##          cols (short texts in columns COL_W wide before the value: a cup's places)}]
 ## The rows are for reading; a table you pick from is ui/kit/pick_list.gd.
 
 const W := preload("res://ui/widgets.gd")
+
+const COL_W := 58.0
 
 var rows: Array = []:
 	set(v):
@@ -69,15 +72,20 @@ static func draw_row(ci: CanvasItem, box: Rect2, r: Dictionary, line: bool, pad:
 		if line:
 			ci.draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), UiStyle.LINE)
 		W.mid(ci, UiStyle.font("display", UiStyle.T_SMALL, 0.08), UiStyle.T_SMALL, box.position.x + pad, cy, String(r.text).to_upper(), UiStyle.TEXT_3)
+		var hx := box.end.x - pad
 		if String(r.get("value", "")) != "":
-			W.mid(ci, UiStyle.font("display", UiStyle.T_SMALL, 0.02, true), UiStyle.T_SMALL, box.end.x - pad, cy, String(r.value), UiStyle.TEXT_2, HORIZONTAL_ALIGNMENT_RIGHT)
+			W.mid(ci, UiStyle.font("display", UiStyle.T_SMALL, 0.02, true), UiStyle.T_SMALL, hx, cy, String(r.value), UiStyle.TEXT_2, HORIZONTAL_ALIGNMENT_RIGHT)
+		_cols(ci, r, hx - float(r.get("value_w", 0.0)), cy, UiStyle.T_SMALL, UiStyle.TEXT_3)
 		return
 	if on:
 		ci.draw_rect(box, UiStyle.ACCENT)
 	elif line:
 		ci.draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), UiStyle.LINE)
 	var x := box.position.x + pad
-	if String(r.get("tag", "")) != "":
+	if String(r.get("tag", "")) != "" and bool(r.get("quiet", false)):
+		W.mid(ci, UiStyle.font("display", fs, 0.0, true), fs, x + 9.0, cy, String(r.tag), UiStyle.ACCENT_INK if on else UiStyle.TEXT_3, HORIZONTAL_ALIGNMENT_CENTER)
+		x += 30.0
+	elif String(r.get("tag", "")) != "":
 		var tf := UiStyle.font("display_bold", fs, 0.0, true)
 		var tw := box.size.y
 		ci.draw_rect(Rect2(box.position, Vector2(tw, box.size.y)), UiStyle.TEXT)
@@ -99,6 +107,17 @@ static func draw_row(ci: CanvasItem, box: Rect2, r: Dictionary, line: bool, pad:
 	var vs := String(r.get("value", ""))
 	if vs != "":
 		var vf := UiStyle.font("display_bold", fs + 1, 0.0, true)
-		right -= W.mid(ci, vf, fs + 1, right, cy, vs, vink, HORIZONTAL_ALIGNMENT_RIGHT) + 10.0
+		var vw := W.mid(ci, vf, fs + 1, right, cy, vs, vink, HORIZONTAL_ALIGNMENT_RIGHT)
+		right -= maxf(vw, float(r.get("value_w", 0.0))) + 10.0
+	right = _cols(ci, r, right, cy, fs, UiStyle.ACCENT_INK if on else UiStyle.TEXT_2)
 	W.mid(ci, UiStyle.font("display", fs), fs, x, cy, String(r.get("text", "")),
 		UiStyle.ACCENT_INK if on else (UiStyle.TEXT_3 if dim else (UiStyle.TEXT if bool(r.get("me", false)) else UiStyle.TEXT_2)), HORIZONTAL_ALIGNMENT_LEFT, maxf(10.0, right - x))
+
+
+## The row's short columns, the last one ending at `right`; returns where they start.
+static func _cols(ci: CanvasItem, r: Dictionary, right: float, cy: float, fs: int, ink: Color) -> float:
+	var cs: Array = r.get("cols", [])
+	for k in range(cs.size() - 1, -1, -1):
+		W.mid(ci, UiStyle.font("display", fs, 0.0, true), fs, right - COL_W * 0.5, cy, String(cs[k]), ink, HORIZONTAL_ALIGNMENT_CENTER, COL_W - 4.0)
+		right -= COL_W
+	return right

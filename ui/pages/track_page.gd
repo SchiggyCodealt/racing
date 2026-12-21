@@ -12,6 +12,7 @@ extends UiPage
 ## Keys: the arrows pick a track, Enter goes on, C (Shift+C) looks at another car's times, 1-9, 0, - and =
 ## pick tracks 1 to 12.
 
+const TrackStrip := preload("res://ui/pages/track_strip.gd")
 const DiffBars := preload("res://ui/diff_bars.gd")
 const TrackMapView := preload("res://ui/track_map_view.gd")
 const DIFFICULTY := ["", "Easy", "Medium", "Tricky", "Hard", "Expert"]
@@ -98,23 +99,8 @@ func _init() -> void:
 	mp.add_child(map_view)
 	right.add_child(mp)
 	# the strip
-	var sp := UiStyle.panel(UiStyle.box(Color(UiStyle.BG_0, 0.93), false, [UiStyle.EDGE, 12, UiStyle.EDGE, 12]))
-	sp.mouse_filter = Control.MOUSE_FILTER_STOP
-	UiStyle.place(sp, [0, 1, 1, 1], [0, 0, 0, 0])
-	sp.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(sp)
-	strip = UiTiles.new()
-	strip.columns = 12
-	strip.make(UiData.track_count(), 52, 22, UiStyle.T_TINY)
-	strip.picked.connect(func(i: int) -> void:
-		set_at(strip, false)
-		menu.select(i))
+	strip = TrackStrip.add_to(self).strip
 	strip.chosen.connect(func(_i: int) -> void: go_on())
-	for i in strip.tiles.size():
-		strip.tiles[i].photo = UiPhotos.track(UiData.track_id(i))
-		strip.tiles[i].number = UiFormat.track_number(i)
-		strip.tiles[i].title = UiData.track_info(i).name
-	sp.add_child(strip)
 	add_stop(strip)
 	add_stop(race_btn)
 	add_stop(watch_btn)
@@ -154,18 +140,7 @@ static func frontier(i: int) -> int:
 func refresh() -> void:
 	var car := UiData.picked_car()
 	var i: int = menu.selected_track
-	strip.at = i
-	for k in strip.tiles.size():
-		var id := UiData.track_id(k)
-		var tile := strip.tiles[k]
-		var r: Variant = UiData.record(id, car)
-		tile.locked = not UiData.track_open(k)
-		tile.medal = UiData.medal_for(UiData.medal_times(id, car), r.time if r != null else null)
-		tile.tag = "NEW" if UiData.is_new_track(id) else ""
-		tile.tooltip_text = ""
-		if tile.locked:
-			var l := UiData.track_lock(k)
-			tile.tooltip_text = "Win %s or better on %s to open it" % [String(l.medal), String(l.name)]
+	TrackStrip.fill(strip, i, car)
 	var t := UiData.track_info(i)
 	stamp.number = UiFormat.track_number(i)
 	stamp.text = kind_text(t)

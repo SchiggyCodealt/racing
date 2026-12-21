@@ -171,7 +171,11 @@ func handle_keys(inp: Object) -> void:
 		return
 	var d := direction(inp)
 	if d != "":
-		move(d)
+		# (the first press after the mouse only shows where the keys are, unless that shows anyway)
+		var seen: bool = _show_focus or at == null or (at.has_method("wants_ring") and not at.call("wants_ring"))
+		show_focus(true)
+		if seen:
+			move(d)
 	if inp.consume(GO):
 		press_at()
 

@@ -2,6 +2,7 @@ class_name UiCards
 extends Container
 ## cards.gd (v7.0.0): big cards side by side, a picture, a name and a sentence each: the kinds of race.
 ## One is picked (yellow); left and right (nav) or a click pick, a click on the picked one chooses it.
+## `fixed`: the cards only show (a cup's races: `at` is the next one, -1 none).
 ##   signal picked(i), signal chosen(i)
 
 const W := preload("res://ui/widgets.gd")
@@ -10,6 +11,7 @@ signal picked(i: int)
 signal chosen(i: int)
 
 var gap := 16.0
+var fixed := false
 var at := 0:
 	set(v):
 		at = v
@@ -20,9 +22,23 @@ var cards: Array[Card] = []
 
 class Card extends BaseButton:
 	const W := preload("res://ui/widgets.gd")
-	var photo: Texture2D
-	var title := ""
-	var text := ""
+	var photo: Texture2D:
+		set(v):
+			photo = v
+			queue_redraw()
+	var title := "":
+		set(v):
+			title = v
+			queue_redraw()
+	var text := "":
+		set(v):
+			text = v
+			queue_redraw()
+	var number := "":      # in the picture's corner
+		set(v):
+			number = v
+			queue_redraw()
+	var share := 0.5       # how much of the card is picture
 	var foot := "":        # a line at the bottom, in green (what it pays)
 		set(v):
 			foot = v
@@ -48,8 +64,8 @@ class Card extends BaseButton:
 			queue_redraw()
 
 	func _draw() -> void:
-		var hot := is_hovered()
-		var ph := roundf(size.y * 0.5)
+		var hot := is_hovered() and mouse_filter != Control.MOUSE_FILTER_IGNORE
+		var ph := roundf(size.y * share)
 		draw_rect(Rect2(Vector2.ZERO, size), UiStyle.BG_1)
 		UiPhotos.cover(self, photo, Rect2(0, 0, size.x, ph))
 		if locked:
@@ -57,10 +73,16 @@ class Card extends BaseButton:
 			W.padlock(self, Vector2(size.x * 0.5 - 13.5, ph * 0.5 - 17.0), UiStyle.TEXT_2, 3.0)
 		elif hot and not picked:
 			draw_rect(Rect2(0, 0, size.x, ph), Color(1, 1, 1, 0.08))
+		if number != "":
+			var nf := UiStyle.font("display_bold", UiStyle.T_ROW, 0.0, true)
+			var nw := maxf(30.0, nf.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.T_ROW).x + 14.0)
+			draw_rect(Rect2(0, 0, nw, 24), UiStyle.ACCENT if picked else UiStyle.BG_0)
+			W.mid(self, nf, UiStyle.T_ROW, nw * 0.5, 12, number, UiStyle.ACCENT_INK if picked else UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		var y := ph
 		if picked:
 			draw_rect(Rect2(0, y, size.x, 48), UiStyle.ACCENT)
-		W.mid(self, UiStyle.font("display_bold", UiStyle.T_MAIN, 0.03), UiStyle.T_MAIN, 16, y + 25.0, title.to_upper(),
+		var ts: int = W.fit_size("display_bold", title.to_upper(), UiStyle.T_MAIN, size.x - 32.0, 18, 0.03)
+		W.mid(self, UiStyle.font("display_bold", ts, 0.03), ts, 16, y + 25.0, title.to_upper(),
 			UiStyle.ACCENT_INK if picked else (UiStyle.TEXT_3 if locked else UiStyle.TEXT))
 		_para.clear()
 		_para.width = size.x - 32.0
@@ -84,7 +106,11 @@ func add(photo: Texture2D, title: String, text: String) -> Card:
 	c.title = title
 	c.text = text
 	var i := cards.size()
+	if fixed:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.pressed.connect(func() -> void:
+		if fixed:
+			return
 		if i == at:
 			chosen.emit(i)
 		else:
@@ -93,6 +119,13 @@ func add(photo: Texture2D, title: String, text: String) -> Card:
 	add_child(c)
 	at = at
 	return c
+
+
+func clear() -> void:
+	for c in cards:
+		remove_child(c)
+		c.queue_free()
+	cards.clear()
 
 
 func _pick(i: int) -> void:

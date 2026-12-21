@@ -16,7 +16,31 @@ const CarScript := preload("res://sim/car.gd")
 
 ## Where a track's picture is taken: `f` how far round (0..1) the car is, the camera `back` m behind it
 ## (negative: ahead of it, looking back), `side` m to the left of the road's middle, `h` m up; `car` in it.
-const SHOTS := {}
+const SHOTS := {
+	"rookie-oval": {"f": 0.7167, "side": 7.0},
+	"hairpin-valley": {"f": 0.2167, "side": -7.0},
+	"ramp-rally": {"f": 0.5500, "side": -7.0},
+	"banked-speedway": {"f": 0.8833, "side": -7.0},
+	"technical-trial": {"f": 0.5500, "side": -7.0},
+	"grand-marathon": {"f": 0.3833, "side": 7.0},
+	"coastal-gp": {"f": 0.3833, "side": 7.0},
+	"mountain-pass": {"f": 0.7167, "side": 7.0},
+	"canyon-run": {"f": 0.8833, "side": -7.0},
+	"night-highway": {"f": 0.2167, "side": -7.0},
+	"lighthouse-bay": {"f": 0.0500, "side": 7.0},
+	"seaside-stunts": {"f": 0.3833, "side": 7.0},
+	"forest-rally": {"f": 0.7167, "side": 7.0},
+	"northern-lights": {"f": 0.7167, "side": 7.0},
+	"summit-rush": {"f": 0.5500, "side": -7.0},
+	"pine-ridge": {"f": 0.3833, "side": 7.0},
+	"dune-sea": {"f": 0.5500, "side": -7.0},
+	"frozen-lake": {"f": 0.7167, "side": 7.0},
+	"monsoon-trail": {"f": 0.0500, "side": 7.0},
+	"monaco": {"f": 0.5500, "side": -7.0},
+	"silverstone": {"f": 0.3833, "side": 7.0},
+	"spielberg": {"f": 0.7167, "side": 7.0},
+	"le-mans": {"f": 0.8833, "side": -7.0},
+}
 const EVENTS := {
 	"trial": {"track": "coastal-gp", "f": 0.39, "cars": [[0, 0, "vortex"]], "cam": [11, 3.4, 1.5], "look": [0, 0.2, 0.7], "fov": 42.0},
 	"duel": {"track": "canyon-run", "f": 0.86, "cars": [[0, 2.2, "racer"], [-3.5, -2.2, "thunder"]], "cam": [12, 0.5, 1.6], "look": [0, 0, 0.7], "fov": 42.0},
@@ -24,7 +48,7 @@ const EVENTS := {
 		"cam": [13, -3.6, 2.6], "look": [-7, 0.6, 0.6], "fov": 40.0},
 	"watch": {"track": "night-highway", "f": 0.21, "cars": [[0, 0, "racer"]], "cam": [-11, 3.0, 5.2], "look": [6, 0, 0.6], "fov": 58.0},
 }
-const DEFAULT := {"f": 0.04, "back": 26.0, "side": 9.0, "h": 7.0, "fov": 48.0}
+const DEFAULT := {"f": 0.04, "back": 18.0, "side": 7.0, "h": 5.0, "fov": 48.0}
 const CARS := {
 	"meadow": "racer", "alpine": "drifter", "desert": "dune", "dusk": "vortex", "canyon": "thunder", "night": "vortex",
 	"seaside": "kestrel", "autumn": "quadra", "arctic": "quadra", "highland": "drifter", "pinewood": "quadra",
