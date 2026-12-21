@@ -68,6 +68,13 @@ static func make(cap: String, opts: Array, v: Variant) -> UiChoice:
 	return c
 
 
+## Is `a` the option `b`? (names and numbers can be mixed: "auto", 0.9)
+static func same(a: Variant, b: Variant) -> bool:
+	if (a is float or a is int) and (b is float or b is int):
+		return is_equal_approx(float(a), float(b))
+	return typeof(a) == typeof(b) and a == b
+
+
 ## On / Off.
 static func toggle(cap: String, on: bool) -> UiChoice:
 	return make(cap, [{"id": true, "text": "On"}, {"id": false, "text": "Off"}], on)
@@ -148,7 +155,7 @@ func _get_minimum_size() -> Vector2:
 
 func index_of(id: Variant) -> int:
 	for k in options.size():
-		if options[k].id == id:
+		if same(options[k].id, id):
 			return k
 	return -1
 
@@ -170,7 +177,7 @@ func pick(k: int) -> void:
 		if k >= 0 and k < options.size():
 			UiSound.play("ui_error")
 		return
-	if options[k].id == value:
+	if same(options[k].id, value):
 		return
 	UiSound.play("ui_move")
 	value = options[k].id
@@ -230,7 +237,7 @@ func _draw() -> void:
 	for k in options.size():
 		var o: Dictionary = options[k]
 		var r := item_rect(k)
-		var on: bool = o.id == value and not disabled
+		var on: bool = same(o.id, value) and not disabled
 		var off := not _can(k)
 		var back := UiStyle.BG_3
 		if on:

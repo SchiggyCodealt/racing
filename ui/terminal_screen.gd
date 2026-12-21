@@ -1,24 +1,24 @@
 class_name TerminalScreen
-extends "res://ui/dialog_screen.gd"
-## terminal_screen.gd (v6.7.0)
+extends Control
+## terminal_screen.gd (v6.7.0; v7.0.0: a console under the bar with the tabs)
 ## ------------------------------------------------------------------
-## The terminal: a small console over the menu for changing the career by typing (`money 5000`,
-## `points 200`, `unlock all`; `help` lists everything). It opens from Settings (the Terminal
-## row) or with the ` key on the menu and on Settings, never during a race. The same scrim and
-## panel as the Controls and Settings screens: a scrolling log (each line typed after a ">",
-## then what it did), a one-line input with a blinking caret, and a row of key hints.
+## The terminal: a console over the menu for changing the career by typing (`money 5000`,
+## `points 200`, `unlock all`; `help` lists everything). It opens from Settings (Game: Terminal) or with
+## the ` key anywhere in the menu, never during a race. A log that scrolls (each line typed after a ">",
+## then what it did) over a one-line input with a blinking caret; the bar at the bottom of the menu shows
+## its keys (prompts()).
 ## Keys (the input has the keyboard focus while the terminal is open): Enter runs the line,
 ## Up / Down step through the lines run before (this session), Tab completes the command name or
 ## its first argument (several matches are listed in the log), Ctrl+L clears the log, Esc or `
-## closes (MainMenu.handle_keys calls handle_keys: also the pad's B or Menu); the Close button and
-## a click beside the panel close it too. Typing needs a keyboard; a gamepad can open it from
-## Settings and close it.
+## closes (MainMenu.handle_keys calls handle_keys: also the pad's B or Menu); so does a click under it.
+## Typing needs a keyboard; a gamepad can open it from Settings and close it.
 ## The commands are not here: `commands` is any object with
 ##   run(line) -> {lines: [[kind, text] or ["row", label, value]], changed, close, clear}
 ##   complete(line) -> {line, options}
 ## (game/terminal.gd: the app hands it over). `changed` is emitted after a command changed the
 ## career, so the menu redraws.
 
+signal closed
 signal changed
 
 const MAX_LINES := 300
@@ -44,53 +44,67 @@ var _greeted := false
 
 
 func _init() -> void:
-	super("Terminal")
-	max_width = 880.0
-	body.add_child(UiStyle.gap(0, UiStyle.S3))
-	# the log: a dark well that scrolls, newest at the bottom
-	var well := UiStyle.panel(UiStyle.box(UiStyle.BG_0, false, [UiStyle.S3, UiStyle.S2, UiStyle.S3, UiStyle.S2]))
-	well.mouse_filter = Control.MOUSE_FILTER_PASS
+	visible = false
+	z_index = 10
+	theme = UiStyle.theme()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	UiStyle.place(self, [0, 0, 1, 1], [0, UiStyle.TOP_H, 0, -UiStyle.BOTTOM_H])
+	var scrim := ColorRect.new()
+	scrim.color = Color(UiStyle.BG_0, 0.55)
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scrim)
+	gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			close())
+	var sb := UiStyle.box(Color(UiStyle.BG_0, 0.97), false, [UiStyle.EDGE, 18, UiStyle.EDGE, 18])
+	sb.border_color = UiStyle.BG_3
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	var well := UiStyle.panel(sb)
+	well.mouse_filter = Control.MOUSE_FILTER_STOP
 	well.gui_input.connect(_on_click)
+	UiStyle.place(well, [0, 0, 1, 0.68], [0, 0, 0, 0])
+	add_child(well)
+	var col := UiStyle.vbox(12)
+	well.add_child(col)
+	# the log, newest at the bottom
 	log_view = RichTextLabel.new()
 	log_view.bbcode_enabled = false
 	log_view.scroll_following = true
 	log_view.selection_enabled = false
 	log_view.focus_mode = Control.FOCUS_NONE
 	log_view.mouse_filter = Control.MOUSE_FILTER_PASS
-	log_view.custom_minimum_size = Vector2(1, 300)
-	log_view.add_theme_font_override("normal_font", UiStyle.font("text", UiStyle.FS_M, 0.0, true))
-	log_view.add_theme_font_override("bold_font", UiStyle.font("text_semi", UiStyle.FS_M, 0.0, true))
-	log_view.add_theme_font_size_override("normal_font_size", UiStyle.FS_M)
-	log_view.add_theme_font_size_override("bold_font_size", UiStyle.FS_M)
+	log_view.custom_minimum_size = Vector2(1, 1)
+	log_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_view.add_theme_font_override("normal_font", UiStyle.font("text", UiStyle.T_BODY, 0.0, true))
+	log_view.add_theme_font_override("bold_font", UiStyle.font("text_semi", UiStyle.T_BODY, 0.0, true))
+	log_view.add_theme_font_size_override("normal_font_size", UiStyle.T_BODY)
+	log_view.add_theme_font_size_override("bold_font_size", UiStyle.T_BODY)
 	log_view.add_theme_color_override("default_color", UiStyle.TEXT)
 	log_view.add_theme_constant_override("line_separation", 3)
 	log_view.add_theme_constant_override("table_h_separation", UiStyle.S5)
 	log_view.add_theme_constant_override("table_v_separation", 3)
-	well.add_child(log_view)
-	body.add_child(well)
-	body.add_child(UiStyle.gap(0, UiStyle.S2))
-	# the input: a ">" prompt and the line, on a darker plate with the accent edge
-	var sb := UiStyle.box(UiStyle.BG_0, false, [UiStyle.S3, 0, UiStyle.S3, 0])
-	sb.border_width_left = 3
-	sb.border_color = UiStyle.ACCENT
-	var plate := UiStyle.panel(sb)
+	col.add_child(log_view)
+	# the input: a ">" and the line
+	var plate := UiStyle.panel(UiStyle.box(UiStyle.BG_2, false, [16, 0, 16, 0]))
 	plate.mouse_filter = Control.MOUSE_FILTER_PASS
 	plate.gui_input.connect(_on_click)
-	var row := UiStyle.hbox(UiStyle.S2)
+	var row := UiStyle.hbox(10)
 	plate.add_child(row)
-	var prompt := UiStyle.label(">", "display_bold", UiStyle.FS_L, UiStyle.ACCENT)
+	var prompt := UiStyle.label(">", "display_bold", 24, UiStyle.ACCENT)
 	prompt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(prompt)
 	line = LineEdit.new()
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.custom_minimum_size.y = 40
+	line.custom_minimum_size.y = 46
 	line.placeholder_text = "Type a command (help lists them)"
 	line.caret_blink = true
 	line.caret_blink_interval = 0.5
 	line.context_menu_enabled = false
 	line.max_length = 200
-	line.add_theme_font_override("font", UiStyle.font("text_semi", UiStyle.FS_M, 0.0, true))
-	line.add_theme_font_size_override("font_size", UiStyle.FS_M)
+	line.add_theme_font_override("font", UiStyle.font("text_semi", 18, 0.0, true))
+	line.add_theme_font_size_override("font_size", 18)
 	line.add_theme_color_override("font_color", UiStyle.TEXT)
 	line.add_theme_color_override("font_placeholder_color", UiStyle.TEXT_3)
 	line.add_theme_color_override("caret_color", UiStyle.ACCENT)
@@ -100,19 +114,23 @@ func _init() -> void:
 		line.add_theme_stylebox_override(st, UiStyle.empty_box())
 	line.gui_input.connect(_on_line_input)
 	row.add_child(line)
-	body.add_child(plate)
-	# the keys
-	body.add_child(UiStyle.gap(0, UiStyle.S3))
-	var hints := UiStyle.hbox(UiStyle.S4)
-	for h: Array in [[["k:Enter"], "run"], [["k:Tab"], "complete"], [["a:up", "a:down"], "earlier lines"], [["k:Esc", "k:`"], "close"]]:
-		var p := UiStyle.hbox(UiStyle.S1)
-		for cap: String in h[0]:
-			p.add_child(KeyCap.arrow(cap.substr(2)) if cap.begins_with("a:") else KeyCap.make(cap.substr(2)))
-		var l := UiStyle.label(h[1], "text", UiStyle.FS_S, UiStyle.TEXT_3)
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		p.add_child(l)
-		hints.add_child(p)
-	body.add_child(hints)
+	col.add_child(plate)
+
+
+## The keys for the menu's bottom bar.
+func prompts() -> Array:
+	return [{"keys": ["Enter"], "pad": [], "text": "Run"}, {"keys": ["Tab"], "pad": [], "text": "Complete"},
+		{"keys": ["ArrowUp", "ArrowDown"], "pad": [], "text": "Lines typed before"}, {"keys": ["Escape"], "pad": ["PadB"], "text": "Close"}]
+
+
+## A click on one of them.
+func press_code(code: String) -> void:
+	match code:
+		"Enter": submit()
+		"Tab": complete()
+		"Escape", "PadB":
+			UiSound.play("ui_back")
+			close()
 
 
 ## Open with the input focused (the first time with a short welcome).
@@ -120,14 +138,21 @@ func open() -> void:
 	if not _greeted:
 		_greeted = true
 		print_lines([["info", WELCOME]])
-	super()
+	visible = true
 	focus_line()
 
 
 func close() -> void:
 	if line != null and line.has_focus():
 		line.release_focus()
-	super()
+	if visible:
+		visible = false
+		closed.emit()
+
+
+var is_open: bool:
+	get:
+		return visible
 
 
 ## Give the input the keyboard focus (typing goes there).
@@ -316,9 +341,3 @@ func _on_line_input(e: InputEvent) -> void:
 func _on_click(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		focus_line()
-
-
-## The log is about half the window's height (shorter windows keep room for the rest).
-func _on_layout(_w: float) -> void:
-	var h := size.y
-	log_view.custom_minimum_size.y = clampf(roundf(h * 0.5), 140.0, 460.0)

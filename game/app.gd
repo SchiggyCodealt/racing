@@ -59,7 +59,6 @@ const MenuMode := preload("res://modes/menu_mode.gd")
 const PlayMode := preload("res://modes/play_mode.gd")
 const WatchMode := preload("res://modes/watch_mode.gd")
 const FieldMode := preload("res://modes/field_mode.gd")
-const MessageScreen := preload("res://game/message_screen.gd")
 const Terminal := preload("res://game/terminal.gd")
 const TRAIN_MODE_PATH := "res://modes/train_mode.gd"
 const TITLE := "Track Rush"
@@ -500,7 +499,7 @@ func ask_quit_cup() -> void:
 	ui.menu.input = null
 	UiSound.play("ui_confirm")
 	message.ask("Quit the %s?" % Cups.name_of(cup.cup), "You are %s after %d of %d races. Quitting ends this cup: it pays nothing and gives no trophy (the races you ran keep their medals, records and race pay)." % [
-		Field.place_name(cup.place()), cup.races_done(), cup.race_count()], "Quit cup", quit_cup)
+		Field.place_name(cup.place()), cup.races_done(), cup.race_count()], "Quit cup", quit_cup, true)
 
 
 ## Drop the cup in progress now (no pay, no trophy).
@@ -524,7 +523,7 @@ func offer_car(car_id: String) -> void:
 	var price := UiData.car_price(car_id)
 	var have := UiData.money()
 	if have < price:
-		refuse("The %s is locked" % cname, "The %s costs %s and you have %s: %s more to go. Medals and wins against the AI opponents pay money (the finish panel shows what each run earned)." % [
+		refuse("The %s is locked" % cname, "The %s costs %s and you have %s: %s more to go. Medals, wins and good scores pay money." % [
 			cname, UiFormat.money(price), UiFormat.money(have), UiFormat.money(price - have)])
 		return
 	ui.menu.input = null
@@ -805,11 +804,11 @@ func network_info(car_id: String) -> Dictionary:
 func ask_reset_everything() -> void:
 	ui.menu.input = null
 	UiSound.play("ui_confirm")
-	message.ask("Reset all progress?", "This puts the game back to a fresh install: money, points, cars (only the Racer, stock), upgrades, best times, medals, ghosts, scores, opened tracks (only Rookie Oval), paid rewards, trophies, the cup in progress and every AI network you trained all go. Your settings stay. A backup of the save file is written first.",
+	message.ask("Reset all progress?", "The game goes back to a fresh install: your money, points, cars, upgrades, times, scores, medals, opened tracks, trophies and every AI you trained are gone. Your settings stay, and a backup of the save file is written first.",
 		"Reset everything", func() -> void:
 			ui.menu.input = null
 			message.ask("Really reset everything?", "Last check: after this your medals, best times, cars and opened tracks are gone. It can only be undone by hand, from the backup file.",
-				"Yes, reset it all", reset_everything))
+				"Yes, reset it all", reset_everything, true), true)
 
 
 ## Wipe the save file now (asked and confirmed already): {ok, backup, kept} of SaveData.reset_everything.
@@ -866,7 +865,7 @@ func load_network_dialog() -> void:
 	if not AiLink.ready():
 		show_message("AI not ready", AiLink.not_ready_text())
 		return
-	_open_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Load network", "", load_network_file)
+	_open_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Load an AI", "", load_network_file)
 
 
 ## Load the network file at `path` as the picked car's network. A network trained with another
@@ -887,9 +886,9 @@ func load_network_file(path: String) -> String:
 			adopt_network(parsed, json.data if json.data is Dictionary else {}, car)
 			var trained := AiLink.network_car(parsed.get("meta", {}))
 			if trained != car:
-				show_message("Network loaded", other_car_note(trained, car))
+				show_message("AI loaded", other_car_note(trained, car))
 	if err != "":
-		show_message("Load network", "Could not load network: %s" % err)
+		show_message("Not loaded", "This file could not be loaded: %s" % err)
 	return err
 
 
@@ -906,7 +905,7 @@ func save_network_dialog() -> void:
 	if network.is_empty():
 		return
 	var data := network_file_data()
-	_open_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Save network", "ai-%s-gen%d.json" % [AiLink.network_car(data), int(data.get("generation", 0))],
+	_open_dialog(FileDialog.FILE_MODE_SAVE_FILE, "Save the AI", "ai-%s-gen%d.json" % [AiLink.network_car(data), int(data.get("generation", 0))],
 		save_network_file)
 
 
@@ -921,7 +920,7 @@ func network_file_data() -> Dictionary:
 func save_network_file(path: String) -> String:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
-		show_message("Save network", "Could not save the network to %s" % path)
+		show_message("Not saved", "The AI could not be saved to %s" % path)
 		return "Could not write the file"
 	f.store_string(JSON.stringify(network_file_data(), " "))
 	f.close()

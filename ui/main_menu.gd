@@ -91,9 +91,9 @@ func _init() -> void:
 	_photo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_photo)
-	_shade = UiStyle.shade(0.88, 0.62, 0.36)
+	_shade = UiStyle.shade(0.92, 0.74, 0.42)
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_shade.anchor_right = 0.75
+	_shade.anchor_right = 0.8
 	add_child(_shade)
 	var room := Control.new()
 	room.name = "Pages"
@@ -124,14 +124,17 @@ func _init() -> void:
 	bar = UiPromptBar.new()
 	UiStyle.place(bar, [0, 1, 1, 1], [0, -UiStyle.BOTTOM_H, 0, 0])
 	bar.pressed_code.connect(func(code: String) -> void:
-		if input != null and input.has_method("press"):
+		if terminal.visible:
+			terminal.press_code(code)
+		elif input != null and input.has_method("press"):
 			input.press(code))
 	add_child(bar)
-	trial = TrialScreen.new()
-	add_child(trial)
 	terminal = TerminalScreen.new()
 	add_child(terminal)
 	terminal.changed.connect(refresh)
+	terminal.closed.connect(show_prompts)
+	trial = TrialScreen.new()
+	add_child(trial)
 	cups.start_cup.connect(func(id: String, lv: String) -> void: ask_car("cup_start", [id, lv]))
 	cups.next_race.connect(func() -> void: ask_car("cup_next"))
 	settings.action.connect(func(key: String) -> void:
@@ -266,6 +269,7 @@ func show_controls(on: bool) -> void:
 func show_terminal(on: bool) -> void:
 	if on:
 		terminal.open()
+		show_prompts()
 	else:
 		terminal.close()
 
@@ -293,7 +297,10 @@ func _refresh_frame() -> void:
 
 
 func show_prompts() -> void:
-	bar.show_prompts(page().prompts(), page().note())
+	if terminal.visible:
+		bar.show_prompts(terminal.prompts())
+	else:
+		bar.show_prompts(page().prompts(), page().note())
 
 
 ## Pick track `i` (the game builds it behind the menu on track_selected).

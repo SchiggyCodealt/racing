@@ -18,6 +18,7 @@ static func add_to(page: UiPage) -> Dictionary:
 	strip.make(ids.size(), CARS_H, 26, 16)
 	for k in ids.size():
 		strip.tiles[k].title = UiData.car_info(ids[k]).name
+		strip.tiles[k].buyable = true
 	band.add_child(strip)
 	return {"band": band, "strip": strip}
 
@@ -48,15 +49,41 @@ static func fill(strip: UiTiles, track: String = "") -> void:
 		t.tooltip_text = String(UiData.car_info(id).description)
 
 
-## The five bars of a car, `levels` its upgrades, `to` what they'd be next (or the same).
+## The ends of the bars: [the weakest stock car or a little under it, the best one with everything bought].
+const SPEED := [200.0, 440.0]   # km/h
+const ACCEL := [13.5, 2.8]      # s to 200 km/h (by its ratio, so every level shows)
+const GRIP := [1.3, 3.15]       # g, slow and fast corners together
+const BRAKES := [36.0, 17.0]    # m from 100 km/h to a stop
+const DRIFT := [0.0, 1.8]       # s a slide holds
+const NITRO := [0.0, 2500.0]    # J/kg of push in a full tank
+
+
+## The six bars of a car, `levels` its upgrades, `to` what they'd be next (or the same).
 static func bars(car: String, levels: PackedInt32Array, to: PackedInt32Array) -> Array:
-	var a := Upgrades.bars(car, levels)
-	var b := Upgrades.bars(car, to)
+	var a := _shares(car, levels)
+	var b := _shares(car, to)
 	var st := Upgrades.stats(car, to)
 	return [
-		{"name": "Speed", "v": a.speed, "to": b.speed, "text": "%d km/h" % roundi(float(st.top))},
-		{"name": "Accel", "v": a.acceleration, "to": b.acceleration, "text": "%.1f s" % float(st.accel200)},
-		{"name": "Grip", "v": a.grip, "to": b.grip, "text": "%.2f g" % float(st.grip)},
-		{"name": "Drift", "v": a.drift, "to": b.drift, "text": "%.1f s" % float(st.drift)},
-		{"name": "Nitro", "v": a.nitro, "to": b.nitro, "text": "%.1f s" % float(st.tankTime)},
+		{"name": "Speed", "v": a[0], "to": b[0], "text": "%d km/h" % roundi(float(st.top)), "tip": "Top speed"},
+		{"name": "Accel", "v": a[1], "to": b[1], "text": "%.1f s" % float(st.accel200), "tip": "From standing to 200 km/h"},
+		{"name": "Grip", "v": a[2], "to": b[2], "text": "%.2f g" % _grip(st), "tip": "How hard it corners on asphalt, slow and fast corners together"},
+		{"name": "Brakes", "v": a[3], "to": b[3], "text": "%.1f m" % float(st.brake100), "tip": "From 100 km/h to a stop"},
+		{"name": "Drift", "v": a[4], "to": b[4], "text": "%.1f s" % float(st.drift), "tip": "How long it holds a slide"},
+		{"name": "Nitro", "v": a[5], "to": b[5], "text": "%.1f s" % float(st.tankTime), "tip": "How long a full tank lasts; the bar is all the push in it"},
 	]
+
+
+static func _grip(st: Dictionary) -> float:
+	return (float(st.grip) + float(st.gripFast)) * 0.5
+
+
+static func _shares(car: String, levels: PackedInt32Array) -> Array:
+	var st := Upgrades.stats(car, levels)
+	var sp := Upgrades.spec(car, levels)
+	return [_share(float(st.top), SPEED), clampf(log(ACCEL[0] / float(st.accel200)) / log(ACCEL[0] / ACCEL[1]), 0.04, 1.0),
+		_share(_grip(st), GRIP), _share(float(st.brake100), BRAKES), _share(float(st.drift), DRIFT),
+		_share(sp.nitro_power * sp.nitro_time / sp.mass, NITRO)]
+
+
+static func _share(v: float, ends: Array) -> float:
+	return clampf((v - ends[0]) / (ends[1] - ends[0]), 0.04, 1.0)

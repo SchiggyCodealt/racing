@@ -1,7 +1,7 @@
 class_name UiBars
 extends Control
 ## bars.gd (v7.0.0): a car's numbers as bars: name, bar, value. `bars`: [{name, v (0..1), to (0..1: what the
-## picked upgrade makes of it, the difference in green, or red when it is less), text}].
+## picked upgrade makes of it, the difference in green, or red when it is less), text, tip}].
 
 const W := preload("res://ui/widgets.gd")
 
@@ -16,7 +16,12 @@ var value_w := 78.0
 
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _get_tooltip(p: Vector2) -> String:
+	var k := int(p.y / row_h)
+	return String(bars[k].get("tip", "")) if k >= 0 and k < bars.size() else ""
 
 
 func _get_minimum_size() -> Vector2:
@@ -36,4 +41,5 @@ func _draw() -> void:
 		if absf(to - v) > 0.002:
 			var a := minf(v, to)
 			draw_rect(Rect2(r.position.x + r.size.x * a, r.position.y, maxf(2.0, r.size.x * absf(to - v)), 9), UiStyle.GOOD if to > v else UiStyle.BAD)
-		W.mid(self, UiStyle.font("display_bold", UiStyle.T_BODY, 0.0, true), UiStyle.T_BODY, size.x, cy, String(b.text), UiStyle.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		var ink := UiStyle.TEXT if absf(to - v) <= 0.002 else (UiStyle.GOOD if to > v else UiStyle.BAD)
+		W.mid(self, UiStyle.font("display_bold", UiStyle.T_BODY, 0.0, true), UiStyle.T_BODY, size.x, cy, String(b.text), ink, HORIZONTAL_ALIGNMENT_RIGHT)

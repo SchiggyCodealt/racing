@@ -6,7 +6,8 @@ extends BaseButton
 ##   medal              the medal won there ("author" ... "bronze", "" none): a dot in the other corner
 ##   tag                a small yellow tag there instead ("NEW")
 ##   side               text at the right of the name (a price)
-##   locked             dark, grey, with a padlock
+##   locked             dark, grey, with a padlock (`buyable`: a car you can buy: less dark, a small one in the
+##                      corner)
 ##   picked             the yellow outline and name
 
 const W := preload("res://ui/widgets.gd")
@@ -43,6 +44,7 @@ var locked := false:
 	set(v):
 		locked = v
 		queue_redraw()
+var buyable := false
 var picked := false:
 	set(v):
 		picked = v
@@ -56,6 +58,7 @@ var font_size := UiStyle.T_TINY
 func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # (a big photo drawn small)
 
 
 func _get_minimum_size() -> Vector2:
@@ -72,7 +75,10 @@ func _draw() -> void:
 	var pr := Rect2(0, 0, size.x, size.y - name_h)
 	draw_rect(Rect2(Vector2.ZERO, size), UiStyle.BG_2)
 	UiPhotos.cover(self, photo, pr, Color.WHITE)
-	if locked:
+	if locked and buyable:
+		draw_rect(pr, Color(UiStyle.BG_0, 0.35 if hot or picked else 0.52))
+		W.padlock(self, Vector2(size.x - 18.0, 6.0), UiStyle.TEXT, 1.2)
+	elif locked:
 		draw_rect(pr, Color(UiStyle.BG_0, 0.70 if hot or picked else 0.80))
 		var k := clampf(pr.size.y / 52.0, 1.0, 1.5) * 1.6
 		W.padlock(self, pr.get_center() - Vector2(4.5, 5.75) * k, UiStyle.TEXT_2, k)

@@ -12,7 +12,7 @@ extends UiPage
 
 const CarStrip := preload("res://ui/pages/car_strip.gd")
 const LEFT_W := 396.0
-const RIGHT_W := 300.0
+const RIGHT_W := 320.0
 ## The parts as the list shows them (the save file keeps its own order), and those that build on the one
 ## above them.
 const ORDER := ["engine", "supercharger", "nitro", "nitrotune", "tyres", "loose", "suspension", "brakes", "weight", "aero", "wing"]
@@ -119,7 +119,9 @@ func _init() -> void:
 	box.add_child(UiStyle.gap(0, 16))
 	buy_btn = UiSlab.make("Buy", "main", ["Enter", "PadA"])
 	buy_btn.tall = 52.0
-	buy_btn.pad_x = 18.0
+	buy_btn.pad_x = 16.0
+	buy_btn.font_size = 24
+	buy_btn.most_w = RIGHT_W - 50.0
 	buy_btn.pressed.connect(go_on)
 	var bm := UiStyle.margin([7, 0, 7, 0]) # (the lean stays inside the panel)
 	bm.add_child(buy_btn)

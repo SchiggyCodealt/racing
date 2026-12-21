@@ -56,7 +56,7 @@ func cell(k: int) -> Rect2:
 
 func index_of(id: Variant) -> int:
 	for k in options.size():
-		if options[k].id == id:
+		if UiChoice.same(options[k].id, id):
 			return k
 	return -1
 
@@ -69,7 +69,7 @@ func _at(p: Vector2) -> int:
 
 
 func pick(k: int) -> void:
-	if k < 0 or k >= options.size() or disabled or options[k].id == value:
+	if k < 0 or k >= options.size() or disabled or UiChoice.same(options[k].id, value):
 		return
 	UiSound.play("ui_move")
 	value = options[k].id

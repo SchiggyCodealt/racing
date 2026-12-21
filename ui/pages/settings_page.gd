@@ -43,14 +43,14 @@ const DRIVING := [
 	["Steer", ["ArrowLeft", "ArrowRight", "KeyA", "KeyD"], "Left stick"],
 	["Handbrake, to drift", ["Space"], ["PadA"]],
 	["Nitro", ["ShiftLeft"], ["PadX", "PadRB"]],
-	["Back to the last checkpoint", ["Enter", "Backspace"], ["PadB"]],
+	["To the last checkpoint", ["Enter", "Backspace"], ["PadB"]],
 	["Start again", ["KeyR"], ["PadBack"]],
-	["Best run ghost on or off", ["KeyG"], ["PadY"]],
+	["Ghost on or off", ["KeyG"], ["PadY"]],
 	["Pause", ["Escape"], ["PadStart"]],
 ]
 const MENUS := [
 	["Move around", ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "Stick or D-pad"],
-	["Go on, press", ["Enter", "Space"], ["PadA"]],
+	["Go on", ["Enter", "Space"], ["PadA"]],
 	["Back", ["Escape", "Backspace"], ["PadB"]],
 	["Next tab", ["KeyQ", "KeyE"], ["PadLB", "PadRB"]],
 	["Next car", ["KeyC"], ["PadY"]],
@@ -61,6 +61,8 @@ const MENUS := [
 	["Controls", ["KeyH"], ["PadBack"]],
 	["Terminal", ["Backquote"], []],
 ]
+const LIST_W := 240.0
+const PANEL_W := 936.0
 const TIPS := [
 	"Drift: pull the handbrake going into a corner, then steer against the slide and hold it with the throttle.",
 	"Clean checkpoints build a combo up to x5. Points refill the nitro; a wall or a respawn ends the combo.",
@@ -95,7 +97,7 @@ func _init() -> void:
 	list.font_size = 21
 	list.pad_x = 16.0
 	list.rows = PARTS.map(func(p: Dictionary) -> Dictionary: return {"text": p.name, "me": true})
-	UiStyle.place(list, [0, 0, 0, 0], [UiStyle.EDGE, 86, UiStyle.EDGE + 230, 86 + 46 * PARTS.size()])
+	UiStyle.place(list, [0, 0, 0, 0], [UiStyle.EDGE, 86, UiStyle.EDGE + LIST_W, 86 + 46 * PARTS.size()])
 	list.picked.connect(func(i: int) -> void:
 		set_at(list, false)
 		show_part(String(PARTS[i].id)))
@@ -103,7 +105,7 @@ func _init() -> void:
 	add_child(list)
 	panel = UiStyle.panel(UiStyle.box(UiStyle.PANEL, false, [26, 14, 26, 18]))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	UiStyle.place(panel, [0, 0, 1, 0], [UiStyle.EDGE + 250, 26, -UiStyle.EDGE, 0])
+	UiStyle.place(panel, [0, 0, 0, 0], [UiStyle.EDGE + LIST_W + 24, 26, UiStyle.EDGE + LIST_W + 24 + PANEL_W, 0])
 	add_child(panel)
 	_box = UiStyle.vbox(0)
 	panel.add_child(_box)
@@ -136,7 +138,7 @@ func show_part(id: String) -> void:
 			if i > 0:
 				_box.add_child(_rule())
 			_box.add_child(_row(rows[i]))
-	panel.reset_size()
+	panel.offset_bottom = panel.offset_top # (as high as what is in it now)
 	refresh()
 	if menu != null and menu.has_method("show_prompts"):
 		menu.show_prompts()
@@ -231,13 +233,13 @@ func set_value(key: String, value: Variant) -> void:
 # ---------------------------------------------------------------- the controls
 
 func _build_controls() -> void:
-	var row := UiStyle.hbox(44)
+	var row := UiStyle.hbox(40)
 	row.add_child(_table("Driving", DRIVING))
 	row.add_child(_table("Menus", MENUS))
 	_box.add_child(row)
 	_box.add_child(UiStyle.gap(0, 10))
 	for tip: String in TIPS:
-		var l := body_text(100, UiStyle.T_SMALL)
+		var l := body_text(PANEL_W - 52.0, UiStyle.T_SMALL)
 		l.text = tip
 		_box.add_child(l)
 
@@ -245,6 +247,7 @@ func _build_controls() -> void:
 static func _table(head: String, rows: Array) -> Control:
 	var col := UiStyle.vbox(0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.custom_minimum_size.x = (PANEL_W - 52.0 - 40.0) * 0.5
 	var h := UiStyle.hbox(0)
 	var hl := UiStyle.label(head, "display_bold", 22, UiStyle.TEXT, 0.03, true)
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

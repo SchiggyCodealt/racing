@@ -222,7 +222,7 @@ func _fill_cards(running: bool) -> void:
 	if cards.cards.size() != trs.size():
 		cards.clear()
 		for t in trs:
-			cards.add(null, "", "").share = 0.52
+			cards.add(null, "", "")
 	var done := int(_view.done) if running else -1
 	var me := {}
 	if running:
@@ -238,6 +238,7 @@ func _fill_cards(running: bool) -> void:
 		c.title = String(t.name)
 		c.text = "%s, %s km\n%s" % ["%d laps" % int(t.laps) if t.closed and int(t.laps) > 1 else ("1 lap" if t.closed else "Start to finish"),
 			UiFormat.km(float(t.length) * int(t.laps) if t.closed else float(t.sprint_length)), String(t.get("surfaces", "Asphalt")).replace(" + ", ", ")]
+		c.share = 0.48 if running else 0.52
 		c.locked = not running and not bool(trs[k].open)
 		c.foot = ""
 		if running:
@@ -250,6 +251,7 @@ func _fill_cards(running: bool) -> void:
 				c.foot = "Next race"
 				c.foot_dim = true
 	cards.at = done if running else -1
+	cards.custom_minimum_size.y = 278 if running else 250
 
 
 func _show_cup(list: Array) -> void:
@@ -271,8 +273,10 @@ func _show_cup(list: Array) -> void:
 		go_btn.text = "Start cup"
 	else:
 		var miss := Cups.missing(String(_cup.id))
-		pay_l.text = "Still shut: it opens with %s." % " and ".join(Array(miss).map(func(t: String) -> String: return String(Tracks.def(t).get("name", t))))
-		go_btn.text = "Go to %s" % UiData.track_info(TrackPage.frontier(Tracks.ids().find(miss[0]))).name
+		var f := TrackPage.frontier(Tracks.ids().find(miss[0]))
+		pay_l.text = "Still shut: it opens with %s. Win bronze or better on %s to get there." % [
+			" and ".join(Array(miss).map(func(t: String) -> String: return String(Tracks.def(t).get("name", t)))), UiData.track_info(f).name]
+		go_btn.text = "Go to %s" % UiData.track_info(f).name
 	cabinet.cup = String(_cup.id)
 	cabinet.level = picked_level
 	strip.at = Cups.index_of(String(_cup.id))

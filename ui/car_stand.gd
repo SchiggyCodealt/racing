@@ -13,8 +13,8 @@ extends Control
 
 const CarBuildScript := preload("res://world/car_build.gd")
 
-## A car turned any way fits in a box this wide and high (m).
-const FITS := Vector2(5.0, 2.5)
+## A car turned any way fits in a box this wide and high (m), the near end bigger as the camera sees it.
+const FITS := Vector2(5.9, 2.6)
 
 ## Turning speed (rad/s) when nobody drags it.
 var spin := 0.4
@@ -43,6 +43,7 @@ func _init() -> void:
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA # (the thin edges of the wings)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vp)
 	_pic = TextureRect.new()

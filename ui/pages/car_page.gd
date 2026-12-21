@@ -3,7 +3,7 @@ extends UiPage
 ## car_page.gd (v7.0.0): the last step to a race: which car, on which tyres and with how much wing, then the
 ## yellow START.
 ## - The picked car stands in the middle of the page, turning, as it is now: its parts, paint and lights.
-## - Left: what is about to start, the car's name, what it is good at, its five numbers with everything
+## - Left: what is about to start, the car's name, what it is good at, its numbers with everything
 ##   bought, START (BUY with the price for a car you don't own) and the way to the garage.
 ## - Right: its set-up for this track, free and kept for each car and track: the tyres (sim/tyres.gd) and
 ##   how much of its wing it uses.
@@ -56,6 +56,7 @@ func _init() -> void:
 	col.add_child(UiStyle.gap(0, 14))
 	bars = UiBars.new()
 	bars.custom_minimum_size.x = LEFT_W - 20.0
+	bars.row_h = 27.0
 	bars.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(bars)
 	col.add_child(UiStyle.gap(0, 18))
@@ -78,11 +79,10 @@ func _init() -> void:
 	var box := UiStyle.vbox(0)
 	setup.add_child(box)
 	box.add_child(UiStyle.label("Set-up", "display_bold", 26, UiStyle.TEXT, 0.03, true, false, false, 28))
-	setup_l = UiStyle.label("", "text", UiStyle.T_SMALL, UiStyle.TEXT_2)
-	setup_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	setup_l.custom_minimum_size.x = 1
+	setup_l = body_text(RIGHT_W - 32.0, UiStyle.T_SMALL)
+	setup_l.custom_minimum_size.y = 42
 	box.add_child(setup_l)
-	box.add_child(UiStyle.gap(0, 16))
+	box.add_child(UiStyle.gap(0, 14))
 	tyres_c = UiChoice.make("Tyres", [], null)
 	tyres_c.stretch = true
 	tyres_c.item_h = 40.0
@@ -167,8 +167,8 @@ func refresh() -> void:
 	text_l.text = String(info.description)
 	bars.bars = CarStrip.bars(car, used, used)
 	if can_start():
-		go_btn.text = go_text()
 		go_btn.disabled = false
+		go_btn.text = go_text()
 	else:
 		var price := UiData.car_price(car)
 		var have := UiData.money()
@@ -183,7 +183,7 @@ func refresh() -> void:
 	if not setup.visible:
 		return
 	var t: Dictionary = Tracks.def(track_id)
-	setup_l.text = "For %s (%s)" % [String(t.get("name", track_id)), surfaces(track_id)]
+	setup_l.text = "For %s: %s. Kept for this car and track." % [String(t.get("name", track_id)), surfaces(track_id)]
 	tyres_c.value = int(set_.compound)
 	tyres_l.text = "%s." % _capital(Tyres.text(int(set_.compound)))
 	var wi := Upgrades.index_of("wing")
