@@ -5,7 +5,7 @@ extends Node
 ## Builds the tracks, the 3D world (one World for the whole session) and the interface
 ## (UiRoot: menu, HUD, Controls and Settings screens, pad notice) and runs a small state
 ## machine of modes, each a Node with enter() / update(dt) / exit():
-##   menu       track select over a slow camera orbit of the selected track (modes/menu_mode.gd)
+##   menu       the menu over the picked track, the picked car driving round it (modes/menu_mode.gd)
 ##   play       Drive / Race the AI ghost (modes/play_mode.gd)
 ##   watch      Watch the AI (modes/watch_mode.gd)
 ##   field      Race the field (modes/field_mode.gd, v6.13.0), and each race of a cup (v6.14.0)
@@ -15,7 +15,7 @@ extends Node
 ## at a fixed 60 Hz and draws in between.
 ##
 ## Also here: the threaded track switch (World.build_track_node on a WorkerThreadPool task,
-## so the menu orbit never hitches while a new track is built), the graphics quality (the
+## so the menu never hitches while a new track is built), the graphics quality (the
 ## "quality" setting: High = start high with the frame-time governor stepping down to medium
 ## and low when frames are slow, as the web game; Low = pinned low) and the display settings
 ## (fullscreen, vsync; the interface size is UiRoot's), the save data wiring (UiData reads
@@ -69,8 +69,6 @@ var ui: UiRoot
 var input: GameInput
 ## The sound (v6.12.0).
 var audio: GameAudio
-## The menu's orbit camera (each race brings its own chase camera).
-var menu_camera: Camera3D
 var tracks: Array[BuiltTrack] = []
 var selected_track := 0
 ## The picked car's AI network (the menu's AI block, Watch the AI and Race the AI ghost):
@@ -84,7 +82,6 @@ var train_mode: Node = null       # the last training screen made (a new one eac
 var message: Control
 ## (v6.14) The cup in progress (null: none), as the save file keeps it.
 var cup: CupRun = null
-var orbit_angle := 0.0
 ## Command-line options (see the header).
 var options: Dictionary = {}
 ## Quality pinned from the command line ("" none).
@@ -134,15 +131,9 @@ func _ready() -> void:
 	selected_track = maxi(0, start)
 	_sync_network()
 
-	# the 3D world and the menu camera
+	# the 3D world (every mode brings its own camera)
 	world = World.new()
 	add_child(world)
-	menu_camera = Camera3D.new()
-	menu_camera.name = "MenuCamera"
-	menu_camera.fov = 60.0
-	menu_camera.near = 0.3
-	menu_camera.far = 4000.0
-	world.add_child(menu_camera)
 	_apply_quality()
 	_apply_display()
 	ScreenGrime.enabled = bool(UiData.get_setting("grime"))
@@ -161,22 +152,26 @@ func _ready() -> void:
 	message = MessageScreen.new()
 	ui.frame.add_child(message)
 	message.closed.connect(_on_dialog_closed)
+	ui.menu.ai.net_of = network_picture
+	ui.menu.ai.info_of = network_info
 	ui.menu.select(selected_track)
 	ui.menu.drive.connect(func() -> void: play("human", false))
 	ui.menu.race_ghost.connect(func() -> void: play("human", true))
 	ui.menu.watch_ai.connect(func() -> void: play("ai", false))
 	ui.menu.train_ai.connect(train)
-	ui.menu.race_field.connect(func() -> void: play_field("", ui.menu.car_page.race_laps))
-	# (v6.14) championships: the cup screen asks, the app races
+	ui.menu.race_field.connect(func() -> void: play_field("", RacePage.laps))
+	# (v6.14) championships: the cups page asks, the app races
 	cup = CupRun.from_dict(SaveData.get_cup_run())
 	if cup == null and not SaveData.get_cup_run().is_empty():
 		SaveData.clear_cup_run() # (a cup this version can't carry on)
 	ui.menu.cups.run_view = func() -> Dictionary: return UiData.cup_view(cup)
-	# (v6.19) the cup screen's START CUP and RACE n go through the menu's car page first
+	# (v6.19) its START CUP and RACE n go through the menu's car page first
 	ui.menu.cup_start.connect(func(id: String, lv: String) -> void: start_cup(id, lv))
 	ui.menu.cup_next.connect(func() -> void: cup_next_race())
 	ui.menu.cups.quit_cup.connect(ask_quit_cup)
 	ui.menu.reset_requested.connect(ask_reset_everything)
+	ui.menu.quit_requested.connect(ask_quit)
+	ui.menu.buy_car.connect(offer_car)
 	ui.menu.load_network.connect(load_network_dialog)
 	ui.menu.upgrade.connect(func(part: String) -> void: offer_upgrade(UiData.picked_car(), part))
 	ui.menu.save_network.connect(save_network_dialog)
@@ -186,7 +181,7 @@ func _ready() -> void:
 			show_track_async(tracks[i]))
 	ui.menu.car_selected.connect(func(_id: String) -> void: _sync_network())
 
-	world.show_track(tracks[selected_track])
+	show_track(tracks[selected_track])
 	menu_mode = MenuMode.new()
 	menu_mode.setup(self)
 	add_child(menu_mode)
@@ -200,7 +195,7 @@ func _welcome() -> void:
 	if w.is_empty():
 		return
 	show_message("Money and points", ("New in this version: medals and wins against the AI opponents pay money and career points, and money buys cars. " +
-		"The %d medals you already hold paid %s and %s points. You own the Racer; buy the other cars on the car picker (pick one, then Buy).") % [
+		"The %d medals you already hold paid %s and %s points. You own the Racer; the garage sells the other cars.") % [
 		int(w.medals), UiFormat.money(int(w.money)), UiFormat.points(int(w.points))])
 	ui.menu.refresh()
 
@@ -248,43 +243,60 @@ func set_mode(m: Node) -> void:
 	_sync_3d()
 
 
-## The training screen at Max shows its overlay (train_mode.gd: dash.overlay) and draws no
-## 3D: stop rendering the 3D view then, keeping its last frame under the overlay.
+## Stop rendering the 3D view while nothing of it is seen: under the menu's pages that cover it all, and
+## at Max on the training screen (train_mode.gd: dash.overlay), which keeps its last frame under the overlay.
 func _sync_3d() -> void:
-	var paused := false
+	var training := false
 	if mode != null and mode == train_mode:
 		var dash: Variant = mode.get("dash")
 		var ov: Variant = (dash as Object).get("overlay") if dash is Object and is_instance_valid(dash) else null
-		paused = ov is CanvasItem and (ov as CanvasItem).is_visible_in_tree()
-	if paused == _3d_paused:
-		return
-	_3d_paused = paused
-	var vp := get_viewport()
-	if paused:
-		if _freeze == null:
-			_freeze_layer = CanvasLayer.new()
-			_freeze_layer.layer = -1 # (under the interface)
-			add_child(_freeze_layer)
-			_freeze = TextureRect.new()
-			_freeze.set_anchors_preset(Control.PRESET_FULL_RECT)
-			_freeze.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			_freeze.stretch_mode = TextureRect.STRETCH_SCALE
-			_freeze.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_freeze_layer.add_child(_freeze)
-		var img: Image = null
-		if DisplayServer.get_name() != "headless":
-			img = vp.get_texture().get_image() # (the last frame drawn, once)
-		_freeze.texture = ImageTexture.create_from_image(img) if img != null and not img.is_empty() else null
-		_freeze_layer.visible = true
-	else:
+		training = ov is CanvasItem and (ov as CanvasItem).is_visible_in_tree()
+	if training != _3d_paused:
+		_3d_paused = training
+		_keep_frame(training)
+	var off: bool = training or (mode != null and mode == menu_mode and ui.menu.covers_world)
+	if get_viewport().disable_3d != off:
+		get_viewport().disable_3d = off
+
+
+## Keep the last frame drawn on the screen, under the interface (true), or drop it.
+func _keep_frame(on: bool) -> void:
+	if not on:
 		if _freeze_layer != null:
 			_freeze_layer.visible = false
 			_freeze.texture = null
-	vp.disable_3d = paused
+		return
+	if _freeze == null:
+		_freeze_layer = CanvasLayer.new()
+		_freeze_layer.layer = -1 # (under the interface)
+		add_child(_freeze_layer)
+		_freeze = TextureRect.new()
+		_freeze.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_freeze.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_freeze.stretch_mode = TextureRect.STRETCH_SCALE
+		_freeze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_freeze_layer.add_child(_freeze)
+	var img: Image = null
+	if DisplayServer.get_name() != "headless":
+		img = get_viewport().get_texture().get_image() # (the last frame drawn, once)
+	_freeze.texture = ImageTexture.create_from_image(img) if img != null and not img.is_empty() else null
+	_freeze_layer.visible = true
 
 
 func show_menu() -> void:
 	set_mode(menu_mode)
+
+
+## Leaving the game (Esc on the menu's first page): asks first.
+func ask_quit() -> void:
+	ui.menu.input = null
+	UiSound.play("ui_confirm")
+	message.ask("Quit Track Rush?", "Everything is saved.", "Quit", quit_game)
+
+
+func quit_game() -> void:
+	_finish_build_task()
+	get_tree().quit()
 
 
 ## Drive (driver "human"), Race the AI (ghost) or Watch the AI (driver "ai") on the selected
@@ -316,8 +328,7 @@ func play(driver: String, ghost: bool) -> void:
 			return
 		_sync_network()
 		if network.is_empty():
-			refuse("No AI network", "The %s has no trained AI network yet. Train the AI teaches one (it starts with the %s), or Load network… uses a saved file. Or race one of the AI opponents (Rookie to Elite)." % [
-				Cars.get_car(car).name, Cars.get_car(car).name])
+			refuse("No AI of its own yet", "The %s has no AI you trained yet. Train one in the AI Lab or load a saved one there, or pick one of the AI drivers, Rookie to Elite." % Cars.get_car(car).name)
 			return
 	start_play({"track": tracks[selected_track], "driver": driver, "ghost": ghost, "ai_car": car,
 		"net": AiLink.clone_net(network.net) if not network.is_empty() else null})
@@ -340,7 +351,7 @@ func play_field(level: String = "", laps: int = 0) -> void:
 		return
 	var lv := level if level != "" else UiData.opponent()
 	if Opponents.rank(lv) < 0:
-		refuse("Pick a field level", "Race the field puts five AI drivers on the grid with you. Pick their level first: Rookie, Amateur, Pro, Expert or Elite in the AI driver row (My AI races alone).")
+		refuse("Pick the AI drivers", "A grid race puts five AI drivers on the grid with you. Pick how good they are first, Rookie to Elite, where you choose the race. Your own AI only races alone.")
 		return
 	var t := tracks[selected_track]
 	var endu := laps if Field.ENDURANCE_LAPS.has(laps) and t.closed else 0
@@ -353,7 +364,7 @@ func play_field(level: String = "", laps: int = 0) -> void:
 			break
 		nets.append(AiLink.clone_net(opp.net))
 	if lineup.is_empty():
-		refuse("No AI field", "There are no AI opponents for %s with the %s in this version of the game, so there is no field to race." % [t.name, Cars.get_car(car).name])
+		refuse("No AI drivers", "There are no AI drivers for %s with the %s in this version of the game, so there is no grid race." % [t.name, Cars.get_car(car).name])
 		return
 	UiSound.play("ui_confirm")
 	var opts := {"track": t, "field": lv, "lineup": lineup, "nets": nets}
@@ -438,9 +449,8 @@ func cup_race() -> Node:
 			break
 		nets.append(AiLink.clone_net(opp.net))
 	if i < 0 or (f.lineup as Array).is_empty() or nets.size() != (f.lineup as Array).size():
-		refuse("No AI field", "There are no AI opponents for %s with the %s in this version of the game." % [String(Tracks.def(tid).get("name", tid)), Cars.get_car(cup.car).name])
+		refuse("No AI drivers", "There are no AI drivers for %s with the %s in this version of the game." % [String(Tracks.def(tid).get("name", tid)), Cars.get_car(cup.car).name])
 		return null
-	ui.menu.show_cups(false)
 	selected_track = i
 	return start_field({"track": tracks[i], "field": cup.level, "lineup": f.lineup, "nets": nets, "car": cup.car, "cup": cup,
 		"player_slot": int(f.player_slot), "return_to": cup_standings})
@@ -503,7 +513,7 @@ func quit_cup() -> void:
 ## Why locked track `i` can't be driven, and what opens it (the menu's message).
 func locked_text(i: int) -> String:
 	var lock := UiData.track_lock(i)
-	return "%s opens when you win a %s medal or better on %s (track %s), with any car. Watch the AI and Train the AI work on every track; they pay nothing." % [
+	return "%s opens when you win a %s medal or better on %s (track %s), with any car. You can watch the AI drive it already." % [
 		UiData.track_info(i).name, str(lock.get("medal", Unlocks.MEDAL)), str(lock.get("name", "")), UiFormat.track_number(int(lock.get("index", i - 1)))]
 
 
@@ -534,17 +544,18 @@ func buy_car(car_id: String) -> Dictionary:
 	return r
 
 
-## The car picker's part chip: buy the next level of part `part` for car `car_id`, asking first
-## (what it does, what it costs, what is left), or say why it can't be bought (the car isn't
-## yours, every level is bought, the part that opens it is short, the money is short). (v6.34) A
-## supercharger, aero tune (v6.35) or nitro tune (v6.40) level is fitted with a trial (start_trial): a miss pays half back.
+## The garage's yellow button: buy the next level of part `part` for car `car_id`, or say why it can't be
+## bought (the car isn't yours, every level is bought, the part that opens it is short, the money is short).
+## The page says what it does and costs, so it is bought at once (v7.0.0; it asked before). (v6.34) A
+## supercharger, aero tune (v6.35) or nitro tune (v6.40) level is fitted with a trial (start_trial), where a
+## miss pays half back: that one asks first.
 func offer_upgrade(car_id: String, part: String) -> void:
 	var p := Upgrades.part(part)
 	if p.is_empty():
 		return
 	var cname: String = Cars.get_car(car_id).name
 	if not UiData.owns_car(car_id):
-		refuse("The %s is locked" % cname, "Buy the %s first: then its engine, tyres, nitro, loose grip and weight can be upgraded." % cname)
+		refuse("The %s is not yours yet" % cname, "Buy the %s first. Then you can upgrade it." % cname)
 		return
 	var levels := UiData.upgrade_levels(car_id)
 	var lv: int = levels[Upgrades.index_of(part)]
@@ -556,29 +567,25 @@ func offer_upgrade(car_id: String, part: String) -> void:
 	if not Upgrades.is_open(part, levels):
 		var n := Upgrades.needs(part)
 		var np := Upgrades.part(String(n.part))
-		refuse("%s: %s %d first" % [p.name, np.name, int(n.level)], "The %s opens once the %s's %s is at level %d (now %d): it builds on it." % [
-			String(p.name).to_lower(), cname, String(np.name).to_lower(), int(n.level), levels[Upgrades.index_of(String(n.part))]])
+		refuse("%s %d first" % [np.name, int(n.level)], "The %s builds on the %s: it opens at level %d. The %s's is at level %d now." % [
+			String(p.name).to_lower(), String(np.name).to_lower(), int(n.level), cname, levels[Upgrades.index_of(String(n.part))]])
 		return
 	var price := UiData.upgrade_price(car_id, part)
 	var have := UiData.money()
 	if have < price:
-		refuse("Not enough money", "%s level %d for the %s costs %s and you have %s: %s more to go. Medals and wins against the AI opponents pay money." % [
+		refuse("Not enough money", "%s level %d for the %s costs %s and you have %s: %s more to go. Medals, wins and good scores pay money." % [
 			p.name, lv + 1, cname, UiFormat.money(price), UiFormat.money(have), UiFormat.money(price - have)])
+		return
+	if not Upgrades.has_trial(part):
+		buy_upgrade(car_id, part)
 		return
 	ui.menu.input = null
 	UiSound.play("ui_confirm")
-	if Upgrades.has_trial(part):
-		var r := TuneTrial.rule(lv + 1)
-		message.ask("Fit the %s's %s?" % [cname, String(p.name).to_lower()],
-			"Level %d of %d: %s (%s %s). It costs %s; you have %s. Fitting it takes a steady hand: press %d arrows in the order shown, within %s s (arrow keys, WASD, the d-pad or a click). A miss fits nothing and gives half back (%s), so it costs %s; you can try again. Medal times and the AI opponents stay as they are." % [
-				lv + 1, top, p.what, Upgrades.effect(part, lv + 1), String(p.get("over", "over the stock car")), UiFormat.money(price), UiFormat.money(have), int(r.count), String.num(float(r.limit), 2),
-				UiFormat.money(price / 2), UiFormat.money(price - price / 2)],
-			"Pay %s and fit it" % UiFormat.money(price), start_trial.bind(car_id, part))
-		return
-	message.ask("Upgrade the %s's %s?" % [cname, String(p.name).to_lower()],
-		"Level %d of %d: %s over the stock car (%s). It costs %s; you have %s, so %s is left. It counts in every race you drive with the %s and when your own AI drives or trains it. Medal times and the AI opponents (every part at level 3) stay as they are." % [
-			lv + 1, Upgrades.MAX_LEVEL, Upgrades.effect(part, lv + 1), p.what, UiFormat.money(price), UiFormat.money(have), UiFormat.money(have - price), cname],
-		"Buy for %s" % UiFormat.money(price), buy_upgrade.bind(car_id, part))
+	var r := TuneTrial.rule(lv + 1)
+	message.ask("Fit the %s, level %d?" % [String(p.name).to_lower(), lv + 1],
+		"You fit it by hand: press %d arrows in the order shown, within %s seconds. If you miss, nothing is fitted and half the price (%s) comes back. You can try again as often as you like." % [
+			int(r.count), String.num(float(r.limit), 2), UiFormat.money(price / 2)],
+		"Pay %s and fit it" % UiFormat.money(price), start_trial.bind(car_id, part))
 
 
 ## (v6.34) Fit the next level of part `part` (the supercharger, the aero tune, the nitro tune) on car `car_id`: the trial screen
@@ -648,12 +655,18 @@ func train() -> void:
 	var m: Node = (s as GDScript).new()
 	UiSound.play("ui_confirm")
 	m.call("setup", self, {"track_index": selected_track, "car": UiData.picked_car()})
-	m.connect("exit_requested", show_menu)
+	m.connect("exit_requested", show_ai_lab)
 	m.connect("watch_requested", _on_train_play.bind("ai", false))
 	m.connect("race_requested", _on_train_play.bind("human", true))
 	m.connect("network_saved", _set_network)
 	train_mode = m
 	set_mode(m)
+
+
+## The menu at the AI lab (leaving the training screen).
+func show_ai_lab() -> void:
+	show_menu()
+	ui.menu.go_tab("ai")
 
 
 ## Watch best / Race best on the training screen: the race goes back to training. The AI drives
@@ -672,6 +685,7 @@ func show_track(t: BuiltTrack) -> void:
 		_finish_build_task()
 	if world.track != t:
 		world.show_track(t)
+	ui.menu.world_shows(t.id)
 
 
 ## Show `t` when it is built on a worker thread (the menu: the old track stays and the orbit
@@ -712,16 +726,9 @@ func _finish_build_task() -> void:
 		return
 	if _build_for == _want_track and is_instance_valid(world):
 		world.show_track(_build_for, node)
+		ui.menu.world_shows(_build_for.id)
 	else:
 		node.free()
-
-
-## Slow orbit around the shown track (the menu background).
-func orbit(dt: float) -> void:
-	if world.track == null:
-		return
-	orbit_angle += dt * 0.08
-	ChaseCamera.orbit_pose(menu_camera, world.track, orbit_angle)
 
 
 # ---------------------------------------------------------------- settings
@@ -770,6 +777,23 @@ func network_for(car_id: String) -> Dictionary:
 				parsed = {}
 		_networks[car_id] = parsed
 	return _networks[car_id]
+
+
+## Car `car_id`'s network as the AI lab draws it: {sizes, weights, acts}, {} none.
+func network_picture(car_id: String) -> Dictionary:
+	var n := network_for(car_id)
+	if n.is_empty():
+		return {}
+	var sizes: Array = []
+	for k: int in n.net.get("sizes"):
+		sizes.append(k)
+	return {"sizes": sizes, "weights": n.net.get("weights"), "acts": n.net.get("acts")}
+
+
+## Car `car_id`'s network in short: {generation}, {} none.
+func network_info(car_id: String) -> Dictionary:
+	var st: Variant = AiLink.status_of(network_for(car_id), car_id)
+	return {"generation": st.generation} if st != null else {}
 
 
 ## v6.17.0: the terminal's `reset everything` emptied the save file: drop the networks read from it,
@@ -873,8 +897,8 @@ func load_network_file(path: String) -> String:
 static func other_car_note(trained: String, car: String) -> String:
 	var t: String = Cars.get_car(trained).name
 	var c: String = Cars.get_car(car).name
-	return "This network was trained with the %s. It is now the %s's AI network and drives the %s, a car it has not learned, so it may brake too early or too late and hit walls. To adapt it, train it with the %s (Train the AI, Continue from saved network)." % [
-		t, c, c, c]
+	return "This AI learned to drive with the %s. It drives the %s now, a car it doesn't know, so it may brake too early or too late and hit walls. Train it on with the %s and it learns that car too." % [
+		t, c, c]
 
 
 ## Save network… : the loaded network as a JSON file (with its training info when it has it).
