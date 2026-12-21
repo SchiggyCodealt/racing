@@ -1,25 +1,36 @@
 extends Control
 ## key_cap.gd
 ## ------------------------------------------------------------------
-## A key cap (style.css kbd): a small grey cap with a darker bottom edge and the key's name
-## in Barlow Condensed, or an arrow icon (the fonts have no arrow glyphs). `in_button`: the
-## flatter cap inside a button (Controls H). Use KeyCap.make("Esc") / KeyCap.arrow("left").
+## A key as the prompts and buttons show it: a dark block with the key's name in Barlow Condensed, an
+## arrow for the arrow keys (the fonts have no arrow glyphs), or a gamepad button (A, B, X, Y as round
+## ones). KeyCap.make("Esc") / KeyCap.arrow("left") / KeyCap.of("PadA"); `ink_on`: the see-through cap on
+## the yellow button. KeyCap.name_of() has the names of the codes ui/menu_input.gd uses.
 
 const W := preload("res://ui/widgets.gd")
 const ARROWS := {"up": 0.0, "down": PI, "left": -PI / 2, "right": PI / 2}
+## The caps of the codes that aren't their own name ("KeyC" is C, "Digit1" is 1, "PadLB" is LB).
+const NAMES := {"Escape": "Esc", "Enter": "Enter", "NumpadEnter": "Enter", "Space": "Space", "Backspace": "Back", "Backquote": "`", "Tab": "Tab",
+	"Minus": "-", "Equal": "=", "Slash": "?", "ShiftLeft": "Shift", "PadStart": "Menu", "PadBack": "View", "PadNav": "D-pad"}
+const ARROW_CODES := {"ArrowUp": "up", "ArrowDown": "down", "ArrowLeft": "left", "ArrowRight": "right"}
 
 var text := "":
 	set(v):
 		text = v
 		update_minimum_size()
 		queue_redraw()
-var arrow_dir := ""          # "", "up", "down", "left", "right"
-var in_button := false
+var arrow_dir := "":         # "", "up", "down", "left", "right"
+	set(v):
+		arrow_dir = v
+		update_minimum_size()
+		queue_redraw()
+var round_ := false          # a gamepad's A, B, X or Y
+var in_button := false       # (the old screens' flatter cap inside a button)
+var ink_on := false          # on the yellow button: dark on a see-through block
 var cap_h := 22.0
-var font_size := UiStyle.FS_S
+var font_size := UiStyle.T_TINY
 
 
-static func make(t: String, h: float = 22.0, fs: int = UiStyle.FS_S) -> Control:
+static func make(t: String, h: float = 22.0, fs: int = UiStyle.T_TINY) -> Control:
 	var k: Control = load("res://ui/key_cap.gd").new()
 	k.cap_h = h
 	k.font_size = fs
@@ -33,13 +44,30 @@ static func arrow(dir: String) -> Control:
 	return k
 
 
-## The flat cap inside a button (style.css .btn kbd: 18 px, translucent, grey text).
+## The cap of code `code` (a key's or a pad button's: MenuInput's names).
+static func of(code: String) -> Control:
+	var k: Control = load("res://ui/key_cap.gd").new()
+	k.show_code(code)
+	return k
+
+
+## The cap that sits inside a button.
 static func in_btn(t: String) -> Control:
 	var k: Control = load("res://ui/key_cap.gd").new()
 	k.in_button = true
-	k.cap_h = 18.0
+	k.cap_h = 20.0
 	k.text = t
 	return k
+
+
+## What the cap of `code` says.
+static func name_of(code: String) -> String:
+	if NAMES.has(code):
+		return NAMES[code]
+	for pre: String in ["Key", "Digit", "Numpad", "Pad"]:
+		if code.begins_with(pre):
+			return code.trim_prefix(pre)
+	return code
 
 
 func _init() -> void:
@@ -47,30 +75,35 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
+func show_code(code: String) -> void:
+	round_ = code in ["PadA", "PadB", "PadX", "PadY"]
+	arrow_dir = ARROW_CODES.get(code, "")
+	text = "" if arrow_dir != "" else name_of(code)
+
+
 func _font() -> Font:
 	return UiStyle.font("display", font_size, 0.02)
 
 
 func _get_minimum_size() -> Vector2:
-	var pad := 5.0 if in_button else 6.0
-	if arrow_dir != "":
+	if arrow_dir != "" or round_:
 		return Vector2(cap_h, cap_h)
-	var w := _font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 2 * pad
+	if text == "":
+		return Vector2.ZERO
+	var w := _font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 12.0
 	return Vector2(maxf(cap_h, ceilf(w)), cap_h)
 
 
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
-	if in_button:
-		draw_rect(r, Color(1, 1, 1, 0.08))
-	else:
-		draw_rect(r, UiStyle.BG_4)
-		draw_rect(Rect2(0, size.y - 2, size.x, 2), Color("#1b1d20")) # (inset 0 -2px 0 rgba(0,0,0,.45) on --bg-4)
-	var ink := UiStyle.TEXT_2 if in_button else UiStyle.TEXT
-	if arrow_dir != "":
-		W.arrow(self, size * 0.5 - Vector2(0, 1), ARROWS[arrow_dir], ink, 12.0)
+	if text == "" and arrow_dir == "":
 		return
-	var f := _font()
-	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var y := W.baseline(f, font_size, (size.y - font_size) * 0.5 - (1.0 if not in_button else 0.0), font_size)
-	draw_string(f, Vector2(roundf((size.x - w) * 0.5), y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+	var back := Color(UiStyle.ACCENT_INK, 0.17) if ink_on else (Color(1, 1, 1, 0.10) if in_button else UiStyle.BG_3)
+	var ink := UiStyle.ACCENT_INK if ink_on else UiStyle.TEXT
+	if round_:
+		draw_circle(size * 0.5, cap_h * 0.5, back, true, -1.0, true)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), back)
+	if arrow_dir != "":
+		W.arrow(self, size * 0.5, ARROWS[arrow_dir], ink, 12.0)
+		return
+	W.mid(self, _font(), font_size, size.x * 0.5, size.y * 0.5, text, ink, HORIZONTAL_ALIGNMENT_CENTER)

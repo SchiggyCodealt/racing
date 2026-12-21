@@ -667,6 +667,24 @@ static func field_pays(track: String, car: String, level: String, place: int) ->
 	return {"money": p.money, "points": p.points}
 
 
+## (v7.0) What medal `medal` pays now on a track with a car, with the ones under it that aren't paid yet:
+## {money, points}.
+static func medal_pays(track: String, car: String, medal: String) -> Dictionary:
+	var p := Economy.payout(track, medal, "", paid_rewards(track, car))
+	return {"money": p.money, "points": p.points}
+
+
+## (v7.0) What finishing `place` in an endurance race of `laps` laps at `level` pays now: {money, points}.
+static func endurance_pays(track: String, car: String, level: String, laps: int, place: int) -> Dictionary:
+	var p := Economy.payout(track, "", "", paid_rewards(track, car), level, place, 0, 0, laps)
+	return {"money": p.money, "points": p.points}
+
+
+## (v7.0) The rewards of a track paid already with a car (Economy's ids).
+static func paid_rewards(track: String, car: String) -> PackedStringArray:
+	return SaveData.paid_rewards(track, car) if _save else PackedStringArray(store.career.paid.get("%s|%s" % [track, car], []))
+
+
 # ---------------------------------------------------------------- championships (v6.14.0)
 
 ## Every cup's best place per level: {cup id: {level id: place}}.

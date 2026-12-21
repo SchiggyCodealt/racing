@@ -10,6 +10,7 @@ var level := 1:
 		queue_redraw()
 var bar_w := 9.0
 var bar_gap := 3.0
+var bar_h := 5.0
 
 
 func _init() -> void:
@@ -19,4 +20,4 @@ func _init() -> void:
 
 
 func _draw() -> void:
-	UiStyle.draw_difficulty(self, Vector2(1, 0), level, bar_w, bar_gap)
+	UiStyle.draw_difficulty(self, Vector2(1, 0), level, bar_w, bar_gap, bar_h)
