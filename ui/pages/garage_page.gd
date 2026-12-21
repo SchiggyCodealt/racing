@@ -33,9 +33,12 @@ var glow_c: UiGridChoice
 var side: PanelContainer
 var part_l: Label
 var level_l: Label
-var effect_l: Label
+## "Now" and "Level 6" with what the part does then.
+var now_l: Label
+var next_l: Label
+var _next_c: Label
+var _effects: VBoxContainer
 var what_l: Label
-var bars_l: Label
 var bars: UiBars
 var buy_btn: UiSlab
 var strip: UiTiles
@@ -101,22 +104,23 @@ func _init() -> void:
 	box.add_child(level_l)
 	part_l = UiStyle.label("", "display_bold", UiStyle.T_SUB, UiStyle.TEXT, 0.02, true, false, false, 36)
 	box.add_child(part_l)
-	effect_l = UiStyle.label("", "display", UiStyle.T_ROW, UiStyle.TEXT, 0.0, false, true)
-	box.add_child(effect_l)
+	_effects = UiStyle.vbox(0)
+	box.add_child(_effects)
+	now_l = _effect_row("Now", UiStyle.TEXT)[1]
+	var nr := _effect_row("", UiStyle.GOOD)
+	_next_c = nr[0]
+	next_l = nr[1]
 	box.add_child(UiStyle.gap(0, 8))
 	what_l = body_text(RIGHT_W - 36.0, 16)
 	what_l.custom_minimum_size.y = 72
 	box.add_child(what_l)
-	box.add_child(UiStyle.gap(0, 12))
-	bars_l = UiStyle.label("", "display", UiStyle.T_SMALL, UiStyle.TEXT_3, 0.08, true)
-	box.add_child(bars_l)
-	box.add_child(UiStyle.gap(0, 2))
+	box.add_child(UiStyle.gap(0, 10))
 	bars = UiBars.new()
-	bars.row_h = 28.0
+	bars.row_h = 26.0
 	bars.name_w = 52.0
 	bars.value_w = 76.0
 	box.add_child(bars)
-	box.add_child(UiStyle.gap(0, 16))
+	box.add_child(UiStyle.gap(0, 14))
 	buy_btn = UiSlab.make("Buy", "main", ["Enter", "PadA"])
 	buy_btn.tall = 52.0
 	buy_btn.pad_x = 16.0
@@ -139,6 +143,18 @@ func _init() -> void:
 	at = list
 	resized.connect(_place_car)
 	_band.resized.connect(_place_car)
+
+
+## A line of the table over the bars: [what it is, the words beside it].
+func _effect_row(cap: String, ink: Color) -> Array:
+	var r := UiStyle.hbox(0)
+	var c := UiStyle.label(cap, "display", UiStyle.T_BODY, UiStyle.TEXT_3)
+	c.custom_minimum_size = Vector2(66, 24)
+	r.add_child(c)
+	var l := UiStyle.label("", "display", UiStyle.T_BODY, ink, 0.0, false, true)
+	r.add_child(l)
+	_effects.add_child(r)
+	return [c, l]
 
 
 func _grid(cap: String, columns: int, key: String) -> UiGridChoice:
@@ -237,16 +253,18 @@ func refresh() -> void:
 	elif view == "looks":
 		level_l.text = "Looks"
 		part_l.text = cname
-		effect_l.visible = false
+		_effects.visible = false
 		what_l.text = "Paint, livery and underglow are free and change nothing about how it drives. They show in every race."
 		buy_btn.visible = false
 	else:
 		var s := part_state(car, part)
 		level_l.text = "Level %d of %d" % [int(s.level), int(s.top)]
 		part_l.text = s.name
-		effect_l.visible = true
-		var now := Upgrades.effect(part, int(s.level)) if int(s.level) > 0 else "Stock"
-		effect_l.text = now if int(s.next) == 0 else "%s  →  %s" % [now, Upgrades.effect(part, int(s.next))]
+		_effects.visible = true
+		now_l.text = Upgrades.effect_brief(part, int(s.level))
+		next_l.get_parent().visible = int(s.next) > 0
+		_next_c.text = "Level %d" % int(s.next)
+		next_l.text = Upgrades.effect_brief(part, int(s.next))
 		buy_btn.visible = int(s.next) > 0
 		what_l.text = "%s." % CarPage._capital(String(s.what))
 		if int(s.next) > 0:
@@ -255,11 +273,10 @@ func refresh() -> void:
 				buy_btn.disabled = int(s.short) > 0
 				buy_btn.text = ("Buy %s" % UiFormat.money(int(s.price))) if int(s.short) == 0 else "Need %s more" % UiFormat.money(int(s.short))
 				if Upgrades.has_trial(part):
-					what_l.text += " You fit it yourself: press the arrows in time, or half the price is gone."
+					what_l.text += " You fit it by hand: a miss costs half the price."
 			else:
 				buy_btn.disabled = true
 				buy_btn.text = "Needs %s %d" % [String(Upgrades.part(String(s.needs.part)).name), int(s.needs.level)]
-	bars_l.text = "The car now" if to == levels or not own else "The car with level %d" % int(to[Upgrades.index_of(part)])
 	bars.bars = CarStrip.bars(car, levels, to)
 	stand.show_car(car, levels, looks)
 	CarStrip.fill(strip)
@@ -270,7 +287,7 @@ func _show_car_to_buy(car: String, info: Dictionary) -> void:
 	var short := price - UiData.money()
 	level_l.text = "Not yours yet"
 	part_l.text = String(info.name)
-	effect_l.visible = false
+	_effects.visible = false
 	what_l.text = String(info.description)
 	buy_btn.visible = true
 	buy_btn.disabled = short > 0

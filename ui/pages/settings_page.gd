@@ -288,6 +288,31 @@ func go_on() -> void:
 	pass
 
 
+## The first row's control (null: the part has none).
+func _first() -> Control:
+	return controls.values()[0] if not controls.is_empty() else null
+
+
+## Right from the list goes into its rows, up from the first of them back to the list.
+func move(dir: String) -> void:
+	if at == list and dir == "right":
+		if _first() != null:
+			set_at(_first())
+	elif dir == "up" and at != null and at == _first():
+		set_at(list)
+	else:
+		super(dir)
+
+
+## Back, with the keys or the pad in the rows: to the list first.
+func go_back() -> void:
+	if _show_focus and at != list:
+		UiSound.play("ui_back")
+		set_at(list, false)
+	else:
+		super()
+
+
 func prompts() -> Array:
 	if part == "controls":
 		return [{"keys": ["ArrowUp", "ArrowDown"], "pad": ["PadNav"], "text": "Pick a part"}, {"keys": ["Escape"], "pad": ["PadB"], "text": "Back"}]

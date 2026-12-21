@@ -90,7 +90,8 @@ extends RefCounted
 ##       an aero tune, brakes, suspension, a wing and a nitro tune); Upgrades.text(levels) -> "engine 2, tyres 1, ..." (those two only when fitted)
 ##   Upgrades.stats(car_id, levels) -> the car's stats (sim/cars.gd) with the measured upgrades
 ##   Upgrades.bars(car_id, levels) -> Cars.stat_bars of those stats (the car picker)
-##   Upgrades.effect(part, level) -> "+10 % power", "-6 % weight" (the page's and the terminal's words)
+##   Upgrades.effect(part, level) -> "+10 % power", "-6 % weight" (the questions' and the terminal's words);
+##       effect_brief(part, level) the same in a few words (the garage's table)
 
 const MAX_LEVEL: int = 10
 ## What a part adds at level k (index 0..10), in units of its `step` over stock: one step each for
@@ -141,7 +142,7 @@ const PARTS: Array[Dictionary] = [
 		what = "a lighter car: it pulls harder at speed, stops shorter and gets more from the nitro", effect = "-%d %% weight"},
 	{id = "supercharger", name = "Supercharger", chip = "Super", short = "S", step = 0.06, cost = 1.25, max = 5, needs = ["engine", 5], trial = true, extra = true,
 		alias = ["super", "supercharging", "charger", "blower", "sc"],
-		what = "forced induction: much more power on top of the engine's, for quicker acceleration everywhere", effect = "+%d %% power",
+		what = "much more power on top of the engine's: quicker acceleration everywhere", effect = "+%d %% power",
 		over = "on top of the engine's"},
 	{id = "aero", name = "Aero tune", chip = "Aero", short = "A", step = 0.06, cost = 1.1, max = 5, needs = ["weight", 5], trial = true, extra = true,
 		alias = ["aerotune", "aero-tune", "drag", "aerodynamics", "aearo", "streamline", "cd"],
@@ -152,14 +153,16 @@ const PARTS: Array[Dictionary] = [
 		what = "stronger brakes: a shorter stop from any speed (the tyres still set the limit)", effect = "+%d %% brake force"},
 	{id = "suspension", name = "Suspension", chip = "Susp", short = "U", step = 0.06, cost = 0.75, max = 5, extra = true, share = [0.15, 0.3, 0.55, 0.85, 1.25],
 		alias = ["susp", "springs", "dampers", "shocks", "suspention", "suspencion", "ride", "landing", "landings"],
-		what = "stiffer springs: less nose dive under braking, so the rear keeps its grip; hard landings cost less speed and spin the car less", effect = "-%d %% nose dive, softer landings"},
+		what = "stiffer springs: less nose dive under braking, so the rear keeps its grip, and landings that cost less speed", effect = "-%d %% nose dive, softer landings",
+		brief = "-%d %% nose dive"},
 	{id = "wing", name = "Wing", short = "D", step = 0.05, cost = 0.9, max = 5, extra = true, share = [0.15, 0.3, 0.55, 0.85, 1.25],
 		alias = ["wings", "downforce", "spoiler", "aerowing", "df"],
-		what = "a downforce wing: more grip the faster the corner, a little more drag (turn it down for a track on the car page)",
+		what = "more grip the faster the corner, for a little more drag; before a race you pick how much of it you use",
+		brief = "+%d %% downforce",
 		effect = "+%d %% of the weight in downforce at 180 km/h"},
 	{id = "nitrotune", name = "Nitro tune", chip = "Nitro+", short = "X", step = 0.12, cost = 0.6, max = 5, needs = ["nitro", 5], trial = true, extra = true,
 		alias = ["nitro-tune", "nitrotuning", "ntune", "nos", "nitrous", "nitrotunne", "nt"],
-		what = "a stronger nitro push: harder acceleration while it burns, from a tank that lasts as long", effect = "+%d %% nitro push",
+		what = "a harder push while the nitro burns, from a tank that lasts as long", effect = "+%d %% nitro push",
 		over = "over the stock push"},
 ]
 
@@ -555,6 +558,14 @@ static func effect(part_id: String, level: int) -> String:
 	if i < 0 or level <= 0:
 		return "stock"
 	return String(PARTS[i].effect) % roundi(gain(i, level) * 100.0)
+
+
+## The same in at most three words after the number, for a table (the garage).
+static func effect_brief(part_id: String, level: int) -> String:
+	var i: int = index_of(part_id)
+	if i < 0 or level <= 0:
+		return "Stock"
+	return String(PARTS[i].get("brief", PARTS[i].effect)) % roundi(gain(i, level) * 100.0)
 
 
 ## The car's stats (sim/cars.gd `stats`) with the measured effect of the engine and the tyres
