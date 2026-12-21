@@ -269,6 +269,7 @@ func show_controls(on: bool) -> void:
 func show_terminal(on: bool) -> void:
 	if on:
 		terminal.open()
+		_terminal_was_open = true
 		show_prompts()
 	else:
 		terminal.close()
