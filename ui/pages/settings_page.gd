@@ -46,7 +46,7 @@ const DRIVING := [
 	["To the last checkpoint", ["Enter", "Backspace"], ["PadB"]],
 	["Start again", ["KeyR"], ["PadBack"]],
 	["Ghost on or off", ["KeyG"], ["PadY"]],
-	["Pause", ["Escape"], ["PadStart"]],
+	["Back to the menu", ["Escape"], ["PadStart"]],
 ]
 const MENUS := [
 	["Move around", ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "Stick or D-pad"],
@@ -284,8 +284,11 @@ static func _table(head: String, rows: Array) -> Control:
 	return col
 
 
+## Enter (A) on a choice takes its next option, so a switch flips.
 func go_on() -> void:
-	pass
+	if at is UiChoice:
+		var c := at as UiChoice
+		c.pick((c.index_of(c.value) + 1) % c.options.size())
 
 
 ## The first row's control (null: the part has none).
@@ -314,7 +317,14 @@ func go_back() -> void:
 
 
 func prompts() -> Array:
-	if part == "controls":
-		return [{"keys": ["ArrowUp", "ArrowDown"], "pad": ["PadNav"], "text": "Pick a part"}, {"keys": ["Escape"], "pad": ["PadB"], "text": "Back"}]
-	return [{"keys": ["ArrowUp", "ArrowDown"], "pad": ["PadNav"], "text": "Move"}, {"keys": ["ArrowLeft", "ArrowRight"], "pad": [], "text": "Change"},
-		{"keys": ["Escape"], "pad": ["PadB"], "text": "Back"}]
+	var out := [{"keys": ["ArrowUp", "ArrowDown"], "pad": ["PadNav"], "text": "Pick a part" if at == list else "Move"}]
+	if at == list:
+		if _first() != null:
+			out.append({"keys": ["Enter"], "pad": ["PadA"], "text": "Go to its settings"})
+	elif at is UiSlab:
+		out.append({"keys": ["Enter"], "pad": ["PadA"], "text": (at as UiSlab).text})
+	else:
+		var turns := at is UiChoice
+		out.append({"keys": ["ArrowLeft", "ArrowRight"] + (["Enter"] if turns else []), "pad": ["PadA"] if turns else [], "text": "Change"})
+	out.append({"keys": ["Escape"], "pad": ["PadB"], "text": "Back"})
+	return out

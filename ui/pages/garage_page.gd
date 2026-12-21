@@ -308,6 +308,7 @@ func go_on() -> void:
 func keys(inp: Object) -> bool:
 	if inp.consume(["Tab", "PadX"]):
 		UiSound.play("ui_move")
+		show_focus(true)
 		show_view("looks" if view == "parts" else "parts")
 		return true
 	return false

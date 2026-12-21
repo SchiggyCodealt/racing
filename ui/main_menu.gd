@@ -464,7 +464,7 @@ func _repeat(dt: float) -> void:
 		_held_dir = dir
 		_held_for = 0.0
 	elif dir != "":
-		_held_for += dt
+		_held_for += minf(dt, 0.05) # (a frame that hangs is no long press)
 		if _held_for >= REPEAT_AFTER:
 			_held_for -= REPEAT_EVERY
 			page().move(dir)

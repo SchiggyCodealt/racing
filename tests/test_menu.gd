@@ -836,7 +836,21 @@ func _looks(t) -> void:
 	menu.select_car("vortex")
 	g.paint_c.pick(3)
 	t.check(g.paint_c.disabled and UiData.get_looks("vortex").paint == 0 and not (UiData.store.career.get("looks", {}) as Dictionary).has("vortex"), "a car that isn't yours keeps its looks")
+	# down from any paint: the liveries, the underglows, the cars (never past a row that is not under the pick)
 	menu.select_car("racer")
+	_settle(hm[0])
+	var ways := {}
+	for k in [7, 10, 13]:
+		g.paint_c.pick(k)
+		g.livery_c.pick(1)
+		g.glow_c.pick(1)
+		g.set_at(g.paint_c, false)
+		var way := []
+		for i in 5:
+			_keys(menu, ["ArrowDown"])
+			way.append("paints" if g.at == g.paint_c else ("liveries" if g.at == g.livery_c else ("glows" if g.at == g.glow_c else ("cars" if g.at == g.strip else "?"))))
+		ways[k] = way
+	t.check(ways.values().all(func(w: Array) -> bool: return w[0] == "liveries" and w.has("glows") and w.find("glows") > w.rfind("liveries") and w.back() == "cars"), "down from any paint: the liveries, the underglows, the cars (%s)" % ", ".join(ways[13]))
 	for c: UiGridChoice in [g.paint_c, g.livery_c, g.glow_c]:
 		c.pick(0)
 	t.check(not (UiData.store.career as Dictionary).has("looks"), "the factory looks again: nothing kept")
@@ -1074,6 +1088,12 @@ func _settings(t) -> void:
 	t.check(on_first and s.at == s.controls.quality and UiData.get_setting("quality") == "low" and got == [["quality", "low"]], "right: into the rows; down, right: Graphics low, the game hears of it")
 	_keys(menu, ["ArrowLeft"])
 	t.check(UiData.get_setting("quality") == "high", "left: high again")
+	_keys(menu, ["ArrowDown"])
+	_keys(menu, ["Enter"])
+	var flipped: bool = s.at == s.controls.vsync and UiData.get_setting("vsync") == false
+	_keys(menu, ["PadA"], true)
+	menu.show_prompts()
+	t.check(flipped and UiData.get_setting("vsync") == true and menu.bar.prompt("Change") != null, "Enter flips a switch, A flips it back")
 	s.controls.ui_scale.pick(2)
 	var small: bool = is_equal_approx(float(UiData.get_setting("ui_scale")), 0.8) and UiChoice.same(s.controls.ui_scale.value, 0.8)
 	UiData.set_setting("ui_scale", 1.5)
@@ -1094,6 +1114,7 @@ func _settings(t) -> void:
 	s.controls.terminal.pressed.emit()
 	t.check(acts == ["reset", "terminal"] and resets.size() == 1 and menu.terminal.visible, "Reset asks the game (it asks twice), Open opens the terminal")
 	menu.terminal.close()
+	_keys(menu, []) # (the frame it closed in)
 	s.controls.ghost.pick(1)
 	t.check(UiData.get_setting("ghost") == false, "the ghost off")
 	# every control of the game is listed

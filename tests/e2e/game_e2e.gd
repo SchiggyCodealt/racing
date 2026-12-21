@@ -3,109 +3,101 @@ extends SceneTree
 ## ------------------------------------------------------------------
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path <copy> --resolution 1280x720 \
 ##       --script res://tests/e2e/game_e2e.gd -- scenario=<name> save=/tmp/x.json gfx=low [out=/dir] ...
-## The game runs as the player sees it: keys go in as InputEvents (Input.parse_input_event) to
-## the same handlers a keyboard reaches, the gamepad's menu presses through the input's press()
+## The game runs as the player sees it: keys and clicks go in as InputEvents (Input.parse_input_event) to
+## the same handlers a keyboard and a mouse reach, the gamepad's menu presses through the input's press()
 ## and its race buttons / sticks as joypad InputEvents. A race is driven by sim/autopilot.gd
 ## feeding the input layer once per physics step (GameInput.feed: the stick and trigger values
 ## and the nitro button), so the cars go through the game's own controls(), race, score,
 ## recorder and save code. save=<file> keeps the player's real save file out of it.
+## start_race(kind) goes from the tracks page to a race with the keys (Enter, the kind's number, Enter,
+## Enter), click_race(kind) with the mouse; what each page shows and does is tests/test_menu.gd's.
 ##
 ## Scenarios (scenario=...):
 ##   races     tracks=a,b,.. (default rookie-oval, seaside-stunts, v6.4's summit-rush and three
 ##             tracks v6.6 reworked: hairpin-valley, mountain-pass, canyon-run) cars=a,b,.. (default
-##             every car): pick the track and car with the menu keys, Drive (Enter), drive the
+##             every car): pick the track and car with the keys, a time trial, drive the
 ##             medal autopilot of the author time to the finish;
 ##             checks the finish panel (time = the author time, author medal), the saved record,
 ##             score and ghost, then R: the new ghost replays the run (within 3 cm of the car),
-##             then Esc: the menu's tile and panel show the record, score and ghost.
-##   modes     loads an AI network file (Load network's code path), Race the AI ghost and Watch the
-##             AI by clicking their buttons, respawn (Enter) and restart (R) in Drive, pad buttons
+##             then Esc: the track's tile and table show the medal and the record.
+##   modes     loads an AI network file (the AI lab's code path), a duel with it and Watch the
+##             AI with the mouse, respawn (Enter) and restart (R) in a time trial, pad buttons
 ##             in a race (joypad events through the InputMap actions), G toggles the ghost. v6.31:
-##             your nitro in the AI ghost race (the gauge shows, the AI's tank empty; shot
-##             race_ai_nitro; v6.15-v6.30 nobody had nitro there), the watched AI's gauge shows; with net=<file> (a network that
-##             fires nitro) a shot of its first burn off the line (watch_ai_nitro).
+##             your nitro in the duel (the gauge shows, the AI's tank empty; shot
+##             race_ai_nitro), the watched AI's gauge shows; with net=<file> (a network that
+##             fires nitro) a shot of its first burn off the line (watch_ai_nitro). Then the training
+##             screen from the AI lab: start, Max, Watch best and back.
 ##   cars      the AI network of each car (start from an empty save file): car=<id> (default dune)
-##             has none yet (the menu's AI block says so, Watch / Race the AI off), the training
+##             has none yet (the AI lab says so), the training
 ##             screen starts with it (the form's car tiles), trains it at Max until it autosaves,
 ##             Watch best drives it, another car in the run view ends the session (asking first
-##             when its best is unsaved); back on the menu its network is ready, Watch the AI and
-##             Race the AI ghost drive it, the Racer still has none. net=<file>: then loads that
-##             network for the car (Load network's code path) before watching it (screenshots
-##             of a trained AI). Shots: cars_menu_none, cars_train_form, cars_train, cars_train_cars
-##             (the run view scrolled to its Car tiles), cars_menu_ready, cars_watch.
-##   menu      keyboard and gamepad navigation of the menu (v6.4: tracks 13-15, v6.23: 16-19, v6.28: 20-22 by the arrows and
-##             the pad's rows of tiles; the menu fits 1280 x 720 without scrolling), Controls
-##             and Settings screens.
-##   settings1 / settings2   change settings with the keyboard on the Settings screen (v6.12: also
-##             the Music volume and the background mute, with a shot of the Audio section); the second
+##             when its best is unsaved); back in the AI lab its network is there, Watch it and
+##             Race it drive it, the Racer still has none. net=<file>: then loads that
+##             network for the car before watching it (screenshots
+##             of a trained AI). Shots: cars_lab_none, cars_train_form, cars_train, cars_train_cars
+##             (the run view scrolled to its Car tiles), cars_lab_ready, cars_watch.
+##   menu      the menu by keyboard, mouse and gamepad: every track with the arrows, a held arrow key, the
+##             3D track that follows, the cars, the tabs, the steps to a race and back; shots of the
+##             pages (menu_tracks, menu_races, menu_cars ...).
+##   settings1 / settings2   change settings with the keyboard on the settings page (v6.12: also
+##             the music's volume and the background mute); the second
 ##             run (a new process on the same save file) checks they persisted and were applied.
-##   shots     out=<dir>: menu, driving with nitro, finish panel, the menu after it and (train=0
-##             skips it) the AI training screen after train_seconds=40 of Max training with
+##   shots     out=<dir>: the tracks, driving with nitro, finish panel, the tracks after it, the records and
+##             (train=0 skips it) the AI training screen after train_seconds=40 of Max training with
 ##             train_car=<id> (default racer) on train_track=<id> (default lighthouse-bay) (PNGs);
-##             net=<file> loads that network first (the menu's AI block, training continues it).
-##   perf      script time per frame of a race (Drive with the autopilot, real time); v6.12: and the
+##             net=<file> loads that network first (training continues it).
+##   perf      script time per frame of a race (a time trial with the autopilot, real time); v6.12: and the
 ##             car's sound's share of it (the engine synthesis, events and loops).
-##   surfaces  dirt and snow (v6.3): the menu's track panel names a track's surfaces (Ramp Rally
-##             "Asphalt + dirt", Mountain Pass "Asphalt + dirt + packed snow"); Drive with the Dune
+##   surfaces  dirt and snow (v6.3): the tracks page names a track's surfaces; a time trial with the Dune
 ##             on Ramp Rally (the medal autopilot): no dust on asphalt; on the dirt the tyres throw
 ##             up dust (a pooled effect), the tyre marks take the dirt's colour and (v6.10) mud
 ##             splashes the screen (world/screen_grime.gd: never in the middle, the camera does not
 ##             rumble), gone again soon after the dirt ends; Hairpin Valley with the Racer: snow
 ##             spray, grey-blue marks and snow and frost on the screen.
 ##             v6.23: the four rally stages with the Racer (stages=0 leaves them out, stages=only
-##             runs only them): the panel's
-##             surface lines, and on gravel, sand, ice and mud what the tyres throw up, the tyre
+##             runs only them): on gravel, sand, ice and mud what the tyres throw up, the tyre
 ##             marks' colour (the stage's own two slots) and the screen (mud messes it up, gravel,
 ##             sand and ice only lightly).
 ##             Shots: surfaces_menu, surfaces_transition, surfaces_dirt, surfaces_snow, surfaces_after,
 ##             surfaces_gravel, surfaces_sand, surfaces_ice, surfaces_mud.
+##   cones     (v6.27) a track without barriers: off the road, the cones, the penalty, the finish.
 ##   economy   money, points and the car shop (v6.5.0) from a new career: $0 and only the Racer;
-##             race the Pro AI on Rookie Oval (the medal autopilot of the author time, starting
-##             a third of a second late, without nitro (v6.15: none in AI races): the AI car leads, then
-##             loses; v6.8.0: the gold opens Hairpin Valley; v6.25: the Elite and the Expert are faster
-##             than that run now) and, with tracks 3-12 opened and the Racer upgraded to level 3 by the
-##             scenario (as bronzes and money would), the Expert AI on Seaside Stunts (the author run
-##             without nitro, a gold or better: it opens Forest Rally): the finish panel's payout, the
-##             money and points on the menu (Forest Rally NEW, the last two tracks locked); the
-##             Vortex is short of money (a message), the Kestrel is bought (BUY asks first) and
+##             a duel with the Pro AI on Rookie Oval (the medal autopilot of the author time, starting
+##             a third of a second late: the AI car leads, then
+##             loses; v6.8.0: the gold opens Hairpin Valley) and, with tracks 3-12 opened and the Racer upgraded to level 3 by the
+##             scenario (as bronzes and money would), the Expert AI on Seaside Stunts (the author run,
+##             a gold or better: it opens Forest Rally): the finish panel's payout, the
+##             money and points in the top bar (Forest Rally NEW, the last tracks locked); the
+##             Vortex is too dear, the Kestrel is bought (Buy asks first) and
 ##             driven. Shots: economy_race, economy_finish, economy_menu, economy_shop, economy_buy.
 ##   unlock    the tracks open one at a time (v6.8.0) from a new career: only Rookie Oval is open,
-##             22 tiles locked; 2 still picks Hairpin Valley (its panel says what opens it, Drive
-##             reads LOCKED, the menu fits 1280 x 720); Enter (Drive) and Race the Rookie AI are
-##             refused with a message; Watch the Rookie AI and Train the AI work there; a bronze on
+##             22 tiles locked; 2 still picks Hairpin Valley (the page says what opens it, Enter goes to
+##             Rookie Oval); Watch the AI and training work there; a bronze on
 ##             Rookie Oval (a slow autopilot, 50 m/s at most: 2:32.900 against bronze 2:39 and
 ##             silver 2:27, v6.9.0's faster bronze) opens Hairpin Valley: the finish panel
 ##             says so, its tile is NEW until picked, then it drives; the save file holds it.
-##             Shots: unlock_menu, unlock_locked, unlock_message, unlock_finish, unlock_menu_after.
+##             Shots: unlock_menu, unlock_locked, unlock_finish, unlock_menu_after.
 ##   terminal  the terminal (v6.7.0) from a new career: ` on the menu opens it with the input
 ##             focused; typed commands (key events with their characters) run: help, money 25000
-##             (the menu's header shows it at once, the save file holds it), points 200, status; a
+##             (the top bar shows it at once, the save file holds it), points 200, status; a
 ##             mistyped command and a bad number give an error and change nothing; Up / Down bring
 ##             back earlier lines, Tab completes; letters typed there never reach the menu (O, H, C,
-##             Enter); ` closes it. Then the money buys the Kestrel on the car picker (BUY asks
-##             first); Settings shows the Terminal row, its Open button (clicked) opens the terminal
-##             over Settings, where buy dune is short of money, money 3000 then buy dune buys it,
-##             Esc closes it back to Settings; ` opens it over Settings and closes it again; the pad
-##             opens it from the Terminal row (A) and closes it (B); exit + Enter closes it without
-##             driving; in a race (Drive with the Dune) ` does nothing. Then reset everything
-##             (v6.18.0: then Settings' Reset all progress row: Enter asks, a second Enter asks again, the
-##             third resets; shots settings_reset_ask, settings_reset_done)
-##             (v6.17.0) asks first, reset everything confirm puts it back to a fresh install ($0,
-##             0 pts, only the Racer; the menu's header redraws at once), the backup next to the save
-##             holds the old career, settings stay. Shots: terminal_menu, terminal_settings,
-##             terminal_over_settings, terminal_reset_everything.
-##   upgrades  car upgrades (v6.11.0; v6.16.0: ten levels; v6.21.0: the weight) from a new career: the Racer's five part chips on the car
-##             picker (level 0, the next price, greyed while the money is short, a locked car's off);
+##             Enter); ` closes it. The settings' Open button (clicked) opens it
+##             over them, Esc closes it back to them; the pad opens it there (A) and closes it (B);
+##             exit + Enter closes it without going on to a race; in a race ` does nothing. Then reset everything
+##             (v6.17.0) asks first, reset everything confirm puts it back to a fresh install, the backup next to the save
+##             holds the old career, settings stay; and the settings' Start over button (v6.18.0): it asks
+##             twice. Shots: terminal_menu, terminal_over_settings, terminal_reset_everything,
+##             settings_reset_ask, settings_reset_done.
+##   upgrades  car upgrades (v6.11.0) from a new career: the Racer's parts in the garage (level 0, the next
+##             price, a part that needs another one first, a locked car's without prices);
 ##             the stock Racer drives Rookie Oval with the medal autopilot of the author run (the
-##             author time); then money (the terminal's money) buys every level of every part by
-##             clicking the chips (each asks first: Buy for $...; v6.34: the supercharger's five levels each
-##             with its trial of arrows, the first try missed on purpose: half back; v6.35: the aero
-##             tune's five, each with its trial), the bars show what they add in
-##             green; Drive again with the same autopilot (the author run's settings): faster than
+##             author time); then money (the terminal's) buys every level of every part (81 presses of Enter;
+##             the supercharger's, the aero tune's and the nitro tune's ask and open their
+##             trial of arrows, the first try missed on purpose: half back); the same drive again: faster than
 ##             the author time (the medal times stay stock), the record and ghost keep the levels, R: the ghost replays the
-##             upgraded run within 3 cm; the menu fits 1280 x 720. Shots: upgrades_menu,
-##             upgrades_ask, upgrades_trial_ask, upgrades_trial_missed, upgrades_trial(_fitted),
-##             upgrades_aero_trial(_fitted),
+##             upgraded run within 3 cm. Shots: upgrades_garage, upgrades_trial_ask,
+##             upgrades_trial_missed, upgrades_trial(_fitted), upgrades_aero_trial(_fitted),
 ##             upgrades_max, upgrades_race, upgrades_finish.
 ##   audio     sound and music (v6.12.0), best run under Movie Maker (--write-movie out.avi: the
 ##             audio is mixed in lockstep with the 60 fps frames, so every number is exact; without
@@ -115,8 +107,7 @@ extends SceneTree
 ##             loop levels; audio_events.csv: each sound and its frame) and clips are recorded
 ##             (menu_music.wav, race1_*.wav, race2_*.wav; race*_engine.wav: the Engine bus, float).
 ##             The menu: its music plays at a sane level without clipping, a car change clicks;
-##             Settings: two columns at 1280 x 720 with every row on screen (no scrolling), the
-##             Master and Music sliders with the arrow keys (the bus volumes follow, Music Off is
+##             the settings' sliders with the arrow keys (the bus volumes follow, Music off is
 ##             silent), the window in the background mutes the output (its peak meter) and in front
 ##             plays again (shot: audio_settings). race1=seaside-stunts car1=drifter and
 ##             race2=mountain-pass car2=dune with the medal autopilot: the race's theme music, a free
@@ -127,21 +118,18 @@ extends SceneTree
 ##             0.25 s) and through the gear changes (the pitch drops at the upshifts); landings,
 ##             nitro, blow-off, wind; gravel on dirt and snow on snow, neither on asphalt. Then
 ##             car3=thunder flat out into Rookie Oval's first barrier: the hit sound in the frame of
-##             the contact, heard at once; Race the AI (the test network): its car is a quieter
+##             the contact, heard at once; a duel with the test network: its car is a quieter
 ##             3D sound at its place. Prints "AUDIO" lines with the measured levels.
-##   field     Race the field (v6.13.0) on track=<id> (default rookie-oval) at level=<id> (default
-##             elite) with the Racer: with My AI the menu's Race the field is off; the level's chip
-##             (clicked) turns it on, on screen at 1280 x 720; clicked: the grid (five AI cars ahead,
+##   field     a grid race (v6.13.0) on track=<id> (default rookie-oval) at level=<id> (default
+##             elite) with the Racer, picked with the mouse: the grid (five AI cars ahead,
 ##             two wide, you last on the start spot); the medal autopilot of the author run drives to
 ##             the finish (a shot when an AI car is close ahead, the HUD's place and standings); the
 ##             finish panel docks on the right with the field's order and the pay by place; the
 ##             podium with the top three; R starts it again, Esc goes back. Prints PERF lines: the
 ##             physics step of the six cars and the AI engines' script time per frame.
-##             Shots: field_menu, field_grid, field_battle, field_finish, field_podium.
+##             Shots: field_page, field_grid, field_battle, field_finish, field_podium.
 ##   endurance an endurance race (v6.33.0) on track=<id> (default rookie-oval) at level=<id> (default
-##             pro) for laps=<n> (default 10) with the Racer: Race the field (clicked) opens the car
-##             page with the race length row (on screen at 1280 x 720); the laps' chip (clicked) says
-##             ten cars; START: the grid of ten (nine AI cars ahead); Esc after GO pauses (nothing
+##             pro) for laps=<n> (default 10) with the Racer, picked with the mouse: the grid of ten (nine AI cars ahead); Esc after GO pauses (nothing
 ##             moves, PAUSED), Enter goes on; the medal autopilot of the author run drives every lap
 ##             (fast-forwarded; a shot with the standings of ten); the finish panel with the ten,
 ##             "of 10 · Pro field · 10 laps", the endurance places paid and no medal; the podium.
@@ -149,18 +137,18 @@ extends SceneTree
 ##             Shots: endurance_page, endurance_grid, endurance_pause, endurance_battle,
 ##             endurance_finish, endurance_podium.
 ##   cup       a championship (v6.14.0): cup=<id> (default rookie) at level=<id> (default rookie)
-##             with the Racer: the menu's Cups button (an empty cabinet, on screen; the menu fits
-##             1280 x 720); T opens the cup picker (fits 1280 x 720, no scrolling), the arrow keys
-##             pick the level, Enter starts race 1 (you last on the grid); each race is driven to
+##             with the Racer: T opens the cups, the arrow keys pick the cup and the level, Enter and Enter (the
+##             car page) start race 1 (you last on the grid); each race is driven to
 ##             the finish by the medal autopilot of the author run (fast-forwarded); the finish
-##             panel says the points, Enter shows the standings over the menu (they fit 1280 x
-##             720; the next grid from them), Enter races the next one, from your slot in the
-##             standings. After the last race Enter: the trophy moment (the podium with gold,
+##             panel says the points, Enter shows the standings, Enter and Enter race the next one, from
+##             your slot in them. After the last race Enter: the trophy moment (the podium with gold,
 ##             silver and bronze trophies, the final standings, the cup's pay); Enter: the menu,
-##             whose cabinet shows the trophy. races=<n> (default all) drives only the first n
+##             whose cups page shows the trophy. races=<n> (default all) drives only the first n
 ##             races; the rest end on the grid at once, in the grid's order (a shorter run).
-##             Shots: cup_menu, cup_picker, cup_race1_finish, cup_standings, cup_grid2, cup_trophy,
-##             cup_cabinet.
+##             Shots: cup_page, cup_race1_finish, cup_standings, cup_grid2, cup_trophy, cup_won.
+##   garage    the garage (v6.43.0): the picked car on its turntable with its parts and looks, turning; the
+##             looks picked with the keys and the mouse, kept for that car; another car; from the car
+##             page and back; then a time trial: the car in the race wears them. Shots: garage, garage_looks, garage_race.
 ##   Every other scenario starts by owning every car, every track open (the terminal's unlock
 ##   tracks) and picking My AI as the opponent (they were written before the career: they drive
 ##   every car on every track and race the car's own network).
@@ -179,13 +167,6 @@ var out_dir := ""
 var passed := 0
 var failed := 0
 var _pilot: Autopilot = null
-## (v6.19) Choosing a race on the menu opens the car page first. While this is on, a key press or a
-## click that opened the page also presses its START (Enter), so the scenarios written before it
-## still start their races with one press; the menu scenario turns it off to look at the page.
-var auto_start := true
-## (v6.42) A key that opens the race page from the menu also presses Enter there (its first card, the
-## time trial), as Enter alone did before the race page; false to stop on the race page.
-var through_races := true
 
 
 func _initialize() -> void:
@@ -247,10 +228,6 @@ func _main() -> void:
 			await cones_run()
 		"cup":
 			await cup_run()
-		"looks":
-			await looks_run()
-		"race_page":
-			await race_page_run()
 		"garage":
 			await garage_run()
 		_:
@@ -291,8 +268,6 @@ func wait_until(cond: Callable, timeout: float) -> bool:
 
 ## A press and release of physical key `k` (with Shift held when `shift`).
 func key(k: Key, shift: bool = false) -> void:
-	var page_was := _car_page_open()
-	var race_was := _race_page_open()
 	if shift:
 		_key_event(KEY_SHIFT, true, false)
 	_key_event(k, true, shift)
@@ -301,20 +276,6 @@ func key(k: Key, shift: bool = false) -> void:
 	if shift:
 		_key_event(KEY_SHIFT, false, false)
 	await frames(1)
-	if through_races and not race_was and _race_page_open() and not _car_page_open():
-		await key(KEY_ENTER) # (v6.42: the race page's first card, the time trial)
-		return
-	if auto_start and not page_was and _car_page_open():
-		await key(KEY_ENTER) # (the car page's START)
-
-
-func _car_page_open() -> bool:
-	return app != null and app.ui != null and app.ui.menu.car_page.is_open
-
-
-## (v6.42) The race page is open (over the menu, under the car page).
-func _race_page_open() -> bool:
-	return app != null and app.ui != null and app.ui.menu.race_page.is_open
 
 
 func _key_event(k: Key, down: bool, shift: bool) -> void:
@@ -324,6 +285,59 @@ func _key_event(k: Key, down: bool, shift: bool) -> void:
 	e.pressed = down
 	e.shift_pressed = shift
 	Input.parse_input_event(e)
+
+
+## From the tracks page to a race on the picked track with the picked car, with the keys: Enter, the number
+## of its kind ("trial", "duel", "grid", "watch"), Enter (the car page), Enter (its START).
+func start_race(kind: String = "trial") -> void:
+	await key(KEY_ENTER)
+	await key((KEY_1 + RacePage.KINDS.find(kind)) as Key)
+	await key(KEY_ENTER)
+	await key(KEY_ENTER)
+
+
+## The same with the mouse, against AI level `level` ("" as picked).
+func click_race(kind: String = "trial", level: String = "") -> void:
+	var menu: MainMenu = app.ui.menu
+	await click(menu.track_page.race_btn)
+	await click_kind(kind, level)
+	await click(menu.race_page.go_btn)
+	await click(menu.car_page.go_btn)
+
+
+## On the race page: the card of `kind`, then the AI level, with the mouse.
+func click_kind(kind: String, level: String = "") -> void:
+	var rp: RacePage = app.ui.menu.race_page
+	if RacePage.kind != kind:
+		await click(rp.cards.cards[RacePage.KINDS.find(kind)])
+		await frames(2)
+	if level != "":
+		await click_option(rp.field_c if kind == "grid" else rp.ai_c, level)
+		await frames(2)
+
+
+## Click option `id` of a row of options.
+func click_option(c: Control, id: Variant) -> void:
+	var k: int = c.call("index_of", id)
+	await click(c, (c.call("item_rect" if c is UiChoice else "cell", k) as Rect2).get_center())
+
+
+## A gamepad press on the menu, as its poll makes it (MenuInput's codes: "NavRight", "PadA" ...).
+func pad_menu(code: String) -> void:
+	app.input.pad_active = true
+	app.input.press(code)
+	await frames(2)
+
+
+## Every one of these is on the screen, whole.
+func on_screen(list: Array) -> bool:
+	var win := root.get_visible_rect().size
+	for c: Control in list:
+		var r := c.get_global_rect()
+		if not (c.is_visible_in_tree() and r.position.x >= -0.5 and r.position.y >= -0.5 and r.end.x <= win.x + 0.5 and r.end.y <= win.y + 0.5):
+			print("  (off the screen: %s %s)" % [c.name, r])
+			return false
+	return true
 
 
 ## A gamepad button press and release (device 0) through the InputMap.
@@ -345,39 +359,15 @@ func pad_axis(axis: JoyAxis, v: float) -> void:
 	Input.parse_input_event(e)
 
 
-## Click the middle of a Control with the left mouse button (scrolled into view first, as a
+## Click a Control with the left mouse button: its middle, or `at` in it (scrolled into view first, as a
 ## player would).
-func click(c: Control) -> void:
-	# (v6.42) the race buttons and the AI levels are on the race page: open it first, as a player would
-	if through_races and app != null and app.ui != null and app.ui.menu.race_page.is_ancestor_of(c) and not _race_page_open():
-		app.ui.menu.open_races()
-		await frames(3)
-	# (v6.43) the chips and the looks buttons are in the garage: open it first (over the car page when it is open)
-	if app != null and app.ui != null and app.ui.menu.garage.is_ancestor_of(c) and not app.ui.menu.garage.is_open:
-		app.ui.menu.show_garage(true)
-		await frames(3)
-	var page_was := _car_page_open()
+func click(c: Control, at: Vector2 = Vector2.INF) -> void:
 	await scroll_to(c)
 	# (the interface layer is scaled: the screen transform maps the control to window pixels)
-	var p := c.get_screen_transform() * (c.size * 0.5)
+	var p := c.get_screen_transform() * (c.size * 0.5 if at == Vector2.INF else at)
 	for down: bool in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
-		e.pressed = down
-		e.position = p
-		e.global_position = p
-		Input.parse_input_event(e)
-		await frames(2)
-	if auto_start and not page_was and _car_page_open():
-		await key(KEY_ENTER) # (the car page's START)
-
-
-## (v6.41) A right click on the middle of a Control.
-func right_click(c: Control) -> void:
-	var p := c.get_screen_transform() * (c.size * 0.5)
-	for down: bool in [true, false]:
-		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_RIGHT
 		e.pressed = down
 		e.position = p
 		e.global_position = p
@@ -484,9 +474,9 @@ func one_race(tid: String, cid: String) -> void:
 	await pick(tid, cid)
 	check(app.mode == app.menu_mode and app.ui.menu.selected_track == Tracks.ids().find(tid) and UiData.picked_car() == cid,
 		"%s: picked on the menu with the keys" % tag)
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
-	if not check(m != app.menu_mode and m.get("track") == track and str(m.get("car_def").id) == cid, "%s: Enter drives" % tag):
+	if not check(m != app.menu_mode and m.get("track") == track and str(m.get("car_def").id) == cid, "%s: Enter, 1, Enter, Enter: the time trial" % tag):
 		return
 	check(app.world.track == track and app.ui.hud.visible and not app.ui.menu.visible, "%s: the race shows its track and the HUD" % tag)
 	autopilot(float(run.aLat), float(run.lookK))
@@ -534,7 +524,7 @@ func one_race(tid: String, cid: String) -> void:
 	stop_autopilot()
 	check(seen[0] > 20 and worst[0] < 0.03, "%s: the ghost replays the run: %d frames, at most %.3f m from the car" % [tag, seen[0], worst[0]])
 	check(m.get("pb_model").visible == false or m.get("pb_model").get("_fade") <= 1.0, "%s: ghost drawn faded on top of the car" % tag)
-	# Esc: the menu shows the record, the score and the ghost
+	# Esc: the tracks, with the record
 	await key(KEY_ESCAPE)
 	await frames(2)
 	check(app.mode == app.menu_mode and app.ui.menu.visible and not app.ui.hud.visible, "%s: Esc goes back to the menu" % tag)
@@ -542,8 +532,10 @@ func one_race(tid: String, cid: String) -> void:
 	check(r != null and absf(float(r.time) - t) < 1e-9 and UiData.has_ghost(tid, cid)
 		and UiData.best_score(tid, cid) == (int(score.total) if score.total > 0.0 else -1),
 		"%s: the menu's data: best %s, score %d, ghost saved" % [tag, RaceState.format_time(t), UiData.best_score(tid, cid)])
-	var tile: Control = app.ui.menu.get("_tiles")[Tracks.ids().find(tid)]
-	check(str(tile.get("best_text")) == UiFormat.time(t) and str(tile.get("medal")) == "author", "%s: the track tile shows %s and the author medal" % [tag, tile.get("best_text")])
+	var page: TrackPage = app.ui.menu.track_page
+	var shown := page.tower.rows.map(func(x: Dictionary) -> String: return str(x.get("value", "")))
+	check(app.ui.menu.page() == page and page.strip.tiles[Tracks.ids().find(tid)].medal == "author" and shown.has(UiFormat.time(t)),
+		"%s: the track's tile has the author medal, its table your best %s" % [tag, UiFormat.time(t)])
 
 
 # ---------------------------------------------------------------- modes
@@ -555,8 +547,8 @@ func modes() -> void:
 	var net_path := str(opts.get("net", "res://tests/fixtures/game_net.json"))
 	var err := app.load_network_file(net_path)
 	check(err == "" and not app.network.is_empty(), "load a web network file: %s" % (err if err != "" else "ok"))
-	check(UiData.ai_status().ready and not app.ui.menu.get("_ghost_btn").disabled and not app.ui.menu.get("_watch_btn").disabled,
-		"the menu's AI buttons are enabled")
+	var menu: MainMenu = app.ui.menu
+	check(UiData.ai_status().ready and UiData.opponent() == UiData.MY_AI, "the Racer has an AI of its own now, picked as the opponent")
 	check(SaveData.load_network() != null, "the loaded network is remembered in the save file")
 	var bad := out_dir.path_join("bad_net.json")
 	var f := FileAccess.open(bad, FileAccess.WRITE)
@@ -571,10 +563,10 @@ func modes() -> void:
 	check(app.save_network_file(saved) == "" and AiLink.parse_network_file(JSON.parse_string(FileAccess.get_file_as_string(saved))).has("net"),
 		"Save network writes a file that loads back")
 
-	# Race the AI ghost: click the button
-	await click(app.ui.menu.get("_ghost_btn"))
+	# a duel with it
+	await click_race("duel")
 	var m: Node = app.mode
-	if check(m != app.menu_mode and m.get("with_ghost") == true and m.get("ghost_model") != null, "Race the AI ghost (clicked)"):
+	if check(m != app.menu_mode and m.get("with_ghost") == true and m.get("ghost_model") != null, "Race, Duel, My AI (clicked): the duel"):
 		autopilot(24.0, 1.3)
 		fast(true)
 		await wait_until(func() -> bool: return (m.get("race") as RaceState).next_gate >= 2, 120.0)
@@ -589,9 +581,9 @@ func modes() -> void:
 		stop_autopilot()
 		await key(KEY_ESCAPE)
 	# Watch the AI
-	await click(app.ui.menu.get("_watch_btn"))
+	await click_race("watch")
 	m = app.mode
-	if check(m != app.menu_mode and m.get("driver") == "ai", "Watch the AI (clicked)"):
+	if check(m != app.menu_mode and m.get("driver") == "ai", "Race, Watch the AI (clicked)"):
 		if opts.has("net"): # (a trained network: a shot of its first burn, which comes off the line with a full tank)
 			var wc: Car = m.get("car")
 			var burning := await wait_until(func() -> bool: return m.get("phase") == "race" and ((m.get("race") as RaceState).time >= 1.2 and wc.boosting or (m.get("race") as RaceState).time >= 8.0), 120.0)
@@ -607,8 +599,8 @@ func modes() -> void:
 		check(app.ui.hud.get("_nitro").visible and not app.ui.hud.get("_nitro_off").visible, "v6.15: the watched AI's nitro gauge shows (tank %.0f %%)" % (mc.nitro * 100.0))
 		await shot("watch_ai")
 		await key(KEY_ESCAPE)
-	# Drive: respawn, restart, the gamepad's race buttons and stick, the ghost toggle
-	await key(KEY_ENTER)
+	# a time trial: respawn, restart, the gamepad's race buttons and stick, the ghost toggle
+	await start_race()
 	m = app.mode
 	autopilot(24.0, 1.3)
 	fast(true)
@@ -648,14 +640,15 @@ func modes() -> void:
 	check(m.get("phase") == "countdown", "R restarts")
 	await pad_button(JOY_BUTTON_START)
 	check(app.mode == app.menu_mode, "pad Menu goes back to the menu")
-	# Train the AI: the training screen when it is in the build, else the note
-	await click(app.ui.menu.get("_train_btn"))
+	# the AI lab's Train on: the training screen when it is in the build, else the note
+	await click(menu.top.tab_button("ai"))
+	await click(menu.ai.train_btn)
 	await frames(3)
 	if app.train_mode != null:
 		var tm := app.train_mode
 		var dash: Control = tm.get("dash")
 		check(app.mode == tm and dash != null and dash.is_visible_in_tree() and not app.ui.menu.visible,
-			"Train the AI opens the training screen")
+			"AI lab, Train on (clicked): the training screen")
 		# START TRAINING (seeded from the loaded network), then Watch best and back
 		await click(dash.get("start_btn"))
 		await frames(30)
@@ -683,7 +676,9 @@ func modes() -> void:
 		await frames(3)
 		await key(KEY_ESCAPE)
 		await frames(3)
-		check(app.mode == app.menu_mode and app.ui.menu.visible, "Esc leaves the training screen")
+		check(app.mode == app.menu_mode and menu.visible and menu.page() == menu.ai, "Esc leaves the training screen: back in the AI lab")
+		await key(KEY_ESCAPE)
+		check(menu.page() == menu.track_page and app.mode == app.menu_mode, "Esc: the tracks")
 	else:
 		check(app.message.visible, "Train the AI says the training screen isn't there")
 		await key(KEY_ESCAPE)
@@ -697,23 +692,25 @@ func cars() -> void:
 	var cname: String = Cars.get_car(car).name
 	var other := "kestrel" if car != "kestrel" else "thunder"
 	var menu: MainMenu = app.ui.menu
+	var lab: AiPage = menu.ai
 	await pick(tid, car)
-	await frames(10)
-	check(UiData.picked_car() == car and app.network.is_empty() and menu.get("_watch_btn").disabled and menu.get("_ghost_btn").disabled and
-		str(menu.get("_ai_status_text")).contains("No %s network yet" % cname) and (menu.get("_ai_cap") as Label).text.ends_with(cname),
-		"the %s has no AI network: the menu's AI block says so and offers to train one; Watch / Race the AI are off" % cname)
-	await shot("cars_menu_none")
-	await click(menu.get("_train_btn"))
+	await click(menu.top.tab_button("ai"))
+	await frames(20)
+	check(UiData.picked_car() == car and app.network.is_empty() and menu.page() == lab and lab.name_l.text == "%s AI" % cname and lab.text_l.text.contains("has no AI of its own yet") and
+		lab.train_btn.text == "Train one" and not lab.watch_btn.visible and not lab.race_btn.visible and on_screen([lab.train_btn, lab.text_l]),
+		"the %s has no AI: the AI lab says so and offers to train one, nothing to watch or race" % cname)
+	await shot("cars_lab_none")
+	await click(lab.train_btn)
 	await frames(3)
 	var tm := app.train_mode
-	if not check(tm != null and app.mode == tm, "Train the AI opens the training screen"):
+	if not check(tm != null and app.mode == tm, "Train one (clicked): the training screen"):
 		return
 	var dash: Control = tm.get("dash")
 	var s: Object = tm.get("session")
 	var chips: Array = dash.get("car_chips")
 	var k := Cars.ids().find(car)
 	check(str(dash.get("car")) == car and chips.size() == Cars.ids().size() and chips[k].selected and (dash.get("title") as Label).text.ends_with(cname),
-		"the training screen starts with the menu's car (%s): its tile is picked" % cname)
+		"the training screen starts with the lab's car (%s): its tile is picked" % cname)
 	await click(chips[Cars.ids().find(other)])
 	check(str(dash.get("car")) == other and str(s.get("car")) == other, "a click on the %s's tile picks it" % Cars.get_car(other).name)
 	await click(chips[k])
@@ -763,8 +760,9 @@ func cars() -> void:
 	await frames(3)
 	await key(KEY_ESCAPE)
 	await frames(10)
-	check(app.mode == app.menu_mode and UiData.picked_car() == car and not app.network.is_empty() and not menu.get("_watch_btn").disabled and
-		str(menu.get("_ai_status_text")).contains("Ready"), "back on the menu: the %s's AI network is ready" % cname)
+	check(app.mode == app.menu_mode and UiData.picked_car() == car and not app.network.is_empty() and menu.page() == lab and lab.train_btn.text == "Train on" and
+		str(lab.facts.rows[0].text) == "Generation" and on_screen([lab.train_btn, lab.watch_btn, lab.race_btn, lab.save_btn, lab.facts, lab.net_view]),
+		"back in the AI lab: the %s's AI (generation %s), to watch or race" % [cname, lab.facts.rows[0].get("value")])
 	if opts.has("net"):
 		var err := app.load_network_file(str(opts.net))
 		var trained := AiLink.network_car(app.network.get("meta", {}))
@@ -773,11 +771,15 @@ func cars() -> void:
 		if app.message.visible:
 			await key(KEY_ENTER)
 		await frames(10)
-	await shot("cars_menu_ready")
-	await click(menu.get("_watch_btn"))
+	await shot("cars_lab_ready")
+	await click(lab.watch_btn)
+	await frames(3)
+	check(menu.page() == menu.race_page and RacePage.kind == "watch" and UiData.opponent() == UiData.MY_AI, "Watch it (clicked): the race page at Watch the AI, with your own")
+	await click(menu.race_page.go_btn)
+	await click(menu.car_page.go_btn)
 	m = app.mode
 	if check(m != app.menu_mode and m.get("driver") == "ai" and (m.get("car") as Car).spec == Cars.get_car(car).spec and (m.get("model") as CarModel).car_id == car,
-			"Watch the AI (clicked): the %s's network drives the %s" % [cname, cname]):
+			"Choose car, Watch (clicked): the %s's network drives the %s" % [cname, cname]):
 		fast(true)
 		await wait_until(func() -> bool: return (m.get("race") as RaceState).time > float(opts.get("watch_at", "12")), 120.0)
 		fast(false)
@@ -785,193 +787,206 @@ func cars() -> void:
 		check((m.get("car") as Car).prog > 50.0 and str(app.ui.hud.get("_mode").text).contains(cname), "it drives (%.0f samples), the HUD names the %s" % [(m.get("car") as Car).prog, cname])
 		await shot("cars_watch")
 		await key(KEY_ESCAPE)
-	await click(menu.get("_ghost_btn"))
+	await click(menu.top.tab_button("ai"))
+	await click(lab.race_btn)
+	await frames(3)
+	check(menu.page() == menu.race_page and RacePage.kind == "duel" and UiData.opponent() == UiData.MY_AI, "Race it (clicked): the race page at Duel, with your own")
+	await click(menu.race_page.go_btn)
+	await click(menu.car_page.go_btn)
 	m = app.mode
 	check(m != app.menu_mode and m.get("with_ghost") == true and (m.get("ghost_model") as CarModel).car_id == car and ((m.get("ghost") as Dictionary).car as Car).spec == Cars.get_car(car).spec,
-		"Race the AI ghost: the %s AI's ghost is a %s" % [cname, cname])
+		"the duel: the %s AI's car is a %s" % [cname, cname])
 	await key(KEY_ESCAPE)
 	await pick(tid, "racer")
+	await click(menu.top.tab_button("ai"))
 	await frames(3)
-	check(app.network.is_empty() and menu.get("_watch_btn").disabled and str(menu.get("_ai_status_text")).contains("No Racer network yet"), "the Racer still has no network")
+	check(app.network.is_empty() and lab.name_l.text == "Racer AI" and not lab.watch_btn.visible and lab.text_l.text.contains("has no AI of its own yet"), "the Racer still has none")
 
 
 # ---------------------------------------------------------------- the menu
 
 func menu_nav() -> void:
 	var menu: MainMenu = app.ui.menu
+	var page: TrackPage = menu.track_page
 	var n := Tracks.ids().size()
+	var top := menu.top
+	check(n == 23 and menu.page() == page and page.strip.tiles.size() == n, "the menu opens with the tracks (%d)" % n)
 	await key(KEY_1)
 	check(menu.selected_track == 0, "1 picks track 1")
 	await key(KEY_RIGHT)
-	check(menu.selected_track == 1, "→ next track")
+	check(menu.selected_track == 1, "→ the next track")
 	await key(KEY_S)
-	check(menu.selected_track == 2, "S next track")
+	check(menu.selected_track == 13, "S the track under it (14)")
 	await key(KEY_UP)
-	check(menu.selected_track == 1, "↑ previous track")
+	check(menu.selected_track == 1, "↑ back up")
 	await key(KEY_EQUAL)
 	check(menu.selected_track == 11, "= picks track 12")
-	# v6.4: tracks 13-15 (no key of their own) are on with the arrows, and on screen (v6.23: 16-19 too, v6.28: 20-22, v6.33: 23)
+	var reached := true
 	for want in range(12, n):
 		await key(KEY_RIGHT)
-		check(menu.selected_track == want, "→ track %d (%s)" % [want + 1, Tracks.build(Tracks.ids()[want]).name])
+		reached = reached and menu.selected_track == want
 	await key(KEY_RIGHT)
-	check(menu.selected_track == 0, "→ wraps to track 1")
-	# the whole menu fits a 1280 x 720 window: no scrolling, every tile inside it
-	var win := Vector2(root.size)
-	var sc: ScrollContainer = menu.get("_scroll")
-	var bar := sc.get_v_scroll_bar()
-	var inside := true
-	for c: Control in (menu.get("_tiles") as Array):
-		var r := c.get_global_rect()
-		inside = inside and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and c.is_visible_in_tree()
-	var main: Control = menu.get("_main")
-	check(win == Vector2(1280, 720) and inside and bar.max_value <= bar.page + 0.5 and main.get_global_rect().end.y <= win.y + 0.5,
-		"the menu with %d tracks fits %dx%d: no scrolling (content %.0f px, page %.0f), every tile on screen" % [n, win.x, win.y, bar.max_value, bar.page])
+	check(reached and menu.selected_track == n - 1, "→ through tracks 13 to %d, and it stays on the last one" % n)
+	# a held arrow key goes on, and stops when it is let go
+	await key(KEY_1)
+	_key_event(KEY_RIGHT, true, false)
+	var went := await wait_until(func() -> bool: return menu.selected_track >= 4, 8.0)
+	_key_event(KEY_RIGHT, false, false)
+	await frames(3)
+	var held_at := menu.selected_track
+	await frames(20)
+	check(went and menu.selected_track == held_at, "→ held goes on moving (to track %d) and stops when let go" % (held_at + 1))
+	await key(KEY_1)
 	await wait_until(func() -> bool: return not app.building_track(), 60.0)
-	check(app.world.track == app.tracks[0], "the 3D track follows the selection (built on a thread)")
+	check(app.world.track == app.tracks[0], "the 3D track follows the pick (built on a thread)")
+	check(on_screen(page.strip.tiles + [page.race_btn, page.tower, page.map_view, top.money_l, top.gear, menu.bar]), "%s: every tile, the button, the times, the money and the keys on screen" % root.get_visible_rect().size)
+	await frames(40)
+	await shot("menu_tracks")
 	var car0 := UiData.picked_car()
 	await key(KEY_C)
 	var car1 := UiData.picked_car()
-	check(car1 != car0, "C: next car (%s -> %s)" % [car0, car1])
 	await key(KEY_C, true)
-	check(UiData.picked_car() == car0, "Shift+C: previous car")
-	check(str(SaveData.get_setting("car")) == car0, "the picked car is saved")
+	check(car1 != car0 and UiData.picked_car() == car0 and str(SaveData.get_setting("car")) == car0, "C: the next car (%s -> %s), Shift+C back; the pick is saved" % [car0, car1])
 	await key(KEY_H)
-	check(menu.controls.visible, "H opens Controls")
+	var listed: bool = menu.page() == menu.settings and menu.settings.part == "controls"
 	await key(KEY_ESCAPE)
-	check(not menu.controls.visible and app.mode == app.menu_mode, "Esc closes Controls")
+	check(listed and menu.page() == page and app.mode == app.menu_mode, "H opens the list of keys, Esc closes it")
 	await key(KEY_O)
-	check(menu.settings.visible, "O opens Settings")
+	var opened: bool = menu.page() == menu.settings
+	await key(KEY_O)
+	check(opened and menu.page() == page, "O opens the settings, O closes them")
+	# the tabs: E and Q, then the mouse
+	var seen := PackedStringArray([top.tab])
+	for k in 5:
+		await key(KEY_E)
+		seen.append(top.tab)
+	await key(KEY_Q)
+	check(seen == PackedStringArray(["race", "garage", "cups", "records", "ai", "race"]) and top.tab == "ai", "E goes through the tabs (%s), Q back" % ", ".join(seen))
+	for id: String in ["garage", "cups", "records", "ai"]:
+		await click(top.tab_button(id))
+		await frames(20)
+		check(menu.page() == menu.pages[id] and on_screen([top.tab_button(id), top.money_l, menu.bar]), "the %s tab (clicked)" % id)
+		await shot("menu_" + id)
+	await click(top.gear)
+	await frames(6)
+	check(menu.page() == menu.settings, "the gear (clicked): the settings")
+	await click(top.tab_button("race"))
+	check(menu.page() == page, "the RACE tab: the tracks")
+	# the way to a race with the mouse, and back
+	await click(page.strip.tiles[4])
+	check(menu.selected_track == 4 and menu.page() == page, "a click on a track picks it")
+	await click(page.strip.tiles[4])
+	await frames(10)
+	var rp: RacePage = menu.race_page
+	check(menu.page() == rp and on_screen(rp.cards.cards + [rp.go_btn]), "a click on the picked one goes on to the kinds of race")
+	await click_kind("grid", "pro")
+	check(RacePage.kind == "grid" and UiData.opponent() == "pro" and menu.page() == rp, "a click on Grid race, a click on Pro")
+	await frames(10)
+	await shot("menu_races")
+	await click(rp.go_btn)
+	await frames(30)
+	var cp: CarPage = menu.car_page
+	check(menu.page() == cp and cp.stamp.text.ends_with(" · Pro grid") and on_screen(cp.strip.tiles + [cp.go_btn, cp.garage_btn, cp.setup]), "Choose car: the cars (\"%s\")" % cp.stamp.text)
+	await click(cp.strip.tiles[UiData.car_ids().find(car1)])
+	check(UiData.picked_car() == car1 and app.mode == app.menu_mode, "a click on a car picks it")
+	await frames(10)
+	await shot("menu_cars")
 	await key(KEY_ESCAPE)
-	check(not menu.settings.visible, "Esc closes Settings")
-	# the gamepad: its menu directions and buttons (MenuInput codes, as its poll makes them)
-	var inp := app.input
-	inp.pad_active = true
-	inp.press("NavRight")
-	await frames(2)
-	inp.pad_active = true
-	inp.press("NavRight")
-	await frames(2)
-	check(menu.selected_track == 1, "pad: right moves to the next tile (the first press shows the highlight)")
-	inp.pad_active = true
-	inp.press("PadRB")
-	await frames(2)
-	check(UiData.picked_car() == car1, "pad RB: next car")
-	inp.pad_active = true
-	inp.press("PadLB")
-	await frames(2)
-	check(UiData.picked_car() == car0, "pad LB: previous car")
-	inp.pad_active = true
-	inp.press("PadBack")
-	await frames(2)
-	check(menu.controls.visible, "pad View opens Controls")
-	inp.pad_active = true
-	inp.press("PadB")
-	await frames(2)
-	check(not menu.controls.visible, "pad B closes Controls")
-	# down the rows of tiles (v6.23: four of them) to the race buttons; B goes back
-	var rows_seen := {menu.selected_track / maxi(1, menu.columns): true}
-	for i in 6:
-		inp.pad_active = true
-		inp.press("NavDown")
-		await frames(2)
-		if menu.pad_target() == menu.get("_race_btn"):
-			break
-		rows_seen[menu.selected_track / maxi(1, menu.columns)] = true
-	var at: Control = menu.pad_target()
-	check(at == menu.get("_race_btn") and rows_seen.size() == 4,
-		"pad: down through the %d rows of tiles reaches RACE (%s)" % [rows_seen.size(), at.name if at else "none"])
-	inp.pad_active = true
-	inp.press("PadB")
-	await frames(2)
-	check(menu.pad_target() == menu.get("_tiles")[menu.selected_track], "pad B: back to the track tiles")
-	await shot("menu_home")
-	# (v6.19) A on a tile chooses a time trial: the car page comes first, and fits the window; v6.42: the race
-	# page before it, with the highlight on TIME TRIAL
-	auto_start = false
-	inp.pad_active = true
-	inp.press("PadA")
-	await frames(4)
-	check(menu.race_page.is_open and menu.race_page.target() == menu.get("_drive_btn") and not menu.car_page.is_open,
-		"pad A on a tile: the race page, the highlight on TIME TRIAL")
-	inp.pad_active = true
-	inp.press("PadA")
-	await frames(4)
-	var page: CarScreen = menu.car_page
-	var fits := page.is_open and page.start_btn.get_global_rect().end.y <= win.y + 0.5 and page.parts_row.is_visible_in_tree()
-	for c: Control in page.cards:
-		var r := c.get_global_rect()
-		fits = fits and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.position.x >= 0.0 and r.end.x <= win.x + 0.5
-	check(app.mode == app.menu_mode and fits and page.event_text.begins_with("Time trial · ") and page.pad_target() == page.card(),
-		"pad A on a tile: the car page (\"%s\") with every car, the parts and START on screen; nothing started yet" % page.event_text)
-	await shot("menu_car_page")
-	inp.pad_active = true
-	inp.press("NavRight")
-	await frames(2)
-	check(UiData.picked_car() == car1 and page.pad_target() == page.card(), "pad right on the car page: the next car (%s)" % car1)
-	inp.pad_active = true
-	inp.press("PadB")
-	await frames(2)
-	check(not page.is_open and menu.race_page.is_open and app.mode == app.menu_mode and UiData.picked_car() == car1, "pad B: back to the race page, the pick stays")
-	inp.pad_active = true
-	inp.press("PadB")
-	await frames(2)
-	check(not menu.race_page.is_open and app.mode == app.menu_mode, "pad B again: back to the menu")
-	await key(KEY_ENTER)
-	check(page.is_open, "Enter on the menu, Enter on the race page: the car page again")
-	await key(KEY_C, true)
-	check(UiData.picked_car() == car0, "Shift+C on the car page: the previous car")
-	inp.pad_active = true
-	inp.press("PadA")
-	await frames(2)
-	inp.pad_active = true
-	inp.press("PadA")
+	var back1: bool = menu.page() == rp
+	await key(KEY_BACKSPACE)
+	check(back1 and menu.page() == page and UiData.picked_car() == car1, "Esc, Backspace: back to the kinds, back to the tracks; the picks stay")
+	# the gamepad (MenuInput codes, as its poll makes them)
+	await key(KEY_1)
+	menu.select_car(car0)
+	await pad_menu("NavRight")
+	check(menu.selected_track == 1, "pad right: the next track")
+	await pad_menu("PadY")
+	check(UiData.picked_car() == car1, "pad Y: the next car")
+	menu.select_car(car0)
+	await pad_menu("PadRB")
+	var g1 := top.tab
+	await pad_menu("PadX")
+	var looks := menu.garage.view
+	await pad_menu("PadX")
+	await pad_menu("PadLB")
+	check(g1 == "garage" and looks == "looks" and menu.garage.view == "parts" and menu.page() == page, "pad RB: the garage, X: its looks and back, LB: the tracks")
+	await pad_menu("PadBack")
+	var keys_shown: bool = menu.page() == menu.settings and menu.settings.part == "controls"
+	await pad_menu("PadB")
+	await pad_menu("PadStart")
+	var sets: bool = menu.page() == menu.settings
+	await pad_menu("PadB")
+	check(keys_shown and sets and menu.page() == page, "pad View: the list of keys, Menu: the settings, B closes them")
+	await pad_menu("PadA")
+	var a1: bool = menu.page() == rp
+	await pad_menu("NavLeft")
+	await pad_menu("NavLeft")
+	await pad_menu("NavLeft")
+	var trial := RacePage.kind
+	await pad_menu("PadA")
+	check(a1 and trial == "trial" and menu.page() == cp and app.mode == app.menu_mode, "pad A: the kinds, left to Time trial, A: the cars; nothing started yet")
+	await pad_menu("NavRight")
+	check(UiData.picked_car() == car1, "pad right there: the next car")
+	await pad_menu("PadB")
+	await pad_menu("PadB")
+	check(menu.page() == page, "pad B, B: back to the tracks")
+	await pad_menu("PadA")
+	await pad_menu("PadA")
+	await pad_menu("PadA")
 	await frames(3)
-	check(app.mode != app.menu_mode and app.mode.get("driver") == "human" and not page.is_open, "pad A on the car page starts the time trial")
-	auto_start = true
+	check(app.mode != app.menu_mode and app.mode.get("driver") == "human" and not menu.visible, "pad A, A, A: the time trial starts")
 	await pad_button(JOY_BUTTON_START)
-	check(app.mode == app.menu_mode, "pad Menu: back to the menu")
-	check(n == 23, "23 tracks")
+	check(app.mode == app.menu_mode and menu.page() == page, "pad Menu: back to the tracks")
 
 
 # ---------------------------------------------------------------- settings
 
 func settings_set() -> void:
 	var menu: MainMenu = app.ui.menu
+	var st: SettingsPage = menu.settings
 	await key(KEY_O)
-	check(menu.settings.visible, "O opens Settings")
-	# rows: quality, screen dirt and snow (v6.10), fullscreen, vsync, interface size, ghost
-	await key(KEY_RIGHT) # quality High -> Low
+	check(menu.page() == st and st.part == "display", "O opens the settings, at Display")
+	await key(KEY_RIGHT) # into the rows: Fullscreen
 	await key(KEY_DOWN)
-	await key(KEY_ENTER) # screen dirt and snow On -> Off
+	await key(KEY_RIGHT) # Graphics High -> Low
+	await key(KEY_DOWN)
+	await key(KEY_ENTER) # Vertical sync On -> Off
+	await key(KEY_DOWN)
+	await key(KEY_RIGHT) # Interface size Full -> 90 %
+	await key(KEY_RIGHT) # -> 80 %
+	await key(KEY_DOWN)
+	await key(KEY_RIGHT) # Mud and snow on the screen On -> Off
 	await frames(3)
-	await shot("settings") # (the new row picked, Off)
-	await key(KEY_DOWN)
-	await key(KEY_DOWN)
-	await key(KEY_ENTER) # vsync On -> Off
-	await key(KEY_DOWN)
-	await key(KEY_RIGHT) # interface size Auto -> 100%
-	await key(KEY_RIGHT) # -> 125%
-	await key(KEY_DOWN)
-	await key(KEY_RIGHT) # ghost On -> Off
-	# (v6.12) Audio: down from the ghost to Master volume (the right column's top), then Music 70% -> 60%
-	# and Mute in the background On -> Off
-	await key(KEY_DOWN)
-	await key(KEY_DOWN)
+	await shot("settings_display")
+	await key(KEY_ESCAPE) # (back to the list)
+	await key(KEY_DOWN) # Sound
+	await key(KEY_RIGHT)
+	await key(KEY_DOWN) # Music 70 % -> 60 %
 	await key(KEY_LEFT)
 	for i in 3:
 		await key(KEY_DOWN)
-	await key(KEY_ENTER)
+	await key(KEY_RIGHT) # Quiet in the background On -> Off
 	await frames(3)
-	await shot("settings_audio")
+	await shot("settings_sound")
 	await key(KEY_ESCAPE)
+	await key(KEY_DOWN)
+	await frames(3)
+	await shot("settings_controls")
+	await key(KEY_DOWN) # Game
+	await key(KEY_RIGHT)
+	await key(KEY_RIGHT) # Race your best run On -> Off
+	await frames(3)
+	await shot("settings_game")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	check(menu.page() == menu.track_page, "Esc: the list, Esc: back to the tracks")
 	await key(KEY_C) # next car
 	await frames(3)
-	check(UiData.get_setting("quality") == "low" and app.world.quality == "low" and not app.world.auto_quality, "quality Low applied (pinned)")
-	check(UiData.get_setting("vsync") == false and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "vsync off applied")
-	check(is_equal_approx(float(UiData.get_setting("ui_scale")), 1.25) and is_equal_approx(app.ui.ui_scale, 1.25), "interface 125% applied")
-	check(UiData.get_setting("ghost") == false, "ghost off")
-	check(UiData.get_setting("grime") == false and not ScreenGrime.enabled, "screen dirt and snow off applied")
+	check(UiData.get_setting("quality") == "low" and app.world.quality == "low" and not app.world.auto_quality, "graphics Low applied (pinned)")
+	check(UiData.get_setting("vsync") == false and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "vertical sync off applied")
+	check(is_equal_approx(float(UiData.get_setting("ui_scale")), 0.8) and is_equal_approx(app.ui.ui_scale, 0.8), "interface at 80 % applied")
+	check(UiData.get_setting("ghost") == false, "best run ghost off")
+	check(UiData.get_setting("grime") == false and not ScreenGrime.enabled, "mud and snow on the screen off applied")
 	check(is_equal_approx(float(UiData.get_setting("vol_music")), 0.6) and UiData.get_setting("mute_unfocused") == false
 		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), GameAudio.volume_db(0.6)),
 		"music 60%% (the Music bus at %.1f dB), mute in the background off" % AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")))
@@ -982,8 +997,12 @@ func settings_check() -> void:
 	await frames(5)
 	check(UiData.get_setting("quality") == "low" and app.world.quality == "low" and not app.world.auto_quality, "after a restart: quality Low")
 	check(UiData.get_setting("vsync") == false and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "after a restart: vsync off")
-	check(is_equal_approx(app.ui.ui_scale, 1.25), "after a restart: interface 125%")
-	check(UiData.get_setting("ghost") == false and app.ui.menu.get("_ghost_check").checked == false, "after a restart: ghost off (menu tick too)")
+	check(is_equal_approx(app.ui.ui_scale, 0.8), "after a restart: interface 80%")
+	await key(KEY_ENTER)
+	await key(KEY_1)
+	var rp: RacePage = app.ui.menu.race_page
+	check(UiData.get_setting("ghost") == false and app.ui.menu.page() == rp and rp.ghost_c.is_visible_in_tree() and rp.ghost_c.value == false, "after a restart: ghost off (on the race page too)")
+	await key(KEY_ESCAPE)
 	check(UiData.picked_car() == Cars.ids()[1], "after a restart: the picked car (%s)" % UiData.picked_car())
 	check(UiData.get_setting("grime") == false and not ScreenGrime.enabled, "after a restart: screen dirt and snow off")
 	check(is_equal_approx(float(UiData.get_setting("vol_music")), 0.6) and UiData.get_setting("mute_unfocused") == false
@@ -1002,12 +1021,12 @@ func shots() -> void:
 	var size := DisplayServer.window_get_size() # (the window's pixels, not the 2D stretch size)
 	var tag := "%dx%d" % [size.x, size.y]
 	var tid := str(opts.get("track", "night-highway"))
-	if opts.has("net"): # (net=<file>: the menu's AI block shows a trained network)
+	if opts.has("net"): # (net=<file>: training goes on from it)
 		check(app.load_network_file(str(opts.net)) == "", "network loaded for the shots")
 	await pick(tid, "racer")
 	await frames(30)
 	await shot("menu_" + tag)
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
 	var run: Dictionary = Medals.medal_times(Tracks.build(tid), "racer").get("run", {"aLat": 24.0, "lookK": 1.0})
 	autopilot(float(run.aLat), float(run.lookK), false) # (no nitro yet: the banked points fill the tank for the shot)
@@ -1038,25 +1057,21 @@ func shots() -> void:
 	await key(KEY_ESCAPE)
 	await frames(30)
 	await shot("menu_after_" + tag)
-	# (v6.26.0) the run's sectors are the track's records now: R shows them
+	# (v6.26.0) the run's laps and sectors are the track's records now: R shows them
 	await key(KEY_R)
 	await frames(20)
-	var rec: RecordsScreen = app.ui.menu.records
-	var row := ""
-	for l: String in rec.lines:
-		if l.contains(" " + Tracks.build(tid).name + ":"):
-			row = l
-	check(rec.is_open and row != "" and not row.contains("S1 -") and not row.contains("S3 -") and not row.ends_with("ideal -") and not row.contains("lap -"),
-		"R opens the records with this run's fastest lap and three sectors: %s" % row)
-	# (v6.32) on this track, with its top 10s
+	var menu: MainMenu = app.ui.menu
+	var rec: RecordsPage = menu.records
 	var n_laps: int = Tracks.build(tid).laps if Tracks.build(tid).closed else 1
-	check(rec.focus_track == Tracks.ids().find(tid) and rec.top_lines.size() == 4 and rec.top_lines[0].begins_with("Laps: 1 ") and rec.top_lines[3].begins_with("S3: 1 ") and
-		rec.top_lines[0].split(", ").size() == n_laps,
-		"the records open on this track with its top 10s: %s" % " / ".join(rec.top_lines))
+	var heads := rec.towers.map(func(x: UiTower) -> String: return str(x.rows[0].text))
+	var filled := rec.towers.map(func(x: UiTower) -> int: return x.rows.filter(func(r: Dictionary) -> bool: return r.has("tag") and str(r.text) != "").size())
+	check(menu.page() == rec and rec.name_l.text == Tracks.build(tid).name and heads == ["Fastest laps", "Sector 1", "Sector 2", "Sector 3"] and filled == [n_laps, n_laps, n_laps, n_laps] and
+		str(rec.towers[0].rows[1].text) == "Racer" and str(rec.ideal.rows[0].value) != "—",
+		"R opens this track's records: %s places taken; your best sectors together %s" % [filled, rec.ideal.rows[0].value])
 	await shot("records_" + tag)
 	await key(KEY_ESCAPE)
 	await frames(10)
-	check(not rec.is_open, "Esc closes the records")
+	check(menu.page() == menu.track_page, "Esc closes the records")
 	if str(opts.get("train", "1")) == "1":
 		await train_shot(tag)
 
@@ -1065,10 +1080,11 @@ func shots() -> void:
 ## for train_seconds (no 3D drawing meanwhile), then 1x for a moment so the cars are drawn.
 func train_shot(tag: String) -> void:
 	await pick(str(opts.get("train_track", "lighthouse-bay")), str(opts.get("train_car", "racer")))
-	await click(app.ui.menu.get("_train_btn"))
+	await click(app.ui.menu.top.tab_button("ai"))
+	await click(app.ui.menu.ai.train_btn)
 	await frames(3)
 	var tm := app.train_mode
-	if not check(tm != null and app.mode == tm, "Train the AI opens the training screen"):
+	if not check(tm != null and app.mode == tm, "the AI lab opens the training screen"):
 		return
 	var dash: Control = tm.get("dash")
 	await click(dash.get("start_btn"))
@@ -1087,13 +1103,13 @@ func train_shot(tag: String) -> void:
 # ---------------------------------------------------------------- road surfaces
 
 func surfaces() -> void:
-	var meta: Label = app.ui.menu.get("_td_meta")
+	var stamp: UiStamp = app.ui.menu.track_page.stamp
 	var stages := str(opts.get("stages", "1"))
 	if stages != "only":
-		for want: Array in [["rookie-oval", "Asphalt"], ["mountain-pass", "Asphalt + dirt + packed snow"], ["ramp-rally", "Asphalt + dirt"]]:
+		for want: Array in [["rookie-oval", "Asphalt"], ["mountain-pass", "Asphalt, dirt, packed snow"], ["ramp-rally", "Asphalt, dirt"]]:
 			await pick(want[0], "dune")
 			await frames(4)
-			check(meta.text.ends_with(" · " + want[1]), "the track panel names the surfaces of %s: \"%s\"" % [want[0], meta.text])
+			check(stamp.text.ends_with(" · " + want[1]), "the tracks page names the surfaces of %s: \"%s\"" % [want[0], stamp.text])
 		await frames(20)
 		await shot("surfaces_menu")
 		await _surface_drive("ramp-rally", "dune", "dirt", true)
@@ -1102,10 +1118,10 @@ func surfaces() -> void:
 	# has not slid by itself 120-600 m into the surface; stages=0 leaves them out, stages=only runs only them (with gfx=high the whole
 	# scenario takes over 15 minutes in software rendering)
 	if stages != "0":
-		for want: Array in [["pine-ridge", "Asphalt + gravel"], ["dune-sea", "Asphalt + gravel + sand"], ["frozen-lake", "Asphalt + packed snow + ice"], ["monsoon-trail", "Asphalt + gravel + mud"]]:
+		for want: Array in [["pine-ridge", "Asphalt, gravel"], ["dune-sea", "Asphalt, gravel, sand"], ["frozen-lake", "Asphalt, packed snow, ice"], ["monsoon-trail", "Asphalt, gravel, mud"]]:
 			await pick(want[0], "dune")
 			await frames(4)
-			check(meta.text.ends_with(" · " + want[1]), "the track panel names the surfaces of %s: \"%s\"" % [want[0], meta.text])
+			check(stamp.text.ends_with(" · " + want[1]), "the tracks page names the surfaces of %s: \"%s\"" % [want[0], stamp.text])
 		await _surface_drive("pine-ridge", "racer", "gravel", false, 60, true)
 		await _surface_drive("dune-sea", "racer", "sand", false, 300, true) # (it slides by itself 550 m into the sand)
 		await _surface_drive("frozen-lake", "racer", "ice", false, 100, true)
@@ -1120,7 +1136,7 @@ func surfaces() -> void:
 func _surface_drive(tid: String, cid: String, sid: String, transition: bool, reach: int = 160, flick: bool = false) -> void:
 	var tag := "%s / %s" % [tid, cid]
 	await pick(tid, cid)
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
 	var track: BuiltTrack = m.get("track")
 	var si := Surfaces.index_of(sid)
@@ -1236,15 +1252,15 @@ class Stamp extends Node:
 
 func perf() -> void:
 	var tid := str(opts.get("track", "night-highway"))
-	var with_ai := opts.has("net") # (net=<file>: Race the AI ghost, the AI network stepping too)
+	var with_ai := opts.has("net") # (net=<file>: a duel, the AI network stepping too)
 	if with_ai:
-		check(app.load_network_file(str(opts.net)) == "", "network loaded for Race the AI ghost")
+		check(app.load_network_file(str(opts.net)) == "", "network loaded for a duel")
 	await pick(tid, str(opts.get("car", "racer")))
 	if with_ai:
 		app.play("human", true)
 		await frames(2)
 	else:
-		await key(KEY_ENTER)
+		await start_race()
 	var m: Node = app.mode
 	autopilot(24.0, 1.3)
 	var pilot_feed: Callable = app.input.feed
@@ -1333,9 +1349,9 @@ func cones_run() -> void:
 	var track := Tracks.build(tid)
 	var run: Dictionary = Medals.medal_times(track, "racer").get("run", {"aLat": 24.0, "lookK": 1.0})
 	await pick(tid, "racer")
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
-	if not check(m != app.menu_mode and m.get("cones") != null and track.open_edges, "%s: Drive, a track without barriers (%d cones)" % [tid, (m.get("cones") as Cones).count() if m.get("cones") != null else 0]):
+	if not check(m != app.menu_mode and m.get("cones") != null and track.open_edges, "%s: a track without barriers (%d cones)" % [tid, (m.get("cones") as Cones).count() if m.get("cones") != null else 0]):
 		return
 	var tn: Node = app.world.track_node
 	check(tn.find_child("barriers-*", false, false) == null and tn.find_child("runoff", false, false) != null and tn.get("cone_mmi") != null,
@@ -1412,20 +1428,21 @@ func field_race() -> void:
 	var tid := str(opts.get("track", "rookie-oval"))
 	var lv := str(opts.get("level", "elite"))
 	var menu: MainMenu = app.ui.menu
-	var btns: Dictionary = menu.get("_opp_btns")
-	var fbtn: Button = menu.get("_field_btn")
-	await pick(tid, "racer")
-	check(UiData.opponent() == UiData.MY_AI and fbtn.disabled, "My AI picked: Race the field is off")
-	await click(btns[lv])
-	var r := fbtn.get_global_rect()
+	var rp: RacePage = menu.race_page
 	var win := Vector2(root.size)
-	check(UiData.opponent() == lv and not fbtn.disabled and fbtn.is_visible_in_tree() and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.end.x <= win.x + 0.5,
-		"the %s chip (clicked): Race the field is on, on screen at %dx%d (%s)" % [Opponents.level_name(lv), int(win.x), int(win.y), fbtn.tooltip_text])
-	await shot("field_menu")
-	await click(fbtn)
+	await pick(tid, "racer")
+	await click(menu.track_page.race_btn)
+	await click_kind("grid", lv)
+	await frames(10)
+	var card: UiCards.Card = rp.cards.cards[2]
+	check(menu.page() == rp and RacePage.kind == "grid" and UiData.opponent() == lv and RacePage.field_level() == lv and on_screen([rp.go_btn, rp.field_c, rp.laps_c, rp.cards]),
+		"Race, Grid race, %s (clicked): everything on screen at %dx%d (\"%s\")" % [Opponents.level_name(lv), int(win.x), int(win.y), card.foot])
+	await shot("field_page")
+	await click(rp.go_btn)
+	await click(menu.car_page.go_btn)
 	var m: Node = app.mode
 	if not check(m != app.menu_mode and m.name == "FieldMode" and str(app.ui.hud.get("_mode").text).begins_with(Opponents.level_name(lv).to_upper() + " FIELD"),
-			"Race the field (clicked): %s" % app.ui.hud.get("_mode").text):
+			"Choose car, Start (clicked): %s" % app.ui.hud.get("_mode").text):
 		return
 	var fr: FieldRace = m.get("field")
 	var track: BuiltTrack = m.get("track")
@@ -1522,33 +1539,22 @@ func endurance_race() -> void:
 	var lv := str(opts.get("level", "pro"))
 	var laps := int(opts.get("laps", "10"))
 	var menu: MainMenu = app.ui.menu
-	var page: CarScreen = menu.car_page
-	var btns: Dictionary = menu.get("_opp_btns")
-	var fbtn: Button = menu.get("_field_btn")
-	var win := Vector2(root.size)
+	var rp: RacePage = menu.race_page
+	var page: CarPage = menu.car_page
 	await pick(tid, "racer")
-	await click(btns[lv])
-	auto_start = false
-	await click(fbtn)
-	var chip: Button = null
-	for b: Button in page.laps_btns:
-		if int(b.get_meta("laps")) == laps:
-			chip = b
-	var rr := page.laps_row.get_global_rect()
-	check(page.is_open and page.laps_row.is_visible_in_tree() and chip != null and rr.end.y <= win.y + 0.5 and page.start_btn.get_global_rect().end.y <= win.y + 0.5,
-		"Race the field (clicked): the car page with the race length row (Normal, 10, 20, 30, 40), on screen at %dx%d" % [int(win.x), int(win.y)])
-	if chip == null:
-		auto_start = true
-		return
-	await click(chip)
-	check(page.race_laps == laps and page.event_text.begins_with("Endurance race: %d laps, ten cars" % laps) and page.laps_note.text.begins_with("Ten cars"),
-		"the %d chip (clicked): \"%s\"" % [laps, page.event_text])
+	await click(menu.track_page.race_btn)
+	await click_kind("grid", lv)
+	await click_option(rp.laps_c, laps)
+	await frames(10)
+	check(RacePage.laps == laps and on_screen([rp.go_btn, rp.field_c, rp.laps_c, rp.info_l]), "%d laps (clicked): \"%s\"" % [laps, rp.info_l.text])
 	await shot("endurance_page")
-	await click(page.start_btn)
-	auto_start = true
+	await click(rp.go_btn)
+	await frames(3)
+	check(menu.page() == page and page.stamp.text.ends_with(" · %s grid, %d laps" % [Opponents.level_name(lv), laps]), "the car page: \"%s\"" % page.stamp.text)
+	await click(page.go_btn)
 	var m: Node = app.mode
 	if not check(m != app.menu_mode and m.name == "FieldMode" and int(m.get("endurance")) == laps and str(app.ui.hud.get("_mode").text).begins_with("ENDURANCE · %d LAPS" % laps),
-			"START: %s" % app.ui.hud.get("_mode").text):
+			"Start: %s" % app.ui.hud.get("_mode").text):
 		return
 	var fr: FieldRace = m.get("field")
 	var track: BuiltTrack = m.get("track")
@@ -1612,60 +1618,39 @@ func endurance_race() -> void:
 	await key(KEY_ESCAPE)
 	await frames(10)
 	check(app.mode == app.menu_mode, "Esc: back to the menu")
+	RacePage.laps = 0
 
 
 # ---------------------------------------------------------------- championships (v6.14.0)
-
-## The menu fits the window: no scrolling, the main column inside it.
-func _menu_fits(menu: MainMenu) -> String:
-	var win := Vector2(root.size)
-	var bar := (menu.get("_scroll") as ScrollContainer).get_v_scroll_bar()
-	var main: Control = menu.get("_main")
-	if win == Vector2(1280, 720) and bar.max_value <= bar.page + 0.5 and main.get_global_rect().end.y <= win.y + 0.5:
-		return ""
-	return "content %.0f px, page %.0f, main ends at %.0f" % [bar.max_value, bar.page, main.get_global_rect().end.y]
-
-
-## The cup screen's panel inside the window, no scrolling.
-func _cups_fit(cs: CupScreen, last: Control) -> bool:
-	var win := Vector2(root.size)
-	var pr := cs.panel.get_global_rect()
-	var bar := (cs.get("_scroll") as ScrollContainer).get_v_scroll_bar()
-	print("cup screen panel %.0f..%.0f px, scroll content %.0f page %.0f, last control ends at %.0f" % [pr.position.y, pr.end.y, bar.max_value, bar.page, last.get_global_rect().end.y])
-	return pr.position.y >= -0.5 and pr.end.y <= win.y + 0.5 and pr.end.x <= win.x + 0.5 and bar.max_value <= bar.page + 0.5 and last.get_global_rect().end.y <= win.y + 0.5 and last.is_visible_in_tree()
-
 
 func cup_run() -> void:
 	var cid := str(opts.get("cup", "rookie"))
 	var lv := str(opts.get("level", "rookie"))
 	var menu: MainMenu = app.ui.menu
-	var cs: CupScreen = menu.cups
-	var cab: CupCabinet = menu.get("_cups_btn")
+	var cs: CupPage = menu.cups
 	var tracks := Cups.tracks_of(cid)
 	var n_drive := mini(int(opts.get("races", str(tracks.size()))), tracks.size())
 	await pick(tracks[0], "racer")
-	var r := cab.get_global_rect()
-	var fit := _menu_fits(menu)
-	check(cab.is_visible_in_tree() and r.position.y >= 0.0 and r.end.x <= 1280.5 and cab.tooltip_text.contains("0 of 35") and fit == "",
-		"the menu: the Cups button with an empty cabinet on screen (%.0f,%.0f %.0fx%.0f); the menu fits 1280 x 720 %s" % [r.position.x, r.position.y, r.size.x, r.size.y, fit])
-	await shot("cup_menu")
 	await key(KEY_T)
 	await frames(4)
-	check(cs.visible and not cs.is_standings, "T opens the cup picker")
+	check(menu.page() == cs and not cs.is_standings and cs.note() == "0 of 35 trophies", "T opens the cups (%s)" % cs.note())
 	var tries := 0
-	while CupScreen.picked_cup != cid and tries < 6:
-		await key(KEY_DOWN)
-		tries += 1
-	tries = 0
-	while CupScreen.picked_level != lv and tries < 6:
+	while CupPage.picked_cup != cid and tries < 7:
 		await key(KEY_RIGHT)
 		tries += 1
+	tries = 0
+	while CupPage.picked_level != lv and tries < 6:
+		if cs.at != cs.level_c:
+			await key(KEY_UP)
+		await key(KEY_RIGHT if Opponents.rank(CupPage.picked_level) < Opponents.rank(lv) else KEY_LEFT)
+		tries += 1
 	await frames(4)
-	var start: Button = cs.get("_start_btn")
-	var info: String = (cs.get("_info") as RichTextLabel).get_parsed_text()
-	check(CupScreen.picked_cup == cid and CupScreen.picked_level == lv and not start.disabled and _cups_fit(cs, start),
-		"the picker: %s at %s picked with the arrow keys, START CUP on; it fits 1280 x 720 without scrolling (\"%s\")" % [Cups.name_of(cid), Opponents.level_name(lv), info])
-	await shot("cup_picker")
+	check(CupPage.picked_cup == cid and CupPage.picked_level == lv and cs.go_btn.text == "Start cup" and on_screen(cs.strip.tiles + [cs.go_btn, cs.level_c, cs.cards, cs.cabinet]),
+		"%s at %s picked with the arrow keys, everything on screen (\"%s\")" % [Cups.name_of(cid), Opponents.level_name(lv), cs.pay_l.text])
+	await shot("cup_page")
+	await key(KEY_ENTER)
+	await frames(4)
+	check(menu.page() == menu.car_page, "Enter: the car page (\"%s\")" % menu.car_page.stamp.text)
 	await key(KEY_ENTER)
 	await frames(6)
 	var money0 := UiData.money()
@@ -1688,49 +1673,44 @@ func cup_run() -> void:
 			"the grid by the standings (%s): you %s, %d AI cars ahead of you, on the usual start spot" % [", ".join(g), Field.place_name(slot + 1), ahead])
 		if k == 1:
 			await shot("cup_grid2")
+		var last := k + 1 == tracks.size()
 		if k >= n_drive:
 			# (a shorter run: the race ends on the grid, in the grid's order, and counts so)
 			await frames(30)
 			m.set("phase", "finished")
 			await key(KEY_ENTER)
 			await frames(8)
-			if k + 1 < tracks.size():
-				await key(KEY_ENTER)
-				await frames(6)
-				await wait_until(func() -> bool: return not app.building_track(), 60.0)
-			continue
-		var run: Dictionary = Medals.medal_times(track, "racer").run
-		await wait_until(func() -> bool: return m.get("phase") == "race", 30.0)
-		autopilot(float(run.aLat), float(run.lookK))
-		fast(true)
-		await wait_until(func() -> bool: return m.get("phase") == "finished", 600.0)
-		fast(false)
-		stop_autopilot()
-		await frames(20)
-		var place := fr.position(fr.player_index)
-		var fs: Dictionary = m.get("finish_state")
-		race_pay += int((fs.get("payout", {}) as Dictionary).get("money", 0))
-		var texts := _texts(app.ui.hud.finish)
-		var line := "%s, race %d of %d: +%d points" % [Cups.name_of(cid), k + 1, tracks.size(), Cups.points_for(place)]
-		var last := k + 1 == tracks.size()
-		check(texts.has(line) and texts.has("the championship" if last else "standings"),
-			"race %d driven to the finish: %s in %s; the panel: \"%s\", Enter: %s" % [k + 1, Field.place_name(place), RaceState.format_time((m.get("race") as RaceState).finish_time), line, "the championship" if last else "standings"])
-		if k == 0:
-			await shot("cup_race1_finish")
-		await key(KEY_ENTER)
-		await frames(8)
+		else:
+			var run: Dictionary = Medals.medal_times(track, "racer").run
+			await wait_until(func() -> bool: return m.get("phase") == "race", 30.0)
+			autopilot(float(run.aLat), float(run.lookK))
+			fast(true)
+			await wait_until(func() -> bool: return m.get("phase") == "finished", 600.0)
+			fast(false)
+			stop_autopilot()
+			await frames(20)
+			var place := fr.position(fr.player_index)
+			var fs: Dictionary = m.get("finish_state")
+			race_pay += int((fs.get("payout", {}) as Dictionary).get("money", 0))
+			var texts := _texts(app.ui.hud.finish)
+			var line := "%s, race %d of %d: +%d points" % [Cups.name_of(cid), k + 1, tracks.size(), Cups.points_for(place)]
+			check(texts.has(line) and texts.has("the championship" if last else "standings"),
+				"race %d driven to the finish: %s in %s; the panel: \"%s\", Enter: %s" % [k + 1, Field.place_name(place), RaceState.format_time((m.get("race") as RaceState).finish_time), line, "the championship" if last else "standings"])
+			if k == 0:
+				await shot("cup_race1_finish")
+			await key(KEY_ENTER)
+			await frames(8)
 		if last:
 			break
-		var tbl: CupTable = cs.get("_table")
-		var race_b: Button = cs.get("_race_btn")
-		check(app.mode == app.menu_mode and cs.is_standings and app.cup.races_done() == k + 1 and tbl.rows.size() == 6 and _cups_fit(cs, race_b),
-			"after race %d: the standings over the menu (you %s, %d points), %s; they fit 1280 x 720 without scrolling" % [k + 1, Field.place_name(app.cup.place()),
-			int(app.cup.table()[app.cup.table().map(func(x: Dictionary) -> String: return String(x.id)).find(Cups.PLAYER)].points), race_b.text])
+		check(app.mode == app.menu_mode and cs.is_standings and app.cup.races_done() == k + 1 and cs.table.rows.size() == 7 and cs.go_btn.text == "Race %d" % (k + 2) and
+			on_screen([cs.table, cs.go_btn, cs.quit_btn, cs.cards]),
+			"after race %d: the standings (you %s, %d points), everything on screen; the button reads %s" % [k + 1, Field.place_name(app.cup.place()),
+			int(app.cup.table()[app.cup.table().map(func(x: Dictionary) -> String: return String(x.id)).find(Cups.PLAYER)].points), cs.go_btn.text])
 		if k == 0:
 			await shot("cup_standings")
 		await key(KEY_ENTER)
+		await key(KEY_ENTER)
 		await frames(6)
-		await wait_until(func() -> bool: return not app.building_track(), 60.0)
 	# the trophy moment
 	var mt: Node = app.mode
 	await frames(120)
@@ -1753,43 +1733,38 @@ func cup_run() -> void:
 	await shot("cup_trophy")
 	await key(KEY_ENTER)
 	await frames(10)
-	var cell: Dictionary = cab.cells[Cups.index_of(cid)]
-	fit = _menu_fits(menu)
-	check(app.mode == app.menu_mode and menu.visible and not cs.visible and String(cell.trophy) == Cups.trophy(cplace) and fit == "",
-		"Enter: the menu; the cabinet shows the %s (%s); the menu fits 1280 x 720 %s" % [Cups.name_of(cid), cab.tooltip_text.get_slice("\n", 2), fit])
-	await shot("cup_cabinet")
+	var on_tracks: bool = app.mode == app.menu_mode and menu.page() == menu.track_page
+	await key(KEY_T)
+	await frames(10)
+	check(on_tracks and menu.page() == cs and not cs.is_standings and cs.strip.tiles[Cups.index_of(cid)].medal == Cups.trophy(cplace) and
+		cs.note() == "%d of 35 trophies" % (1 if Cups.trophy(cplace) != "" else 0), "Enter: the tracks; T: the cups with the %s's trophy (%s)" % [Cups.name_of(cid), cs.note()])
+	await shot("cup_won")
 
 
 # ---------------------------------------------------------------- money, points, the car shop (v6.5.0)
 
 func economy() -> void:
 	var menu: MainMenu = app.ui.menu
-	var btns: Dictionary = menu.get("_opp_btns")
-	var money_l: Label = menu.get("_money_l")
-	var points_l: Label = menu.get("_points_l")
-	var drive_btn: Button = menu.get("_drive_btn")
+	var page: TrackPage = menu.track_page
+	var money_l: Label = menu.top.money_l
+	var points_l: Label = menu.top.points_l
 	check(UiData.money() == 0 and UiData.points() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and money_l.text == "$0" and
-		points_l.text == "0 pts" and money_l.is_visible_in_tree(), "a new career: $0, 0 pts, only the Racer; the header shows them")
+		points_l.text == "0 PTS" and on_screen([money_l, points_l]), "a new career: $0, 0 points, only the Racer; the top bar shows them")
 	await pick("rookie-oval", "racer")
-	await click(btns["pro"])
-	check(UiData.opponent() == "pro" and (menu.get("_ghost_btn") as Button).text == "Race the Pro AI", "the Pro chip (clicked) picks the Pro AI")
-	# the menu still fits 1280 x 720 with the wallet and the opponent chips
-	var win := Vector2(root.size)
-	var bar := (menu.get("_scroll") as ScrollContainer).get_v_scroll_bar()
-	var inside := true
-	for c: Control in btns.values() + [menu.get("_ghost_btn"), menu.get("_watch_btn"), menu.get("_train_btn"), drive_btn, money_l, points_l]:
-		var r := c.get_global_rect()
-		inside = inside and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and c.is_visible_in_tree()
-	check(win == Vector2(1280, 720) and inside and bar.max_value <= bar.page + 0.5, "1280 x 720: the money, the points, the opponent chips and the race buttons on screen, no scrolling")
 
 	# race the Pro AI on Rookie Oval: start a third of a second late, so its car leads for the shot (v6.15: no
 	# nitro in races against the AI, so the author run's autopilot is 2:04.083 here; v6.25: the Pro AI 2:14.267,
 	# the Expert 2:01.433, the Elite 1:54.450)
 	var money0 := UiData.money()
-	await click(menu.get("_ghost_btn"))
+	await click(page.race_btn)
+	await click_kind("duel", "pro")
+	check(RacePage.kind == "duel" and UiData.opponent() == "pro" and menu.race_page.cards.cards[1].foot == "Beating Pro pays %s" % UiFormat.money(_sum("rookie-oval", ["ai-rookie", "ai-amateur", "ai-pro"]).x),
+		"Race, Duel, Pro (clicked): \"%s\"" % menu.race_page.cards.cards[1].foot)
+	await click(menu.race_page.go_btn)
+	await click(menu.car_page.go_btn)
 	var m: Node = app.mode
 	if not check(m != app.menu_mode and m.get("with_ghost") == true and m.get("level") == "pro" and str(app.ui.hud.get("_mode").text).begins_with("VS PRO AI"),
-			"Race the Pro AI (clicked): %s" % app.ui.hud.get("_mode").text):
+			"Choose car, Start (clicked): %s" % app.ui.hud.get("_mode").text):
 		return
 	var track: BuiltTrack = m.get("track")
 	var run: Dictionary = Medals.medal_times(track, "racer").run
@@ -1829,11 +1804,15 @@ func economy() -> void:
 	await shot("economy_finish")
 	await key(KEY_ESCAPE)
 	await frames(10)
-	check(app.mode == app.menu_mode and money_l.text == UiFormat.money(UiData.money()) and str(menu.get("_ai_status_text")).contains("Beaten: paid"),
-		"back on the menu: %s, %s; the Pro AI is paid" % [money_l.text, points_l.text])
+	await key(KEY_ENTER)
+	await frames(3)
+	var foot: String = menu.race_page.cards.cards[1].foot
+	await key(KEY_ESCAPE)
+	check(app.mode == app.menu_mode and menu.page() == page and money_l.text == UiFormat.money(UiData.money()) and foot == "Pro beaten already",
+		"back on the tracks: %s, %s; the race page says \"%s\"" % [money_l.text, points_l.text, foot])
 
 	check(Dictionary(fs.get("unlocked", {})).get("id") == "hairpin-valley" and _texts(app.ui.hud.finish).has("Hairpin Valley unlocked") and
-		not (menu.get("_tiles")[1] as Control).get("locked") and (menu.get("_tiles")[1] as Control).get("is_new"),
+		not page.strip.tiles[1].locked and page.strip.tiles[1].tag == "NEW",
 		"the gold opened Hairpin Valley: the finish panel said so, its tile is NEW")
 
 	# the Expert AI on Seaside Stunts (the author run): more money on a later track (v6.8.0: tracks
@@ -1843,9 +1822,8 @@ func economy() -> void:
 		SaveData.open_track(Tracks.ids()[i])
 	SaveData.set_upgrades("racer", Opponents.UPGRADES)
 	await pick("seaside-stunts", "racer")
-	await click(btns["expert"])
 	var money1 := UiData.money()
-	await click(menu.get("_ghost_btn"))
+	await click_race("duel", "expert")
 	m = app.mode
 	if not check(m != app.menu_mode and m.get("level") == "expert", "Race the Expert AI on Seaside Stunts"):
 		return
@@ -1868,41 +1846,38 @@ func economy() -> void:
 	check(Dictionary((m.get("finish_state") as Dictionary).get("unlocked", {})).get("id") == "forest-rally", "and opens Forest Rally")
 	await key(KEY_ESCAPE)
 	await frames(30)
-	var tiles: Array = menu.get("_tiles")
-	check(money_l.text == UiFormat.money(UiData.money()) and points_l.text == "%s pts" % UiFormat.points(UiData.points()) and tiles[12].is_new and
+	var tiles: Array[UiTile] = page.strip.tiles
+	check(money_l.text == UiFormat.money(UiData.money()) and points_l.text == "%s PTS" % UiFormat.points(UiData.points()) and tiles[12].tag == "NEW" and
 		tiles[13].locked and tiles[14].locked and UiData.open_track_count() == 13, "the menu: %s, %s; Forest Rally NEW, the last two tracks locked" % [money_l.text, points_l.text])
 	await shot("economy_menu")
 
-	# the shop (v6.19: the car page, after a race is chosen): the Vortex is short of money, the Kestrel is bought
-	auto_start = false
-	var page: CarScreen = menu.car_page
+	# the shop (the car page): the Vortex is too dear, the Kestrel is bought
+	var shop: CarPage = menu.car_page
 	await key(KEY_ENTER)
-	check(page.is_open and drive_btn.text == "TIME TRIAL", "Enter (a time trial): the car page")
+	await key(KEY_1)
+	await key(KEY_ENTER)
+	check(menu.page() == shop and shop.stamp.text.ends_with(" · Time trial") and shop.go_btn.text == "Start", "Enter, 1, Enter: the car page (\"%s\")" % shop.stamp.text)
 	while UiData.picked_car() != "vortex":
-		await key(KEY_C)
-	check(page.start_btn.text == "LOCKED", "the Vortex picked: LOCKED (it costs %s)" % UiFormat.money(UiData.car_price("vortex")))
+		await key(KEY_RIGHT)
+	check(shop.go_btn.disabled and shop.go_btn.text == "Need %s more" % UiFormat.money(UiData.car_price("vortex") - UiData.money()), "→ to the Vortex: \"%s\"" % shop.go_btn.text)
 	await key(KEY_ENTER)
-	var msg: Label = app.message.get("_text")
-	check(app.mode == app.menu_mode and app.message.visible and not app.message.asking and msg.text.contains("more to go"), "Enter: %s" % msg.text)
-	await key(KEY_ESCAPE)
-	check(not app.message.visible and page.is_open, "Esc closes it (the car page stays)")
+	check(app.mode == app.menu_mode and not app.message.visible and menu.page() == shop and not SaveData.owns_car("vortex"), "Enter there does nothing")
 	while UiData.picked_car() != "kestrel":
-		await key(KEY_C)
+		await key(KEY_LEFT)
 	await frames(10)
 	var money2 := UiData.money()
-	check(page.start_btn.text == "BUY $10,000" and not SaveData.owns_car("kestrel"), "the Kestrel picked: BUY $10,000")
+	check(shop.go_btn.text == "Buy $10,000" and not shop.go_btn.disabled and not SaveData.owns_car("kestrel"), "← to the Kestrel: \"%s\"" % shop.go_btn.text)
 	await shot("economy_shop")
 	await key(KEY_ENTER)
 	await frames(10)
-	check(app.message.asking and msg.text.contains("costs $10,000"), "Enter (BUY) asks first: %s" % msg.text)
+	check(app.message.asking and app.message.text().contains("costs $10,000"), "Enter asks first: %s" % app.message.text())
 	await shot("economy_buy")
 	await key(KEY_ENTER)
 	await frames(4)
-	check(SaveData.owns_car("kestrel") and UiData.money() == money2 - 10000 and page.start_btn.text == "START" and money_l.text == UiFormat.money(money2 - 10000) and
-		page.money_l.text == money_l.text and app.mode == app.menu_mode, "Enter (yes): the Kestrel is yours, %s left; the button reads START" % UiFormat.money(UiData.money()))
+	check(SaveData.owns_car("kestrel") and UiData.money() == money2 - 10000 and shop.go_btn.text == "Start" and money_l.text == UiFormat.money(money2 - 10000) and
+		app.mode == app.menu_mode, "Enter (yes): the Kestrel is yours, %s left; the button reads Start" % money_l.text)
 	await key(KEY_ENTER)
-	auto_start = true
-	check(app.mode != app.menu_mode and str((app.mode.get("car_def") as Dictionary).id) == "kestrel", "Enter drives the Kestrel")
+	check(app.mode != app.menu_mode and str((app.mode.get("car_def") as Dictionary).id) == "kestrel", "Enter: the race in the Kestrel")
 	await key(KEY_ESCAPE)
 	await frames(4)
 	check(app.mode == app.menu_mode, "back on the menu")
@@ -1979,9 +1954,9 @@ func type_text(text: String, enter: bool = true) -> void:
 func terminal() -> void:
 	var menu: MainMenu = app.ui.menu
 	var term: TerminalScreen = menu.terminal
-	var money_l: Label = menu.get("_money_l")
-	var points_l: Label = menu.get("_points_l")
-	var drive_btn: Button = menu.get("_drive_btn")
+	var page: TrackPage = menu.track_page
+	var money_l: Label = menu.top.money_l
+	var points_l: Label = menu.top.points_l
 	check(UiData.money() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and not term.visible, "a new career: $0, only the Racer; the terminal is closed")
 	await key(KEY_QUOTELEFT)
 	check(term.visible and term.line.has_focus() and app.mode == app.menu_mode, "` on the menu opens the terminal, the input has the keyboard focus")
@@ -1990,17 +1965,17 @@ func terminal() -> void:
 	await type_text("money 25000")
 	var disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
 	check(UiData.money() == 25000 and money_l.text == "$25,000" and term.log_text().contains("Money +$25,000: now $25,000") and
-		disk is Dictionary and int(disk.career.money) == 25000, "money 25000: +$25,000 (the menu's header %s at once, the save file too)" % money_l.text)
+		disk is Dictionary and int(disk.career.money) == 25000, "money 25000: +$25,000 (the top bar %s at once, the save file too)" % money_l.text)
 	await type_text("points 200")
-	check(UiData.points() == 200 and points_l.text == "200 pts", "points 200: %s" % points_l.text)
+	check(UiData.points() == 200 and points_l.text == "200 PTS", "points 200: %s" % points_l.text)
 	await type_text("mony 5")
 	await type_text("money lots")
 	check(UiData.money() == 25000 and term.log_text().contains("Did you mean money?") and term.log_text().contains("\"lots\" is not a whole number"),
 		"a mistyped command and a bad number: short errors, nothing changes")
 	await type_text("status")
-	check(term.log_text().contains("$25,000") and term.log_text().contains("Racer (1 of 6)") and term.log_text().contains("0 author"), "status: money, points, cars, medals")
-	check(menu.selected_track == 0 and not menu.settings.visible and not menu.controls.visible and app.mode == app.menu_mode and UiData.picked_car() == "racer",
-		"the letters and Enter typed there never reached the menu (no Settings on O, no Controls on H, no next car on C, no Drive on Enter)")
+	check(term.log_text().contains("$25,000") and term.log_text().contains("Racer (1 of %d)" % Cars.ids().size()) and term.log_text().contains("0 author"), "status: money, points, cars, medals")
+	check(menu.selected_track == 0 and menu.page() == page and app.mode == app.menu_mode and UiData.picked_car() == "racer",
+		"the letters and Enter typed there never reached the menu (no settings on O, no keys on H, no next car on C, no race page on Enter)")
 	await frames(10)
 	await shot("terminal_menu")
 	# history and Tab
@@ -2021,45 +1996,42 @@ func terminal() -> void:
 	check(term.line.text == "c" and term.log_text().contains("Tab: car, cup, clear"), "Tab with several matches lists them (car, cup, clear)")
 	await key(KEY_BACKSPACE)
 	await key(KEY_QUOTELEFT)
-	check(not term.visible and app.mode == app.menu_mode and not menu.settings.visible, "` closes it")
+	check(not term.visible and app.mode == app.menu_mode and menu.page() == page, "` closes it")
 	await key(KEY_QUOTELEFT)
 	check(term.visible and term.line.text == "", "` again: open, and no ` was typed into the input")
 	await key(KEY_ESCAPE)
 	check(not term.visible and app.mode == app.menu_mode, "Esc closes it (still on the menu)")
 
-	# the money buys the Kestrel on the car page (v6.19: Enter chooses a time trial, the page comes up)
+	# the money buys the Kestrel on the car page
 	while UiData.picked_car() != "kestrel":
 		await key(KEY_C)
 	await frames(4)
-	auto_start = false
+	var shop: CarPage = menu.car_page
+	await key(KEY_ENTER)
+	await key(KEY_1)
 	await key(KEY_ENTER)
 	await frames(4)
-	var page: CarScreen = menu.car_page
-	check(page.is_open and page.start_btn.text == "BUY $10,000", "the Kestrel on the car page: BUY $10,000 (the terminal's money counts)")
+	check(menu.page() == shop and shop.go_btn.text == "Buy $10,000", "the Kestrel on the car page: Buy $10,000 (the terminal's money counts)")
 	await key(KEY_ENTER)
 	await frames(4)
-	check(app.message.asking, "BUY asks first")
+	check(app.message.asking, "Buy asks first")
 	await key(KEY_ENTER)
 	await frames(4)
-	check(SaveData.owns_car("kestrel") and UiData.money() == 15000 and money_l.text == "$15,000" and page.start_btn.text == "START", "bought: the Kestrel is yours, $15,000 left")
+	check(SaveData.owns_car("kestrel") and UiData.money() == 15000 and money_l.text == "$15,000" and shop.go_btn.text == "Start", "bought: the Kestrel is yours, $15,000 left")
 	await key(KEY_ESCAPE)
-	auto_start = true
-	check(not page.is_open, "Esc: back on the menu")
+	await key(KEY_ESCAPE)
+	check(menu.page() == page, "Esc, Esc: back to the tracks")
 
-	# Settings: the Terminal row and its button
+	# the settings' Terminal row and its button
+	var st: SettingsPage = menu.settings
 	await key(KEY_O)
-	await frames(4)
-	var set_bar := (menu.settings.get("_scroll") as ScrollContainer).get_v_scroll_bar()
-	check(set_bar.max_value <= set_bar.page + 0.5, "Settings with the Terminal row fits 1280 x 720 without scrolling (content %.0f px, page %.0f)" % [set_bar.max_value, set_bar.page])
-	var rows: Array = menu.settings.get("_rows")
-	var term_row := rows.size() - 2 # (the last row is v6.18.0's Reset all progress)
-	var row: Dictionary = rows[term_row]
-	var open_btn: Button = row.segs[0]
-	check(menu.settings.visible and str(row.def.key) == "terminal" and open_btn.is_visible_in_tree(), "Settings shows the Terminal row with its Open button")
+	while st.part != "game":
+		await key(KEY_DOWN)
 	await frames(10)
-	await shot("terminal_settings")
+	var open_btn: UiSlab = st.controls.get("terminal")
+	check(menu.page() == st and open_btn != null and on_screen(st.controls.values()), "O, down to Game: the Terminal row with its Open button")
 	await click(open_btn)
-	check(term.visible and menu.settings.visible and term.line.has_focus(), "Open (clicked) opens the terminal over Settings")
+	check(term.visible and menu.page() == st and term.line.has_focus(), "Open (clicked) opens the terminal over the settings")
 	await type_text("buy dune")
 	check(not SaveData.owns_car("dune") and term.log_text().contains("$3,000 short"), "buy dune with $15,000: $3,000 short, nothing bought")
 	await type_text("money 3000")
@@ -2068,47 +2040,39 @@ func terminal() -> void:
 	await frames(6)
 	await shot("terminal_over_settings")
 	await key(KEY_ESCAPE)
-	check(not term.visible and menu.settings.visible, "Esc closes the terminal: back to Settings")
+	check(not term.visible and menu.page() == st, "Esc closes the terminal: back to the settings")
 	await key(KEY_QUOTELEFT)
-	check(term.visible and menu.settings.visible, "` on Settings opens it again")
+	check(term.visible and menu.page() == st, "` in the settings opens it again")
 	await key(KEY_QUOTELEFT)
-	check(not term.visible and menu.settings.visible, "and ` closes it")
-	await key(KEY_ESCAPE)
-	check(not menu.settings.visible and app.mode == app.menu_mode, "Esc closes Settings")
-	# the gamepad: Settings' Terminal row, A opens it, B closes it
-	var inp := app.input
-	inp.pad_active = true
+	check(not term.visible and menu.page() == st, "and ` closes it")
 	await key(KEY_O)
-	for i in rows.size():
-		if menu.settings.selected_row == term_row:
+	check(menu.page() == page and app.mode == app.menu_mode, "O closes the settings")
+	# the gamepad: Menu, the Terminal row, A opens it, B closes it
+	await pad_menu("PadStart")
+	for i in 8:
+		if menu.page() != st or st.at == st.controls.get("terminal"):
 			break
-		inp.pad_active = true
-		inp.press("NavDown")
-		await frames(2)
-	check(menu.settings.selected_row == term_row, "pad: down to the Terminal row")
-	inp.pad_active = true
-	inp.press("PadA")
-	await frames(2)
+		await pad_menu("NavRight" if st.at == st.list else "NavDown")
+	check(menu.page() == st and st.at == st.controls.get("terminal"), "pad Menu, right, down: the Terminal row (where the settings were left)")
+	await pad_menu("PadA")
 	check(term.visible, "pad A opens the terminal")
-	inp.pad_active = true
-	inp.press("PadB")
-	await frames(2)
-	check(not term.visible and menu.settings.visible, "pad B closes it (back to Settings)")
-	inp.press("PadB")
-	await frames(2)
-	check(not menu.settings.visible, "pad B closes Settings")
+	await pad_menu("PadB")
+	check(not term.visible and menu.page() == st, "pad B closes it (back to the settings)")
+	await pad_menu("PadB")
+	await pad_menu("PadB")
+	check(menu.page() == page, "pad B: the list of parts, B: the tracks")
 	# exit + Enter closes it without the Enter reaching the menu
 	await key(KEY_QUOTELEFT)
 	await type_text("exit")
 	await frames(3)
-	check(not term.visible and app.mode == app.menu_mode, "exit + Enter closes the terminal and doesn't drive")
+	check(not term.visible and app.mode == app.menu_mode and menu.page() == page, "exit + Enter closes the terminal and goes nowhere else")
 
 	# in a race ` does nothing
 	while UiData.picked_car() != "dune":
 		await key(KEY_C)
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
-	check(m != app.menu_mode and str((m.get("car_def") as Dictionary).id) == "dune", "Enter drives the Dune")
+	check(m != app.menu_mode and str((m.get("car_def") as Dictionary).id) == "dune", "a time trial with the Dune")
 	await wait_until(func() -> bool: return m.get("phase") == "race", 30.0)
 	app.input.held = {"accelerate": true}
 	await frames(30)
@@ -2134,8 +2098,8 @@ func terminal() -> void:
 	await type_text("reset everything confirm")
 	await frames(6)
 	check(UiData.money() == 0 and UiData.points() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and UiData.picked_car() == "racer" and
-		money_l.text == "$0" and points_l.text == "0 pts" and menu.selected_track == 0 and term.visible,
-		"reset everything confirm: $0, 0 pts, only the Racer, Rookie Oval picked; the menu's header redrew at once (%s, %s)" % [money_l.text, points_l.text])
+		money_l.text == "$0" and points_l.text == "0 PTS" and menu.selected_track == 0 and term.visible,
+		"reset everything confirm: $0, 0 points, only the Racer, Rookie Oval picked; the top bar redrew at once (%s, %s)" % [money_l.text, points_l.text])
 	var bk: Variant = JSON.parse_string(FileAccess.get_file_as_string(backup))
 	check(bk is Dictionary and int(bk.career.points) == 250 and (bk.career.cars as Array).has("dune") and term.log_text().contains(ProjectSettings.globalize_path(backup)) and
 		term.log_text().contains("To undo it") and SaveData.get_setting("grime") == false,
@@ -2143,35 +2107,43 @@ func terminal() -> void:
 	await frames(6)
 	await shot("terminal_reset_everything")
 	await key(KEY_ESCAPE)
-	check(not term.visible and app.mode == app.menu_mode and drive_btn.text == "TIME TRIAL", "Esc: back on the menu, the Racer ready to drive")
-	# (v6.18.0) Settings' Reset all progress button: the same wipe without typing; it asks twice
+	check(not term.visible and app.mode == app.menu_mode and menu.page() == page and page.race_btn.text == "Race", "Esc: back on the tracks, ready to race")
+	# (v6.18.0) the settings' Start over: the same wipe without typing; it asks twice, with Cancel lit
 	DirAccess.remove_absolute(backup)
 	SaveData.add_money(4200)
 	SaveData.submit_record("rookie-oval", "racer", 140.0, [])
 	menu.refresh()
 	await key(KEY_O)
-	var srows: Array = menu.settings.get("_rows")
-	for i in srows.size() - 1 - menu.settings.selected_row:
+	await key(KEY_RIGHT)
+	for i in 4:
+		if st.at == st.controls.get("reset"):
+			break
 		await key(KEY_DOWN)
-	check(menu.settings.is_open and str(srows[menu.settings.selected_row].def.key) == "reset", "O, then down to the last row: Reset all progress")
+	check(menu.page() == st and st.part == "game" and st.at == st.controls.get("reset"), "O, right, down to the last row: Start over")
 	await key(KEY_ENTER)
 	await frames(6)
-	var msg_l: Label = app.message.get("_text")
-	check(app.message.asking and msg_l.text.contains("fresh install") and UiData.money() == 4200, "Enter on it asks first; nothing changed")
+	check(app.message.asking and app.message.text().contains("fresh install") and UiData.money() == 4200, "Enter on it asks first; nothing changed")
 	await shot("settings_reset_ask")
 	await key(KEY_ENTER)
 	await frames(6)
-	check(app.message.asking and msg_l.text.contains("Last check") and UiData.money() == 4200 and not FileAccess.file_exists(backup),
-		"the first Enter asks again (a double Enter can't wipe): still $4,200, no backup yet")
+	check(not app.message.visible and UiData.money() == 4200 and menu.page() == st, "Enter there is Cancel: nothing changed")
+	await key(KEY_ENTER)
+	await frames(3)
+	await key(KEY_LEFT)
+	await key(KEY_ENTER)
+	await frames(6)
+	check(app.message.asking and app.message.text().contains("Last check") and UiData.money() == 4200 and not FileAccess.file_exists(backup),
+		"left to Reset everything, Enter: it asks again; still $4,200, no backup yet")
+	await key(KEY_LEFT)
 	await key(KEY_ENTER)
 	await frames(6)
 	check(UiData.money() == 0 and SaveData.get_record("rookie-oval", "racer").is_empty() and app.message.visible and not app.message.asking and
-		msg_l.text.contains("Backup of the old save") and FileAccess.file_exists(backup) and money_l.text == "$0",
-		"the second Enter resets everything: $0, no best time; a message says where the backup is")
+		app.message.text().contains("Backup of the old save") and FileAccess.file_exists(backup) and money_l.text == "$0",
+		"left, Enter again resets everything: $0, no best time; a message says where the backup is")
 	await shot("settings_reset_done")
 	await key(KEY_ENTER)
-	await key(KEY_ESCAPE)
-	check(not app.message.visible and not menu.settings.is_open and app.mode == app.menu_mode, "Enter closes the message, Esc Settings: back on the menu")
+	await key(KEY_O)
+	check(not app.message.visible and menu.page() == page and app.mode == app.menu_mode, "Enter closes the message, O the settings: back on the tracks")
 	SaveData.set_setting("grime", true)
 	DirAccess.remove_absolute(backup)
 
@@ -2180,79 +2152,50 @@ func terminal() -> void:
 
 func unlock() -> void:
 	var menu: MainMenu = app.ui.menu
-	var tiles: Array = menu.get("_tiles")
-	var drive_btn: Button = menu.get("_drive_btn")
-	var lock_note: Control = menu.get("_td_lock")
-	var msg: Label = app.message.get("_text")
+	var page: TrackPage = menu.track_page
+	var tiles: Array[UiTile] = page.strip.tiles
 	menu.select_opponent("rookie")
-	var locked := tiles.filter(func(x: Control) -> bool: return x.get("locked")).size()
-	check(UiData.open_track_count() == 1 and locked == 22 and not tiles[0].locked and tiles[1].lock_note == "Bronze on 01" and tiles[14].lock_note == "Bronze on 14" and tiles[18].lock_note == "Bronze on 18" and tiles[21].lock_note == "Bronze on 21" and tiles[22].lock_note == "Bronze on 22",
-		"a new career: only Rookie Oval is open, 22 tiles locked (Hairpin Valley's: %s)" % tiles[1].lock_note)
+	var locked := tiles.filter(func(x: UiTile) -> bool: return x.locked).size()
+	check(UiData.open_track_count() == 1 and locked == 22 and not tiles[0].locked and page.note() == "1 of 23 tracks open", "a new career: only Rookie Oval is open, 22 tiles locked (%s)" % page.note())
 	await frames(10)
 	await shot("unlock_menu")
 	# the keys still pick a locked track
 	await key(KEY_2)
 	await wait_until(func() -> bool: return not app.building_track(), 60.0)
-	await frames(10)
-	var lock_text := (menu.get("_td_lock_text") as RichTextLabel).get_parsed_text()
-	check(menu.selected_track == 1 and lock_note.is_visible_in_tree() and lock_text.begins_with("Locked: win bronze or better on Rookie Oval") and drive_btn.text == "LOCKED",
-		"2 picks locked Hairpin Valley: %s; Drive reads LOCKED" % lock_text)
-	# the whole menu still fits 1280 x 720 with the lock note (on every locked track)
-	var win := Vector2(root.size)
-	var bar := (menu.get("_scroll") as ScrollContainer).get_v_scroll_bar()
-	var worst := 0.0
-	var worst_id := ""
-	for i in range(1, 15):
-		menu.select(i)
-		await frames(3)
-		var end := maxf((menu.get("_train_btn") as Control).get_global_rect().end.y, (menu.get("_detail") as Control).get_global_rect().end.y)
-		if end > worst:
-			worst = end
-			worst_id = UiData.track_id(i)
-	await key(KEY_2)
-	await wait_until(func() -> bool: return not app.building_track(), 60.0)
-	await frames(5)
-	var note_r := lock_note.get_global_rect()
-	var stats_r := ((menu.get("_stats") as Array)[0].box as Control).get_global_rect()
-	check(win == Vector2(1280, 720) and worst <= win.y + 0.5 and bar.max_value <= bar.page + 0.5 and note_r.end.y <= stats_r.position.y,
-		"1280 x 720 with the lock note on every locked track: no scrolling, the lowest button ends at %d px (%s); the note (%d px high) sits above the stats" % [
-		roundi(worst), worst_id, roundi(note_r.size.y)])
+	await frames(30)
+	check(menu.selected_track == 1 and page.lock_row.is_visible_in_tree() and page.lock_l.text == "Win bronze or better on Rookie Oval to open it" and page.race_btn.text == "Go to Rookie Oval" and
+		on_screen([page.lock_row, page.race_btn, page.watch_btn]), "2 picks locked Hairpin Valley: \"%s\"; the button reads %s" % [page.lock_l.text, page.race_btn.text])
 	await shot("unlock_locked")
-	# Drive and Race the AI: refused with a message
 	await key(KEY_ENTER)
 	await frames(5)
-	check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("Hairpin Valley opens when you win a bronze medal or better on Rookie Oval") and
-		msg.text.contains("Watch the AI and Train the AI work on every track"), "Enter (Drive): refused: %s" % msg.text)
-	await shot("unlock_message")
-	await key(KEY_ESCAPE)
-	await frames(3)
-	check(not app.message.visible, "Esc closes the message")
-	await click(menu.get("_ghost_btn"))
-	await frames(3)
-	check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("Hairpin Valley opens"), "Race the Rookie AI (clicked): refused too")
-	await key(KEY_ESCAPE)
-	await frames(3)
-	# Watch the AI and Train the AI work on a locked track
-	await click(menu.get("_watch_btn"))
+	check(app.mode == app.menu_mode and menu.page() == page and menu.selected_track == 0, "Enter there: to Rookie Oval, the track to win first")
+	# Watch the AI and training work on a locked track
+	await key(KEY_2)
+	await click(page.watch_btn)
+	await click(menu.race_page.go_btn)
+	await click(menu.car_page.go_btn)
 	await frames(30)
 	var wm: Node = app.mode
-	check(wm != app.menu_mode and wm.get("driver") == "ai" and (wm.get("track") as BuiltTrack).id == "hairpin-valley", "Watch the Rookie AI (clicked): the AI drives Hairpin Valley")
+	check(wm != app.menu_mode and wm.get("driver") == "ai" and (wm.get("track") as BuiltTrack).id == "hairpin-valley", "Watch the AI (clicked) with the Rookie AI: it drives Hairpin Valley")
 	await key(KEY_ESCAPE)
 	await frames(10)
 	check(app.mode == app.menu_mode, "Esc: back on the menu")
-	await click(menu.get("_train_btn"))
+	await click(menu.top.tab_button("ai"))
+	await click(menu.ai.train_btn)
 	await frames(5)
-	check(app.train_mode != null and app.mode == app.train_mode, "Train the AI (clicked): the training screen opens on Hairpin Valley")
+	check(app.train_mode != null and app.mode == app.train_mode, "the AI lab's Train one (clicked): the training screen opens on Hairpin Valley")
 	await key(KEY_ESCAPE)
 	await frames(10)
-	check(app.mode == app.menu_mode, "Esc: back on the menu")
+	var in_lab: bool = app.mode == app.menu_mode and menu.page() == menu.ai
+	await key(KEY_ESCAPE)
+	check(in_lab and menu.page() == page, "Esc: back in the AI lab, Esc: the tracks")
 	# a bronze on Rookie Oval opens Hairpin Valley
 	await key(KEY_1)
 	await wait_until(func() -> bool: return not app.building_track(), 60.0)
-	check(drive_btn.text == "TIME TRIAL" and not lock_note.is_visible_in_tree(), "1: Rookie Oval, TIME TRIAL")
-	await key(KEY_ENTER)
+	check(page.race_btn.text == "Race" and not page.lock_row.is_visible_in_tree(), "1: Rookie Oval, Race")
+	await start_race()
 	var m: Node = app.mode
-	if not check(m != app.menu_mode and m.get("driver") == "human" and (m.get("track") as BuiltTrack).id == "rookie-oval", "Enter drives Rookie Oval"):
+	if not check(m != app.menu_mode and m.get("driver") == "human" and (m.get("track") as BuiltTrack).id == "rookie-oval", "a time trial on Rookie Oval"):
 		return
 	# (v6.9.0: bronze is 2:39 now; corner grip 13 m/s² and 50 m/s at most finish in 2:32.900, between
 	# silver and bronze; v6.8.0's 11 m/s² and 40 m/s took 2:49.750)
@@ -2271,15 +2214,15 @@ func unlock() -> void:
 	await shot("unlock_finish")
 	await key(KEY_ESCAPE)
 	await frames(30)
-	check(app.mode == app.menu_mode and not tiles[1].locked and tiles[1].is_new and tiles[2].locked and tiles[2].lock_note == "Bronze on 02" and UiData.open_track_count() == 2,
-		"back on the menu: Hairpin Valley open and NEW; Ramp Rally locked (Bronze on 02)")
+	check(app.mode == app.menu_mode and not tiles[1].locked and tiles[1].tag == "NEW" and tiles[2].locked and tiles[0].medal == "bronze" and UiData.open_track_count() == 2,
+		"back on the menu: Rookie Oval's bronze, Hairpin Valley open and NEW; Ramp Rally locked")
 	await shot("unlock_menu_after")
 	await key(KEY_2)
 	await wait_until(func() -> bool: return not app.building_track(), 60.0)
-	check(not tiles[1].is_new and drive_btn.text == "TIME TRIAL" and not lock_note.is_visible_in_tree(), "2 picks it: NEW gone, TIME TRIAL")
-	await key(KEY_ENTER)
+	check(tiles[1].tag == "" and page.race_btn.text == "Race" and not page.lock_row.is_visible_in_tree(), "2 picks it: NEW gone, the button reads Race")
+	await start_race()
 	await frames(5)
-	check(app.mode != app.menu_mode and (app.mode.get("track") as BuiltTrack).id == "hairpin-valley", "Enter drives Hairpin Valley")
+	check(app.mode != app.menu_mode and (app.mode.get("track") as BuiltTrack).id == "hairpin-valley", "a time trial on Hairpin Valley")
 	await key(KEY_ESCAPE)
 	await frames(10)
 	var disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
@@ -2314,43 +2257,36 @@ func play_trial(miss: bool, shot_name: String = "") -> String:
 
 func upgrades() -> void:
 	var menu: MainMenu = app.ui.menu
-	var page: CarScreen = menu.car_page # (v6.19: the upgrades are on the car page, after a race is chosen)
-	var chips: Array = page.part_chips
-	var money_l: Label = menu.get("_money_l")
-	var msg: Label = app.message.get("_text")
+	var g: GaragePage = menu.garage
+	var msg: Label = app.message.text_l
 	var tid := "rookie-oval"
+	var full := PackedInt32Array([10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5])
 	check(UiData.money() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and Upgrades.is_stock(SaveData.get_upgrades("racer")),
 		"a new career: $0, the Racer, stock")
 	await pick(tid, "racer")
-	auto_start = false
-	await key(KEY_ENTER)
-	await frames(4)
-	await key(KEY_U) # (v6.43) the garage, over the car page
-	await frames(4)
-	var shown: bool = chips.size() == 11 and page.is_open and menu.garage.is_open and chips[5].call("price_text") == "Engine 5" and chips[6].call("price_text") == "Weight 5" and \
-		chips[10].call("price_text") == "Nitro 5"
-	for c: Button in chips:
-		shown = shown and c.is_visible_in_tree() and not c.disabled and int(c.get("level")) == 0 and not bool(c.get("affordable"))
-	check(shown, "Enter (a time trial): the car page; U: the garage with the Racer's eleven part chips (Weight since v6.21; the Supercharger since v6.34, reading Engine 5; the Aero tune since v6.35, reading Weight 5; the Brakes since v6.36; the Suspension since v6.37; the Wing since v6.38; the Nitro tune since v6.40, reading Nitro 5): level 0, the next level's price (grey: $0)")
-	# the Kestrel (not yours): its chips are off and its description shows
+	await key(KEY_U)
+	await frames(10)
+	var worth := PackedStringArray(g.list.rows.map(func(r: Dictionary) -> String: return String(r.value)))
+	check(menu.page() == g and g.list.rows.size() == 11 and worth[0] == UiFormat.money(Upgrades.price("racer", "engine", 1)) and worth[1] == "Engine 5" and worth[3] == "Nitro 5" and
+		worth[9] == "Weight 5" and g.buy_btn.disabled and on_screen([g.list, g.side, g.buy_btn, g.stand, g.strip]),
+		"U: the garage with the Racer's eleven parts (%s), all on screen; the button reads \"%s\"" % [", ".join(worth), g.buy_btn.text])
+	# the Kestrel (not yours): no prices on its parts, the button sells the car
 	while UiData.picked_car() != "kestrel":
 		await key(KEY_C)
 	await frames(4)
-	check((chips[0] as Button).disabled and page.desc_row.is_visible_in_tree() and page.start_btn.text == "LOCKED",
-		"the Kestrel (not yours): its parts are off, START reads LOCKED ($0)")
+	check(g.list.rows.all(func(r: Dictionary) -> bool: return r.value == "") and g.level_l.text == "Not yours yet" and g.buy_btn.text == "Need $10,000 more", "the Kestrel (not yours): no prices; the button reads \"%s\"" % g.buy_btn.text)
 	while UiData.picked_car() != "racer":
 		await key(KEY_C)
-	await frames(4)
 	await key(KEY_ESCAPE)
 	await frames(4)
-	check(not menu.garage.is_open and page.is_open, "Esc: back to the car page")
+	check(menu.page() == menu.track_page, "Esc: back to the tracks")
 	# the stock Racer: the author run
 	var track: BuiltTrack = app.tracks[0]
 	var medals := Medals.medal_times(track, "racer")
 	var run: Dictionary = medals.run
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
-	if not check(m != app.menu_mode and (m.get("car") as Car).spec == Cars.spec("racer"), "Enter drives the stock Racer"):
+	if not check(m != app.menu_mode and (m.get("car") as Car).spec == Cars.spec("racer"), "a time trial in the stock Racer"):
 		return
 	autopilot(float(run.aLat), float(run.lookK))
 	fast(true)
@@ -2362,7 +2298,7 @@ func upgrades() -> void:
 	check(absf(t0 - float(medals.author)) < 0.0005, "the stock Racer's author run: %s (the author time %s)" % [RaceState.format_time(t0), RaceState.format_time(float(medals.author))])
 	await key(KEY_ESCAPE)
 	await frames(10)
-	# money (the terminal), then the chips buy every level of every part
+	# money (the terminal), then every level of every part with Enter
 	await key(KEY_QUOTELEFT)
 	var need := Upgrades.car_total("racer")
 	var s1 := Upgrades.price("racer", "supercharger", 1)
@@ -2370,77 +2306,63 @@ func upgrades() -> void:
 	await type_text("money %d" % (need + 5000 - UiData.money()))
 	await key(KEY_QUOTELEFT)
 	await frames(6)
-	await key(KEY_ENTER)
-	await frames(6)
-	check(UiData.money() == need + 5000 and page.is_open and bool(chips[0].get("affordable")), "the terminal's money: %s; Enter: the car page, the chips' prices in the accent" % money_l.text)
-	# the car page fits 1280 x 720; then the garage (U) with the chips
-	var win := Vector2(root.size)
-	var inside := true
-	for c: Control in [page.start_btn, menu.car_card(), page.garage_btn]:
-		var r := c.get_global_rect()
-		inside = inside and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and c.is_visible_in_tree()
-	await shot("upgrades_menu")
 	await key(KEY_U)
-	await frames(4)
-	for c: Control in chips + [menu.garage.stand]:
-		var r := c.get_global_rect()
-		inside = inside and r.position.y >= 0.0 and r.end.y <= win.y + 0.5 and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and c.is_visible_in_tree()
-	check(win == Vector2(1280, 720) and inside and menu.garage.is_open, "1280 x 720: the cars, the Garage button and START on screen; U: the garage, its part chips and the car on screen")
-	await shot("upgrades_garage")
+	await frames(10)
 	var money0 := UiData.money()
-	await click(chips[0])
-	await frames(6)
-	check(app.message.asking and msg.text.contains("Level 1 of 10") and msg.text.contains("Medal times and the AI opponents (every part at level 3) stay"), "the Engine chip (clicked) asks first: %s" % msg.text.left(90))
-	await shot("upgrades_ask")
-	await click(app.message.get("_yes"))
+	check(money0 == need + 5000 and menu.page() == g and not g.buy_btn.disabled, "the terminal's money: %s; the garage's button reads \"%s\"" % [menu.top.money_l.text, g.buy_btn.text])
+	await shot("upgrades_garage")
+	await key(KEY_ENTER)
 	await frames(4)
-	check(SaveData.get_upgrades("racer")[0] == 1 and UiData.money() == money0 - Upgrades.price("racer", "engine", 1) and money_l.text == UiFormat.money(UiData.money()) and
-		not app.message.visible, "Buy (clicked): the engine at level 1, %s left" % money_l.text)
-	var asked := 1
+	check(SaveData.get_upgrades("racer")[0] == 1 and UiData.money() == money0 - Upgrades.price("racer", "engine", 1) and menu.top.money_l.text == UiFormat.money(UiData.money()) and
+		not app.message.visible, "Enter: the engine at level 1, %s left" % menu.top.money_l.text)
+	var presses := 1
 	var trials: PackedStringArray = []
-	for k in chips.size():
-		var pid := String(chips[k].get("part_id"))
-		while int(chips[k].get("level")) < Upgrades.max_level(pid) and asked < 90:
-			await click(chips[k])
+	var order := PackedStringArray()
+	# (down the list; a part under another one comes after it, so everything can be bought in one go but the
+	# nitro tune, the aero tune and the supercharger, whose part above them is at its top by then)
+	for k in GaragePage.ORDER.size():
+		var pid: String = GaragePage.ORDER[k]
+		if k > 0:
+			await key(KEY_DOWN)
+		order.append(g.part)
+		while int(GaragePage.part_state("racer", pid).level) < Upgrades.max_level(pid) and presses < 90:
+			if not bool(GaragePage.part_state("racer", pid).open):
+				break
+			await key(KEY_ENTER)
 			await frames(3)
-			asked += 1
+			presses += 1
 			if app.message.asking:
-				if Upgrades.has_trial(pid) and int(chips[k].get("level")) == 0 and trials.is_empty():
+				if trials.is_empty():
 					await shot("upgrades_trial_ask")
-				await click(app.message.get("_yes"))
+				await key(KEY_ENTER)
 				await frames(3)
 			if menu.trial.visible:
 				# (v6.34) the supercharger's trial: the first try misses on purpose (half back), the rest are played
-				var lv := int(chips[k].get("level")) + 1
+				var lv := int(GaragePage.part_state("racer", pid).level) + 1
 				var tshot := "" if lv < 5 else String({supercharger = "upgrades_trial", aero = "upgrades_aero_trial", nitrotune = "upgrades_nitro_trial"}.get(pid, ""))
 				trials.append(await play_trial(trials.is_empty(), tshot))
 				if app.message.visible and not app.message.asking:
 					await shot("upgrades_trial_missed")
-					await click(app.message.close_button)
+					await key(KEY_ENTER)
 					await frames(3)
 	await frames(6)
-	var maxed := true
-	for c: Button in chips:
-		maxed = maxed and c.disabled and c.call("price_text") == "MAX"
-	check(SaveData.get_upgrades("racer") == PackedInt32Array([10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5]) and maxed and UiData.money() == 5000 and asked == 81 and
-		trials == PackedStringArray(["MISSED: WRONG ARROW", "FITTED", "FITTED", "FITTED", "FITTED", "FITTED", "FITTED", "FITTED", "FITTED", "FITTED", "FITTED",
-			"FITTED", "FITTED", "FITTED", "FITTED", "FITTED"]),
-		"81 clicks (each asked): every part at its top (the supercharger at 5 after six trials, the first missed on purpose: %s of %s back; the aero tune and the nitro tune at 5 after five each; the brakes, the suspension and the wing at 5, bought, no trial), the chips read MAX, %s left" % [
-		UiFormat.money(s1 / 2), UiFormat.money(s1), UiFormat.money(UiData.money())])
-	var card: Control = menu.car_card()
+	check(order == PackedStringArray(GaragePage.ORDER) and SaveData.get_upgrades("racer") == full and g.list.rows.all(func(r: Dictionary) -> bool: return r.value == "Full") and
+		not g.buy_btn.visible and UiData.money() == 5000 and presses == 81 and trials.size() == 16 and Array(trials).count("FITTED") == 15 and trials[0] == "MISSED: WRONG ARROW",
+		"down the list with Enter: %d presses, every part at its top (the supercharger after six trials, the first missed on purpose: \"%s\", %s of %s back; the aero tune and the nitro tune after five each), the list reads Full, %s left" % [
+		presses, trials[0] if not trials.is_empty() else "-", UiFormat.money(s1 / 2), UiFormat.money(s1), UiFormat.money(UiData.money())])
 	var b0: Dictionary = UiData.car_info("racer").bars
-	var bu: Dictionary = card.get("bars_up")
-	check(float(bu.speed) > float(b0.speed) and float(bu.grip) > float(b0.grip) and float(bu.acceleration) > float(b0.acceleration) and float(bu.nitro) > float(b0.nitro),
-		"the Racer's card: speed %.2f -> %.2f, acceleration %.2f -> %.2f, grip %.2f -> %.2f, nitro %.2f -> %.2f (green on top of the stock bars)" % [
+	var bu := Upgrades.bars("racer", full)
+	check(float(bu.speed) > float(b0.speed) and float(bu.grip) > float(b0.grip) and float(bu.acceleration) > float(b0.acceleration) and float(bu.nitro) > float(b0.nitro) and
+		g.stand.model != null and g.stand.model.levels == full,
+		"the Racer's bars: speed %.2f -> %.2f, acceleration %.2f -> %.2f, grip %.2f -> %.2f, nitro %.2f -> %.2f; the car on the stand has it all" % [
 		float(b0.speed), float(bu.speed), float(b0.acceleration), float(bu.acceleration), float(b0.grip), float(bu.grip), float(b0.nitro), float(bu.nitro)])
 	await shot("upgrades_max")
-	await key(KEY_ESCAPE) # (v6.43) out of the garage
+	await key(KEY_ESCAPE)
 	await frames(4)
 	# the upgraded Racer, the same autopilot: faster than the author time
-	await key(KEY_ENTER)
-	auto_start = true
+	await start_race()
 	m = app.mode
-	if not check(m != app.menu_mode and (m.get("car") as Car).spec == Upgrades.spec("racer", PackedInt32Array([10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5])), "Enter drives the upgraded Racer"):
+	if not check(m != app.menu_mode and (m.get("car") as Car).spec == Upgrades.spec("racer", full), "a time trial in the upgraded Racer"):
 		return
 	autopilot(float(run.aLat), float(run.lookK))
 	fast(true)
@@ -2459,7 +2381,7 @@ func upgrades() -> void:
 	# (the autopilot keeps the stock car's author settings: its corner speeds don't use the extra grip, and the
 	# quicker car arrives at the corners faster, so it gains less than a sweep tuned for it would)
 	var w3: int = int((m.get("score") as ScoreState).counts.wall_hits)
-	check(t3 < t0 * 0.995 and fs.get("medal", {}).get("got") == "author" and absf(float(rec.time) - t3) < 1e-9 and rec.up == PackedInt32Array([10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5]),
+	check(t3 < t0 * 0.995 and fs.get("medal", {}).get("got") == "author" and absf(float(rec.time) - t3) < 1e-9 and rec.up == full,
 		"the upgraded Racer, the same autopilot (the author run's settings): %s against %s stock (%.1f %% quicker; the author time stays %s); the record keeps the levels; wall contacts %d (stock %d)" % [
 		RaceState.format_time(t3), RaceState.format_time(t0), (1.0 - t3 / t0) * 100.0, RaceState.format_time(float(medals.author)), w3, w0])
 	await shot("upgrades_finish")
@@ -2486,224 +2408,99 @@ func upgrades() -> void:
 	check(app.mode == app.menu_mode, "back on the menu")
 
 
-# ---------------------------------------------------------------- the garage (v6.43.0)
+# ---------------------------------------------------------------- the garage (v6.43.0, v7.0.0)
 
-## The garage: U on the menu opens it for the picked car (upgraded and dressed up): the car on its
-## turntable in that configuration, turning; the part rows with what the shut ones need; a part key asks
-## to buy; C another car (the stand follows); Esc back; then from the car page (its Garage button) and back.
+## The garage: U opens it for the picked car (upgraded and dressed up): the car on its
+## turntable in that configuration, turning; the list with what the shut parts need; the looks with the keys and the
+## mouse, kept in the save for that car; C another car (the stand follows); Esc back; then from the car
+## page (its Garage button) and back; a time trial: the car in the race wears the looks.
 func garage_run() -> void:
 	var menu: MainMenu = app.ui.menu
-	var page: CarScreen = menu.car_page
-	var g: GarageScreen = menu.garage
+	var g: GaragePage = menu.garage
 	var st: CarStand = g.stand
 	var car := str(opts.get("car", "thunder"))
 	var cname := String(Cars.get_car(car).name)
 	var lv := PackedInt32Array([10, 6, 4, 2, 5, 0, 3, 5, 2, 3, 0])
 	SaveData.set_upgrades(car, lv)
-	SaveData.set_look(car, "paint", int(opts.get("paint", "7")))
-	SaveData.set_look(car, "livery", int(opts.get("livery", "1")))
-	SaveData.set_look(car, "glow", int(opts.get("glow", "1")))
+	SaveData.set_look(car, "livery", 1)
+	SaveData.set_look(car, "glow", 1)
 	SaveData.add_money(150000)
-	auto_start = false
 	await pick(str(opts.get("track", "seaside-stunts")), car)
 	await key(KEY_U)
 	await frames(6)
 	var m: CarModel = st.model
-	check(g.is_open and not page.is_open and m != null and st.car_id == car and m.levels == lv and m.upgrade_mesh != null and int(m.looks.paint) == 7 and
-		int(m.looks.livery) == 1 and m.glow_decal != null and g.info_l.text == "%s · 40 of 80 upgrade levels" % cname,
-		"U on the menu: the garage for the %s (%s), the car on its stand with its upgrades' parts, blue paint, stripes and a cyan underglow" % [cname, g.info_l.text])
+	check(menu.page() == g and m != null and st.car_id == car and m.levels == lv and m.upgrade_mesh != null and int(m.looks.livery) == 1 and m.glow_decal != null and
+		g.name_l.text == cname and g.note() == "40 of 80 upgrade levels",
+		"U: the garage for the %s (%s), the car on its stand with its upgrades' parts, stripes and a cyan underglow" % [cname, g.note()])
 	var a0 := st.angle()
 	await frames(90)
 	check(absf(angle_difference(a0, st.angle())) > 0.05, "the stand turns (%.2f -> %.2f rad)" % [a0, st.angle()])
-	var lines: Array = g.rows.map(func(r: Dictionary) -> String: return (r.line as Label).text)
-	check(str(lines[5]).begins_with("Level 1: +") and str(lines[5]).contains("arrow trial") and
-		str(lines[10]).begins_with("Needs Nitro 5 (now 4)") and str(lines[0]).begins_with("All 10 levels") and str(lines[1]).begins_with("Level 7: +22 % asphalt grip (now +20 %)"),
-		"the rows: the engine full (%s), the supercharger open at engine 10 (%s), the nitro tune needs Nitro 5 (%s)" % [lines[0], lines[5], lines[10]])
-	var win := Vector2(root.size)
-	var inside := true
-	for c: Control in g.rows.map(func(r: Dictionary) -> Control: return r.chip) + [st, page.look_btns.paint, page.look_btns.glow]:
-		var r := c.get_global_rect()
-		inside = inside and c.is_visible_in_tree() and r.position.x >= 0.0 and r.position.y >= 0.0 and r.end.x <= win.x + 0.5 and r.end.y <= win.y + 0.5
-	check(inside, "1280 x 720: the car, the eleven chips and the looks on screen")
-	await frames(30)
+	var rows: Array = g.list.rows
+	check(rows[0].value == "Full" and rows[1].value == UiFormat.money(Upgrades.price(car, "supercharger", 1)) and rows[3].value == "Nitro 5" and rows[4].pips == [6, 10],
+		"the parts: the engine full, the supercharger at %s, the nitro tune needs Nitro 5, the tyres at 6 of 10" % rows[1].value)
+	check(on_screen([g.list, g.side, g.strip, st]), "the parts, the panel, the cars and the car on screen")
 	await shot("garage")
-	# a part key asks first (the tyres: 2), Cancel
-	await key(KEY_2)
+	# the looks: with the keys (→ in the paints seven times, down to the liveries, → once), then the mouse
+	await key(KEY_TAB)
 	await frames(4)
-	var msg: Label = app.message.get("_text")
-	check(app.message.asking and msg.text.begins_with("Level 7 of 10") and g.target() == g.rows[1].chip, "2: the tyres' next level asks first (%s); the highlight on its chip" % msg.text.left(60))
-	app.message.close()
+	for i in 7:
+		await key(KEY_RIGHT)
+	var paint := int(SaveData.get_looks(car).paint)
+	for i in 6:
+		if g.at == g.livery_c:
+			break
+		await key(KEY_DOWN)
+	var at_livery: bool = g.at == g.livery_c
+	await key(KEY_RIGHT)
+	var livery := int(SaveData.get_looks(car).livery)
+	await click_option(g.glow_c, 3)
+	await click_option(g.paint_c, 7)
 	await frames(4)
+	var lk := SaveData.get_looks(car)
+	m = st.model
+	check(g.view == "looks" and paint == 7 and at_livery and livery != 1 and int(lk.glow) == 3 and int(lk.paint) == 7 and int(m.looks.paint) == 7 and int(m.looks.glow) == 3,
+		"Tab: the looks; the keys (paint %d, livery %d) and the mouse change them (%s), the car on the stand wears them (paint %d, underglow %d)" % [paint, livery, Looks.text(lk), int(m.looks.paint), int(m.looks.glow)])
+	check(on_screen([g.paint_c, g.livery_c, g.glow_c]), "the looks on screen")
+	await shot("garage_looks")
+	await key(KEY_TAB)
 	# C: the next car; the stand follows
 	await key(KEY_C)
 	await frames(4)
 	var next := UiData.picked_car()
-	check(next != car and st.car_id == next and g.info_l.text.begins_with(String(Cars.get_car(next).name)), "C: the next car (%s) on the stand" % next)
+	check(next != car and st.car_id == next and g.name_l.text == String(Cars.get_car(next).name), "C: the next car (%s) on the stand" % next)
 	await key(KEY_C, true)
-	await frames(4)
 	await key(KEY_ESCAPE)
 	await frames(4)
-	check(not g.is_open and app.mode == app.menu_mode and UiData.picked_car() == car, "Esc: back to the menu with the %s" % cname)
-	# from the car page: the Garage button; Esc back to the car page, the race page, the menu
+	check(menu.page() == menu.track_page and UiData.picked_car() == car, "Esc: back to the tracks with the %s" % cname)
+	# from the car page: the Garage button; Esc back to the car page
+	await key(KEY_ENTER)
+	await key(KEY_1)
 	await key(KEY_ENTER)
 	await frames(4)
-	check(page.is_open and page.garage_btn.is_visible_in_tree() and page.upgrades_l.text.begins_with("40 of 80 levels"), "Enter, Enter: the car page with its upgrades line (%s) and the Garage button" % page.upgrades_l.text)
-	await shot("garage_car_page")
+	var page: CarPage = menu.car_page
 	await click(page.garage_btn)
 	await frames(4)
-	check(g.is_open and page.is_open, "the Garage button: the garage over the car page")
+	var over: bool = menu.page() == g
 	await key(KEY_ESCAPE)
 	await frames(3)
-	check(not g.is_open and page.is_open, "Esc: back to the car page")
-	await key(KEY_ESCAPE)
-	await key(KEY_ESCAPE)
-	await frames(3)
-	check(not page.is_open and not menu.race_page.is_open and app.mode == app.menu_mode, "Esc, Esc: the race page, the menu")
-
-
-# ---------------------------------------------------------------- the race page (v6.42.0)
-
-## (v6.42) The race page: a click on the selected track opens it (a click on another track only picks
-## that one); four cards (Time trial, Race the AI, Race the field, Watch the AI) and the AI driver row;
-## arrows move the highlight, Enter presses it; the car page opens over it and its Back returns to it;
-## Esc goes back to the tracks; Enter on the menu opens it too, 1-4 choose a card.
-func race_page_run() -> void:
-	var menu: MainMenu = app.ui.menu
-	var rp: RaceScreen = menu.race_page
-	var tiles: Array = menu.get("_tiles")
-	through_races = false
-	auto_start = false
-	var tid := str(opts.get("track", "seaside-stunts"))
-	var i := Tracks.ids().find(tid)
-	menu.select_opponent("pro")
-	await click(tiles[(i + 1) % tiles.size()])
-	await click(tiles[i])
-	check(menu.selected_track == i and not rp.is_open, "a click on another track picks it (%s): no race page yet" % Tracks.def(tid).name)
-	await click(tiles[i])
-	await frames(3)
-	var cards: Array = rp.cards
-	var titles: Array = cards.map(func(c: Dictionary) -> String: return String(((c.panel as Control).get_child(0).get_child(0).get_child(0) as Label).text))
-	check(rp.is_open and cards.size() == 4 and titles == ["Time trial", "Race the AI", "Race the field", "Watch the AI"] and rp.target() == menu.get("_drive_btn") and
-		str(rp.event_text).begins_with("%s %s" % [UiFormat.track_number(i), Tracks.def(tid).name]),
-		"a click on the selected track: the race page (%s) with four cards (%s), the highlight on TIME TRIAL" % [rp.event_text, ", ".join(titles)])
-	var win := Vector2(root.size)
-	var inside := true
-	for c: Dictionary in cards:
-		var r := (c.panel as Control).get_global_rect()
-		inside = inside and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and r.end.y <= win.y + 0.5 and (c.button as Control).is_visible_in_tree()
-	for b: Control in (menu.get("_opp_btns") as Dictionary).values():
-		inside = inside and b.is_visible_in_tree() and b.get_global_rect().end.y <= win.y + 0.5
-	check(inside and (menu.get("_ai_status") as Control).is_visible_in_tree(), "1280 x 720: the four cards and the AI driver row on screen")
-	await shot("race_page")
-	await key(KEY_RIGHT)
-	var right := rp.target()
-	await key(KEY_DOWN)
-	var down := rp.target()
-	check(right == menu.get("_ghost_check") or right == menu.get("_ghost_btn"), "→: the highlight moves right (%s)" % (right.name if right != null else "none"))
-	check(down != null and down != right, "↓: and down (%s)" % (down.name if down != null else "none"))
-	await key(KEY_2)
-	await frames(3)
-	check(menu.car_page.is_open and menu.pending == "race_ghost" and rp.is_open, "2: Race the AI, the car page over the race page")
-	await key(KEY_ESCAPE)
-	await frames(3)
-	check(not menu.car_page.is_open and rp.is_open, "Esc on the car page: back to the race page")
-	await key(KEY_ESCAPE)
-	await frames(3)
-	check(not rp.is_open and menu.visible, "Esc on the race page: back to the tracks")
-	await key(KEY_ENTER)
-	await frames(3)
-	check(rp.is_open and rp.target() == menu.get("_drive_btn"), "Enter on the menu: the race page, the highlight on TIME TRIAL")
-	await key(KEY_ENTER)
-	await frames(3)
-	check(menu.car_page.is_open and menu.pending == "drive", "Enter there: the time trial's car page")
+	check(over and menu.page() == page, "the car page's Garage button: the garage, Esc: back to the car page")
 	await key(KEY_ENTER)
 	await frames(30)
-	check(app.mode != app.menu_mode and not rp.is_open and not menu.visible, "START: the time trial starts; the race page is closed")
-	await key(KEY_ESCAPE)
-	await frames(10)
-	check(app.mode == app.menu_mode and not rp.is_open, "back on the menu after the race: the tracks, no race page")
-	through_races = true
-	auto_start = true
-
-
-# ---------------------------------------------------------------- looks (v6.41.0)
-
-## (v6.41) The looks on the car page: P / V / G, a click and a right click change the picked car's paint,
-## livery and underglow, kept in the save for that car; its card wears them, and so does its car in the
-## race (the livery in the car shader, the underglow under it).
-func looks_run() -> void:
-	var menu: MainMenu = app.ui.menu
-	var page: CarScreen = menu.car_page
-	var tid := str(opts.get("track", "night-highway"))
-	var car := str(opts.get("car", "thunder"))
-	var cname := String(Cars.get_car(car).name)
-	# a few other cars dressed up already, for the card grid
-	for e: Array in [["racer", 9, 5], ["drifter", 3, 4], ["vortex", 13, 3], ["quadra", 11, 2], ["sarthe", 0, 1]]:
-		SaveData.set_look(e[0], "paint", e[1])
-		SaveData.set_look(e[0], "livery", e[2])
-	await pick(tid, car)
-	auto_start = false
-	await key(KEY_ENTER)
-	await frames(4)
-	await key(KEY_U) # (v6.43) the looks are in the garage
-	await frames(4)
-	var btns: Dictionary = page.look_btns
-	var pb: Button = btns.paint
-	var lb: Button = btns.livery
-	var gb: Button = btns.glow
-	check(page.is_open and pb.is_visible_in_tree() and pb.text == "Factory paint" and lb.text == "Factory livery" and gb.text == "No glow" and not pb.disabled,
-		"the garage for the %s: the Looks row reads Factory paint, Factory livery, No glow" % cname)
-	for i in 7:
-		await key(KEY_P)
-	await key(KEY_V)
-	await key(KEY_G)
-	await frames(2)
-	var lk := SaveData.get_looks(car)
-	check(int(lk.paint) == 7 and int(lk.livery) == 1 and int(lk.glow) == 1 and pb.text == "Blue paint" and lb.text == "Stripes livery" and gb.text == "Cyan glow",
-		"P seven times: Blue paint; V: Stripes livery; G: Cyan glow; kept in the save (%s)" % Looks.text(lk))
-	await key(KEY_P, true)
-	var back := int(SaveData.get_looks(car).paint) == 6 and pb.text == "Teal paint"
-	await key(KEY_P)
-	await click(lb)
-	var clicked := int(SaveData.get_looks(car).livery) == 2
-	await right_click(lb)
-	var right := int(SaveData.get_looks(car).livery) == 1
-	await right_click(gb)
-	var off := int(SaveData.get_looks(car).glow) == 0 and gb.text == "No glow"
-	await click(gb)
-	check(back and clicked and right and off and int(SaveData.get_looks(car).glow) == 1 and int(SaveData.get_looks(car).paint) == 7,
-		"Shift+P: the paint before (Teal); a click on the livery: the next (Two-tone), a right click: back (Stripes); a right click on the glow: off, a click: cyan again")
-	var cc: Control = menu.car_card()
-	check(cc.get("paint") is Color and (cc.get("paint") as Color).is_equal_approx(Looks.paint_color(car, 7)) and int(cc.get("livery")) == 1,
-		"the %s's card wears the blue paint and the stripes" % cname)
-	var win := Vector2(root.size)
-	var inside := true
-	for c: Control in [pb, lb, gb, page.start_btn]:
-		var r := c.get_global_rect()
-		inside = inside and r.position.x >= 0.0 and r.end.x <= win.x + 0.5 and r.end.y <= win.y + 0.5 and c.is_visible_in_tree()
-	var st: CarStand = menu.garage.stand
-	var mdl: CarModel = st.model
-	inside = inside and mdl != null and int(mdl.looks.paint) == 7 and int(mdl.looks.livery) == 1 and int(mdl.looks.glow) == 1 and mdl.glow_decal != null
-	check(inside, "1280 x 720: the looks buttons and START on screen; the car on the garage's stand wears them (blue, stripes, cyan underglow)")
-	await shot("looks_page")
-	await key(KEY_ESCAPE)
-	await key(KEY_ENTER)
-	await frames(30)
-	var m: Node = app.mode
-	if not check(m != app.menu_mode and m.get("model") != null, "Enter starts the time trial"):
+	var pm: Node = app.mode
+	if not check(pm != app.menu_mode and pm.get("model") != null, "Enter starts the time trial"):
 		return
-	var model: CarModel = m.get("model")
+	var model: CarModel = pm.get("model")
 	var mat := model.get("_mat") as ShaderMaterial
-	check(int(model.looks.paint) == 7 and int(model.looks.livery) == 1 and int(model.looks.glow) == 1 and model.glow_light != null and model.glow_decal != null and \
-		mat != null and int(mat.get_shader_parameter("livery")) == 1,
-		"the %s in the race: blue, the stripes in its shader, a cyan underglow under it" % cname)
-	var md := Medals.medal_times(m.get("track"), car)
+	check(model.looks == lk and model.glow_light != null and model.glow_decal != null and mat != null and int(mat.get_shader_parameter("livery")) == int(lk.livery),
+		"the %s in the race wears them: the paint, the livery in its shader, the underglow under it" % cname)
+	var md := Medals.medal_times(pm.get("track"), car)
 	autopilot(float(md.run.aLat), float(md.run.lookK), false)
 	await game_seconds(float(opts.get("drive_s", "5")))
-	await shot("looks_race")
+	await shot("garage_race")
 	stop_autopilot()
 	await key(KEY_ESCAPE)
 	await frames(10)
+	check(app.mode == app.menu_mode, "Esc: back on the menu")
 
 
 # ---------------------------------------------------------------- sound and music (v6.12.0)
@@ -2831,32 +2628,17 @@ func audio_run() -> void:
 	await key(KEY_C)
 	await frames(3)
 	check(_sounds_since(n0).has("ui_move"), "a car change on the menu clicks (ui_move)")
-	# ---- Settings: the Audio rows (two columns at 1280 x 720), the sliders with the keys
+	# ---- the settings' sliders with the keys
 	var menu: MainMenu = app.ui.menu
-	var st: SettingsScreen = menu.settings
+	var st: SettingsPage = menu.settings
 	n0 = a.total
 	await key(KEY_O)
 	await frames(4)
-	check(st.is_open and _sounds_since(n0).has("ui_confirm"), "O opens Settings (ui_confirm)")
-	var win := Vector2(root.size)
-	var bar := (st.get("_scroll") as ScrollContainer).get_v_scroll_bar()
-	var inside := true
-	for r: Dictionary in st.get("_rows"):
-		var rr := (r.box as Control).get_global_rect()
-		inside = inside and rr.position.y >= 0.0 and rr.end.y <= win.y + 0.5 and rr.position.x >= 0.0 and rr.end.x <= win.x + 0.5
-	if win.x >= 1280.0 and win.y >= 720.0:
-		check(st.two_columns == (win.x >= SettingsScreen.TWO_COLUMNS) and inside and bar.max_value <= bar.page + 0.5,
-			"%dx%d: Settings in %s, every row on screen, no scrolling" % [win.x, win.y, "two columns" if st.two_columns else "one column"])
-	else: # (a small window, e.g. a quicker Movie Maker run: Settings may scroll there)
-		print("AUDIO %dx%d: Settings in %s, %s" % [win.x, win.y, "two columns" if st.two_columns else "one column",
-			"no scrolling" if bar.max_value <= bar.page + 0.5 else "scrolls %d px" % int(bar.max_value - bar.page)])
-	var rows: Array = st.get("_rows")
-	var at_master := -1
-	for i in rows.size():
-		if str(rows[i].def.key) == "vol_master":
-			at_master = i
-	while st.selected_row != at_master:
+	check(menu.page() == st and _sounds_since(n0).has("ui_confirm"), "O opens the settings (ui_confirm)")
+	while st.part != "sound":
 		await key(KEY_DOWN)
+	await key(KEY_RIGHT)
+	check(st.at == st.controls.get("vol_master") and on_screen(st.controls.values()), "down to Sound, right: the volumes, all on screen")
 	n0 = a.total
 	var v_master := float(UiData.get_setting("vol_master"))
 	await key(KEY_LEFT)
@@ -2864,7 +2646,7 @@ func audio_run() -> void:
 	var mi := AudioServer.get_bus_index("Master")
 	var v1 := float(UiData.get_setting("vol_master"))
 	check(is_equal_approx(v1, v_master - 0.1) and is_equal_approx(AudioServer.get_bus_volume_db(mi), GameAudio.volume_db(v1))
-		and _sounds_since(n0).has("ui_move"), "left on Master volume: %d%% -> %d%% (Master bus %.1f dB), a click at the new level" % [
+		and _sounds_since(n0).has("ui_move"), "left on Everything: %d%% -> %d%% (Master bus %.1f dB), a click at the new level" % [
 		roundi(v_master * 100.0), roundi(v1 * 100.0), AudioServer.get_bus_volume_db(mi)])
 	await key(KEY_RIGHT)
 	check(is_equal_approx(float(UiData.get_setting("vol_master")), v_master), "right: back to %d%%" % roundi(v_master * 100.0))
@@ -2897,7 +2679,8 @@ func audio_run() -> void:
 		"in the background the output is silent (peak %.0f dB), in front it plays again (peak %.1f dB)" % [bg_peak, fg_peak])
 	n0 = a.total
 	await key(KEY_ESCAPE)
-	check(not st.is_open and _sounds_since(n0).has("ui_back"), "Esc closes Settings (ui_back)")
+	await key(KEY_ESCAPE)
+	check(menu.page() == menu.track_page and _sounds_since(n0).has("ui_back"), "Esc, Esc closes the settings (ui_back)")
 	# ---- race 1: Seaside Stunts with the Drifter (turbo four): countdown, jumps, checkpoints, finish
 	await _audio_race(str(opts.get("race1", "seaside-stunts")), str(opts.get("car1", "drifter")), "race1", true)
 	# ---- race 2: Mountain Pass with the Dune: gravel and snow
@@ -3028,9 +2811,9 @@ func _audio_race(tid: String, cid: String, tag: String, finish: bool) -> void:
 	rec.format = AudioStreamWAV.FORMAT_16_BITS
 	AudioServer.add_bus_effect(0, rec, -1)
 	rec.set_recording_active(true)
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
-	if not check(m != app.menu_mode and str(m.get("car_def").id) == cid, "%s: Enter drives %s on %s" % [tag, cid, tid]):
+	if not check(m != app.menu_mode and str(m.get("car_def").id) == cid, "%s: a time trial with the %s on %s" % [tag, cid, tid]):
 		return
 	var ca: CarAudio = m.get("car_audio")
 	check(ca != null and ca.engine.car_id == cid and not ca.positional, "%s: the car's sound (%s, %s)" % [tag, cid, ca.engine.character.get("name", "?") if ca != null else "-"])
@@ -3379,7 +3162,7 @@ func _audio_wall(cid: String) -> void:
 	await pick("rookie-oval", cid)
 	_audio_part("wall")
 	var e0 := (_au.events as Array).size()
-	await key(KEY_ENTER)
+	await start_race()
 	var m: Node = app.mode
 	var ca: CarAudio = m.get("car_audio")
 	var car: Car = m.get("car")
@@ -3440,7 +3223,7 @@ func _audio_ai() -> void:
 	var ep: Node = ga.get("_engine_player") if ga != null else null
 	check(ga != null and ga.positional and ep is AudioStreamPlayer3D and bool(ep.get("playing")) and ga.updates > 30 and is_equal_approx(ga.level, 0.6)
 		and ga.get_parent() == m.get("ghost_model") and m.get("pb_model") == null,
-		"Race the AI: the AI car's engine plays in 3D from its car (level %.1f, %d updates); no best-run ghost sound" % [ga.level if ga != null else 0.0, ga.updates if ga != null else 0])
+		"a duel: the AI car's engine plays in 3D from its car (level %.1f, %d updates); no best-run ghost sound" % [ga.level if ga != null else 0.0, ga.updates if ga != null else 0])
 	if ga != null:
 		var d := (ga.global_position - (m.get("ghost_model") as Node3D).global_position).length()
 		check(d < 0.01, "the AI car's sound is where its car is")

@@ -132,7 +132,9 @@ func move(dir: String) -> void:
 		return
 	if at.has_method("nav") and bool(at.call("nav", dir)):
 		return
-	var rects := list.map(func(c: Control) -> Rect2: return rect_of(c))
+	# (from the picked photo or option to the nearest stop, each as wide as it is: straight down from the last
+	# paint is the liveries, whichever of them is picked)
+	var rects := list.map(func(c: Control) -> Rect2: return c.get_global_rect())
 	var k: int = PadNav.nearest(rect_of(at), dir, rects, list.find(at))
 	if k >= 0:
 		set_at(list[k])
