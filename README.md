@@ -374,14 +374,14 @@ Along the bottom is what you can do now, the next step in yellow:
 
 | Key | Gamepad | Button |
 | --- | --- | --- |
-| Enter | A | The yellow one: **Next track** when you have a medal here, won the duel or finished a grid race in the first three (and the next track is open), else **Retry** |
+| Enter | A | The yellow one: **Next track** when it went well (a time trial: you have a medal here; a duel: you won it; a grid race: you came in the first three) and that track is open, else **Retry** |
 | R | View (Back on older pads) | **Retry** |
 | N | X | **Next track** |
 | U | Y | **Garage** |
 | Esc | B | **Menu** |
 
-In a cup the button is **Standings**: the table so far, and the next race. After [Watch the AI](#watch-the-ai) the yellow one is
-**Race it**, a duel against the AI you just watched.
+In a cup the button is **Standings**: the table so far, and the next race. After [watching the AI](#watching-and-racing-the-ai) the
+yellow one is **Race it**, a duel against the AI you just watched.
 
 ![The results of a duel on Rookie Oval, You win: 2:02.817, a gold medal and New best, "Hairpin Valley is now open." and records in all three sectors; on the right what it earned, three medals, the win against the Pro AI, the score and twelve top-10 times, $3,342 and 337 points in all; below the yellow button Next track, Retry, Garage and Menu](docs/screenshots/finish.png)
 

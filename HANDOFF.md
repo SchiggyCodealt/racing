@@ -124,7 +124,7 @@ Round 9 (asked on 2026-11-20): eight upgrade ideas, one release each (v6.36.0 to
 Round 8 (asked on 2026-11-20): the supercharger with a trial (v6.34.0, done) and the aero tune (v6.35.0, done): see [Round 8](#round-8-supercharger-and-aero-tune-v6340-on).
 
 Round 5 (asked on 2026-11-12, eight items, built one at a time and pushed after each): see
-[Round 5](#round-5-eight-items-v6180-on) for the list, the order, the defaults chosen and what is done.
+[Round 5](#round-5-nine-items-v6180-on) for the list, the order, the defaults chosen and what is done.
 Round 4 (asked on 2026-11-10): A. **the AI uses nitro, none in races against the AI (v6.15.0, done)**, B. **upgrades
 to level 10 (v6.16.0, done)**, C. **a `reset everything` command (v6.17.0, done)**. See [Round 4](#round-4-ai-nitro-upgrades-to-level-10-reset-everything-v6150-v6170).
 Round 3, item 2: **Championships (v6.14.0, done)**. See [Round 3, item 2](#round-3-item-2-championships-v6140) and
@@ -1735,8 +1735,8 @@ Esc in every race and the results (v7.1.0, done); the AI training screen, its fo
   from the mode (`_leave_words`, `_restart_hint`: what leaving or starting again costs). R still starts again at once.
 - **The results** come 1.0 s after the line (grid races 1.8 s, with the podium), Enter or Esc brings them at once. The yellow
   button is the next step (`PlayMode.result_buttons`, `_went_well`): the next track when you hold a medal here (a duel: when you
-  won it, a grid race: from a place on the podium), else Retry; a cup: its next race. "Next track" opens the car page of the
-  next track with the same kind of race (`GameApp.go_next_track`). The sentences are `ResultsPage.sentences(state)`, a static
+  won it, a grid race: from a place on the podium), else Retry; in a cup the only button is Standings, whose yellow button is
+  the next race. "Next track" opens the car page of the next track with the same kind of race (`GameApp.go_next_track`). The sentences are `ResultsPage.sentences(state)`, a static
   function the tests read. The tables (Earned, Score, Laps or Sectors, Result, Standings) turn with Tab / RB.
 - **Gaps** (`FieldRace.board`): every row's gap is measured to the leader (`gap(leader, i)`), no longer worked out from the
   gaps to you: two of those measured at different points of the track could come out in the wrong order (P2 +1.20, P3 +0.89).
@@ -1745,7 +1745,7 @@ Esc in every race and the results (v7.1.0, done); the AI training screen, its fo
 
 ### How v7.1.0 was checked
 
-- Headless: `tests/run_tests.gd`, every file, now with `race_ui` (new, 109 checks: the display's blocks and words, the
+- Headless: `tests/run_tests.gd`, every file, now with `race_ui` (new, 103 checks: the display's blocks and words, the
   pause and the results with keys, mouse and pad, nothing overlapping or cut off at six window sizes).
 - The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 19 scenarios through the new screens; `races` with all nine cars on
   its six tracks (54 races). `leave_race()`, `results_up()`, `results_text()` and `_pauses()` there are the ways in.
