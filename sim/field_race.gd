@@ -27,7 +27,7 @@ extends RefCounted
 ##   var events := f.step(dt, player_controls)    # the player's race events of this step
 ##   f.standings() -> racer indices, leader first;  f.position(i) -> 1-based
 ##   f.gap(ahead, behind) -> s;  f.board(i) -> the HUD's {pos, of, rows, ahead, behind}
-##   f.results() -> the finish panel's rows;  f.respawned(i) after the mode put car i back (the player)
+##   f.results() -> the results' rows;  f.respawned(i) after the mode put car i back (the player)
 ## v6.33.0, an endurance race (`endurance` true; Field.ENDURANCE_AI drivers, the player's race made for
 ## 10 to 40 laps, the AI's races as long): when the leader finishes, the chequered flag is out for the
 ## others (RaceState.flag): each finishes the next time it crosses the line, a lapped car a lap or more

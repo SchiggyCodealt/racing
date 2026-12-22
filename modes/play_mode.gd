@@ -1129,7 +1129,7 @@ func _render_hud(dt: float) -> void:
 		"speed": car.speed,
 		"gear": car.gear,
 		"rpm": car.rpm,
-		"spec": _rev_spec, # the rev bar's scale
+		"spec": _rev_spec, # the scale of the rev line
 		"nitro": car.nitro if nitro_on else null, # (v6.15: the watched AI's tank too; none in a grid race)
 		"nitro_off": not nitro_on,
 		"boosting": car.boosting,

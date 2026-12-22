@@ -1420,7 +1420,7 @@ func perf() -> void:
 
 ## (v6.27) A track without barriers (opts.track, default Pine Ridge): the autopilot drives, then the car
 ## is steered off across the left edge: cones fly, the HUD notes the penalty, the car comes back from
-## the run-off; then the run is finished: the finish panel says how many cones and what they cost.
+## the run-off; then the run is finished: the results say how many cones and what they cost.
 func cones_run() -> void:
 	var tid := str(opts.get("track", "pine-ridge"))
 	var track := Tracks.build(tid)

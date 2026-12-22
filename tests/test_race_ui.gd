@@ -414,6 +414,7 @@ func _words(t) -> void:
 	s = Fx.results_endurance()
 	b = ResultsPage.headline(s)
 	t.check(b.head == "9th" and b.words == "20 laps" and not b.has("medal"), "an endurance race: the place and the laps")
+	t.check(_say(s).contains("There are no medals in an endurance race") and not _say(Fx.results_grid()).contains("endurance"), "and why there is no medal (%s)" % _say(s))
 	s = Fx.results_watch()
 	t.check(ResultsPage.headline(s).head == "3:39.400" and _say(s) == "Your best with the Racer is 3:35.050: you are 4.350 s faster.", "watching the AI: %s" % _say(s))
 	s.time = 200.0

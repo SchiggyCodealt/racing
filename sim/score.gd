@@ -81,7 +81,7 @@ const SCORE: Dictionary = {
 	pointsPerTank = 16000, # points that refill one full nitro tank
 }
 
-## Category keys of the breakdown, in the order the finish panel lists them.
+## Category keys of the breakdown, in the order the results list them.
 const CATEGORIES: PackedStringArray = ["checkpoints", "drift", "air", "close", "laps", "run", "walls", "respawns"]
 
 
@@ -322,7 +322,7 @@ func cones(n: int, secs: float) -> Array[Dictionary]:
 	return out
 
 
-## The finish panel's lines: [{key, label, points, note}] for every category that
+## The results' Score table: [{key, label, points, note}] for every category that
 ## scored something, plus the checkpoints always and walls and respawns whenever there were any.
 func breakdown() -> Array[Dictionary]:
 	var c: Dictionary = counts

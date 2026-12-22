@@ -390,6 +390,8 @@ static func sentences(s: Dictionary) -> Array:
 	if s.has("field") and s.field.has("cup"):
 		var c: Dictionary = s.field.cup
 		say.call("Race %d of %d in the %s: +%d points." % [int(c.race), int(c.of), c.name, int(c.points)], true)
+	if s.has("field") and int(s.field.get("laps", 0)) > 0: # (why there is no medal here)
+		say.call("There are no medals in an endurance race: your place, your score and your laps pay.")
 	# against your best
 	if s.has("record"):
 		var prev: Variant = s.record.get("prev")

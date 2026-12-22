@@ -4365,7 +4365,7 @@ func _field() -> void:
 	var rs := f.results()
 	t.check(f.standings() == PackedInt32Array([3, 1, 2, 4, 5, 0]) and int(rs[0].i) == 3 and is_equal_approx(float(rs[1].gap), 1.0) and is_equal_approx(f.gap(3, 1), 1.0) and
 		not is_finite(float(rs[2].time)) and bool(rs[5].dnf) and bool(rs[4].me),
-		"standings: the finished by their times (1.0 s apart), then by progress, an out car last; the finish panel's rows say so")
+		"standings: the finished by their times (1.0 s apart), then by progress, an out car last; the results' rows say so")
 	# the traffic layer: a fast car closing on a slow one in its lane eases off and steers round it
 	var f2 := FieldRace.new(oval, fake, drivers, Car.new(oval, oval.start_idx), RaceState.new(oval))
 	var slow: Car = f2.racers[0].car

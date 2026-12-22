@@ -2183,7 +2183,7 @@ func _audio(t) -> void:
 	var both := (mp[0] as AudioStreamPlayer).playing and (mp[1] as AudioStreamPlayer).playing
 	ga._step_music(2.0)
 	t.check(absf(full) < 0.01 and absf(ducked - -11.0) < 0.3 and both and not ((mp[0] as AudioStreamPlayer).playing and (mp[1] as AudioStreamPlayer).playing)
-		and ga.music_name == "overdrive", "music: full level, -3 dB in a race and -8 dB more under the finish panel (%.1f dB), a cross-fade to the next" % ducked)
+		and ga.music_name == "overdrive", "music: full level, -3 dB in a race and -8 dB more under the results (%.1f dB), a cross-fade to the next" % ducked)
 	ga.music("")
 	ga._step_music(2.0)
 	t.check(not (mp[0] as AudioStreamPlayer).playing and not (mp[1] as AudioStreamPlayer).playing, "music(\"\") fades out")

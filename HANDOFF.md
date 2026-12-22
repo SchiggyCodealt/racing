@@ -4,10 +4,14 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-22 (v7.0.0: the UI redesign, step 1 of 3: the whole menu built again on one set of parts, `ui/kit/`
-and `ui/pages/`; see [The UI redesign](#the-ui-redesign-v700-on). It replaced `race_screen`, `car_screen`, `garage_screen`,
+_Last updated: 2026-12-22 (v7.1.0: the UI redesign, step 2 of 3: the race display, a pause menu on Esc in every race and
+the results, all in `ui/race/`; see [The UI redesign](#the-ui-redesign-v700-on). It replaced `finish_panel`, `result_row`,
+`cup_table`, `rev_bar`, `nitro_gauge` and `medal_dot` and moved `race_hud`, `race_minimap` and `timing_tower` there; the
+older sections below still name them where they were. Older versions, newest first:
+v7.0.0: the UI redesign, step 1 of 3: the whole menu built again on one set of parts, `ui/kit/`
+and `ui/pages/`. It replaced `race_screen`, `car_screen`, `garage_screen`,
 `cup_screen`, `cup_cabinet`, `records_screen`, `settings_screen`, `controls_screen`, `dialog_screen`, `track_tile`, `car_card`,
-`part_chip` and `volume_bar`, which the older sections below still name. Older versions, newest first:
+`part_chip` and `volume_bar`, which the older sections below still name;
 v6.43.0: round 10, item 2 of 2, the last: the garage (`ui/garage_screen.gd` `GarageScreen`, a
 DialogScreen after the car page in the menu's children, so it draws over it): the picked car on a turntable
 (`ui/car_stand.gd` `CarStand`: a CarModel with its levels and looks in a SubViewport with its own world), the looks
@@ -108,10 +112,10 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v7.0.0, the UI redesign, step 1 of 3 done (the menus; next the race display, a pause menu and the results, then the AI training screen) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.1.0, the UI redesign, steps 1 and 2 of 3 done (the menus; the race display, a pause menu and the results; next the AI training screen) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
 The UI redesign (asked on 2026-12-21): the menus (v7.0.0, done), the race display with a pause menu and the results
-(v7.1.0, next), the AI training screen (v7.2.0): see [The UI redesign](#the-ui-redesign-v700-on).
+(v7.1.0, done), the AI training screen (v7.2.0, next): see [The UI redesign](#the-ui-redesign-v700-on).
 
 Round 10 (asked on 2026-12-01): the race page (v6.42.0, done) and a garage window for the upgrades and looks with a turning car (v6.43.0, done): see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on).
 
@@ -1518,9 +1522,7 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
     measured: one full-screen pass for the film and frost, only while either is above zero, and up to 52 small quads).
     It also shows in Watch the AI (the camera follows the AI car there). It is a lens effect, not tied to the 3D view,
     so it does not react to the camera turning.
-  - **Older pictures of dirt and snow**: `docs/screenshots/dirt.png`, `snow.png`, `forest-rally.png`,
-    `northern-lights.png` and `summit-rush.png` show the dirt and snow textures, borders and barriers before v6.10.0
-    (and an older bronze); `screen_mud.png`, `screen_snow.png` and `border_new.png` show v6.10.0's.
+  - **Pictures of dirt and snow**: all of them were taken again in v7.1.0, except `border_new.png` (v6.10.0's).
   - **Snow on white snow is hard to see**: the flecks are shaded blue-grey on their lower right and melt into drops
     with dark rims so they show, and the frost is a blue-grey haze with white grains; over the sky and trees they read
     best.
@@ -1571,10 +1573,6 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   today's medals, so they are less generous with an old 1.5 × bronze: a save from v6.7.0 or older (no
   `tracks_open` yet) opens the track after one only for a time under today's bronze (the track itself opens anyway:
   it has a best time), and a save from before v6.5.0 is paid once only for the medals its times hold today.
-- **Screenshots with an old bronze**: the HUD's next-medal line in `docs/screenshots/driving.png`, `race-ai.png`,
-  `dirt.png`, `snow.png`, `forest-rally.png`, `northern-lights.png` and `summit-rush.png` shows the bronze of the
-  version they were taken in (some from before v6.6.0); v6.9.0 retook only `menu.png`, `finish.png`, `locked.png`
-  and `terminal.png`, where the medal times are the subject.
 - **Technical Trial, Racer** (the browser's layout, the game's until v6.5.0): the medal autopilot's best run grinds
   a wall for 281 steps, and a last-bit difference turns into a different finish: 3:45.083 here against 3:44.033 in
   the browser, so gold / silver / bronze were 3:59 / 4:31 / 5:38 (browser 3:58 / 4:29 / 5:37). Lockstep from the JS
@@ -1674,7 +1672,7 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
 Asked on 2026-12-21: "I want you to redesign the entire ui from the ground up to male it more intuitive and usable. Feel
 free to take inspiration from other racing games. Keep the design language consistent". Five drawings went to the owner
 first (the project folder's `ui-redesign/`). Three releases: the menus (v7.0.0, done); the race display, a pause menu on
-Esc in every race and the results (v7.1.0); the AI training screen, its form split into basic and advanced (v7.2.0).
+Esc in every race and the results (v7.1.0, done); the AI training screen, its form split into basic and advanced (v7.2.0).
 
 ### The rules every screen follows
 
@@ -1702,8 +1700,8 @@ Esc in every race and the results (v7.1.0); the AI training screen, its form spl
   `track_strip` and `car_strip` are shared; `car_photos` takes the picture of a painted or upgraded car on the fly.
 - `modes/menu_drive.gd`: the picked car driven round the picked track by the shipped AI behind the track page.
 - `game/message_screen.gd`, `ui/trial_screen.gd`, `ui/terminal_screen.gd`: on the same parts.
-- Still in the old look until 7.1.0 and 7.2.0, with the old sizes (`UiStyle.FS_*`): `race_hud`, `finish_panel`, `timing_tower`,
-  `race_minimap`, `rev_bar`, `nitro_gauge`, `cup_table`, `result_row`, `train_dashboard`, `car_chip`.
+- Still in the old look until 7.2.0, with the old sizes (`UiStyle.FS_*`): `train_dashboard` with its `car_chip`,
+  `check_toggle`, `pad_ring` and `train_fitness_chart`.
 
 ### Also in v7.0.0
 
@@ -1720,6 +1718,40 @@ Esc in every race and the results (v7.1.0); the AI training screen, its form spl
   Rookie Oval and Mountain Pass with the Racer and the Sarthe only (the other pairs were not run for this release).
 - Not checked: Windows, a real graphics card, a real gamepad (as before). At 80 % interface size some 1 px divider lines
   in the settings vanish.
+
+### The race screens (v7.1.0)
+
+- **The display** (`ui/race/race_hud.gd`, fed plain data by the modes: the keys are in its header): six blocks at the edges,
+  the road free in the middle. Top left the standings (`timing_tower`, grid races only) or just the lap; top centre the clock
+  (`race_clock`: the time, under it a split for 2.2 s or the gaps to the cars around you, notes); top right what to aim for
+  (`race_goals`: the next medal, your best, the score and what you have just earned); bottom left the map (`race_minimap`: it
+  turns to fill its box, the sectors' times under it); bottom right gear, speed, revs and nitro (`race_speed`); at the start a
+  card with the track, the kind of race, the car and the keys (`start_card`; 4 s after GO it goes, a restart doesn't show it).
+- **The pages over a race** (`ui/race/race_menu.gd`, `UiRoot.race`): the pause (`pause_page`), the settings from there (the
+  menu's own page with `in_race`: without the terminal and the reset) and the results (`results_page`), in the menu's frame with
+  the same keys. What is chosen comes back as `action(id)` to the mode (`PlayMode._on_action`). While one is open the display
+  fades out (`RaceHud.cover`), the race stands still (`PlayMode.set_paused`: no steps, engines off, music down).
+- **Esc pauses every race** (it left at once before, except in endurance races). Leaving is a row of that page; its words come
+  from the mode (`_leave_words`, `_restart_hint`: what leaving or starting again costs). R still starts again at once.
+- **The results** come 1.0 s after the line (grid races 1.8 s, with the podium), Enter or Esc brings them at once. The yellow
+  button is the next step (`PlayMode.result_buttons`, `_went_well`): the next track when you hold a medal here (a duel: when you
+  won it, a grid race: from a place on the podium), else Retry; a cup: its next race. "Next track" opens the car page of the
+  next track with the same kind of race (`GameApp.go_next_track`). The sentences are `ResultsPage.sentences(state)`, a static
+  function the tests read. The tables (Earned, Score, Laps or Sectors, Result, Standings) turn with Tab / RB.
+- **Gaps** (`FieldRace.board`): every row's gap is measured to the leader (`gap(leader, i)`), no longer worked out from the
+  gaps to you: two of those measured at different points of the track could come out in the wrong order (P2 +1.20, P3 +0.89).
+  A car that finishes laps short in an endurance race has `down`, shown as "+2 laps".
+- **Words**: a reward is now called "Pro grid: 2nd" (it was "Pro field"), as the menus say it. The ids are the same (`field-`).
+
+### How v7.1.0 was checked
+
+- Headless: `tests/run_tests.gd`, every file, now with `race_ui` (new, 109 checks: the display's blocks and words, the
+  pause and the results with keys, mouse and pad, nothing overlapping or cut off at six window sizes).
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 19 scenarios through the new screens; `races` with all nine cars on
+  its six tracks (54 races). `leave_race()`, `results_up()`, `results_text()` and `_pauses()` there are the ways in.
+- `tests/visual/ui_preview.gd` takes every state of the display, the pause and the results (`--screens=drive,pause,results`)
+  and counts what doesn't fit ("LAYOUT PROBLEMS: 0").
+- Not checked: Windows, a real graphics card, a real gamepad (as before).
 
 ## Round 10: the race page and the garage (v6.42.0 on)
 

@@ -121,7 +121,7 @@ upgrades (see [The minimap and sector records](#the-minimap-and-sector-records))
 
 Version 6.27.0 takes the **barriers away on the eleven tracks with dirt, snow, gravel, sand, ice or mud**: orange
 **cones** stand along both edges instead, and beside the road there is a **run-off** you can drive on, up to 10 m wide,
-of the track's loose ground. Each cone you knock over adds **0.5 s** to your time (the finish panel counts them) and
+of the track's loose ground. Each cone you knock over adds **0.5 s** to your time (the results count them) and
 spoils the clean-driving combo; knocked cones fly off and stay down until a restart. The AI opponents on those tracks
 were trained again without walls to lean on, and the medal times measured again. The checkpoint gates are gone (only
 the start and finish gates stand; the checkpoints still count, and their split times read "SPLIT 1", "SPLIT 2") and
@@ -174,9 +174,9 @@ row.
 
 ![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 
-| Driving at night (headlights, nitro flames, the score on the left) | The finish panel |
+| Driving at night | After a grid race |
 | --- | --- |
-| ![Driving on Night Highway with the headlights on and the nitro burning, the score and combo on the left](docs/screenshots/driving.png) | ![The finish panel after beating the Elite AI: time, gold medal, "Hairpin Valley unlocked", what the run earned (three medals and five AI wins, $5,600 and 225 points), the score breakdown](docs/screenshots/finish.png) |
+| ![Night Highway with the headlights on and the nitro burning, at 196 km/h. At the edges of the screen: lap 1 of 3, the clock with a split of +0.450 in red, the author time to beat with the best time and a score of 10,000 at x5, the map with two sectors done in green, and gear, speed, revs and nitro](docs/screenshots/driving.png) | ![The results of a grid race on Rookie Oval, 1st of 6 on the Pro grid: 2:04.183, a gold medal and New best, the top three cars on the podium with you on the highest step, the result with the gaps on the right, and along the bottom the yellow button Next track beside Retry, Garage and Menu](docs/screenshots/field-podium.png) |
 
 ![Training the AI with the Vortex: the population on Lighthouse Bay with the leader's sensor rays, its live network and the stats](docs/screenshots/training.png)
 
@@ -355,7 +355,7 @@ gamepad's buttons, when that is what you used last). The mouse pointer hides whi
 
 On the right are how the race stands and every key for driving, so you don't have to leave a race to look one up.
 
-@@PAUSE@@
+![The pause menu on Mountain Pass with the Drifter: Resume lit in yellow, under it Restart, Last checkpoint, Settings and Quit to the menu; on the right the time so far, the best time and the author medal with a tick, and every key for driving, on the keyboard and on the gamepad](docs/screenshots/pause.png)
 
 ### The results
 
@@ -374,13 +374,16 @@ Along the bottom is what you can do now, the next step in yellow:
 
 | Key | Gamepad | Button |
 | --- | --- | --- |
-| Enter | A | The yellow one: **Next track** when you have a medal here or won the duel (and the next track is open), else **Retry** |
+| Enter | A | The yellow one: **Next track** when you have a medal here, won the duel or finished a grid race in the first three (and the next track is open), else **Retry** |
 | R | View (Back on older pads) | **Retry** |
 | N | X | **Next track** |
 | U | Y | **Garage** |
 | Esc | B | **Menu** |
 
-@@RESULTS@@
+In a cup the button is **Standings**: the table so far, and the next race. After [Watch the AI](#watch-the-ai) the yellow one is
+**Race it**, a duel against the AI you just watched.
+
+![The results of a duel on Rookie Oval, You win: 2:02.817, a gold medal and New best, "Hairpin Valley is now open." and records in all three sectors; on the right what it earned, three medals, the win against the Pro AI, the score and twelve top-10 times, $3,342 and 337 points in all; below the yellow button Next track, Retry, Garage and Menu](docs/screenshots/finish.png)
 
 ### The cars
 
@@ -553,7 +556,7 @@ as `E3 T3 N0 L3 W2` for engine, tyres, nitro, loose grip and weight; **stock** f
 AI's own runs set no records. Like best times, the records stop counting when the physics or the track changes, and
 **Start over** in the settings clears them.
 
-![Driving on Night Highway: at the top left, under the lap plate, the minimap shows the track with S1 and S2 done in green and S3 being driven in yellow, the car's yellow dot, and under it S1 26.283, S2 17.350, S3 still to come; the split time SPLIT 6 under the race clock](docs/screenshots/minimap.png)
+![The Apex at 265 km/h on Silverstone: at the bottom left the map with the first two sectors done in green, the third being driven in white and the car as a yellow dot, under it S1 43.300, S2 35.400 and a dash for S3; under the race clock a split of -0.717 in green](docs/screenshots/minimap.png)
 
 ### Top 10s: the fastest laps and sectors (version 6.32.0)
 
@@ -713,7 +716,7 @@ faster still (leaning on the walls, up to a quarter under the author time with t
 held to 0.9 × the author time. Each level's button shows its time on the picked track. **My AI** is the picked car's own
 trained network; beating it pays nothing (medals still pay). Watch the AI shows any opponent drive.
 
-![A duel with the Elite AI on Rookie Oval: its see-through purple car 7 m ahead, the HUD's "VS ELITE AI" line and the gap at the last checkpoint](docs/screenshots/race-ai.png)
+![A duel with the Expert AI on Rookie Oval: its see-through purple car is just ahead of the red Racer, the gap (0.20 s) stands under the clock, and on the map the first sector is done in green](docs/screenshots/race-ai.png)
 
 ### Grid races
 
@@ -747,7 +750,7 @@ level (**Rookie** to **Elite**; not My AI): five AI drivers race you on the pick
   stand on a podium on the start straight, and beside them are the [results](#the-results): your place, the finishing order
   with the gaps to the winner (filled in as the others finish) and what the run paid. **R** races again, **Esc** goes back.
 
-**Pay by place** (on Rookie Oval, a Pro field; Rookie fields pay 0.6 ×, Amateur 1 ×, Pro 1.5 ×, Expert 2.1 ×, Elite
+**Pay by place** (on Rookie Oval, the Pro grid; the Rookie grid pays 0.6 ×, Amateur 1 ×, Pro 1.5 ×, Expert 2.1 ×, Elite
 3 ×, and later tracks more, as for medals):
 
 | Place | 5th | 4th | 3rd | 2nd | 1st | 6th |
@@ -756,12 +759,10 @@ level (**Rookie** to **Elite**; not My AI): five AI drivers race you on the pick
 | Points | 2 | 3 | 6 | 12 | 23 | |
 
 Like medals, a place pays the places below it too (a first 3rd pays 5th, 4th and 3rd) and each is paid once per
-track, car and field level: a better place later pays only the difference. The medal the run's time earns is paid as
-in a time trial. A win against a Pro field on Rookie Oval pays $1,520 and 46 points on top of the medal.
+track, car and level: a better place later pays only the difference. The medal the run's time earns is paid as
+in a time trial. A win against the Pro grid on Rookie Oval pays $1,520 and 46 points on top of the medal.
 
-| Mid-race (an Elite field on Rookie Oval) | The podium and the finish panel |
-| --- | --- |
-| ![A grid race on Rookie Oval against an Elite field on lap 2: at the top right the timing tower (LAP 2/3, DUA the leader, the others with their gaps, your row 6th in yellow) and under it P6/6 with the car ahead, your best and the bronze time; the minimap at the top left with every car as a dot](docs/screenshots/field-race.png) | ![The podium on the start straight (Ines Duarte in the Apex, Rico Vance, Ada Brandt) with the finish panel on the right, over the timing tower: 6th of 6, the finishing order as F1-style rows with car, time and gap to the winner, a gold medal and a new personal best, $1,600 and 70 points](docs/screenshots/field-podium.png) |
+![A grid race on Rookie Oval against the Pro drivers, lap 1 of 3: at the top left P4 in yellow and the standings, FOX the leader, the others with their gaps to that car, your row in yellow; under the clock the gaps to the car ahead (MOR 0.48) and behind (REY 0.31); the map at the bottom left with every car as a dot, and at the bottom right "No nitro in grid races"](docs/screenshots/field-race.png)
 
 ### Endurance races (version 6.33.0)
 
@@ -770,7 +771,7 @@ for **10, 20, 30 or 40 laps**. Pick **Grid race** on the race page, then the AI 
 it: the first choice is the usual grid race (six cars, the track's own laps), **10** to **40** are endurance races with
 ten cars.
 
-- **The field.** Nine of the eleven drivers (the usual race's five first), their paces spread as in a grid race:
+- **The grid.** Nine of the eleven drivers (the usual race's five first), their paces spread as in a grid race:
   the pole sitter 4 % slower than the level, the last AI on the grid at the level's pace with your car. You start
   last on a grid of ten.
 - **The chequered flag.** When the leader finishes, the race is over for the others at the line: each car finishes
@@ -779,26 +780,26 @@ ten cars.
 - **Pause.** **Esc** opens the [pause menu](#the-pause-menu), as in every race. Here **R** only pauses too, with
   **Restart** lit and how many laps it would cost you, so a stray key doesn't throw a long race away. Nothing is saved
   during a race: leaving it or closing the game ends it.
-- **No nitro**, as in every race against the field.
+- **No nitro**, as in every grid race.
 - **What counts.** An endurance race doesn't count for medals, records, your ghost, your best score or opening tracks
   (those are for the track's own laps), and pays no medal or author money. Every lap and sector counts for the top 10s
   (see [Top 10s](#top-10s-the-fastest-laps-and-sectors-version-6320)), and the score pays its money as in every run.
-- **Pay by place.** 9th to 1st pay, scaled like a grid race by the field's level and the track and also by the
+- **Pay by place.** 9th to 1st pay, scaled like a grid race by the drivers' level and the track and also by the
   race's length against the track's own: 10 laps of Rookie Oval (a 3-lap track) pay 10 / 3 × as much, 10 laps of Le Mans
   (a 1-lap track) 10 ×. A place pays the places below it too, once per track, car, race length and level.
 
-| 10 laps of Rookie Oval, Pro field | 9th | 8th | 7th | 6th | 5th | 4th | 3rd | 2nd | 1st | 10th |
+| 10 laps of Rookie Oval, Pro grid | 9th | 8th | 7th | 6th | 5th | 4th | 3rd | 2nd | 1st | 10th |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Money | $100 | $130 | $180 | $230 | $300 | $450 | $750 | $1,250 | $2,250 | nothing |
 | Points | 5 | 5 | 5 | 5 | 5 | 10 | 20 | 40 | 75 | |
 
-So a first win there pays $5,640 and 170 points; 40 laps pay four times as much ($22,500), and a 10-lap win against a
-Pro field at Le Mans pays $54,000. The standings on the race display have all ten cars, and the results too, with their
+So a first win there pays $5,640 and 170 points; 40 laps pay four times as much ($22,500), and a 10-lap win against the
+Pro grid at Le Mans pays $54,000. The standings on the race display have all ten cars, and the results too, with their
 gaps and the laps they are down.
 
 | Choosing it | The finish |
 | --- | --- |
-| ![The race page for Rookie Oval with Grid race picked, "A win pays $11,250": under the cards the AI drivers' level, Pro, and the laps, 20 of 3, 10, 20, 30 and 40, and the line "Endurance: ten cars, 43 km, tyres wear. No records or medals. No nitro."](docs/screenshots/endurance-race-page.png) | ![The finish of a 10-lap endurance race on Rookie Oval: 1st of 10 · Pro field · 10 laps in 6:49.983, the ten rows with the lapped Drifter "+1 lap" and the others still racing to the line, and the pay: the nine places from 9th to 1st, the score's money and the top 10s, $6,878 and 574 points in all](docs/screenshots/endurance-finish.png) |
+| ![The race page for Rookie Oval with Grid race picked, "A win pays $11,250": under the cards the AI drivers' level, Pro, and the laps, 20 of 3, 10, 20, 30 and 40, and the line "Endurance: ten cars, 43 km, tyres wear. No records or medals. No nitro."](docs/screenshots/endurance-race-page.png) | ![The results of a 10-lap endurance race on Rookie Oval: 1st of 10 on the Pro grid in 6:46.133, the top three on the podium, and on the right all ten cars with their gaps, the last five "+1 lap"](docs/screenshots/endurance-finish.png) |
 
 **The car shop.** Pick a car with a padlock, on the car page or in the garage: the yellow button reads its price ("Buy
 $10,000", or how much more you need), asks first, and then the car is yours for good.
@@ -871,7 +872,7 @@ $25,200 and 660 points, in the Rally Cup $28,360 and 743 points):
 | Money (in all) | $450 | $1,500 | $3,300 | $6,300 | nothing |
 | Points (in all) | 8 | 31 | 76 | 166 | |
 
-As for medals and field places, each place is paid once per cup and level (whatever car), and a better place later
+As for medals and grid places, each place is paid once per cup and level (whatever car), and a better place later
 pays only the difference (a 3rd, then a win, pays $1,500, then $4,800).
 
 **Your trophies.** Every cup has a trophy to win at each of the five levels, 35 in all: the Cups page shows the picked
@@ -882,7 +883,7 @@ cup's five in gold, silver or bronze, and each cup's photo has the medal of the 
 | --- | --- |
 | ![The Cups page with the Rookie Cup picked: on the left "3 races", the AI drivers with Pro picked and what winning pays, and the yellow button Start cup; on the right its three tracks as cards and under them the trophies, gold as Rookie, silver as Amateur, bronze as Pro, Expert and Elite still to win; below, the photos of the seven cups with the last three shut](docs/screenshots/cup-picker.png) | ![The Rookie Cup after race 1: "You are 1st after 1 race. Next: Hairpin Valley, where you start 1st on the grid.", the yellow button Race 2 and beside it Quit cup, the three races as cards with Hairpin Valley lit, and the standings: you 1st with 10 points ahead of five AI drivers](docs/screenshots/cup-standings.png) |
 
-![The trophy moment after the Rookie Cup: the top three on the podium with gold, silver and bronze trophies, the final standings as F1-style rows with gold, silver and bronze place boxes (you 1st with 30 points) and the cup's pay on the right](docs/screenshots/cup-trophy.png)
+![The trophy moment after the Rookie Cup: Champion, 1st of 6 with the gold trophy, the top three on the podium with gold, silver and bronze trophies in front of their cars, the final standings with every place (you 1st in all three races, 30 points), and below Cups in yellow and Menu](docs/screenshots/cup-trophy.png)
 
 ### Upgrades
 
@@ -1235,7 +1236,7 @@ come.
 
 | The garage's looks | The Thunder at night |
 | --- | --- |
-| ![The garage's looks for the Thunder: the fourteen paints as colours with Blue picked, the six liveries with Stripes picked, the underglows with Cyan picked, and on the stand the blue Thunder with white stripes and a cyan light under it](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 133 km/h, twin white stripes down its tail and a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
+| ![The garage's looks for the Thunder: the fourteen paints as colours with Blue picked, the six liveries with Stripes picked, the underglows with Cyan picked, and on the stand the blue Thunder with white stripes and a cyan light under it](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 164 km/h with the nitro burning, a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
 
 ### Your ghost
 
@@ -1293,9 +1294,9 @@ below).
 You see them coming: a brown gravel road or a white one of packed snow, no painted lines or kerbs, and (since
 version 6.27.0) cones and a run-off alongside instead of muddy or snow-crusted barriers. You also feel them:
 
-| The Dune throwing up dust on Ramp Rally's dirt | The Racer sliding on Hairpin Valley's packed snow |
+| The Dune jumping on Ramp Rally's dirt | The Racer sliding on Hairpin Valley's packed snow |
 | --- | --- |
-| ![The Dune buggy at 150 km/h on the brown dirt stretch of Ramp Rally, a dust trail behind it](docs/screenshots/dirt.png) | ![The red Racer sliding through a snowy hairpin on Hairpin Valley, grey tyre tracks in the packed snow](docs/screenshots/snow.png) |
+| ![The Dune buggy in the air at 147 km/h over the brown dirt of Ramp Rally between two rows of cones, the jump of 0.8 s so far counted at the top right](docs/screenshots/dirt.png) | ![The red Racer sliding out of a hairpin on Hairpin Valley's packed snow between cones, snowy pines and mountains behind](docs/screenshots/snow.png) |
 
 | Surface | Grip | Rolling resistance | Slides | Where |
 | --- | --- | --- | --- | --- |
@@ -1413,7 +1414,7 @@ track page names a track's surfaces ("Circuit · 3 laps · 2.37 km a lap · Asph
 
 | Mud on the screen on Ramp Rally | Snow and frost on Hairpin Valley |
 | --- | --- |
-| ![The Dune at 145 km/h on Ramp Rally's rutted, pebbly dirt between muddy barriers, splats and specks of mud round the edges of the screen and clods flying past, the middle clear](docs/screenshots/screen_mud.png) | ![The Racer on Hairpin Valley's packed snow with flecks of snow and melting drops round the edges of the screen and a haze of frost in its top corners](docs/screenshots/screen_snow.png) |
+| ![The Dune at 150 km/h on the rutted, pebbly dirt of Ramp Rally between cones, splats and specks of mud at the edges of the screen, the middle clear](docs/screenshots/screen_mud.png) | ![The Racer on Hairpin Valley's packed snow between cones, flecks of snow and melting drops at the edges of the screen and a haze of frost in its top corners](docs/screenshots/screen_snow.png) |
 
 | The change onto dirt, version 6.9.0 | The same spot in version 6.10.0 |
 | --- | --- |
@@ -1478,7 +1479,7 @@ stages) have **no barriers**. Instead:
 
 | Cones instead of barriers | Off the road |
 | --- | --- |
-| ![The start of Pine Ridge with the Racer on the asphalt: orange cones stand along both edges where the barriers used to be, a grey run-off beside the road and the grandstand set back beyond it; the minimap at the top left](docs/screenshots/cones.png) | ![The Racer out on the run-off of Pine Ridge, kicking up dust on the grey gravel beside the road, the cone line along the gravel road on the right](docs/screenshots/runoff.png) |
+| ![The start of Pine Ridge with the Racer on the asphalt: orange cones stand along both edges where the barriers used to be, a grey run-off beside the road and the grandstand set back beyond it; at the bottom the card with the track, the race, the car and the keys](docs/screenshots/cones.png) | ![The Racer out on the grey run-off of Pine Ridge, right of the gravel road and its cones, one of them flying, with "Cone +0.5 s" three times in red under the score](docs/screenshots/runoff.png) |
 
 ### Tracks
 
@@ -1546,7 +1547,7 @@ with the Dune) and opens with a bronze on Spielberg. Its scenery (sarthe) is a J
 shadows, pine and oak woods close along the straights and farmland beyond, with the headlights just starting to matter.
 It is in no championship; its long lap is the place for the [endurance races](#endurance-races-version-6330).
 
-![Le Mans: the red Racer on nitro at 245 km/h down the long straight between barriers, the road running dead straight to the horizon past pines and oaks and open fields, the minimap of the whole circuit at the top left](docs/screenshots/le-mans.png)
+![Le Mans: the red Racer on nitro at 239 km/h down the long straight between barriers, the road running dead straight to the horizon past pines and oaks and open fields, the map of the whole circuit at the bottom left](docs/screenshots/le-mans.png)
 
 #### The reworked corners (version 6.6.0)
 
@@ -1594,15 +1595,15 @@ broad-leaved trees, ferns by the road, headlights on).
 
 | Pine Ridge | Dune Sea |
 | --- | --- |
-| ![Pine Ridge: the Racer in a gravel bend between pines, chevron boards on the outside and checkpoint 5 ahead](docs/screenshots/pine-ridge.png) | ![Dune Sea: the Dune buggy on rippled sand between palms and red rocks](docs/screenshots/dune-sea.png) |
+| ![Pine Ridge: the Racer turning into a gravel bend lined with cones, a grey run-off beside it, pines and green hills behind](docs/screenshots/pine-ridge.png) | ![Dune Sea: the Dune buggy sliding on rippled sand between cones, a dust cloud behind it, red rocks and palms out to the horizon](docs/screenshots/dune-sea.png) |
 
 | Frozen Lake | Monsoon Trail |
 | --- | --- |
-| ![Frozen Lake: the Racer on cracked blue ice between snow banks and snowy pines](docs/screenshots/frozen-lake.png) | ![Monsoon Trail: the Dune buggy on wet, rutted mud with puddles under a grey sky, checkpoint 1 ahead](docs/screenshots/monsoon-trail.png) |
+| ![Frozen Lake: the Racer on cracked blue ice between cones, snow-covered pines and a low sun](docs/screenshots/frozen-lake.png) | ![Monsoon Trail: the Dune buggy on wet, rutted mud with puddles between cones, broad-leaved trees and palms on both sides under a grey sky](docs/screenshots/monsoon-trail.png) |
 
 | Forest Rally | Northern Lights | Summit Rush |
 | --- | --- | --- |
-| ![The Racer with nitro on Forest Rally's dirt road, dust behind it, autumn oaks, maples, birches and pines beside the road](docs/screenshots/forest-rally.png) | ![The Racer sliding through a snowy bend of Northern Lights at night, blue-grey snow spray behind it, green northern lights in the sky](docs/screenshots/northern-lights.png) | ![The Racer throwing up dust in a dirt switchback of Summit Rush's forest climb, golden larches beside it and the snowy summit road ahead](docs/screenshots/summit-rush.png) |
+| ![The Racer with nitro on Forest Rally's dirt road between cones, golden, orange and red autumn trees and dark pines on both sides, specks of mud at the edges of the screen](docs/screenshots/forest-rally.png) | ![The Racer on Northern Lights at night, its headlights on the packed snow between cones, green and blue northern lights over the mountains](docs/screenshots/northern-lights.png) | ![The Racer sliding through a dirt bend of Summit Rush between cones, dust behind it, green and golden larches beside the road and snowy peaks behind](docs/screenshots/summit-rush.png) |
 
 Roads vary in width (10 to 22 m) and height (up to about 18 m of climb). A map of the first twelve tracks is in
 [web/docs/tracks-overview.svg](web/docs/tracks-overview.svg) (their layouts are the browser version's, except the
