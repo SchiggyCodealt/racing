@@ -4406,11 +4406,11 @@ func _field() -> void:
 	var lv: PackedStringArray = Opponents.ids()
 	for k in range(1, lv.size()):
 		more = more and int(Economy.payout(tid, "", "", PackedStringArray(), lv[k], 1).money) > int(Economy.payout(tid, "", "", PackedStringArray(), lv[k - 1], 1).money)
-	t.check(other.items.size() == 7 and String(other.items[0].kind) == "medal" and String(other.items[6].kind) == "field" and Economy.label("field-expert-2") == "Expert field: 2nd" and
+	t.check(other.items.size() == 7 and String(other.items[0].kind) == "medal" and String(other.items[6].kind) == "field" and Economy.label("field-expert-2") == "Expert grid: 2nd" and
 		Economy.payout(tid, "", "", PackedStringArray(), "pro", 6).items.is_empty() and Economy.field_ids("nope", 1).is_empty() and Economy.reward(tid, "field-pro-9").is_empty() and
 		Economy.reward(tid, "field-x-1").is_empty() and more and Economy.payout(Tracks.ids()[14], "", "", PackedStringArray(), "pro", 1).money > full.money and
 		SaveData.paid_rewards(tid, "kestrel").is_empty(),
-		"another level pays on its own (gold + Expert 2nd: the medal's 3 rewards and 4 places, labelled \"Expert field: 2nd\"); last place pays nothing; harder fields and later tracks pay more; another car has its own list")
+		"another level pays on its own (gold + Expert 2nd: the medal's 3 rewards and 4 places, labelled \"Expert grid: 2nd\"); last place pays nothing; harder fields and later tracks pay more; another car has its own list")
 
 
 

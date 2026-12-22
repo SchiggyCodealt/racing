@@ -1,11 +1,9 @@
 extends RefCounted
 ## ui_fixture.gd
 ## ------------------------------------------------------------------
-## Fixture data for the interface previews and tests: the save data, HUD states and finish
-## panels of the approved v5 screenshots (Night Highway with the Racer: menu, driving, finish),
-## plus the stress cases (long names, 12-minute times, big scores, every score category).
-
-const STATE_KEYS := [["Shift", "nitro", "X / RB"], ["R", "restart", "View"], ["Enter", "respawn", "B"], ["G", "ghost", "Y"], ["Esc", "menu", "Menu"]]
+## Fixture data for the interface previews and tests: a save file, and the states the race modes hand to
+## the race display, the pause page and the results (Night Highway with the Racer), with the cases that
+## need the most room (long names, 12-minute times, seven-digit points, everything at once).
 
 
 ## The save data of the approved menu shot: best times on six tracks (medals follow), a best
@@ -41,51 +39,105 @@ static func spec(car: String = "racer") -> Dictionary:
 	return UiData.car_info(car).rev
 
 
-## The HUD of the approved driving shot (lap 1, CP 6 of 7, nitro burning, score x5).
+## The race display (ui/race/race_hud.gd) in lap 1 of 3: nitro burning, a x5 combo, the gold time to beat.
 static func hud_drive() -> Dictionary:
 	return {
-		"time": 57.533, "lap": 1, "laps": 3, "cp": 6, "cps": 7, "sprint": false, "speed": 154.2 / 3.6,
+		"time": 57.533, "lap": 1, "laps": 3, "sprint": false, "speed": 154.2 / 3.6,
 		"gear": 4, "rpm": 7600.0, "spec": spec(), "nitro": 0.62, "boosting": true,
 		"score": {"total": 10000, "mult": 5, "live": null}, "best": 215.05,
-		"medal": {"medal": "gold", "time": 208.0}, "finished": false, "ghost_text": "", "pad": false,
+		"medal": {"medal": "gold", "time": 208.0}, "finished": false,
 	}
 
 
-## The HUD at the finish of the approved finish shot.
-static func hud_finish() -> Dictionary:
+## The six drivers of a grid race as the race hands them over (FieldRace.board / results).
+const DRIVERS := [["Ada Brandt", "BRA", "Kestrel", "#eef0f2"], ["Rico Vance", "VAN", "Thunder", "#2b2e36"], ["You", "YOU", "Racer", "#d7263d"],
+	["Juno Park", "PAR", "Drifter", "#d63af9"], ["Sol Reyes", "REY", "Dune", "#c8a96a"], ["Mila Achterberg", "ACH", "Le Mans Prototype", "#6f4cff"],
+	["Otto Lind", "LIN", "Quadra", "#c1121f"], ["Ines Duarte", "DUA", "Apex", "#00a6a6"], ["Lena Fox", "FOX", "Drifter", "#d2691e"], ["Nils Haugen", "HAU", "Kestrel", "#1d4ed8"]]
+
+
+## The race display in a grid race of `n` cars, you third.
+static func hud_grid(n: int = 6) -> Dictionary:
+	var gaps := [-3.41, -0.85, null, 1.24, 12.5, 14.0, 15.1, 20.0, 31.4, 0.0]
+	var rows: Array = []
+	for k in n:
+		rows.append({"i": k, "code": DRIVERS[k][1], "name": DRIVERS[k][0], "color": Color(String(DRIVERS[k][3])), "gap": gaps[k], "me": k == 2, "finished": false, "dnf": k == n - 1})
 	var s := hud_drive()
-	s.merge({"time": 221.967, "lap": 3, "cp": 7, "finished": true, "score": {"total": 40940, "mult": 5, "live": null},
-		"speed": 80.0 / 3.6, "gear": 3, "rpm": 5200.0, "boosting": false, "nitro": 0.35}, true)
+	s.merge({"nitro": null, "nitro_off": true, "boosting": false,
+		"field": {"pos": 3, "of": n, "rows": rows, "ahead": {"code": "VAN", "gap": 0.85}, "behind": {"code": "PAR", "gap": 1.24}}}, true)
 	return s
 
 
-## The finish panel of the approved finish shot (silver, 6.917 s off the best, a 40,940 score).
-static func panel_finish() -> Dictionary:
+## The race display with everything it can show at once at its widest: a twelve-minute time, ten cars,
+## seven-digit points, worn tyres, four popups and a long note.
+static func hud_stress() -> Dictionary:
+	var s := hud_grid(10)
+	s.merge({"time": 754.321, "lap": 38, "laps": 40, "speed": 388.0 / 3.6, "gear": -1, "rpm": 7900.0,
+		"long": {"last": 754.321, "best": 721.999}, "tyres": {"name": "Medium", "grip": 0.81},
+		"score": {"total": 9876543, "mult": 5, "live": {"kind": "wall", "time": 0.6, "points": -1350}},
+		"note": "Top 10: 3 laps, 9 sector times, +151 points"}, true)
+	return s
+
+
+## The minimap's part of a state (sim/sectors.gd): the first sector done, a new record; the second being driven.
+static func map_state(tr: BuiltTrack) -> Dictionary:
+	return {"sector": 1, "cells": [{"time": 24.512, "state": "best"}, {"state": "now"}, {"state": "next"}], "records": [24.512, 20.0, null],
+		"cars": [{"x": tr.px[0], "z": tr.pz[0], "me": true}, {"x": tr.px[50], "z": tr.pz[50], "color": Color.RED}]}
+
+
+# ---------------------------------------------------------------- the pause and the results (ui/race/)
+
+## The buttons of a race's results, the first one yellow.
+static func buttons(ids: Array = ["next", "retry", "garage", "menu"]) -> Array:
+	const ALL := {"next": ["Next track", ["KeyN", "PadX"]], "retry": ["Retry", ["KeyR", "PadBack"]], "garage": ["Garage", ["KeyU", "PadY"]],
+		"menu": ["Menu", ["Escape", "PadB"]], "standings": ["Standings", ["Escape", "PadB"]], "cups": ["Cups", []], "race": ["Race it", ["KeyN", "PadX"]]}
+	var out: Array = []
+	for id: String in ids:
+		var d := {"id": id, "text": ALL[id][0], "codes": ALL[id][1]}
+		if out.is_empty():
+			d.also = d.codes
+			d.codes = ["Enter", "PadA"]
+		out.append(d)
+	return out
+
+
+static func pause() -> Dictionary:
+	return {"number": "10", "text": "Night Highway · Against the Pro AI · Racer", "rows": [
+			{"id": "resume", "text": "Resume", "codes": ["Escape", "PadB"], "hint": "Go on where you stopped."},
+			{"id": "restart", "text": "Restart", "codes": ["KeyR", "PadBack"], "hint": "The race starts again from the grid: you lose the 14 laps you have done."},
+			{"id": "respawn", "text": "Last checkpoint", "codes": [], "hint": "Back on the road at the last checkpoint, the clock runs on."},
+			{"id": "settings", "text": "Settings", "codes": ["KeyO"], "hint": "Picture, sound, keys. A change counts at once."},
+			{"id": "menu", "text": "Quit to the menu", "codes": [], "hint": "This run doesn't count."}],
+		"facts": [{"head": true, "text": "This race"}, {"text": "Place", "value": "3rd of 6"}, {"text": "Lap", "value": "1 of 3"}, {"text": "Time", "value": "0:57.533"},
+			{"text": "Your best", "value": "3:35.050"}, {"text": "Gold medal", "dot": "gold", "value": "3:28.000"}]}
+
+
+## A time trial: silver, 6.917 s off the best, a 40,940 score.
+static func results() -> Dictionary:
 	return {
-		"title": "Finish", "time": 221.967,
-		"medal": {"got": "silver", "new": false},
-		"best": {"car": "Racer", "time": 215.05},
-		"next": {"medal": "gold", "time": 208.0},
-		"score": {"total": 40940, "new_best": false, "prev": 66000, "car": "Racer", "nitro_earned": 2.5, "nitro_lost": 0.0,
+		"number": "10", "text": "Night Highway · Time trial · Racer", "buttons": buttons(), "time": 221.967, "ai": false, "car": "Racer",
+		"medal": {"got": "silver", "new": false}, "best": {"car": "Racer", "time": 215.05}, "next": {"medal": "gold", "time": 208.0},
+		"score": {"total": 40940, "new_best": false, "prev": 66000, "nitro_earned": 2.5, "nitro_lost": 0.0,
 			"rows": [
 				{"label": "Clean checkpoints", "note": "22 of 24 · best x5", "points": 40000},
 				{"label": "Clean laps", "note": "1 of 3", "points": 2000},
 				{"label": "Walls", "note": "1 contact", "points": -560},
 				{"label": "Respawns", "note": "1", "points": -500},
 			]},
-		"laps": [75.817, 73.117, 73.033], "pad": false,
+		"laps": [75.817, 73.117, 73.033], "sectors": [PackedFloat64Array([26.1, 25.017, 24.7]), PackedFloat64Array([24.5, 24.617, 24.0]), PackedFloat64Array([24.4, 24.6, 24.033])],
+		"sector_records": [], "payout": {"items": [], "money": 0, "points": 0, "money_total": 100, "points_total": 5, "repeat": ["bronze", "silver"], "medal": "silver", "level": "", "won": false},
 	}
 
 
-## A record run: a new personal best, a new medal and a new best score, every score category.
-static func panel_record() -> Dictionary:
-	return {
-		"title": "Finish", "time": 207.433,
-		"medal": {"got": "gold", "new": true},
-		"record": {"prev": 215.05}, "ghost_note": "Ghost saved: race it with R",
-		"next": {"medal": "author", "time": 195.45},
-		"lines": ["AI ghost: 3:31.250, you win!"],
-		"score": {"total": 73120, "new_best": true, "prev": 66000, "car": "Racer", "nitro_earned": 3.4, "nitro_lost": 0.6,
+## A duel won against the Pro AI with a new best and a new medal (track 10, rewards x1.9; its bronze paid
+## before), every kind of points, money for the time under the author's and places in the top 10s; and the
+## next track opened.
+static func results_won() -> Dictionary:
+	var s := results()
+	s.merge({"text": "Night Highway · Against the Pro AI · Racer", "time": 207.433, "duel": {"won": true, "name": "the Pro AI", "by": 12.567},
+		"medal": {"got": "gold", "new": true}, "record": {"prev": 215.05}, "next": {"medal": "author", "time": 195.45},
+		"unlocked": {"id": "lighthouse-bay", "name": "Lighthouse Bay", "number": "11", "medal": "bronze", "from": "Night Highway"},
+		"sector_records": [0, 2],
+		"score": {"total": 73120, "new_best": true, "prev": 66000, "nitro_earned": 1.0, "nitro_lost": 0.6,
 			"rows": [
 				{"label": "Clean checkpoints", "note": "24 of 24 · best x5", "points": 52500},
 				{"label": "Drifts", "note": "6 · best 1,240", "points": 4310},
@@ -96,56 +148,100 @@ static func panel_record() -> Dictionary:
 				{"label": "Walls", "note": "2 contacts", "points": -490},
 				{"label": "Respawns", "note": "0", "points": 0},
 			]},
-		"laps": [70.317, 68.6, 68.516], "pad": true,
-	}
+		"laps": [70.317, 68.6, 68.516]}, true)
+	s.erase("best")
+	var pay: Dictionary = Economy.payout("night-highway", "gold", "pro", PackedStringArray(["bronze"]), "", 0, 4321, 73120)
+	(pay.items as Array).append({"id": "top-laps", "kind": "top", "money": 0, "points": 43, "places": [1, 4], "label": "Top 10 laps: 1st, 4th"})
+	(pay.items as Array).append({"id": "top-s1", "kind": "top", "money": 0, "points": 18, "places": [2], "label": "Top 10 S1: 2nd"})
+	pay.points = int(pay.points) + 61
+	pay.merge({"money_total": 24350, "points_total": 862, "medal": "gold", "level": "pro", "won": true}, true)
+	s.payout = pay
+	return s
 
 
-## Twelve-minute times, a seven-digit score and no medal (the stress case).
-static func panel_stress() -> Dictionary:
-	var p := panel_record()
-	p.time = 754.321
-	p.medal = {"got": "", "bronze": 293.0}
-	p.erase("record")
-	p.erase("ghost_note")
-	p.best = {"car": "Thunder", "time": 721.999}
-	p.next = {}
-	p.lines = ["AI ghost hasn't finished: you win!"]
-	p.score.total = 1234567
-	p.score.new_best = false
-	p.score.prev = 9876543
-	p.score.car = "Thunder"
-	p.score.rows[0].points = 1180000
-	p.score.rows[0].note = "240 of 240 · best x5"
-	p.laps = [251.111, 250.005, 253.205]
-	return p
+## The order of a grid race of `n` cars, you in place `place`; the cars from place `out` on still race.
+static func field_rows(n: int, place: int, out: int = 99) -> Array:
+	var names: Array = DRIVERS.slice(0, n)
+	var me: Array = names[2]
+	names.remove_at(2)
+	names.insert(place - 1, me)
+	var res: Array = []
+	for k in n:
+		var tm: float = 150.2 + 1.25 * k + 0.31 * k * k if k + 1 < out else INF
+		res.append({"place": k + 1, "i": k, "name": names[k][0], "code": names[k][1], "car": names[k][2], "color": Color(String(names[k][3])), "time": tm, "gap": tm - 150.2,
+			"me": names[k][1] == "YOU", "dnf": k == n - 1 and out <= n})
+	return res
 
 
-## v6.5.0: a gold run that beat the Pro AI on Night Highway (track 10, rewards x1.9), its bronze
-## paid before: the payout block with the career's totals.
-static func panel_payout() -> Dictionary:
-	var p := panel_record()
-	p.lines = ["Pro AI: 3:40.000, you win by 12.567 s!"]
-	var pay: Dictionary = Economy.payout("night-highway", "gold", "pro", PackedStringArray(["bronze"]))
-	pay.money_total = 24350
-	pay.points_total = 862
-	pay.medal = "gold"
-	pay.level = "pro"
-	pay.won = true
-	p.payout = pay
-	return p
+## A grid race: second of six, the last ones still on the track (one of them out).
+static func results_grid() -> Dictionary:
+	var s := results()
+	s.merge({"text": "Night Highway · Pro grid · Racer", "podium": true, "time": 151.45, "medal": {"got": "author", "new": true}, "record": {"prev": null}, "all_medals": true,
+		"field": {"place": 2, "of": 6, "level": "Pro", "rows": field_rows(6, 2, 4)}}, true)
+	for k: String in ["best", "next"]:
+		s.erase(k)
+	var pay: Dictionary = Economy.payout("night-highway", "author", "", PackedStringArray([]), "pro", 2, 0, 40940)
+	pay.merge({"money_total": 24350, "points_total": 862, "medal": "author", "level": "", "won": false, "field": "pro"}, true)
+	s.payout = pay
+	return s
 
 
-## v6.8.0: the payout run, which also opened the next track (the tallest finish panel).
-static func panel_unlock() -> Dictionary:
-	var p := panel_payout()
-	p.unlocked = {"id": "lighthouse-bay", "name": "Lighthouse Bay", "number": "11", "medal": "bronze", "from": "Night Highway"}
-	return p
+## A race of a cup with everything there is to say about it.
+static func results_cup_race() -> Dictionary:
+	var s := results_grid()
+	s.merge({"text": "Dirt and Snow Cup, race 2 of 4 · Night Highway · Pro grid · Racer", "buttons": buttons(["standings"]), "cones": {"count": 26, "penalty": 13.0}, "sector_records": [0, 1, 2],
+		"unlocked": {"name": "Lighthouse Bay"}, "ghost_note": "Its ghost could not be saved."}, true)
+	s.field.cup = {"name": "Dirt and Snow Cup", "race": 2, "of": 4, "points": 8}
+	return s
 
 
-## The AI's finish (Watch the AI).
-static func panel_ai() -> Dictionary:
-	return {"title": "AI finished", "time": 219.4, "ai": true, "medal": {"got": "silver", "new": false},
-		"best": {"car": "Racer", "time": 215.05}, "laps": [74.0, 72.6, 72.8], "pad": false}
+## Twenty laps against nine others.
+static func results_endurance() -> Dictionary:
+	var s := results_grid()
+	s.merge({"text": "Le Mans · Elite grid, 20 laps · Le Mans Prototype", "time": 1754.321,
+		"field": {"place": 9, "of": 10, "level": "Elite", "laps": 20, "rows": field_rows(10, 9)}}, true)
+	for k: String in ["medal", "record", "all_medals"]:
+		s.erase(k)
+	(s.field.rows as Array)[7].down = 2
+	s.laps = []
+	s.sectors = []
+	for k in 20:
+		s.laps.append(75.0 + 0.7 * ((k * 7) % 20))
+		s.sectors.append(PackedFloat64Array([25.0, 25.0, 25.0 + 0.7 * ((k * 7) % 20)]))
+	return s
+
+
+## The trophy moment after a cup's last race, you in place `place` of six.
+static func results_trophy(place: int = 2) -> Dictionary:
+	var s := results_grid()
+	var rows: Array = []
+	for r: Dictionary in field_rows(6, place):
+		rows.append({"pos": r.place, "name": r.name, "color": r.color, "places": [r.place, r.place, (7 - int(r.place)), 0], "points": 40 - 6 * int(r.place), "me": r.me})
+	return {"number": "4", "text": "Dirt and Snow Cup · Pro drivers · Racer", "podium": true, "buttons": buttons(["cups", "menu"]), "field": s.field, "payout": s.payout,
+		"cup_final": {"name": "Dirt and Snow Cup", "place": place, "of": 6, "level": "Pro", "trophy": Cups.trophy(place), "rows": rows,
+			"races": ["Canyon Run", "Forest Rally", "Northern Lights", "Summit Rush"]}}
+
+
+## Twelve-minute times, seven-digit points and no medal, lost against an AI.
+static func results_stress() -> Dictionary:
+	var s := results_won()
+	s.merge({"text": "Night Highway Extended Grand Prix Circuit · Against the Amateur AI · Le Mans Prototype", "time": 754.321, "car": "Le Mans Prototype", "duel": {"won": false, "name": "the Amateur AI", "by": 121.303},
+		"medal": {"got": "", "bronze": 293.0}, "best": {"car": "Le Mans Prototype", "time": 721.999}, "next": {}, "cones": {"count": 126, "penalty": 63.0}, "sector_records": [0, 1, 2],
+		"ghost_note": "Its ghost could not be saved.", "laps": [251.111, 250.005, 253.205]}, true)
+	s.erase("record")
+	s.score.merge({"total": 1234567, "new_best": false, "prev": 9876543, "nitro_earned": 12.4, "nitro_lost": 10.6}, true)
+	s.score.rows[0].points = 1180000
+	s.score.rows[0].note = "240 of 240 · best x5"
+	return s
+
+
+## The end of Watch the AI.
+static func results_watch() -> Dictionary:
+	var s := results()
+	s.merge({"text": "Night Highway · Watching the Elite AI · Racer", "ai": true, "time": 219.4, "buttons": buttons(["race", "retry", "menu"])}, true)
+	for k: String in ["score", "payout", "next"]:
+		s.erase(k)
+	return s
 
 
 ## A network to draw in the Watch-AI panel: 18-16-8-2 with seeded weights and activations.

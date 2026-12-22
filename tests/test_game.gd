@@ -8,7 +8,8 @@ extends RefCounted
 ## and the terminal in the app (opened from the menu and the settings, the menu redrawn, ` in a race);
 ## (v6.11.0) car upgrades: the garage in the app (bought at once, money short, a
 ## locked car, the top level), the races driving the upgraded car (the AI opponents stock), and the
-## terminal's upgrade and buy <car> <part>; (v6.12.0) sound: the buses and their limiter, the volume
+## terminal's upgrade and buy <car> <part>; (v7.1.0) the pause and the results as the race modes open them,
+## with real key and gamepad presses (their looks and words: tests/test_race_ui.gd); (v6.12.0) sound: the buses and their limiter, the volume
 ## settings (applied, saved, read back, old files), the background mute, the sound files, pooled
 ## effects, the music's cross-fade and ducking, and in the app the sounds of the countdown, the
 ## checkpoints, a wall hit, the finish and its stinger, the shop's cash and refusals, the menu's
@@ -25,7 +26,9 @@ func run(t) -> bool:
 	_input(t)
 	_save_wiring(t)
 	_helpers(t)
+	CarAudio.off = true # (these races are long and run inside one frame of the engine; _app_audio turns it on)
 	_app(t)
+	CarAudio.off = false
 	_terminal(t)
 	_terminal_upgrades(t)
 	_audio(t)
@@ -293,9 +296,9 @@ func _app(t) -> void:
 	app.input.held = {}
 	var car: Car = m.get("car")
 	t.check(m.get("phase") == "race" and car.speed > 10.0 and int(m.get("race_step")) > 0, "after the countdown the car drives (%.1f m/s)" % car.speed)
-	app.input.pressed["menu"] = true
-	app.mode.update(1.0 / 60.0)
-	t.check(app.mode == app.menu_mode and app.ui.menu.visible and not app.ui.hud.visible, "Esc: back to the menu")
+	_app_pause(t, app)
+	t.check(app.mode == app.menu_mode and app.ui.menu.visible and not app.ui.hud.visible and app.ui.race.page() == null and not app.ui.race.driving,
+		"the pause's last row: back to the menu")
 	var fixture := "res://tests/fixtures/game_net.json"
 	if FileAccess.file_exists(fixture):
 		var err := app.load_network_file(ProjectSettings.globalize_path(fixture))
@@ -435,7 +438,7 @@ func _app_cars(t, app: GameApp, fixture: String) -> void:
 	app.play("ai", false)
 	var car: Car = app.mode.get("car")
 	t.check(app.mode != app.menu_mode and app.mode.get("driver") == "ai" and car.spec == Cars.get_car("dune").spec and
-		(app.mode.get("model") as CarModel).car_id == "dune" and app.ui.hud.get("_mode").text.contains("Dune"), "Watch the AI: the Dune's network drives the Dune")
+		(app.mode.get("model") as CarModel).car_id == "dune" and app.ui.hud.start_card.stamp.text == "Rookie Oval · Watching your AI · Dune", "Watch the AI: the Dune's network drives the Dune (%s)" % app.ui.hud.start_card.stamp.text)
 	for i in 60 * 6:
 		app.mode.update(1.0 / 60.0)
 	t.check(car.prog > 20.0, "and drives it (%.0f m)" % car.prog)
@@ -461,7 +464,7 @@ func _app_cars(t, app: GameApp, fixture: String) -> void:
 func _app_nitro(t, app: GameApp, fixture: String) -> void:
 	t.section("the app: AI nitro; your nitro against a single AI (v6.31), none in the field (v6.15)")
 	var menu: MainMenu = app.ui.menu
-	var hud: Node = app.ui.hud
+	var hud: RaceHud = app.ui.hud
 	menu.select_car("racer")
 	menu.select(0)
 	menu.open_races("grid")
@@ -489,8 +492,8 @@ func _app_nitro(t, app: GameApp, fixture: String) -> void:
 		boosted = boosted or car.boosting
 		low = minf(low, car.nitro)
 		refilled = refilled or (car.nitro > before + 1e-9 and m.get("phase") == "race")
-		gauge_shown = gauge_shown or (hud.get("_nitro") as Control).visible
-	t.check(m.get("driver") == "ai" and m.get("nitro_on") == true and boosted and low < 0.5 and gauge_shown and not (hud.get("_nitro_off") as Control).visible,
+		gauge_shown = gauge_shown or (hud.speedo.level > 0.0 and hud.speedo.level < 1.0 and hud.speedo.boosting)
+	t.check(m.get("driver") == "ai" and m.get("nitro_on") == true and boosted and low < 0.5 and gauge_shown and not hud.speedo.no_nitro,
 		"Watch the AI: the AI burns its nitro (the tank down to %d %%) and the HUD shows its tank" % roundi(low * 100.0))
 	t.check(refilled, "and its tank refills at clean checkpoints, as in training")
 	app.show_menu()
@@ -500,11 +503,8 @@ func _app_nitro(t, app: GameApp, fixture: String) -> void:
 	car = m.get("car")
 	var gh: Dictionary = m.get("ghost")
 	var gcar: Car = gh.car
-	var keys := PackedStringArray()
-	for k: Array in hud.get("_keys_data"):
-		keys.append(str(k[1]))
 	t.check(m.get("with_ghost") == true and m.get("nitro_on") == true and car.nitro == 1.0 and gcar.nitro == 0.0 and (gh.ai as Object).get("refill") == false
-		and keys.has("nitro") and (m.get("score") as ScoreState).refill, "Race my AI (v6.31): your tank full, the style points refill it, the nitro key hint; the AI's tank empty with no refills")
+		and hud.start_card.texts().has("Shift Nitro") and (m.get("score") as ScoreState).refill, "Race my AI (v6.31): your tank full, the style points refill it, the nitro key hint; the AI's tank empty with no refills")
 	app.input.held = {"accelerate": true, "nitro": true}
 	var burned := false
 	var ai_boost := false
@@ -514,7 +514,7 @@ func _app_nitro(t, app: GameApp, fixture: String) -> void:
 		ai_boost = ai_boost or gcar.boosting or gcar.nitro > 0.0
 	app.input.held = {}
 	t.check(burned and not ai_boost and m.get("phase") == "race", "12 s with the nitro key held: your nitro burns (tank %d %%); the AI's never does and its tank stays empty" % roundi(car.nitro * 100.0))
-	t.check((hud.get("_nitro") as Control).visible and not (hud.get("_nitro_off") as Label).visible, "the HUD shows your nitro gauge")
+	t.check(absf(hud.speedo.level - car.nitro) < 0.005 and hud.speedo.nitro_text.begins_with("NITRO"), "the race display shows your tank")
 	app.show_menu()
 	# an AI level: the same
 	menu.select_opponent("rookie")
@@ -525,12 +525,9 @@ func _app_nitro(t, app: GameApp, fixture: String) -> void:
 	app.show_menu()
 	# Drive keeps it
 	m = app.start_play({"track": app.tracks[0], "driver": "human"})
-	keys = PackedStringArray()
-	for k: Array in hud.get("_keys_data"):
-		keys.append(str(k[1]))
 	m.update(1.0 / 60.0)
-	t.check(m.get("nitro_on") == true and (m.get("car") as Car).nitro == 1.0 and keys.has("nitro") and (hud.get("_nitro") as Control).visible
-		and not (hud.get("_nitro_off") as Control).visible, "Drive: a full tank, the gauge and the nitro key as before")
+	t.check(m.get("nitro_on") == true and (m.get("car") as Car).nitro == 1.0 and hud.start_card.texts().has("Shift Nitro") and hud.speedo.level == 1.0
+		and hud.speedo.nitro_text == "NITRO", "Drive: a full tank on the race display, and the nitro key")
 	app.show_menu()
 	menu.select_opponent(UiData.MY_AI)
 
@@ -565,19 +562,117 @@ func _run_until(m: Node, cond: Callable, max_s: float) -> void:
 		n += 1
 
 
-## The texts of every Label under `n`.
-func _texts(n: Node) -> PackedStringArray:
-	var out := PackedStringArray()
-	if n is Label:
-		out.append((n as Label).text.strip_edges())
-	for c in n.get_children():
-		out.append_array(_texts(c))
-	return out
+## A key pressed during a race, the real way: the event goes through the game's input, then a frame.
+func _tap(app: GameApp, k: Key) -> void:
+	app.input.clear_pressed()
+	app.input._input(_key(k))
+	app.mode.update(1.0 / 60.0)
+
+
+## The same with a button of the gamepad (its race action comes with the event, its menu name with the poll
+## of the pads in the same frame: ui/menu_input.gd).
+func _tap_pad(app: GameApp, b: JoyButton) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = true
+	app.input.clear_pressed()
+	app.input._input(e)
+	app.input.press(MenuInput.PAD_BUTTONS[b])
+	app.mode.update(1.0 / 60.0)
+
+
+## Row `id` of the pause page, with the arrows and Enter (Esc first). False: there is no such row.
+func _pause_row(app: GameApp, id: String) -> bool:
+	var pages: RaceMenu = app.ui.race
+	if pages.page() == null:
+		_tap(app, KEY_ESCAPE)
+	if pages.page() != pages.pause or pages.pause.index_of(id) < 0:
+		return false
+	for i in 10:
+		if pages.pause.picked == id:
+			break
+		_tap(app, KEY_DOWN)
+	if pages.pause.picked != id:
+		return false
+	_tap(app, KEY_ENTER)
+	return true
+
+
+## What the results say, every word of the page, on one line.
+func _results(app: GameApp) -> String:
+	return " | ".join(app.ui.race.results.texts())
+
+
+## Whether the results' buttons are these, in this order.
+func _has_buttons(app: GameApp, ids: Array) -> bool:
+	return app.ui.race.results.buttons.keys() == ids
+
+
+## v7.1.0: the pause of a time trial that is under way, with real keys and gamepad buttons: Esc stands the race
+## still and goes on again; Restart, Last checkpoint and Settings do what they say; its last row leaves.
+func _app_pause(t, app: GameApp) -> void:
+	t.section("the app: the pause (v7.1.0)")
+	var m: Node = app.mode
+	var pages: RaceMenu = app.ui.race
+	var page: PausePage = pages.pause
+	var hud: RaceHud = app.ui.hud
+	var go := func(frames: int) -> void:
+		for i in frames:
+			m.update(1.0 / 60.0)
+	_tap(app, KEY_ESCAPE)
+	var step := int(m.get("race_step"))
+	go.call(20)
+	var facts: Array = page.facts.rows.map(func(r: Dictionary) -> String: return r.text)
+	t.check(app.mode == m and m.get("paused") == true and pages.page() == page and page.picked == "resume" and int(m.get("race_step")) == step and hud.covered and pages.bar.visible and
+		page.stamp.text == "Rookie Oval · Time trial · Racer" and facts == ["This race", "Lap", "Time", "Bronze medal"],
+		"Esc: the race stands still under the pause (%s: %s)" % [page.stamp.text, ", ".join(PackedStringArray(facts))])
+	_tap(app, KEY_ESCAPE)
+	go.call(20)
+	t.check(m.get("paused") == false and pages.page() == null and int(m.get("race_step")) > step and not hud.covered and not pages.bar.visible, "Esc again: it goes on")
+	_tap_pad(app, JOY_BUTTON_START)
+	var by_pad: bool = pages.page() == page
+	_tap_pad(app, JOY_BUTTON_B)
+	t.check(by_pad and pages.page() == null and m.get("paused") == false, "the pad: Start pauses, B goes on")
+	# the settings from the pause: a change counts at once, back to the pause
+	_tap(app, KEY_ESCAPE)
+	step = int(m.get("race_step"))
+	_tap(app, KEY_O)
+	var on_settings: bool = pages.page() == pages.settings
+	pages.settings.set_value("vol_music", 0.2)
+	var at_once := is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), GameAudio.volume_db(0.2))
+	pages.settings.set_value("vol_music", 0.7)
+	_tap(app, KEY_ESCAPE)
+	t.check(on_settings and at_once and pages.page() == page and m.get("paused") == true and int(m.get("race_step")) == step, "O: the settings; a volume counts at once; Esc: back on the pause, the race still standing")
+	# Last checkpoint: once past the first one
+	_tap(app, KEY_ESCAPE)
+	var track: BuiltTrack = m.get("track")
+	var medals := Medals.medal_times(track, "racer")
+	var race: RaceState = m.get("race")
+	_feed(app, Autopilot.medal(track, float(medals.run.aLat), float(medals.run.lookK), true, Autopilot.DECEL, Cars.spec("racer")))
+	_run_until(m, func() -> bool: return race.splits.size() > 0, 60.0)
+	_run_until(m, func() -> bool: return false, 2.0)
+	_feed(app, null)
+	var car: Car = m.get("car")
+	var gone := car.prog
+	var back := _pause_row(app, "respawn")
+	t.check(back and pages.page() == null and m.get("paused") == false and car.prog < gone - 20.0 and m.get("phase") == "race", "Last checkpoint: the car is back there (%.0f m) and the race goes on" % ((gone - car.prog) * track.seg_len))
+	# Restart: R, and its row; before the start there is no checkpoint to go to
+	_tap(app, KEY_ESCAPE)
+	_tap(app, KEY_R)
+	var again: bool = m.get("phase") == "countdown" and pages.page() == null and m.get("paused") == false and int(m.get("race_step")) == 0
+	go.call(40)
+	_tap(app, KEY_ESCAPE)
+	var clock := float(m.get("clock"))
+	go.call(60)
+	var waits: bool = float(m.get("clock")) == clock and page.index_of("respawn") < 0 and page.index_of("restart") == 1
+	t.check(again and waits, "R on the pause: the race starts again; Esc in the countdown holds it, without a checkpoint to go back to")
+	t.check(_pause_row(app, "restart") and m.get("phase") == "countdown" and m.get("paused") == false and float(m.get("clock")) > clock, "Restart: the countdown from the beginning")
+	t.check(_pause_row(app, "menu"), "the last row can be picked with the arrows")
 
 
 ## v6.13.0: Race the field. The race page's card (with My AI picked it falls back to a level, a locked track's
-## race is refused, an unowned car offered), a Pro field on Rookie Oval through the app: five AI cars on the grid ahead of you, the
-## HUD's place and standings, the finish panel docked right with the field's rows and pay by place,
+## race is refused, an unowned car offered), a Pro grid on Rookie Oval through the app: five AI cars ahead of you, the
+## race display's place and standings, the results with the order across the line and pay by place,
 ## the podium, the medal and the track it opens counting as in Drive, R and Esc.
 func _app_field(t, app: GameApp) -> void:
 	t.section("the app: Race the field (v6.13.0)")
@@ -615,8 +710,9 @@ func _app_field(t, app: GameApp) -> void:
 	app.play_field()
 	var m: Node = app.mode
 	var fr: FieldRace = m.get("field") if m != app.menu_mode else null
-	t.check(fr != null and m.name == "FieldMode" and str(app.ui.hud.get("_mode").text).begins_with("PRO FIELD") and fr.racers.size() == 6 and (m.get("ai_models") as Array).size() == 5,
-		"Race the field: the field mode, the HUD says PRO FIELD, six cars (five AI models in the world)")
+	var hud: RaceHud = app.ui.hud
+	t.check(fr != null and m.name == "FieldMode" and hud.start_card.stamp.text == "Rookie Oval · Pro grid · Racer" and fr.racers.size() == 6 and (m.get("ai_models") as Array).size() == 5,
+		"a grid race: the grid race's mode, \"%s\", six cars (five AI models in the world)" % hud.start_card.stamp.text)
 	if fr == null:
 		return
 	var track: BuiltTrack = m.get("track")
@@ -631,8 +727,8 @@ func _app_field(t, app: GameApp) -> void:
 		"the grid: your car last, on the usual start spot (sample %d), the five AI ahead of it; every car on new tyres (the AI on Medium)" % track.start_idx)
 	for i in 5:
 		m.update(1.0 / 60.0)
-	t.check(m.get("nitro_on") == false and car.nitro == 0.0 and not (app.ui.hud.get("_nitro") as Control).visible and (app.ui.hud.get("_nitro_off") as Label).visible and
-		(app.ui.hud.get("_nitro_off") as Label).text == "No nitro in field races", "no nitro in the field (v6.15): your tank empty, the HUD says No nitro in field races (v6.31 wording)")
+	t.check(m.get("nitro_on") == false and car.nitro == 0.0 and hud.speedo.level < 0.0 and hud.speedo.nitro_text == RaceSpeed.NO_NITRO and
+		not hud.start_card.texts().has("Shift Nitro"), "no nitro on the grid (v6.15): your tank empty, \"%s\" in its place and no nitro key named" % hud.speedo.nitro_text)
 	var empty := true
 	for r: FieldRace.Racer in fr.racers:
 		empty = empty and r.car.nitro == 0.0 and (r.player or r.driver.get("refill") == false)
@@ -640,10 +736,11 @@ func _app_field(t, app: GameApp) -> void:
 	var medals := Medals.medal_times(track, "racer")
 	_feed(app, Autopilot.medal(track, float(medals.run.aLat), float(medals.run.lookK), true, Autopilot.DECEL, Cars.spec("racer")))
 	_run_until(m, func() -> bool: return float((m.get("race") as RaceState).time) > 20.0, 40.0)
-	var ft: PackedStringArray = app.ui.hud.get("field_text")
+	var tower: TimingTower = hud.tower
 	var bd: Dictionary = m.get("board")
-	t.check(ft.size() == 9 and ft[0] == "P%d/6" % int(bd.pos) and int(bd.of) == 6 and (bd.rows as Array).size() == 6 and ft[3 + int(bd.pos) - 1].contains("YOU"),
-		"20 s in, the HUD's field block: %s, %s, %s and the standings" % [ft[0], ft[1], ft[2]])
+	t.check(tower.place == int(bd.pos) and int(bd.of) == 6 and tower.lines.size() == 6 and tower.lines[0].ends_with("Leader") and tower.lines[int(bd.pos) - 1].contains(" YOU ") and
+		tower.head.begins_with("LAP ") and hud.clock.lines[1].contains("ahead " if int(bd.pos) > 1 else "behind "),
+		"20 s in, the race display: %s, %s; %s" % [tower.head, ", ".join(tower.lines), hud.clock.lines[1]])
 	var money0 := UiData.money()
 	_run_until(m, func() -> bool: return m.get("phase") == "finished", 200.0)
 	_feed(app, null)
@@ -654,17 +751,18 @@ func _app_field(t, app: GameApp) -> void:
 	for it: Dictionary in pay.get("items", []):
 		if String(it.kind) == "field":
 			fids.append(String(it.id))
-	var panel: FinishPanel = app.ui.hud.finish
-	var ptexts := _texts(panel)
-	var place_line := "%s of 6 · Pro field" % Field.place_name(place)
-	var has_line := ptexts.has(Field.place_name(place)) and ptexts.has("of 6 · Pro field")
+	var page: ResultsPage = app.ui.race.results
+	var place_line := "%s | of 6 · Pro grid" % Field.place_name(place)
 	t.check(m.get("phase") == "finished" and fids == Economy.field_ids("pro", place) and UiData.money() == money0 + int(pay.money) and int(pay.place) == place and
-		fs.get("dock") == "right" and has_line and ptexts.has("You"),
-		"the finish: %s, paid by place (%s: %s in all with the medal), the finish panel docked right with the field (\"%s\")" % [
+		app.ui.race.finished and _results(app).contains(place_line) and page.shown == "result" and page.table.rows.size() == 7 and bool(page.table.rows[place].on) and page.table.rows[place].text == "You",
+		"the finish: %s, paid by place (%s: %s in all with the medal), the results with the order across the line (\"%s\")" % [
 		Field.place_name(place), ", ".join(fids), UiFormat.money(int(pay.money)), place_line])
+	var out_of_sight: bool = app.ui.race.page() == null
 	t.check(String(pay.get("medal", "")) != "" and float(SaveData.get_record(track.id, "racer").get("time", 0.0)) > 0.0 and UiData.track_open(1),
 		"the run counts as in Drive: its %s medal, the record (%s) and the track it opens (Hairpin Valley)" % [String(pay.get("medal", "")), UiFormat.time(float(SaveData.get_record(track.id, "racer").get("time", 0.0)))])
 	_run_until(m, func() -> bool: return m.get("podium_on") == true and fr.all_done(), 30.0)
+	t.check(out_of_sight and app.ui.race.page() == page and hud.covered and _has_buttons(app, ["next", "retry", "garage", "menu"] if place <= 3 else ["retry", "next", "garage", "menu"]) and
+		page.at == page.buttons.values()[0], "the results come with the podium; the yellow button: %s" % page.buttons.values()[0].text)
 	var pod: Podium = m.get("podium")
 	var done := 0
 	for r: Dictionary in fr.results():
@@ -676,23 +774,22 @@ func _app_field(t, app: GameApp) -> void:
 		if is_finite(float(r.time)):
 			timed += 1
 	t.check(pod != null and pod.visible and pod.has(1) and pod.has(2) and pod.has(3) and pod.camera.current and done == 6 and timed == 6,
-		"the podium: the top three on their blocks, its camera on; every AI finished out of sight, the finish panel's times filled in (%d of 6)" % timed)
-	app.input.pressed["restart"] = true
-	m.update(1.0 / 60.0)
+		"the podium: the top three on their blocks, its camera on; every AI finished out of sight, the times filled in (%d of 6)" % timed)
+	var gaps: Array = page.table.rows.slice(1).filter(func(r: Dictionary) -> bool: return String(r.value) != "On track")
+	t.check(gaps.size() == 6, "and the page has them all: %s" % ", ".join(PackedStringArray(gaps.map(func(r: Dictionary) -> String: return "%s %s" % [r.text, r.value]))))
+	_tap(app, KEY_R)
 	var fr2: FieldRace = m.get("field")
-	t.check(m.get("phase") == "countdown" and fr2 != fr and not pod.visible and m.get("podium_on") == false and not app.ui.hud.finish.visible,
-		"R: the same field on the grid again, the podium and the panel gone")
-	app.input.pressed["menu"] = true
-	m.update(1.0 / 60.0)
-	t.check(app.mode == app.menu_mode and app.ui.menu.visible, "Esc: back to the menu")
+	t.check(m.get("phase") == "countdown" and fr2 != fr and not pod.visible and m.get("podium_on") == false and app.ui.race.page() == null and not hud.covered and hud.tower.place == 6,
+		"R: the same drivers on the grid again, the podium and the results gone")
+	t.check(_pause_row(app, "menu") and app.mode == app.menu_mode and app.ui.menu.visible, "the pause's last row: back to the menu")
 	SaveData.use_file(SAVE)
 
 
 ## v6.33.0: an endurance race through the app, on a new save file: the race page's laps (on a
-## circuit only), Start with 10 laps: ten cars, every race 10 laps, the HUD's ENDURANCE line, no medal
-## target or best time; Esc pauses (nothing steps, PAUSED), Enter goes on, R while racing pauses too and R
-## paused starts again; a finish (put in by hand) pays the endurance places and no medal, saves no record
-## or best score, and the panel says "of 10 · Pro field · 10 laps".
+## circuit only), Start with 10 laps: ten cars, every race 10 laps, no medal target or best time; Esc
+## pauses (nothing steps), Enter goes on; R while racing pauses too, with Restart lit (so one key can't
+## throw a long race away), and R again starts it again; a finish (put in by hand) pays the endurance
+## places and no medal, saves no record or best score, and the results say "of 10 · Pro grid" and "10 laps".
 func _app_endurance(t, app: GameApp) -> void:
 	t.section("the app: endurance races (v6.33.0)")
 	var path := "user://test_game_endurance.json"
@@ -729,30 +826,31 @@ func _app_endurance(t, app: GameApp) -> void:
 	var laps_ok := fr.endurance and fr.racers.size() == 10 and (m.get("ai_models") as Array).size() == 9 and race.laps == 10
 	for r: FieldRace.Racer in fr.racers:
 		laps_ok = laps_ok and r.race.laps == 10
-	var mode_text := str(app.ui.hud.get("_mode").text)
-	t.check(laps_ok and int(m.get("endurance")) == 10 and mode_text.begins_with("ENDURANCE · 10 LAPS · PRO FIELD") and m.get("medal_target") == null and
+	var hud: RaceHud = app.ui.hud
+	var mode_text := hud.start_card.stamp.text
+	t.check(laps_ok and int(m.get("endurance")) == 10 and mode_text == "Rookie Oval · Pro grid, 10 laps · Racer" and m.get("medal_target") == null and
 		(m.get("record") as Dictionary).is_empty() and m.get("rec") == null and not m.counts_for_records() and not menu.visible,
-		"Start: ten cars (nine AI models), every race 10 laps, the HUD says %s; no medal target, best time or ghost recording" % mode_text)
+		"Start: ten cars (nine AI models), every race 10 laps (\"%s\"); no medal target, best time or ghost recording" % mode_text)
 	_run_until(m, func() -> bool: return m.get("phase") == "race" and race.time > 1.0, 10.0)
-	app.input.pressed["menu"] = true
-	m.update(1.0 / 60.0)
+	t.check(hud.tower.lines.size() == 10 and hud.goals.lines.has("Last lap —") and hud.goals.lines.has("Best lap —"), "the race display: ten in the standings, the last and the best lap in place of a medal")
+	var pages: RaceMenu = app.ui.race
+	_tap(app, KEY_ESCAPE)
 	var t0 := race.time
 	for i in 30:
 		m.update(1.0 / 60.0)
-	var held: bool = m.get("paused") == true and app.mode == m and race.time == t0 and str(app.ui.hud.get("_countdown").text) == "PAUSED"
-	app.input.pressed["respawn"] = true
-	m.update(1.0 / 60.0)
+	var held: bool = m.get("paused") == true and app.mode == m and race.time == t0 and pages.page() == pages.pause and pages.pause.picked == "resume"
+	_tap(app, KEY_ENTER)
 	for i in 30:
 		m.update(1.0 / 60.0)
-	var going: bool = m.get("paused") == false and race.time > t0 + 0.3
-	app.input.pressed["restart"] = true
-	m.update(1.0 / 60.0)
-	var r_pauses: bool = m.get("paused") == true and race.time > 1.0 and m.get("phase") == "race"
-	app.input.pressed["restart"] = true
-	m.update(1.0 / 60.0)
+	var going: bool = m.get("paused") == false and race.time > t0 + 0.3 and pages.page() == null
+	_tap(app, KEY_R)
+	var r_pauses: bool = m.get("paused") == true and race.time > 1.0 and m.get("phase") == "race" and pages.pause.picked == "restart" and pages.pause.hint_l.text.contains("you lose the")
+	var warned := pages.pause.hint_l.text
+	_tap(app, KEY_R)
 	var race2: RaceState = m.get("race")
-	t.check(held and going and r_pauses and m.get("paused") == false and m.get("phase") == "countdown" and race2 != race and race2.laps == 10,
-		"Esc pauses (nothing steps, PAUSED), Enter goes on; R while racing pauses too, R paused starts the race again (10 laps)")
+	t.check(held and going, "Esc pauses (nothing steps), Enter goes on")
+	t.check(r_pauses and m.get("paused") == false and m.get("phase") == "countdown" and race2 != race and race2.laps == 10,
+		"R while racing pauses too, with Restart lit (\"%s\"); R again starts the race again (10 laps)" % warned)
 	# a finish put in by hand: the endurance places, no medal, no record or best score
 	_run_until(m, func() -> bool: return m.get("phase") == "race" and race2.time > 1.0, 10.0)
 	race2.lap_times = PackedFloat64Array([70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0])
@@ -765,26 +863,26 @@ func _app_endurance(t, app: GameApp) -> void:
 	var kinds: Dictionary = {}
 	for it: Dictionary in pay.get("items", []):
 		kinds[String(it.kind)] = true
-	var ptexts := _texts(app.ui.hud.finish)
 	t.check(m.get("phase") == "finished" and int(pay.place) == 1 and kinds.has("endurance") and not kinds.has("medal") and not kinds.has("field") and
 		String(pay.get("medal", "x")) == "" and SaveData.get_record("rookie-oval", "racer").is_empty() and SaveData.get_best_score("rookie-oval", "racer").is_empty() and
-		int((fs.get("field", {}) as Dictionary).get("laps", 0)) == 10 and ptexts.has("of 10 · Pro field · 10 laps") and not fs.has("medal") and not fs.has("unlocked") and
-		UiData.money() == money0 + int(pay.money),
-		"the finish: 1st (ten cars on the panel), paid the 10-lap endurance places (%s) and no medal; no record or best score saved; the panel says \"of 10 · Pro field · 10 laps\"" % UiFormat.money(int(pay.money)))
-	app.input.pressed["menu"] = true
-	m.update(1.0 / 60.0)
-	t.check(app.mode == app.menu_mode, "Esc after the finish: back to the menu")
+		int((fs.get("field", {}) as Dictionary).get("laps", 0)) == 10 and _results(app).contains("1st | of 10 · Pro grid") and _results(app).contains("| 10 laps |") and
+		pages.results.table.rows.size() == 11 and not fs.has("medal") and not fs.has("unlocked") and UiData.money() == money0 + int(pay.money),
+		"the finish: 1st (ten cars in the results), paid the 10-lap endurance places (%s) and no medal; no record or best score saved; \"1st of 10 · Pro grid, 10 laps\"" % UiFormat.money(int(pay.money)))
+	_tap(app, KEY_ESCAPE)
+	var up: bool = pages.page() == pages.results and app.mode == m
+	_tap(app, KEY_ESCAPE)
+	t.check(up and app.mode == app.menu_mode, "Esc after the finish: the results at once; Esc on them: back to the menu")
 	SaveData.use_file(SAVE)
 
 
 ## v6.14.0 (the menu: v7.0.0): championships through the app, on a new save file: T opens the cups, with no
 ## trophy yet; a shut cup is refused; with the tracks open a Pro Rookie Cup asks for the car, then starts
-## its first race (the field's grid, you last); race 1 driven by the medal autopilot: the finish
-## panel's cup line and keys, R doesn't race it again, Enter goes to the standings (the cups page over the
-## menu, the next track picked, the cup in the save file); race 2 from your slot by the standings, Esc
-## before the finish doesn't count it; race 2's results given, race 3 left at once: the trophy moment
+## its first race (you last on the grid); race 1 driven by the medal autopilot: the results'
+## cup line, their one button, R doesn't race it again, Enter goes to the standings (the cups page over the
+## menu, the next track picked, the cup in the save file); race 2 from your slot by the standings, left from
+## the pause: it doesn't count; race 2's results given, race 3 left at once: the trophy moment
 ## (the top three of the standings with their trophies on the podium, the final standings and the cup's
-## pay on the panel, the trophy on the cups page), Enter to the menu; the same cup again pays nothing new;
+## pay in the results, the trophy on the cups page), Esc to the menu; the same cup again pays nothing new;
 ## Quit cup asks, then drops the cup and pays nothing.
 func _app_cup(t, app: GameApp) -> void:
 	t.section("the app: championships (v6.14.0)")
@@ -824,9 +922,11 @@ func _app_cup(t, app: GameApp) -> void:
 	menu.handle_keys(app.input)
 	var m: Node = app.mode
 	var fr: FieldRace = m.get("field") if m != app.menu_mode else null
-	t.check(fr != null and not menu.visible and app.cup != null and m.get("cup") == app.cup and str(app.ui.hud.get("_mode").text).begins_with("ROOKIE CUP · RACE 1/3 · PRO") and
+	var hud: RaceHud = app.ui.hud
+	var pages: RaceMenu = app.ui.race
+	t.check(fr != null and not menu.visible and app.cup != null and m.get("cup") == app.cup and hud.start_card.stamp.text == "Rookie Cup, race 1 of 3 · Rookie Oval · Pro grid · Racer" and
 		fr.racers[fr.player_index].slot == 5 and SaveData.get_cup_run().get("cup") == "rookie",
-		"Enter starts it: race 1 of 3 on Rookie Oval (%s), you last on the grid, the cup in the save file" % str(app.ui.hud.get("_mode").text))
+		"Enter starts it: \"%s\", you last on the grid, the cup in the save file" % hud.start_card.stamp.text)
 	if fr == null:
 		return
 	var track: BuiltTrack = m.get("track")
@@ -837,18 +937,17 @@ func _app_cup(t, app: GameApp) -> void:
 	_feed(app, null)
 	var place := fr.position(fr.player_index)
 	var fs: Dictionary = m.get("finish_state")
-	var texts := _texts(app.ui.hud.finish)
-	var cup_line := "Rookie Cup, race 1 of 3: +%d points" % Cups.points_for(place)
-	t.check(m.get("phase") == "finished" and texts.has(cup_line) and texts.has("standings") and not texts.has("race again") and
+	var cup_line := "Race 1 of 3 in the Rookie Cup: +%d points." % Cups.points_for(place)
+	t.check(m.get("phase") == "finished" and _results(app).contains(cup_line) and _has_buttons(app, ["standings"]) and
 		UiData.money() == money0 + int((fs.payout as Dictionary).money) and String((fs.payout as Dictionary).get("medal", "")) != "" and app.cup.races_done() == 0,
-		"race 1 driven to the finish: %s, paid as a field race (%s with the medal), the panel says \"%s\" and Enter: standings" % [
+		"race 1 driven to the finish: %s, paid as a grid race (%s with the medal), \"%s\", and one button: Standings" % [
 		Field.place_name(place), UiFormat.money(int((fs.payout as Dictionary).money)), cup_line])
-	app.input.pressed["restart"] = true
-	m.update(1.0 / 60.0)
+	_tap(app, KEY_R)
 	var still: bool = app.mode == m and m.get("phase") == "finished"
 	_run_until(m, func() -> bool: return m.get("podium_on") == true, 5.0)
-	app.input.pressed["respawn"] = true
-	m.update(1.0 / 60.0)
+	_tap(app, KEY_R)
+	still = still and app.mode == m and pages.page() == pages.results
+	_tap(app, KEY_ENTER)
 	var after1: Array = app.cup.races[0].keys() if app.cup != null and app.cup.races.size() > 0 else []
 	t.check(still and app.mode == app.menu_mode and menu.page() == cups and cups.is_standings and app.cup.races_done() == 1 and after1.size() == 6 and
 		int(app.cup.races[0]["you"].place) == place and menu.selected_track == 1 and CupRun.from_dict(SaveData.get_cup_run()).to_dict() == app.cup.to_dict() and
@@ -871,12 +970,13 @@ func _app_cup(t, app: GameApp) -> void:
 		for k in Field.AI_COUNT:
 			var r: FieldRace.Racer = fr.racers[k]
 			slot_ok = slot_ok and String(r.info.id) == g[r.slot] and ((r.car.prog > me.prog) == (r.slot < fr.racers[fr.player_index].slot))
-	t.check(slot_ok and str(app.ui.hud.get("_mode").text).contains("RACE 2/3"),
+	t.check(slot_ok and hud.start_card.stamp.text.begins_with("Rookie Cup, race 2 of 3 · Hairpin Valley"),
 		"race 2 on Hairpin Valley: the grid in standings order (%s), you %s on the usual start spot, the cars ahead of you in the standings ahead of you" % [", ".join(app.cup.grid()), Field.place_name(app.cup.grid().find(Cups.PLAYER) + 1)])
 	_run_until(m, func() -> bool: return m.get("phase") == "race", 5.0)
-	app.input.pressed["menu"] = true
-	m.update(1.0 / 60.0)
-	t.check(app.mode == app.menu_mode and cups.is_standings and app.cup.races_done() == 1, "Esc during race 2: back to the standings, the race not counted (still 1 of 3 done)")
+	_tap(app, KEY_ESCAPE)
+	var away: String = pages.pause.list.rows.back().text
+	t.check(_pause_row(app, "menu") and away == "Quit to the standings" and app.mode == app.menu_mode and cups.is_standings and app.cup.races_done() == 1,
+		"the pause of race 2 has \"%s\": the race doesn't count (still 1 of 3 done)" % away)
 	# race 2's results given (you win it), race 3 started and left at once: the trophy moment
 	var rows2: Array = [{"id": Cups.PLAYER, "place": 1}]
 	for k in Field.AI_COUNT:
@@ -911,8 +1011,7 @@ func _app_cup(t, app: GameApp) -> void:
 		"v6.19: Race 3 opens the car page with the cup's car (the Racer); the Kestrel is offered for sale until it is yours, then race 3 runs with it and the cup keeps it (2 races stay counted)")
 	var money1 := UiData.money()
 	m.set("phase", "finished")
-	app.input.pressed["respawn"] = true
-	m.update(1.0 / 60.0)
+	m.call("cup_continue")
 	var cplace := app.cup.place() if app.cup != null else 0
 	var pod: Podium = m.get("podium")
 	var fs3: Dictionary = m.get("finish_state")
@@ -921,21 +1020,19 @@ func _app_cup(t, app: GameApp) -> void:
 	var pids: PackedStringArray = []
 	for it: Dictionary in pay.get("items", []):
 		pids.append(String(it.id))
-	var texts3 := _texts(app.ui.hud.finish)
 	var podium_ok := (pod != null and pod.visible and pod.has(1) and pod.has(2) and pod.has(3) and pod.trophy(1) != null and pod.trophy(1).kind == "gold" and
 		pod.trophy(3).kind == "bronze" and pod.camera.current)
-	t.check(m.get("trophy_on") == true and podium_ok and fs3.has("cup_final") and texts3.has("Rookie Cup") and texts3.has(Field.place_name(cplace)) and texts3.has("menu") and
-		pids == cupids and UiData.money() == money1 + int(pay.get("money", 0)) and SaveData.cup_place("rookie", "pro") == cplace and SaveData.get_cup_run().is_empty(),
-		"race 3 left at once: the trophy moment: the top three of the standings on the podium with gold, silver and bronze trophies, the panel with the final standings (you %s) and the cup's pay (%s: %s), the place kept, the cup gone from the save file" % [
+	t.check(m.get("trophy_on") == true and podium_ok and fs3.has("cup_final") and pages.page() == pages.results and _results(app).contains("%s | of 6 · Pro drivers" % Field.place_name(cplace)) and
+		pages.results.shown == "standings" and pages.results.table.rows.size() == 7 and _has_buttons(app, ["cups", "menu"]) and pids == cupids and UiData.money() == money1 + int(pay.get("money", 0)) and SaveData.cup_place("rookie", "pro") == cplace and SaveData.get_cup_run().is_empty(),
+		"race 3 left at once: the trophy moment: the top three of the standings on the podium with gold, silver and bronze trophies, the results with the final standings (you %s) and the cup's pay (%s: %s), the place kept, the cup gone from the save file" % [
 		Field.place_name(cplace), ", ".join(pids), UiFormat.money(int(pay.get("money", 0)))])
-	app.input.pressed["respawn"] = true
-	m.update(1.0 / 60.0)
+	_tap(app, KEY_ESCAPE)
 	var on_menu: bool = app.mode == app.menu_mode and app.cup == null and menu.visible and menu.page() == menu.track_page
 	menu.show_cups(true)
 	var got := Cups.trophy(cplace)
 	t.check(on_menu and not cups.is_standings and int((UiData.cup_trophies().get("rookie", {}) as Dictionary).get("pro", 0)) == cplace and cups.strip.tiles[0].medal == got and
 		cups.cabinet.cup == "rookie" and cups.note() == "%d of 35 trophies" % (1 if got != "" else 0),
-		"Enter: the menu; the cups page shows the Rookie Cup's %s (%s)" % [got if got != "" else "place", cups.note()])
+		"Esc: the menu; the cups page shows the Rookie Cup's %s (%s)" % [got if got != "" else "place", cups.note()])
 	# the same cup and place again pays nothing new
 	var again := Economy.cup_payout("rookie", "pro", cplace, SaveData.cup_paid())
 	# Quit cup: asks, then drops the cup without pay
@@ -960,7 +1057,7 @@ func _app_cup(t, app: GameApp) -> void:
 ## the other tiles have a padlock. A shut track can be picked: its page says what opens it and its button
 ## goes to the track to win first; Drive and Race the AI are refused with a message, while
 ## Watch the AI and the training screen (but not its Race best) work there. A bronze on Rookie
-## Oval opens Hairpin Valley: the finish panel says so and its tile is NEW until it is picked.
+## Oval opens Hairpin Valley: the results say so and their yellow button goes there; its tile is NEW until it is picked.
 func _app_unlock(t, app: GameApp) -> void:
 	t.section("the app: the tracks open one at a time (v6.8.0)")
 	var path := "user://test_game_unlock.json"
@@ -1024,17 +1121,17 @@ func _app_unlock(t, app: GameApp) -> void:
 	_feed(app, null)
 	var fs: Dictionary = m.get("finish_state")
 	var u: Dictionary = fs.get("unlocked", {})
-	# (the panel at 1280 x 720: the headless window it is given depends on the tests run before,
-	# and 520 px wide or less shows only the first part of the line)
-	var panel: Control = app.ui.hud.finish
-	var win0: Vector2 = panel.get("_win")
-	panel.call("set_window_size", Vector2(1280, 720))
-	var texts := _texts(panel)
-	panel.call("set_window_size", win0)
 	t.check(m.get("phase") == "finished" and String(fs.get("payout", {}).get("medal", "")) != "" and u.get("id") == "hairpin-valley" and u.get("name") == "Hairpin Valley" and
-		texts.has("Hairpin Valley unlocked") and texts.has("track 02 is open: pick it on the menu"),
-		"the %s medal on Rookie Oval: the finish panel says Hairpin Valley unlocked (track 02 is open)" % String(fs.get("payout", {}).get("medal", "")))
-	app.show_menu()
+		_results(app).contains("Hairpin Valley is now open.") and _has_buttons(app, ["next", "retry", "garage", "menu"]),
+		"the %s medal on Rookie Oval: \"Hairpin Valley is now open.\", and the first button goes on to it" % String(fs.get("payout", {}).get("medal", "")))
+	_run_until(m, func() -> bool: return app.ui.race.page() != null, 5.0)
+	_tap(app, KEY_ENTER)
+	t.check(app.mode == app.menu_mode and menu.selected_track == 1 and menu.page() == menu.car_page and menu.car_page.stamp.text.begins_with("Hairpin Valley"),
+		"Enter: Hairpin Valley picked, at its car page (\"%s\")" % menu.car_page.stamp.text)
+	UiData.mark_new_track("hairpin-valley")
+	menu.go_tab("race")
+	menu.select(0)
+	menu.refresh()
 	t.check(not tiles[1].locked and tiles[1].tag == "NEW" and tiles[2].locked and UiData.open_track_count() == 2 and SaveData.opened_tracks() == PackedStringArray(["hairpin-valley"]),
 		"back on the menu: Hairpin Valley's tile is open and NEW; Ramp Rally is still locked")
 	menu.select(1)
@@ -1137,8 +1234,8 @@ func _app_career(t, app: GameApp) -> void:
 	app.play("human", true)
 	var m: Node = app.mode
 	t.check(m != app.menu_mode and m.get("with_ghost") == true and m.get("level") == "rookie" and float(m.get("cap")) == Opponents.cap_of(tid, "racer", "rookie") and
-		str(app.ui.hud.get("_mode").text).begins_with("VS ROOKIE AI") and (m.get("ghost").car as Car).spec == Opponents.spec("racer"),
-		"Race the Rookie AI: its car (v6.25: the AI's level 3 Racer) next to yours (cap %.1f m/s); the HUD says VS ROOKIE AI" % float(m.get("cap")))
+		app.ui.hud.start_card.stamp.text == "Seaside Stunts · Against the Rookie AI · Racer" and (m.get("ghost").car as Car).spec == Opponents.spec("racer"),
+		"Race the Rookie AI: its car (v6.25: the AI's level 3 Racer) next to yours (cap %.1f m/s); \"%s\"" % [float(m.get("cap")), app.ui.hud.start_card.stamp.text])
 	var medals := Medals.medal_times(track, "racer")
 	_feed(app, Autopilot.medal(track, float(medals.run.aLat), float(medals.run.lookK), true, Autopilot.DECEL, Cars.spec("racer")))
 	_run_until(m, func() -> bool: return m.get("phase") == "finished", 200.0)
@@ -1156,10 +1253,13 @@ func _app_career(t, app: GameApp) -> void:
 	var best_lap: float = Array(race.lap_times).min()
 	var in_list: bool = (tops.laps as Array).any(func(e: Dictionary) -> bool: return e.car == "racer" and e.time == best_lap)
 	var top_ids: Array = top_items.map(func(it: Dictionary) -> String: return String(it.id))
-	var ptexts0 := _texts(app.ui.hud.finish)
-	t.check(top_ids == ["top-laps", "top-s1", "top-s2", "top-s3"] and top_pts > 0 and in_list and str(top_items[0].label).begins_with("Top 10 laps: ") and
-		top_items.all(func(it: Dictionary) -> bool: return int(it.money) == 0) and ptexts0.has(str(top_items[0].label)) and not ptexts0.has("+$0"),
-		"the run's laps and sectors go in Seaside Stunts' top 10s (%s; %d points), on the finish panel without money" % [
+	var page_r: ResultsPage = app.ui.race.results
+	page_r.show_table("earned")
+	var top_row: Array = page_r.table.rows.filter(func(r: Dictionary) -> bool: return r.text == "Top 10")
+	t.check(top_ids == ["top-laps", "top-s1", "top-s2", "top-s3"] and top_pts > 0 and in_list and str(top_items[0].label).begins_with("Top 10 run: ") and
+		top_items.all(func(it: Dictionary) -> bool: return int(it.money) == 0) and top_row.size() == 1 and top_row[0].cols == ["+%d" % top_pts] and top_row[0].value == "" and
+		String(top_row[0].tip).contains(str(top_items[0].label)),
+		"the run's laps and sectors go in Seaside Stunts' top 10s (%s; %d points), one row of the results without money" % [
 		", ".join(PackedStringArray(top_items.map(func(it: Dictionary) -> String: return "%s +%d" % [it.label, it.points]))), top_pts])
 	# (v6.15: no nitro in races against the AI, so the author run's autopilot is slower here than the
 	# author time; the medal it earns still counts and pays)
@@ -1179,13 +1279,13 @@ func _app_career(t, app: GameApp) -> void:
 		want.append("score")
 		w_money += sc_money
 	t.check(race.finished and race.finish_time > float(medals.author) and got != "" and ids == want and int(p.money) == w_money and int(p.points) == w_points + top_pts and
-		p.get("won") == true and p.get("level") == "rookie" and str(fs.get("lines", [""])[0]).contains("Rookie AI hasn't finished: you win!") and
-		UiData.money() == money0 + w_money and UiData.points() == points0 + w_points + top_pts and int(p.points_total) == UiData.points() and app.ui.hud.panel_open,
-		"the author run without nitro (%s, author %s) beats the Rookie AI: paid %s and the Rookie win, %s and %d pts (the finish panel's payout)" % [
+		p.get("won") == true and p.get("level") == "rookie" and _results(app).contains("You win") and _results(app).contains("You beat the Rookie AI: it is still on its way.") and
+		UiData.money() == money0 + w_money and UiData.points() == points0 + w_points + top_pts and int(p.points_total) == UiData.points() and app.ui.race.finished,
+		"the author run without nitro (%s, author %s) beats the Rookie AI: paid %s and the Rookie win, %s and %d pts" % [
 		RaceState.format_time(race.finish_time), RaceState.format_time(float(medals.author)), ", ".join(PackedStringArray(want.slice(0, want.find("ai-rookie")))), UiFormat.money(w_money), w_points])
 	var u: Dictionary = fs.get("unlocked", {})
 	t.check(u.get("id") == "forest-rally" and u.get("number") == "13" and SaveData.opened_tracks().has("forest-rally") and UiData.is_new_track("forest-rally") and
-		_texts(app.ui.hud.finish).has("Forest Rally unlocked"), "and it opens the next track: the finish panel says Forest Rally unlocked (track 13)")
+		_results(app).contains("Forest Rally is now open."), "and it opens the next track: \"Forest Rally is now open.\"")
 	var gr: RaceState = m.get("ghost").race
 	_run_until(m, func() -> bool: return gr.finished, 120.0)
 	t.check(gr.finished and absf(gr.finish_time - rookie_t) < 0.0005, "the Rookie AI finishes in its stored time %s (%s: the race against it is the one tools/opponents.gd measured)" % [
@@ -1209,7 +1309,8 @@ func _app_career(t, app: GameApp) -> void:
 	var sc_only := Economy.score_money(int((fs.get("score", {}) as Dictionary).get("total", 0)))
 	var not_score: Array = (p.get("items", [1]) as Array).filter(func(it: Variant) -> bool: return not (it is Dictionary and it.kind in ["score", "top"]))
 	t.check(race.finished and gr.finished and absf(gr.finish_time - elite_t) < 0.0005 and race.finish_time > gr.finish_time and
-		str(fs.get("lines", [""])[0]).contains("the AI wins by") and m.get("level") == "elite" and p.get("won") == false and not_score.is_empty() and
+		_results(app).contains("You lose") and _results(app).contains("The Elite AI was %s s faster." % ResultsPage.secs(race.finish_time - gr.finish_time)) and
+		_has_buttons(app, ["retry", "next", "garage", "menu"]) and m.get("level") == "elite" and p.get("won") == false and not_score.is_empty() and
 		int(p.get("money", -1)) == sc_only and UiData.money() == money1 + sc_only, "a slower run (%s) loses to the Elite AI (%s, its stored time): nothing new is paid but the score's %s (v6.30)" % [
 		RaceState.format_time(race.finish_time), RaceState.format_time(gr.finish_time), UiFormat.money(sc_only)])
 	app.show_menu()
@@ -2098,6 +2199,7 @@ func _app_audio(t, app: GameApp) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	SaveData.use_file(path)
+	CarAudio.off = false
 	var a := app.audio
 	var menu: MainMenu = app.ui.menu
 	t.check(a != null and a.music_name == SoundBank.MENU_MUSIC and UiSound.player.is_valid(), "the app's audio: the menu music plays, the interface's sounds go to it")
@@ -2162,9 +2264,16 @@ func _app_audio(t, app: GameApp) -> void:
 	a.step_queue(1.0)
 	t.check(a.played("medal") >= 1, "and it plays")
 	# R: the countdown again, the stingers dropped, the music back up
-	app.input.pressed["restart"] = true
-	m.update(1.0 / 60.0)
+	_tap(app, KEY_R)
 	t.check(m.get("phase") == "countdown" and a.queued().is_empty() and a.duck_db == 0.0, "R: the queued stingers dropped, the music back up")
+	# the pause: the engine quiet, the music down; back up when the race goes on
+	var engine: AudioStreamPlayer = ca.get("_engine_player")
+	_tap(app, KEY_ESCAPE)
+	m.update(1.0 / 60.0)
+	var hushed: bool = not engine.playing and is_equal_approx(a.duck_db, PlayMode.FINISH_DUCK_DB)
+	_tap(app, KEY_ESCAPE)
+	m.update(1.0 / 60.0)
+	t.check(hushed and engine.playing and a.duck_db == 0.0, "the pause: the engine is quiet and the music down; back when the race goes on")
 	# a wall: flat out into the first corner
 	_run_until(m, func() -> bool: return m.get("phase") == "race", 5.0)
 	app.input.held = {"accelerate": true}
@@ -2188,10 +2297,8 @@ func _app_audio(t, app: GameApp) -> void:
 		loops_on = loops_on or bool(p.get("playing"))
 	t.check(was and not ep.playing and not loops_on and not music_on and a.music_name == "",
 		"quitting mid-race: the music and the car's engine and loops stop and stay stopped (GameAudio.shutdown)")
-	# Esc: the menu, its music, the car silent
-	app.input.pressed["menu"] = true
-	m.update(1.0 / 60.0)
-	t.check(app.mode == app.menu_mode and a.music_name == SoundBank.MENU_MUSIC and not ep.playing, "Esc: the menu music, the car's engine stops")
+	# out of the race: the menu, its music, the car silent
+	t.check(_pause_row(app, "menu") and app.mode == app.menu_mode and a.music_name == SoundBank.MENU_MUSIC and not ep.playing, "left from the pause: the menu music, the car's engine stops")
 	# the menu's clicks
 	UiSound.clear()
 	app.input.press("KeyC")

@@ -1117,7 +1117,7 @@ func _render_hud(dt: float) -> void:
 		sc = {"total": score.total, "mult": score.multiplier(), "live": live}
 	var say := ""
 	if ai_note > 0.0:
-		say = "The AI was stuck: back to its last checkpoint"
+		say = "AI was stuck: back to its last checkpoint"
 	elif not note.is_empty():
 		say = note.text
 	var s := {

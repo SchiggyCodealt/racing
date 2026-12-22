@@ -117,10 +117,9 @@ func _init() -> void:
 	_side = _fade([[0.0, 0.86], [0.2, 0.72], [0.32, 0.42], [0.42, 0.14], [0.52, 0.0], [0.62, 0.0], [1.0, 0.3]])
 	_ends = _fade([[0.0, 0.8], [0.3, 0.45], [0.55, 0.0], [0.76, 0.0], [1.0, 0.85]], true)
 	stamp = UiStamp.make("", "", UiStyle.TEXT)
-	UiStyle.place(stamp, [0, 0, 0, 0], [UiStyle.EDGE, 52, UiStyle.EDGE + 800, 82])
+	UiStyle.place(stamp, [0, 0, 0, 0], [UiStyle.EDGE, 52, UiStyle.EDGE, 82]) # (as wide as it needs)
 	add_child(stamp)
 	big = Big.new()
-	UiStyle.place(big, [0, 0, 0, 0], [UiStyle.EDGE, 100, UiStyle.EDGE + 780, 280])
 	add_child(big)
 	text_l = RichTextLabel.new()
 	text_l.bbcode_enabled = true
@@ -189,6 +188,7 @@ func show_state(s: Dictionary, fresh: bool = true) -> void:
 	# the tables
 	var tw := CUP_W if s.has("cup_final") else TABLE_W
 	UiStyle.place(_right, [1, 0, 1, 0], [-UiStyle.EDGE - tw, 52, -UiStyle.EDGE, 52])
+	UiStyle.place(big, [0, 0, 1, 0], [UiStyle.EDGE, 100, -UiStyle.EDGE - tw - 24, 280]) # (up to the tables)
 	table.least_w = tw
 	foot_l.custom_minimum_size.x = tw
 	_tables = tables(s)

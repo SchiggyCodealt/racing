@@ -29,7 +29,7 @@ func _init() -> void:
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(scrim)
 	stamp = UiStamp.make("", "", UiStyle.TEXT)
-	UiStyle.place(stamp, [0, 0, 0, 0], [UiStyle.EDGE, 52, UiStyle.EDGE + 700, 82])
+	UiStyle.place(stamp, [0, 0, 0, 0], [UiStyle.EDGE, 52, UiStyle.EDGE, 82]) # (as wide as it needs)
 	add_child(stamp)
 	var head := UiStyle.label("Paused", "display_bold", 96, UiStyle.TEXT, 0.0, true, false, false, 96)
 	UiStyle.place(head, [0, 0, 0, 0], [UiStyle.EDGE - 3, 96, UiStyle.EDGE + 700, 192])
