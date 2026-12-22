@@ -35,7 +35,7 @@ extends Node3D
 ##   car.celebrate()          # the fist pump (at the finish)
 ##   car.reset_effects()      # after a restart / respawn (ends a celebration too)
 ##   ghost.set_fade(f)        # 0..1 (CarModel.ghost_fade() gives the web game's fade)
-##   CarModel.profile("kestrel")  # side view polygons for the car picker
+##   CarModel.profile("kestrel")  # side view polygons for small pictures
 ##
 ## A state is the sim's car object or a Dictionary with its fields (x, y, z,
 ## yaw, pitch, roll, steer_angle, wheel_rot, vx, vz, speed, forward_speed,
@@ -952,6 +952,6 @@ static func ghost_fade(ghost_pos: Vector3, car_pos: Vector3, cam_pos: Vector3, o
 	return minf(smoothstep(1.0, 4.5, ghost_pos.distance_to(car_pos)), smoothstep(2.5, 6.5, ghost_pos.distance_to(cam_pos)))
 
 
-## Side view of car `id` for the car picker (see CarBuild.profile).
+## Side view of car `id` for small car pictures (see CarBuild.profile).
 static func profile(id: String) -> Dictionary:
 	return CarBuild.profile(id)

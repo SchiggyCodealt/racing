@@ -320,7 +320,8 @@ func prompts() -> Array:
 	if not UiData.owns_car(car):
 		out.append({"keys": ["Enter"], "pad": ["PadA"], "text": "Buy"})
 	elif view == "parts":
-		out.append({"keys": ["Enter"], "pad": ["PadA"], "text": "Buy the level"})
+		if buy_btn.visible: # (not at the part's top level)
+			out.append({"keys": ["Enter"], "pad": ["PadA"], "text": "Buy the level"})
 		out.append({"keys": ["ArrowUp", "ArrowDown"], "pad": ["PadNav"], "text": "Pick a part"})
 	else:
 		out.append({"keys": ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "pad": ["PadNav"], "text": "Pick a look"})

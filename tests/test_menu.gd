@@ -1038,7 +1038,7 @@ func _ai(t) -> void:
 	ai.net_of = func(_id: String) -> Dictionary: return Fx.network()
 	ai.info_of = func(id: String) -> Dictionary: return {"generation": 60} if id == "racer" else {}
 	menu.go_tab("ai")
-	t.check(ai.name_l.text == "Racer AI" and ai.train_btn.text == "Train on" and _row(ai.facts.rows, "Generation").value == "60" and _row(ai.facts.rows, "Trained on").value == "Rookie Oval and 2 more" and
+	t.check(ai.name_l.text == "Racer AI" and ai.train_btn.text == "Train more" and _row(ai.facts.rows, "Generation").value == "60" and _row(ai.facts.rows, "Trained on").value == "Rookie Oval and 2 more" and
 		_row(ai.facts.rows, "Score").value == "1,417" and ai.net_view.visible and ai.watch_btn.visible and ai.save_btn.visible, "a car with an AI: its generation, where it learned, its score, its network")
 	t.check(ai.strip.tiles[0].side == "Gen 60" and ai.strip.tiles[1].side == "" and not ai.strip.tiles[8].locked, "the cars: Gen 60 on the Racer; every car can have an AI, yours or not")
 	var trains := _count(menu.train_ai)

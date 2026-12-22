@@ -65,7 +65,7 @@ extends RefCounted
 ## (levels 8-10 of a part cost about 11 × levels 1-3 together: a late-career goal). Every part of
 ## every car costs total_all() (see the README).
 ## Data-driven: PARTS and LEVEL_SHARE are the whole table; MEASURED is what tools/upgrades.gd
-## measured with the real physics for the car picker's bars (`tools/upgrades.gd --check` measures
+## measured with the real physics for the car page's bars (`tools/upgrades.gd --check` measures
 ## again and compares; the tests check each level's gain is in range).
 ##
 ##   Upgrades.ids() -> ["engine", "tyres", "nitro", "loose", "weight", "supercharger", "aero", "brakes", "suspension", "wing", "nitrotune"];  Upgrades.part(id) -> {...} or {}
@@ -89,7 +89,7 @@ extends RefCounted
 ##   Upgrades.code(levels) -> "E2 T1 N0 L3 W0" ("E5 T1 N5 L3 W5 S2 A1 B3 U1 D2 X1" with a supercharger,
 ##       an aero tune, brakes, suspension, a wing and a nitro tune); Upgrades.text(levels) -> "engine 2, tyres 1, ..." (those two only when fitted)
 ##   Upgrades.stats(car_id, levels) -> the car's stats (sim/cars.gd) with the measured upgrades
-##   Upgrades.bars(car_id, levels) -> Cars.stat_bars of those stats (the car picker)
+##   Upgrades.bars(car_id, levels) -> Cars.stat_bars of those stats (the car page, the garage)
 ##   Upgrades.effect(part, level) -> "+10 % power", "-6 % weight" (the questions' and the terminal's words);
 ##       effect_brief(part, level) the same in a few words (the garage's table)
 
@@ -619,6 +619,6 @@ static func stats(car_id: String, levels: PackedInt32Array) -> Dictionary:
 	return out
 
 
-## The car picker's bars of car `car_id` with `levels` (Cars.stat_bars of stats()).
+## The bars of car `car_id` with `levels` (Cars.stat_bars of stats()).
 static func bars(car_id: String, levels: PackedInt32Array) -> Dictionary:
 	return Cars.stat_bars(stats(car_id, levels), spec(car_id, levels))

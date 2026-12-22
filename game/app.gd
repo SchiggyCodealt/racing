@@ -3,12 +3,13 @@ extends Node
 ## app.gd (port of web/src/main.js): the game's shell, the script of main.tscn.
 ## ------------------------------------------------------------------
 ## Builds the tracks, the 3D world (one World for the whole session) and the interface
-## (UiRoot: menu, HUD, Controls and Settings screens, pad notice) and runs a small state
+## (UiRoot: the menu and its pages, the race display, the pad notice) and runs a small state
 ## machine of modes, each a Node with enter() / update(dt) / exit():
-##   menu       the menu over the picked track, the picked car driving round it (modes/menu_mode.gd)
-##   play       Drive / Race the AI ghost (modes/play_mode.gd)
+##   menu       the menu over the picked track, the picked car driving round it (modes/menu_mode.gd,
+##              modes/menu_drive.gd)
+##   play       a time trial or a duel with one AI (modes/play_mode.gd)
 ##   watch      Watch the AI (modes/watch_mode.gd)
-##   field      Race the field (modes/field_mode.gd, v6.13.0), and each race of a cup (v6.14.0)
+##   field      a grid race (modes/field_mode.gd, v6.13.0), and each race of a cup (v6.14.0)
 ##   train      the AI training screen (modes/train_mode.gd, ai/; its session is kept between visits)
 ## Every frame: the input polls the pads first (GameInput, process_priority -100), then
 ## _process hands the frame time (at most 0.1 s) to the active mode, which steps its physics
@@ -19,29 +20,29 @@ extends Node
 ## "quality" setting: High = start high with the frame-time governor stepping down to medium
 ## and low when frames are slow, as the web game; Low = pinned low) and the display settings
 ## (fullscreen, vsync; the interface size is UiRoot's), the save data wiring (UiData reads
-## sim/save.gd's file), the AI networks (one per car, from the save file; the menu's AI block,
-## Watch the AI and Race the AI ghost use the picked car's; Load / Save network through file
+## sim/save.gd's file), the AI networks (one per car, from the save file; the AI lab,
+## Watch the AI and a duel with "My AI" use the picked car's; loaded and saved through file
 ## dialogs in the web game's JSON format), and short messages.
-## v6.5.0: the career (sim/economy.gd): Drive and Race the AI need a car you own; a locked car's
-## Drive buys it (asking first, or saying how much money is missing). Race the AI and Watch the
+## v6.5.0: the career (sim/economy.gd): a race needs a car you own; the car page
+## sells the others (buy_car asks first). A duel and Watch the
 ## AI use the menu's opponent: an AI level (the shipped network of the track and car with the
 ## level's speed cap, sim/opponents.gd) or "My AI" (the picked car's own network, as before). A
 ## save file upgraded to version 4 gets a one-time message about the money its medals paid.
-## v6.11.0: car upgrades (sim/upgrades.gd): the car picker's part chips buy the next level of a
-## part of the picked car (asking first, or saying how much money is missing); the races, Watch the
+## v6.11.0: car upgrades (sim/upgrades.gd): the garage buys the next level of a
+## part of the picked car (some are fitted by hand: start_trial); the races, Watch the
 ## AI with the player's own network and the training screen drive the car with its upgrades.
-## v6.7.0: the terminal (ui/terminal_screen.gd, opened from Settings or with ` on the menu) runs
+## v6.7.0: the terminal (ui/terminal_screen.gd, opened from the settings or with ` on the menu) runs
 ## game/terminal.gd's commands (money, points, cars, unlock all ...) on the save file; the menu
 ## redraws after one changed the career.
-## v6.13.0: Race the field (modes/field_mode.gd, sim/field.gd): the menu's button races five AI drivers at
-## the menu's AI level on the selected track with the picked car (play_field), refused like Drive on a
-## locked track or with a car you don't own, and with My AI picked (a field needs a level).
-## v6.33.0: an endurance race: the car page's race length (10 to 40 laps, on a circuit) makes Race the field
+## v6.13.0: a grid race (modes/field_mode.gd, sim/field.gd): five AI drivers at
+## the race page's level on the selected track with the picked car (play_field), refused on a
+## locked track or with a car you don't own.
+## v6.33.0: an endurance race: the race page's length (10 to 40 laps, on a circuit) makes it
 ## ten cars, Field.ENDURANCE_AI drivers, for that many laps (play_field's `laps`).
-## v6.14.0: championships (sim/cups.gd, sim/cup_run.gd, ui/cup_screen.gd): the menu's Cups button (or
-## T) opens the cup screen: pick a cup and a field level, Start races its tracks one after the other as
-## field races (start_cup, cup_race) against the same five drivers with the picked car; between races the
-## standings (cup_standings: the menu with the cup screen over it, the next track behind it), Quit cup
+## v6.14.0: championships (sim/cups.gd, sim/cup_run.gd, ui/pages/cup_page.gd): the CUPS tab (or
+## T): pick a cup and a level, Start races its tracks one after the other as
+## grid races (start_cup, cup_race) against the same five drivers with the picked car; between races the
+## standings (cup_standings: the same page with the table, the next track behind it), Quit cup
 ## (asking first) drops it and pays nothing for the cup; the last race ends in the trophy moment
 ## (modes/field_mode.gd) and the cup's pay (cup_result). `cup` is the cup in progress, kept in the save
 ## file after every race, so it carries on after a restart.
@@ -70,7 +71,7 @@ var input: GameInput
 var audio: GameAudio
 var tracks: Array[BuiltTrack] = []
 var selected_track := 0
-## The picked car's AI network (the menu's AI block, Watch the AI and Race the AI ghost):
+## The picked car's AI network (the AI lab, Watch the AI and a duel with it):
 ## {net: NeuralNetwork, meta: the file's Dictionary}, or {} when that car has none yet.
 var network: Dictionary = {}
 ## Every car's network, parsed from the save file when first asked: car id -> {net, meta} or {}.

@@ -143,7 +143,7 @@ func refresh() -> void:
 	else:
 		text_l.text = "This car has no AI of its own yet. Train one: a whole crowd of beginners starts on a track of your choice, the best ones carry on, and after a while they drive like pros."
 	facts.visible = st.ready
-	train_btn.text = "Train on" if st.ready else "Train one"
+	train_btn.text = "Train more" if st.ready else "Train one"
 	watch_btn.visible = st.ready
 	race_btn.visible = st.ready
 	save_btn.visible = st.ready

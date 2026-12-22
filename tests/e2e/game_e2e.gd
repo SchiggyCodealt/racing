@@ -640,7 +640,7 @@ func modes() -> void:
 	check(m.get("phase") == "countdown", "R restarts")
 	await pad_button(JOY_BUTTON_START)
 	check(app.mode == app.menu_mode, "pad Menu goes back to the menu")
-	# the AI lab's Train on: the training screen when it is in the build, else the note
+	# the AI lab's Train more: the training screen when it is in the build, else the note
 	await click(menu.top.tab_button("ai"))
 	await click(menu.ai.train_btn)
 	await frames(3)
@@ -648,7 +648,7 @@ func modes() -> void:
 		var tm := app.train_mode
 		var dash: Control = tm.get("dash")
 		check(app.mode == tm and dash != null and dash.is_visible_in_tree() and not app.ui.menu.visible,
-			"AI lab, Train on (clicked): the training screen")
+			"AI lab, Train more (clicked): the training screen")
 		# START TRAINING (seeded from the loaded network), then Watch best and back
 		await click(dash.get("start_btn"))
 		await frames(30)
@@ -760,7 +760,7 @@ func cars() -> void:
 	await frames(3)
 	await key(KEY_ESCAPE)
 	await frames(10)
-	check(app.mode == app.menu_mode and UiData.picked_car() == car and not app.network.is_empty() and menu.page() == lab and lab.train_btn.text == "Train on" and
+	check(app.mode == app.menu_mode and UiData.picked_car() == car and not app.network.is_empty() and menu.page() == lab and lab.train_btn.text == "Train more" and
 		str(lab.facts.rows[0].text) == "Generation" and on_screen([lab.train_btn, lab.watch_btn, lab.race_btn, lab.save_btn, lab.facts, lab.net_view]),
 		"back in the AI lab: the %s's AI (generation %s), to watch or race" % [cname, lab.facts.rows[0].get("value")])
 	if opts.has("net"):

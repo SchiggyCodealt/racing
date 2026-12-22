@@ -15,7 +15,7 @@
 ## detail 1 is the full car, 0 a lighter one for low graphics quality.
 ##
 ##   var car := CarBuild.build("vortex", 1)  # {opaque: CarKit, glass: CarKit, rig: {...}} (cached)
-##   CarBuild.profile("dune")                 # side view for the car picker
+##   CarBuild.profile("dune")                 # side view for small pictures
 ##   CarBuild.fleet_geometry("racer")         # {paint: Geo, dark: Geo} for the AI fleet's MultiMeshes
 ##   CarBuild.upgrades("racer", [3, 1, 2, 0], 1)  # v6.11: the parts the upgrades show (CarKit, cached)
 ##   CarBuild.body_box("racer")               # v6.41: Vector4(rear z, front z, low y, high y) of the painted body
@@ -739,7 +739,7 @@ static func _driver(kit: Kit, s: Dictionary, detail: int, rig: Dictionary) -> vo
 
 
 # =============================================================================
-# side view (the car picker) and the AI fleet
+# side view (small pictures) and the AI fleet
 # =============================================================================
 
 ## (v6.41) The box of car `id`'s painted body in its frame, from its side view (profile()):
@@ -765,7 +765,7 @@ static func body_box(id: String) -> Vector4:
 	return out
 
 
-## Side view of car `id` for the car picker (plain numbers, same data as the 3D model):
+## Side view of car `id` for small pictures (plain numbers, same data as the 3D model):
 ## {parts: [{mat, pts: PackedVector2Array of (z, y)[, color]}], wheels: [Vector2(z, radius)], rim: Color}
 ## in metres (z forward, y up). mat is "glass", "paint", "accent", "carbon", "head", "helmet" or
 ## "metal" (a part with `color` is drawn in that colour). Draw the parts in order, then the wheels.
