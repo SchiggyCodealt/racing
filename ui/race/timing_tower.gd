@@ -4,15 +4,15 @@ extends Control
 ## display: your place in yellow (P3) with the lap beside it, and under them, in a race with a grid, the
 ## standings in the way the F1 games show them: the places in white, then for every car its colour, the
 ## driver's three letters and the gap to the leader ("Leader" for the first, "+1.23", "+12.3" from ten
-## seconds, "OUT" for a car that gave up; a chequered square marks a car that has finished). Your row is
+## seconds, "+1 lap" for a car that has finished with fewer laps, "OUT" for one that gave up; a chequered
+## square marks a car that has finished). Your row is
 ## the yellow one. When the order changes the drivers slide to their new places, and one that gained or
 ## lost a place shows a green or red arrow for a moment. Without a grid only the lap shows, over the whole
 ## width. Drawn by hand; it never takes input.
 ##
 ##   tower.show_lap(what, value, of)   "LAP", "2", "/3" · "TO GO", "2.4", " KM" · "FINISHED", "", ""
-##   tower.show_board(board)           FieldRace.board(me) ({pos, rows: [{i, code, color, gap (s against you:
-##                                     - ahead, + behind; null for you), me, finished, dnf}]} in race order);
-##                                     {} none
+##   tower.show_board(board)           FieldRace.board(me) ({pos, rows: [{i, code, color, gap (s behind the
+##                                     leader), down (laps), me, finished, dnf}]} in race order); {} none
 ##   tower.advance(dt)                 the sliding and the arrows (the race display calls it every frame)
 ##   tower.head, tower.lines           what it shows as text, for tests: "LAP 2/3"; "1 BRA Leader", "2 YOU +0.85" ...
 
@@ -49,19 +49,6 @@ static func gap_text(g: float) -> String:
 	return "+" + (("%.1f" % a) if a >= 10.0 else ("%.2f" % a))
 
 
-## The gaps to the leader (s) of a board's rows (their gaps are against you: - ahead, + behind).
-static func leader_gaps(board_rows: Array) -> PackedFloat64Array:
-	var out := PackedFloat64Array()
-	if board_rows.is_empty():
-		return out
-	var g0: Variant = (board_rows[0] as Dictionary).get("gap")
-	var lead: float = 0.0 if g0 == null else float(g0)
-	for r: Dictionary in board_rows:
-		var g: Variant = r.get("gap")
-		out.append(maxf(0.0, (0.0 if g == null else float(g)) - lead))
-	return out
-
-
 func show_lap(what: String, value: String, of: String = "") -> void:
 	var now := [what, value, of]
 	if now == _lap:
@@ -77,7 +64,6 @@ func show_board(board: Dictionary) -> void:
 		if not rows.is_empty():
 			clear()
 		return
-	var gaps := leader_gaps(src)
 	var n0 := rows.size()
 	rows = []
 	lines = PackedStringArray()
@@ -86,9 +72,12 @@ func show_board(board: Dictionary) -> void:
 	for k in src.size():
 		var d: Dictionary = src[k]
 		var i := int(d.get("i", k))
-		var txt := "Leader" if k == 0 else gap_text(gaps[k])
+		var down := int(d.get("down", 0))
+		var txt := "Leader" if k == 0 else gap_text(float(d.get("gap", 0.0)))
 		if bool(d.get("dnf", false)):
 			txt = "OUT"
+		elif down > 0:
+			txt = "+%d lap%s" % [down, "" if down == 1 else "s"]
 		rows.append({"i": i, "code": str(d.get("code", "")), "color": d.get("color", Color.WHITE), "gap_text": txt, "me": bool(d.get("me", false)),
 			"finished": bool(d.get("finished", false)), "dnf": bool(d.get("dnf", false))})
 		lines.append("%d %s %s" % [k + 1, str(d.get("code", "")), txt])

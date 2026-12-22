@@ -844,13 +844,14 @@ func _app_endurance(t, app: GameApp) -> void:
 		m.update(1.0 / 60.0)
 	var going: bool = m.get("paused") == false and race.time > t0 + 0.3 and pages.page() == null
 	_tap(app, KEY_R)
-	var r_pauses: bool = m.get("paused") == true and race.time > 1.0 and m.get("phase") == "race" and pages.pause.picked == "restart" and pages.pause.hint_l.text.contains("you lose the")
-	var warned := pages.pause.hint_l.text
+	var r_pauses: bool = m.get("paused") == true and race.time > 1.0 and m.get("phase") == "race" and pages.pause.picked == "restart" and pages.pause.hint_l.text == "The race starts again from the grid."
+	var warned := String(m.call("restart_words", 14))
 	_tap(app, KEY_R)
 	var race2: RaceState = m.get("race")
 	t.check(held and going, "Esc pauses (nothing steps), Enter goes on")
-	t.check(r_pauses and m.get("paused") == false and m.get("phase") == "countdown" and race2 != race and race2.laps == 10,
-		"R while racing pauses too, with Restart lit (\"%s\"); R again starts the race again (10 laps)" % warned)
+	t.check(r_pauses and warned.ends_with("you lose the 14 laps you have done.") and String(m.call("restart_words", 1)).ends_with("you lose the lap you have done.") and
+		m.get("paused") == false and m.get("phase") == "countdown" and race2 != race and race2.laps == 10,
+		"R while racing pauses too, with Restart lit (after 14 laps: \"%s\"); R again starts the race again (10 laps)" % warned)
 	# a finish put in by hand: the endurance places, no medal, no record or best score
 	_run_until(m, func() -> bool: return m.get("phase") == "race" and race2.time > 1.0, 10.0)
 	race2.lap_times = PackedFloat64Array([70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0])

@@ -57,7 +57,7 @@ const DRIVERS := [["Ada Brandt", "BRA", "Kestrel", "#eef0f2"], ["Rico Vance", "V
 
 ## The race display in a grid race of `n` cars, you third.
 static func hud_grid(n: int = 6) -> Dictionary:
-	var gaps := [-3.41, -0.85, null, 1.24, 12.5, 14.0, 15.1, 20.0, 31.4, 0.0]
+	var gaps := [0.0, 2.56, 3.41, 4.65, 15.91, 17.41, 18.51, 23.41, 34.81, 0.0]
 	var rows: Array = []
 	for k in n:
 		rows.append({"i": k, "code": DRIVERS[k][1], "name": DRIVERS[k][0], "color": Color(String(DRIVERS[k][3])), "gap": gaps[k], "me": k == 2, "finished": false, "dnf": k == n - 1})

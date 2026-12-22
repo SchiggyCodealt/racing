@@ -241,16 +241,20 @@ func _tower(t) -> void:
 	hud.update(s, 0.016)
 	t.check(tower.place == 3 and tower.lines == PackedStringArray(["1 BRA Leader", "2 VAN +2.56", "3 YOU +3.41", "4 PAR +4.65", "5 REY +15.9", "6 ACH OUT"]) and bool(tower.rows[2].me),
 		"P3, every car with its gap to the leader, the one that gave up OUT: %s" % _join(tower.lines))
+	var flag := Fx.hud_grid()
+	for k in 5:
+		flag.field.rows[k].merge({"finished": true, "down": maxi(0, k - 2)}, true)
+	hud.update(flag, 0.016)
 	t.check(TimingTower.gap_text(0.004) == "+0.00" and TimingTower.gap_text(9.994) == "+9.99" and TimingTower.gap_text(12.34) == "+12.3" and
-		TimingTower.leader_gaps([{"gap": null}, {"gap": 0.7}, {"gap": 3.0}]) == PackedFloat64Array([0.0, 0.7, 3.0]) and TimingTower.leader_gaps([]).is_empty(),
-		"gaps to the leader: +0.00, +9.99, +12.3 from ten seconds; leading yourself they are the gaps to you")
+		tower.lines == PackedStringArray(["1 BRA Leader", "2 VAN +2.56", "3 YOU +3.41", "4 PAR +1 lap", "5 REY +2 laps", "6 ACH OUT"]),
+		"gaps to the leader: +0.00, +9.99, +12.3 from ten seconds; under the flag of a long race the laps short: %s" % _join(tower.lines))
 	# you pass VAN: the rows swap by sliding, a green arrow on yours and a red one on VAN's
 	var rows: Array = (s.field.rows as Array).duplicate(true)
 	var mine: Dictionary = rows[2]
 	rows[2] = rows[1]
 	rows[1] = mine
-	rows[0].gap = -2.56
-	rows[2].gap = 0.4
+	rows[1].gap = 2.56
+	rows[2].gap = 2.96
 	s.field = {"pos": 2, "of": 6, "rows": rows, "ahead": {"code": "BRA", "gap": 2.56}, "behind": {"code": "VAN", "gap": 0.4}}
 	hud.update(s, 0.016)
 	var ys: Dictionary = tower.get("_y")

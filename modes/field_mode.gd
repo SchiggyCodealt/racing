@@ -154,9 +154,13 @@ func _can_restart() -> bool:
 
 
 func _restart_hint() -> String:
-	if endurance > 0 and phase == "race":
-		return "The race starts again from the grid: you lose the %d lap%s you have done." % [race.lap_times.size(), "" if race.lap_times.size() == 1 else "s"]
-	return "The race starts again from the grid."
+	return restart_words(race.lap_times.size() if endurance > 0 and phase == "race" else 0)
+
+
+static func restart_words(laps_done: int) -> String:
+	if laps_done <= 0:
+		return "The race starts again from the grid."
+	return "The race starts again from the grid: you lose the %s you have done." % ("lap" if laps_done == 1 else "%d laps" % laps_done)
 
 
 func _leave_words() -> Array:

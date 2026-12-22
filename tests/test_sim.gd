@@ -4352,7 +4352,7 @@ func _field() -> void:
 		gaps_ok = gaps_ok and absf(g1 - Field.SLOT_GAP / 40.0) < 0.05
 	var bd := f.board(f.player_index)
 	t.check(order == PackedInt32Array([0, 1, 2, 3, 4, 5]) and f.position(f.player_index) == 6 and gaps_ok and int(bd.pos) == 6 and int(bd.of) == 6 and
-		String(bd.ahead.code) == "C4" and bd.behind.is_empty() and is_equal_approx(float(bd.ahead.gap), f.gap(4, 5)) and float(bd.rows[0].gap) < 0.0 and bd.rows[5].gap == null and
+		String(bd.ahead.code) == "C4" and bd.behind.is_empty() and is_equal_approx(float(bd.ahead.gap), f.gap(4, 5)) and float(bd.rows[0].gap) == 0.0 and is_equal_approx(float(bd.rows[5].gap), f.gap(0, 5)) and _rising(bd.rows) and
 		f.ai_contacts == 0,
 		"five identical autopilots for 25 s: in grid order, each %.2f s behind the one ahead (10 m at 40 m/s; %.3f, %.3f ...), you standing on the grid are P6/6, %s ahead by %.1f s; no contacts" % [
 		Field.SLOT_GAP / 40.0, f.gap(0, 1), f.gap(1, 2), String(bd.ahead.code), float(bd.ahead.gap)])
@@ -4498,8 +4498,10 @@ func _endurance() -> void:
 	g.racers[3].race.lap_times = PackedFloat64Array([70.0])
 	g.racers[3].dnf = true
 	var order := g.standings()
-	t.check(order[0] == 0 and order[1] == 2 and order[2] == 1 and order[order.size() - 1] == 3,
-		"the standings by laps: the winner (3 laps), a car still on its 3rd lap, then one that finished on 2 laps earlier on the clock; an out car last")
+	var gb: Array = g.board(g.player_index).rows
+	t.check(order[0] == 0 and order[1] == 2 and order[2] == 1 and order[order.size() - 1] == 3 and
+		int(gb[0].down) == 0 and int(gb[1].down) == 0 and int(gb[2].down) == 1 and bool(gb[order.size() - 1].dnf),
+		"the standings by laps: the winner (3 laps), a car still on its 3rd lap, then one that finished on 2 laps earlier on the clock (1 lap down on the display); an out car last")
 	# the pay: Rookie Oval (3 laps) 10 laps at Pro: x 1.5 x 10 / 3 = x 5 on the places 9th to 1st
 	var path := "user://test_sim_endurance.json"
 	if FileAccess.file_exists(path):
@@ -4526,6 +4528,18 @@ func _endurance() -> void:
 	SaveData.use_file(SaveData.DEFAULT_PATH)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## A board's gaps to the leader only grow down its rows (cars still racing).
+static func _rising(rows: Array) -> bool:
+	var g := 0.0
+	for r: Dictionary in rows:
+		if bool(r.finished) or bool(r.dnf):
+			continue
+		if float(r.gap) < g - 1e-6:
+			return false
+		g = float(r.gap)
+	return true
 
 
 ## v6.14.0: championships (sim/cups.gd, sim/cup_run.gd, sim/field.gd's grid by the standings,
