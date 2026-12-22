@@ -61,7 +61,7 @@ up ahead of you on a two-wide starting grid (you start last), each with a name, 
 the cars are **solid**: they bump, lean on each other and get pushed off line. The HUD shows your place (P3/6), the
 gaps to the cars ahead and behind and the standings; at the finish the panel lists everyone's time and gap, the top
 three stand on a **podium**, and your place pays money and points, more for a harder field (see
-[Race the field](#race-the-field)).
+[Grid races](#grid-races)).
 Version 6.14.0 adds **championships**: five cups of three tracks each (the Rookie Cup to the Grand Finale), raced back
 to back against the same five AI drivers at a level you pick. Each race scores 10-8-6-5-4-3 points, the standings
 between the races set the next grid (the leader starts on pole), the top three of the final standings stand on the
@@ -87,7 +87,7 @@ tidier for it: bigger track tiles, one block of race buttons, the AI's tools in 
 Version 6.20.0 gives the races a leaderboard in the way of the F1 games: a **timing tower** on the left of the screen
 (at the top right since 6.27.0)
 (place in a box, the car's colour, the driver's three-letter code, the gap to the leader) whose rows slide when the
-order changes, and results and championship tables drawn as the same rows (see [Race the field](#race-the-field)).
+order changes, and results and championship tables drawn as the same rows (see [Grid races](#grid-races)).
 Version 6.21.0 adds a fifth upgrade, **weight**: every level makes the car 3 % lighter (level 10 about a fifth), so
 the same engine, brakes and nitro move less car. It pulls harder, stops shorter and gets more out of the nitro (see
 [Upgrades](#upgrades)).
@@ -111,7 +111,7 @@ Version 6.25.0 makes the **AI opponents faster and closer**: every level is a st
 1.4 × the author time, the Expert at about the author time), the Elite drives flat out and beats the author time by
 3-11 %, every AI car has every part at upgrade level 3, the networks were trained further in those cars, a field
 race is 4 % from the slowest car to the fastest instead of 8 %, and two new drivers race the Apex and the Quadra
-(see [Money, points and cars](#money-points-and-cars) and [Race the field](#race-the-field)).
+(see [Money, points and cars](#money-points-and-cars) and [Grid races](#grid-races)).
 
 Version 6.26.0 adds a **minimap** to the race screen and splits every track into **three sectors**, in the way of the
 F1 games: the minimap at the bottom right shows the track with the sector you are in, the ones you have done (green
@@ -156,7 +156,17 @@ nine AI drivers) for **10, 20, 30 or 40 laps**, with a chequered flag that ends 
 (lapped cars finish a lap or more short), a pause on Esc and pay by place (see [Le Mans](#le-mans-version-6330) and
 [Endurance races](#endurance-races-version-6330)).
 
-![The menu after a first bronze: $735 and 242 points in the header, 23 track tiles with minimaps in four rows of six (Rookie Oval picked with its bronze and best time, Hairpin Valley just opened and marked NEW, the other 21 still locked with a padlock and "Bronze on 02" to "Bronze on 22"), the selected track's panel with its record, ghost and the medal times, and under it 2 Race with the Records and Cups buttons, the big RACE button with the Garage button beside it, and the AI lab's Train AI, Load AI… and Save AI…](docs/screenshots/menu.png)
+Versions 6.34.0 to 6.43.0 add six more [upgrades](#upgrades) (the supercharger, the aero tune, the brakes, the
+suspension, the wing and the nitro tune), four [tyre compounds](#tyres), [looks](#looks-version-6410) for every car, and a
+page of their own for choosing the race and for the garage.
+
+Version 7.0.0 is a **new menu, built again from the ground up**. Every page has the same frame: five tabs on top (**Race**,
+**Garage**, **Cups**, **Records**, **AI lab**), photos of the tracks and the cars to pick from, one yellow button for the
+next step, and the keys that work right now along the bottom. All of it works with the arrows, the mouse or a gamepad
+(see [The menu](#the-menu)). It also repairs a fault that was there since 6.27.0: a best run that had knocked over a cone
+saved a ghost that never drove.
+
+![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 
 | Driving at night (headlights, nitro flames, the score on the left) | The finish panel |
 | --- | --- |
@@ -168,7 +178,7 @@ nine AI drivers) for **10, 20, 30 or 40 laps**, with a chequered flag that ends 
 
 ### The ready-made game (no installation)
 
-1. Get `TrackRush-6.15.0-windows.zip`. It is made with the export steps in
+1. Get `TrackRush-7.0.0-windows.zip`. It is made with the export steps in
    [Making the game files](#making-the-game-files-export); it is not stored in the repository
    itself (it is about 40 MB), so it is shared separately, for example attached to a release on
    the repository's GitHub **Releases** page.
@@ -219,96 +229,12 @@ offer to convert it.
 | G | Y | Show or hide the ghost of your best run |
 | Esc | Menu (Start on older pads) | Back to the menu |
 
-On the menu:
-
-| Key | Gamepad | Action |
-| --- | --- | --- |
-| Arrows or W A S D, 1-9, 0, -, = | d-pad / left stick | Pick a track (0, - and = are tracks 10-12; tracks 13-15 with the arrows, the mouse or the pad). A locked track can be picked too: its panel says what opens it |
-| Enter or Space | A | The **race page** for the picked track (so does a click on the selected tile or the **RACE** button): choose the race there, then the **car page** opens |
-| On the race page: 1-4 | | Time trial, Race the AI, Race the field, Watch the AI |
-| On the race page: arrows or W A S D, Enter or Space / Esc | d-pad / left stick, A / B | Move the highlight (the four races, the ghost option, the AI levels), press it / back to the tracks |
-| C / Shift+C | RB / LB | Next / previous car (on the menu: whose records you look at; on the car page: the car you drive) |
-| U | highlight **Garage**, then A | The **garage** (version 6.43.0): the picked car's upgrades and looks, with the car turning in its current configuration; on the menu and on the car page |
-| On the car page: arrows or W A S D | d-pad / left stick | Pick a car (down from the cars: the wing and tyres, the Garage button, then START) |
-| In the garage (and on the car page): 1-9, 0, - | A on a part | Buy the next level of that part (it asks first; the supercharger, the aero tune and the nitro tune then have their trial of arrows) |
-| On the car page: F / Shift+F | A on More / Less | More / less [wing](#the-wing) for the race's track (free, kept per car and track) |
-| On the car page: T / Shift+T | A on a compound | The next / previous [tyres](#tyres) for the race's track: Soft, Medium, Hard, Rally (free, kept per car and track) |
-| In the garage (and on the car page): P / V / G (Shift: back) | A on a Looks button | The next paint / livery / underglow for the picked car (its [looks](#looks-version-6410): free, kept per car; a right click on a button goes back) |
-| On the car page: Enter or Space / Esc | A / B | START (BUY when the car is not yours yet) / back to the race page |
-| In the garage: C / Shift+C, arrows, Enter or Space / Esc | LB / RB, d-pad, A / B | Another car, move the highlight (the parts, the looks), press it / back to where it opened |
-| H or ? | View | The **Controls** screen: every key and button (Esc, H or B closes it) |
-| O | highlight **Settings**, then A | The **Settings** screen |
-| `` ` `` (the key under Esc) | Settings, highlight **Terminal**, then A | The **terminal**: commands for money, points and cars (not during a race) |
-| T | highlight **Cups**, then A | The **championships**: pick a cup and a level, or the standings of the cup you are in (v6.14.0) |
-| R | highlight **Records**, then A | The **records**: the top 10s of the menu's track (its ten fastest laps and sector times, v6.32.0; left / right or LB / RB for another track) and every track's sector records, with the car and its upgrades (v6.26.0; Esc, R or B closes it) |
-| Mouse | | Click a track tile to pick it and click it again (or double-click it) for its race page; click a car card to pick it, double-click to start straight away |
-
 Each run starts with a 3-2-1-GO countdown. Circuits are 3 laps, and a lap only counts when you pass
 every checkpoint in order. At each checkpoint you see your split time ("SPLIT 2"; since 6.27.0 the checkpoints have
 no gates you can see) compared with your best run (green = faster, red = slower). Sprints have a long straight after the finish line, so you can brake
 to a stop. When you finish, the finish panel shows your time, the medal it earned, how far you are
 from the next medal, your points with their breakdown, and the lap times; **R** races again and
 **Esc** goes back to the menu.
-
-**The menu** is two steps, **1 Track** and **2 Race**; the car comes last, on its own page (since version 6.19.0).
-Each track tile shows the track's
-outline (the dot is the start; sprints have a second dot at the finish), its number, how hard it is
-(1-5 bars), and the medal and best time you have with the picked car; a locked track's tile is darker, with a
-padlock and what opens it ("Bronze on 02": a bronze on track 02), and a track that has just opened says **NEW**
-(see [Unlocking tracks](#unlocking-tracks)). The panel on the right is the
-selected track: its description, length and laps, then with the picked car ("With the Racer"; C or RB / LB looks at
-another car's) your best time, best score, whether a ghost is saved, the AI's best and the four medal times.
-Under it is **2 Race**: the **RACE** button, which opens the race page (so do Enter and a click on the selected
-track's tile), and beside it the **Garage** button (U), which opens the garage for the picked car. Next to the **2 Race** heading the **Cups** button shows your trophy cabinet and opens the
-championships, and the **Records** button beside it opens the records (the top 10s and the sector records). Under a
-thin line are the AI lab's tools: **Train AI**, **Load AI…** and **Save AI…**. The header shows your money and career
-points and a few key hints; the **Controls** button lists the rest, and the **Settings** button opens the settings.
-
-**The race page** (version 6.42.0) opens over the menu for the selected track, and it is where you choose what to
-race. Its first line says which track (and, on a locked one, what opens it). Under it are four cards, each with what
-the race is and its button:
-
-- **Time trial**: alone against the clock, for medals, records and score (called **Drive** in the rest of this file
-  and in earlier versions; **LOCKED** on a locked track), with the **Race my best-run ghost** option.
-- **Race the AI**: one see-through AI car beside you; the button names the level ("Race the Pro AI").
-- **Race the field**: five AI drivers of the picked level on a grid with you (on a circuit also an endurance race).
-- **Watch the AI**: the AI drives the track on its own, with its sensors and network on screen.
-
-Under the cards is the **AI driver** row (**Rookie** to **Elite**, or **My AI**, the picked car's own network) with
-what that driver does on this track and what beating it pays; it sets the AI for the last three cards. Keys 1-4 choose
-a card's race, the arrows move the highlight and Enter presses it (it starts on TIME TRIAL, so Enter, Enter is a time
-trial), Esc goes back to the tracks. A click on a card highlights it, a double-click chooses its race.
-
-![The race page over the menu for Seaside Stunts: "Choose your race", the line "12 Seaside Stunts · Sprint · 3.02 km · Asphalt", four cards two by two (Time trial, picked, with the yellow TIME TRIAL button and the ticked "Race my best-run ghost"; Race the AI with "Race the Pro AI"; Race the field; Watch the AI), each with its number key and what it is, and under them the AI driver row with Pro picked and what the Pro AI does and pays here](docs/screenshots/race-page.png)
-
-**The car page** opens when you have chosen a race (a button or Enter on the race page, START CUP or a cup's next
-race), over the race page. Under the cards a line says how far the picked car is upgraded and what it wears
-("40 of 80 levels · Blue paint, Stripes livery, cyan underglow"), with the **Garage** button (U) beside it; then the
-car's description, the wing and tyres for the race's track, and START. Its first line says what is about to start. It shows the nine cars, the picked car's upgrades and
-description, your money and **START**. A car you don't own shows a padlock and its price, and START reads **BUY
-$10,000** (or **LOCKED** when your money is short). Esc goes back to the race page without starting. Watch the AI
-and Train AI start directly, with the car that is picked.
-
-![The car page after choosing a time trial on Seaside Stunts: nine car cards three to a row with their stat bars, the Thunder picked (green on its bars and 347 km/h · 1.43 t with its upgrades), under the cards the upgrades line "40 of 80 levels · Blue paint, Stripes livery, cyan underglow" with the Garage button, the description, the Wing row (3 of 3) and the Tyres row (Medium), $150,000 and START](docs/screenshots/car-page.png)
-
-**The garage** (version 6.43.0) is a page of its own for the picked car's upgrades and looks, so the car page keeps
-its room however many parts there are. It opens from the menu (the **Garage** button beside RACE, or U) and from the
-car page (its Garage button, or U), over either, and Back (Esc) returns there.
-
-- **The car on a turntable**, in its current configuration: the paint, the livery and the underglow, and the parts its
-  upgrades show (bigger exhaust tips, tyre rings, nitro bands, carbon wheel covers, mud flaps). It turns slowly; drag it
-  with the mouse to turn it by hand. Under it the car's top speed and weight with its upgrades.
-- **Looks**: the paint, livery and underglow buttons (see [Looks](#looks-version-6410)).
-- **Upgrades**: every part on a row of its own, with its key (1-9, 0, -), its chip (the level pips and the next
-  level's price, or MAX) and a line on what the next level does and what the part does now ("Level 7: +22 % asphalt
-  grip (now +20 %)"). A part that another one opens says what it needs ("Needs Engine 5 (now 3), then level 1: +6 %
-  power · arrow trial": the supercharger needs the engine at 5, the aero tune the weight at 5, the nitro tune the nitro
-  at 5), and the parts fitted with the trial of arrows say so.
-
-C (or LB / RB) shows another car, the arrows (or the d-pad) move the highlight over the parts and the looks, and Enter
-(or A) presses it. A part's key buys its next level straight away (it asks first).
-
-![The garage for the Thunder: on the left the blue Thunder with twin white stripes on a turntable, its cyan underglow lighting the floor, "Thunder · 347 km/h · 1.43 t with its upgrades" and the Looks buttons (Blue paint, Stripes livery, Cyan glow); on the right the eleven parts, each with its key, its chip and a line: the engine and the brakes MAX, the tyres "Level 7: +22 % asphalt grip (now +20 %)", the supercharger "Level 1: +6 % power · arrow trial", the nitro tune "Needs Nitro 5 (now 4)"; $150,000 at the bottom](docs/screenshots/garage.png)
 
 **Drifting:** pull the handbrake (Space) into a corner to make the rear step out, then countersteer
 and use the throttle to hold the slide. Braking hard while turning only tightens the line a little.
@@ -318,9 +244,81 @@ named as on an Xbox pad (on a PlayStation pad A is ✕, B is ○, X is □ and Y
 short note confirms it. The stick and both triggers are analogue, with a small dead zone so a worn
 stick doesn't drift; half-way on the stick gives about a third of full steering, for fine
 corrections. Keyboard and gamepad can be used together (each control takes the stronger of the two).
-On the menu, the Settings screen and the training screen the d-pad or stick moves a highlight,
-**A** presses, **B** goes back, and on the menu **LB** / **RB** change the car. While the gamepad is
-the last thing you used, the key hints show its buttons.
+While the gamepad is the last thing you used, the keys on screen are its buttons.
+
+### The menu
+
+(New in version 7.0.0.) Every page has the same frame. On top are the five tabs, your money and career points, and the
+gear for the settings. Along the bottom are the keys that work right now; you can click them too. One button is yellow:
+the next step. Enter, Space or **A** does it.
+
+| Key | Gamepad | Action |
+| --- | --- | --- |
+| Arrows or W A S D | d-pad / left stick | Move around the page. What is picked is yellow; a white frame shows the button you are on |
+| Enter or Space | A | The next step, or the button you are on |
+| Esc or Backspace | B | Back (from the track page: leave the game, after asking) |
+| Q / E | LB / RB | The tab to the left / right |
+| C / Shift+C | Y | The next / previous car |
+| U, T, R | | Straight to the garage, the cups, the records |
+| O | Menu (Start on older pads) | The settings |
+| H or ? | View (Back on older pads) | Every key and button of the game (Settings, **Controls**) |
+| `` ` `` (the key under Esc) | | [The terminal](#the-terminal) (with a gamepad: Settings, **Game**, Terminal) |
+| 1-9, 0, -, = | | On the track page: tracks 1 to 12 |
+| 1-4 | | On the race page: the four kinds of race |
+| Tab | X | In the garage: upgrades or looks |
+| Mouse | | A click picks; a click on what is already picked goes on with it |
+
+**A race takes three steps: the track, the kind of race, the car.** Enter three times starts the kind of race you
+picked last (at first a time trial) on the picked track with the picked car.
+
+**1. The track.** The photos at the bottom are the 23 tracks: each has its number, the medal your best time with the picked
+car has earned, **NEW** when it has just opened, or a padlock while it is still shut (see
+[Unlocking tracks](#unlocking-tracks)). The picked one is built behind the page, with your car driving it. On the left are
+what it is (circuit or sprint, laps, length and surfaces), its difficulty and what to expect; on the right, for the picked
+car, your best time, the four medal times (ticked when won, the next one to win in yellow), your best score and the map.
+**C** shows another car's times.
+
+**2. The race.** Four cards, and each says what it pays you now:
+
+- **Time trial**: you against the clock, for medals, records and score. Your best run can drive along as a
+  [ghost](#your-ghost).
+- **Duel**: one AI car beside you, see-through, so you can't touch it. Under the cards you pick the opponent, **Rookie** to
+  **Elite**, each with the time it finishes in, or **My AI**, the one you trained for that car. (Before 7.0.0: Race the AI.)
+- **Grid race**: five AI drivers on a starting grid with you, with solid cars. You pick their level and, on a circuit, the
+  laps: the usual number, or 10 to 40 in an [endurance race](#endurance-races-version-6330) with ten cars. (Before 7.0.0:
+  Race the field.)
+- **Watch the AI**: it drives, with its sensors and its network on screen. This one also works on a track that is still
+  shut.
+
+**Choose car** goes on.
+
+![The race page for Seaside Stunts, "Choose your race": four cards with a photo each, Time trial (Author pays $5,880), Duel (picked, "Beating Pro pays $2,730"), Grid race ("A win pays $3,150") and Watch the AI; under them the opponents Rookie to Elite with their times and My AI (not trained), and the yellow button Choose car](docs/screenshots/race-page.png)
+
+**3. The car.** The photos are the nine cars, each with its medal and best time on this track, or its price with a padlock.
+The picked one turns on its stand; drag it with the mouse to turn it yourself. The bars show what it can do with its
+upgrades, and on the right are the [tyres](#tyres) and the [wing](#the-wing) for this track. **Start** (or **Watch**, or a
+cup's **Race**) begins; for a car that isn't yours the button buys it. The **Garage** button (U) opens the garage, and Back
+returns here.
+
+![The car page before a duel on Seaside Stunts: the yellow Vortex with its magenta underglow on the stand, its six bars from 368 km/h to 4.5 s of nitro, Start and Garage, on the right the set-up with the tyres (Medium) and the wing (2 of 5), below the nine cars with their times, medals and prices](docs/screenshots/car-page.png)
+
+#### The garage
+
+The picked car on its stand as it is now, with its paint, livery and underglow and the parts its upgrades show; drag it to
+turn it. The list has every part with its levels and the price of the next one: green when you can pay it, grey when not,
+**Full** at the top level. The parts that need another one first stand under it with what they need ("Nitro 5"). On the right
+is the part you are on: what it does now, what the next level does, the car's bars with the gain in green, and the button
+that buys the level. **Tab** (or **X**) changes to the car's [looks](#looks-version-6410), and the photos at the bottom to
+another car.
+
+![The garage for the Thunder: the list of eleven parts with their levels and prices (engine and brakes Full, the nitro tune waiting for Nitro 5), the blue Thunder with a cyan underglow on its stand, and on the right the nitro at level 4 of 10, "Now +38 % tank and refill, Level 5 +45 %", the bars and Buy $10,550](docs/screenshots/garage.png)
+
+#### The other tabs
+
+- **Cups**: the [championships](#championships) with their races and your trophies, or the standings of the one you are in.
+- **Records**: the [ten fastest laps and sectors](#top-10s-the-fastest-laps-and-sectors-version-6320) of every track.
+- **AI lab**: each car's [own AI](#training-the-ai): train it, watch it, race it, save it to a file or load one.
+- The gear: the [settings](#settings).
 
 ### The cars
 
@@ -398,19 +396,16 @@ There are nine cars. Each handles differently and has its own best times, ghosts
 
 The numbers are measured with the game's own physics (`tools/car_stats.gd`, see [Tests and tools](#tests-and-tools)).
 "Drift held" is how long a keyboard driver typically keeps a handbrake slide going. The car page shows the same
-as five bars (speed, acceleration, grip, drift, nitro). The numbers are for asphalt; on dirt and snow every car grips,
+as six bars (speed, acceleration, grip, brakes, drift, nitro). The numbers are for asphalt; on dirt and snow every car grips,
 brakes and accelerates less (see [Road surfaces](#road-surfaces)). On the 120 m circle the Apex laps at
 192 km/h: there it runs out of engine before its tyres run out of grip (better tyres don't raise that number, a
 stronger engine or less weight does).
 
-**Picking a car:** choose a race first; the car page then shows the cars. Click a car card (a double-click starts
-straight away), use the arrows, **C** / **Shift+C**, or **RB** / **LB** on a gamepad. The nine cards sit three to a row
-(two in a narrower window); under them are the picked car's upgrades (see [Upgrades](#upgrades)) and its description.
-The choice is remembered, and C / Shift+C on the menu changes it too (the menu's records follow it).
-A new player owns only the Racer: the other cards show a padlock and the car's price, and their stats stay
-readable. With a locked car picked, START reads **BUY $10,000** (or **LOCKED** when your money is short) and buys it
-after asking (see [Money, points and cars](#money-points-and-cars)). The track tiles, the records and the medal times follow the picked car, and so does the AI driver block:
-each car has its own AI network (see [Training the AI](#training-the-ai)).
+**Picking a car:** it is the last step to a race, on the [car page](#the-menu): ← → go through the nine photos, a click
+picks one, and **C** / **Shift+C** (**Y** on a gamepad) change the car on every page. The choice is remembered. A new
+player owns only the Racer; the other cars show their price and a padlock, and with one of them picked the yellow button
+buys it, after asking (see [Money, points and cars](#money-points-and-cars)). The medals on the track photos, the medal
+times and the AI follow the picked car: each car has its own AI network (see [Training the AI](#training-the-ai)).
 
 **The models.** Every car is drawn in detail: tyres with tread grooves, spoked rims in the car's own style, brake
 discs and calipers, suspension arms (with coil springs on the Dune and push rods on the Apex) that you can see working, head and tail lights,
@@ -439,20 +434,19 @@ Penalties take nothing out of the tank, and points banked at the finish refill n
 The nitro upgrade makes the tank last longer and refill faster (see [Upgrades](#upgrades)), and from nitro level 5 the
 [nitro tune](#the-nitro-tune) makes the push itself stronger.
 
-**Nitro against a single AI** (version 6.31.0). In Race the AI, at any level and against My AI, you have your nitro
-again, as in a time trial: a full tank at the start, the gauge on the HUD, and clean driving refills it. The AI car
+**Nitro against a single AI** (version 6.31.0). In a duel, at any level and against My AI, you have your nitro, as in a
+time trial: a full tank at the start, the gauge on the HUD, and clean driving refills it. The AI car
 has none (its tank is empty and nothing refills it), as from version 6.15.0: the opponents' levels were measured
 without nitro, so the nitro is your edge.
 
-**No nitro in field races** (version 6.15.0). In Race the field and the championships nobody has nitro, you
-included: every car starts with an empty tank and nothing refills it. The nitro gauge is hidden there, the HUD reads
-"No nitro in field races" in its place, and the race page's AI driver line says "No nitro in the field". Your time still
-counts for medals, records and opening tracks. Drive, Race the AI, your own ghost, Watch the AI and training keep
-your nitro.
+**No nitro in grid races** (version 6.15.0). In a grid race and in the cups nobody has nitro, you included: every car
+starts with an empty tank and nothing refills it. The nitro gauge is hidden there, the race screen reads "No nitro in
+field races" in its place, and the race page says so before you start. Your time still counts for medals, records and
+opening tracks. Time trials, duels, your own ghost, Watch the AI and training keep the nitro.
 
 ### Points for clean driving
 
-Each run in Drive and Race the AI ghost scores style points:
+Each run you drive scores style points:
 
 | What | Points |
 | --- | --- |
@@ -472,7 +466,7 @@ reached. The score never goes below zero.
 The score sits under the lap plate and the minimap, with the combo next to it. A line below shows the drift,
 jump or wall contact going on right now, and short notes pop up for every gain and loss. The finish panel shows
 the total, the breakdown and how much nitro the points earned. Your **best score is saved for each track and
-car** and shown in the menu's track panel. Clean driving pays most: one wall hit costs the combo and the clean
+car** and shown on the track page. Clean driving pays most: one wall hit costs the combo and the clean
 lap and clean run bonuses, often 10,000-15,000 points in all.
 
 ### The minimap and sector records
@@ -492,24 +486,20 @@ there is none). After the last sector the lap's times stay up for a few seconds.
 window, where the race screen has no room for it.
 
 Your fastest time through each sector of each track is kept with the car and its upgrades, whatever race you drove it
-in (a time trial, an AI race, the field or a cup), so a record can come from a lap that was not your best overall.
-The finish panel says when a run set new ones ("New sector records: S1, S3"). The menu's **Records** button (or **R**)
-opens the **Records** screen: under the top 10s of the menu's track (see [Top 10s](#top-10s-the-fastest-laps-and-sectors-version-6320))
-a row for every track with its small map (yellow dots where the sectors meet), its fastest lap (since 6.32.0), the
-three sector record times, each over the car that set it and its upgrades (a code such as `E3 T3 N0 L3 W2` for engine,
-tyres, nitro, loose grip and weight; **stock** for none; the tooltip spells them out with the date), and the **ideal
-lap**, the three added up. A click on a row shows that track's top 10s. Watch AI and the AI's own runs set no
-records. Like best times, the records stop counting when the physics or the track changes, and **Reset all progress**
-clears them.
+in (a time trial, a duel, a grid race or a cup), so a record can come from a lap that was not your best overall.
+The finish panel says when a run set new ones ("New sector records: S1, S3"). The menu's **Records** tab (or **R**) shows
+them at the top of the track's three sector lists (see [Top 10s](#top-10s-the-fastest-laps-and-sectors-version-6320)), and
+**Your best sectors together** adds the three up: the lap you could drive. Point at a row for the car's upgrades (a code such
+as `E3 T3 N0 L3 W2` for engine, tyres, nitro, loose grip and weight; **stock** for none) and the date. Watch the AI and the
+AI's own runs set no records. Like best times, the records stop counting when the physics or the track changes, and
+**Start over** in the settings clears them.
 
-| The minimap during a race | The Records screen (v6.32.0: with the top 10s) |
-| --- | --- |
-| ![Driving on Night Highway: at the top left, under the lap plate, the minimap shows the track with S1 and S2 done in green and S3 being driven in yellow, the car's yellow dot, and under it S1 26.283, S2 17.350, S3 still to come; the split time SPLIT 6 under the race clock](docs/screenshots/minimap.png) | ![The Records screen over the menu: Night Highway's map, number and name between the Previous and Next buttons, its four top-10 lists (fastest laps, sectors 1 to 3) with each place's time and car, the points by place, then the table of every track with its fastest lap, the S1, S2 and S3 records and the ideal lap](docs/screenshots/sector-records.png) |
+![Driving on Night Highway: at the top left, under the lap plate, the minimap shows the track with S1 and S2 done in green and S3 being driven in yellow, the car's yellow dot, and under it S1 26.283, S2 17.350, S3 still to come; the split time SPLIT 6 under the race clock](docs/screenshots/minimap.png)
 
 ### Top 10s: the fastest laps and sectors (version 6.32.0)
 
 Every track keeps **four top-10 lists**: its ten fastest **laps** and the ten fastest times through each of its three
-**sectors**, by any car, from every race you drive yourself (a time trial, Race the AI, the field or a cup; Watch AI
+**sectors**, by any car, from every race you drive yourself (a time trial, a duel, a grid race or a cup; Watch the AI
 and training don't count). A time that makes a list earns **career points by its place**, as F1 scores a race:
 
 | Place | 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th | 9th | 10th |
@@ -530,16 +520,16 @@ and training don't count). A time that makes a list earns **career points by its
   and the sector records. So the first run after updating earns points for beating your own earlier laps, not for
   filling empty lists.
 
-The **Records** screen (**R** on the menu) opens on the menu's track: its map, number and name, the four lists side by
-side (two to a row on a narrow window), each place with its time and the car (the tooltip gives its upgrades, the date
-and what the place pays), and the points by place under them. **Left** / **right** (A / D, the d-pad, LB / RB) or the
-**Previous** / **Next** buttons go to another track; under them is every track's table (pictured above).
+The **Records** tab (or **R**) shows the picked track's four lists side by side, each place with its car and time; the
+photos below pick another track. A shut track has no records yet. Enter goes to that track's races.
+
+![The Records page for Banked Speedway: the four lists, fastest laps and sectors 1 to 3, with places 1 to 8 taken by the Racer and the Kestrel and 9 and 10 still free, "Your best sectors together 0:40.823" at the top right, the photos of the 23 tracks below, and at the bottom right what the places pay](docs/screenshots/sector-records.png)
 
 ### Medals
 
 Every track has four medal times for every car, as in Trackmania: **author**, **gold**, **silver** and **bronze**.
-The menu shows the selected track's medal times for the picked car in the track panel (the ones you have won are
-lit) and, on each track tile, the medal your best time with that car has earned. During a race the HUD shows the
+The track page shows the picked track's medal times for the picked car (the ones you have won are ticked, the next one
+is yellow) and, on each track's photo, the medal your best time with that car has earned. During a race the HUD shows the
 next medal to aim for under your best time: it is crossed out once the clock passes it, and ticked when you beat
 it. The finish panel shows the medal the run earned (marked NEW when it beats your previous one) and how far you
 are from the next.
@@ -603,18 +593,18 @@ time on, but the track after one opens only for a time under today's bronze.
 The tracks open one at a time, in the menu's order. A new career starts with **Rookie Oval**; a **bronze medal or
 better** on a track opens the next one. Any car counts (a bronze with the Kestrel opens the next track for every car),
 and so does a bronze won while racing an AI opponent. The finish panel says so ("Hairpin Valley unlocked"), and the
-new track's tile says **NEW** until you pick it or leave the menu.
+new track's photo says **NEW** until you pick it or leave the menu.
 
 - **An opened track stays open for good**, even when a later version makes a medal faster or changes the track (the
   save file keeps the list of opened tracks).
-- A **locked track** can still be picked with the keys, the pad or the mouse. Its tile shows a padlock and what opens
-  it ("Bronze on 02"), its panel says it in full, and TIME TRIAL reads **LOCKED**. **Drive** and **Race the AI** are
-  refused there with a message saying what opens it.
-- **Watch the AI** and **Train the AI** work on every track, locked or not (the AI lab pays nothing). Race best on
-  the training screen needs an open track, Watch best works anywhere.
+- A **shut track** can still be picked. Its photo shows a padlock, the page says what opens it ("Win bronze or better on
+  Rookie Oval to open it"), and the yellow button goes to the track where you win that medal. Only **Watch the AI** is on
+  offer there.
+- **Watch the AI** and training work on every track, open or not (they pay nothing). Race best on the training screen
+  needs an open track, Watch best works anywhere.
 - The terminal's `unlock tracks` (or `unlock all`) opens every track at once (see [The terminal](#the-terminal)).
 
-![Hairpin Valley picked in a new career: its tile and the 21 after it locked (padlock, "Bronze on 01" to "Bronze on 22"), the panel saying a bronze on Rookie Oval opens it and that Watch AI and Train AI work there anyway; RACE (with Garage beside it) opens the race page, where TIME TRIAL reads LOCKED](docs/screenshots/locked.png)
+![Pine Ridge picked while it is still shut: "Win bronze or better on Summit Rush to open it. Northern Lights comes first.", the yellow button Go to Northern Lights and beside it Watch the AI; below, the photos with the padlocks from track 15 on](docs/screenshots/locked.png)
 
 A save from an earlier version (when every track was open) keeps every track you have a best time on, with any car
 (including best times kept from an older version of a track), and opens the track after every one where a best time
@@ -627,8 +617,8 @@ your next bronze on Summit Rush. Dune Sea, Frozen Lake and Monsoon Trail then op
 ### Money, points and cars
 
 Beating medal times and AI opponents pays **money** and **career points**. Money buys cars; points are your career
-total (they buy nothing and are not the style score of one run). The menu's header shows both, and the finish panel
-lists what a run earned and why.
+total (they buy nothing and are not the style score of one run). The bar on top of the menu shows both, the race page says
+what each race would pay now, and the finish panel lists what a run earned and why.
 
 | Reward (on Rookie Oval) | Money | Points |
 | --- | --- | --- |
@@ -644,15 +634,15 @@ lists what a run earned and why.
 - Each car earns on its own: a gold with the Kestrel pays again after a gold with the Racer.
 - **Under the author time** (version 6.30.0): every millisecond you beat the author time by pays **$1**, once per
   track and car. Beat it by 1.234 s and the run pays $1,234 on top of the medals; beat it later by 1.500 s and that
-  run pays the extra $266. The same on any track (no extra for later tracks), in a time trial, against the AI, in
-  a field race or a cup.
+  run pays the extra $266. The same on any track (no extra for later tracks), in a time trial, a duel, a grid race or a
+  cup.
 - **Top-10 times pay points** (version 6.32.0): a lap or sector time that makes one of the track's top 10s earns
   25, 18, 15, 12, 10, 8, 6, 4, 2 or 1 points by its place (see [Top 10s](#top-10s-the-fastest-laps-and-sectors-version-6320)).
 - **The score pays too** (version 6.30.0): every finished run pays **$1 for every 100 points** of its style score
   (see [Points for clean driving](#points-for-clean-driving)), every time, rounded down: a 23,450-point run pays
   $234. This one adds no career points.
 
-**The AI opponents.** Pick one in the race page's AI driver block, then **Race the ... AI**: its car drives next to yours
+**The AI opponents.** Pick **Duel** on the race page and then one of the five levels: its car drives next to yours
 (see-through: you can drive through it) and you win by finishing ahead of it. Every track and car has its own
 opponents, driven by AI networks shipped with the game (trained on that track with that car; your own network is
 not touched). Since version 6.25.0 every opponent drives its car with every part at upgrade level 3 (see
@@ -662,17 +652,15 @@ the author time (slower than bronze; it was 1.6 ×), Amateur 1.25 × (between si
 (between gold and silver; was 1.25 ×), Expert about the author time (faster than gold; was 1.13 ×) and Elite flat
 out, 3-11 % under the author time (it was held to about the author time in a stock car); where the network is
 faster still (leaning on the walls, up to a quarter under the author time with the Apex on loose ground), Elite is
-held to 0.9 × the author time. The menu shows the
-picked opponent's time on the selected track. **My AI** races and watches the picked car's own trained network as before; it pays no AI rewards (medals
-still pay). Watch the AI shows any opponent drive.
+held to 0.9 × the author time. Each level's button shows its time on the picked track. **My AI** is the picked car's own
+trained network; beating it pays nothing (medals still pay). Watch the AI shows any opponent drive.
 
-![Racing the Elite AI on Rookie Oval: its see-through purple car 7 m ahead, the HUD's "VS ELITE AI" line and the gap at the last checkpoint](docs/screenshots/race-ai.png)
+![A duel with the Elite AI on Rookie Oval: its see-through purple car 7 m ahead, the HUD's "VS ELITE AI" line and the gap at the last checkpoint](docs/screenshots/race-ai.png)
 
-### Race the field
+### Grid races
 
-(Version 6.13.0.) Pick a level in the AI driver block (**Rookie** to **Elite**; not My AI) and press **Race the
-field**: five AI drivers race you on the selected track, with solid cars. Locked tracks and cars you don't own are
-refused as for Drive.
+(Version 6.13.0; it was called Race the field until 7.0.0.) Pick **Grid race** on the race page and the AI drivers'
+level (**Rookie** to **Elite**; not My AI): five AI drivers race you on the picked track, with solid cars.
 
 - **The drivers.** Eleven drivers take turns (Ada Brandt, Rico Vance, Juno Park, Sol Reyes, Kai Ostrom, Tess Moreau,
   Nils Haugen, Lena Fox, since version 6.25.0 Ines Duarte in an Apex and Otto Lind in a Quadra, and since 6.29.0 Mila
@@ -683,14 +671,14 @@ refused as for Drive.
   opponent), the others 1, 2, 3 and 4 % slower (8 % in all before version 6.25.0), the slowest on pole. A driver whose car can't keep that pace on the track (a
   Dune on a fast oval) drives your car instead.
 - **The grid.** Two wide and staggered, 10 m between cars, the AI ahead and you last, on the usual start spot, so the
-  race is the same distance as Drive: **your time counts for medals, records, your ghost and opening tracks** as in
-  Drive (your best-run ghost doesn't race along).
-- **No nitro** (version 6.15.0): nobody in the field has nitro, you included (see [Nitro](#nitro)).
+  race is the same distance as a time trial: **your time counts for medals, records, your ghost and opening tracks** as
+  there (your best-run ghost doesn't race along).
+- **No nitro** (version 6.15.0): nobody on the grid has nitro, you included (see [Nitro](#nitro)).
 - **Solid cars.** Cars push each other apart and lose a little speed when they touch; nothing launches or sticks, and
   a car over a ramp flies over the others. The AI ease off behind a car close ahead and steer to the side with more
   room, and an AI stuck or facing the wrong way for a few seconds is put back on the road (it can't be hit for a
-  second after). Contacts only exist in this mode: Drive, Race the AI, the ghosts, training and the medal times are
-  exactly as before.
+  second after). Contacts only exist in grid races and cups: a time trial, a duel, the ghosts, training and the medal
+  times know none.
 - **The HUD** shows at the top right the **timing tower** (since version 6.20.0; until 6.27.0 on the left, under the
   lap plate) and under it your place (P3/6) and the car ahead and behind with the gap in seconds. The tower is laid
   out in the way of the F1 games: the lap,
@@ -714,21 +702,20 @@ refused as for Drive.
 
 Like medals, a place pays the places below it too (a first 3rd pays 5th, 4th and 3rd) and each is paid once per
 track, car and field level: a better place later pays only the difference. The medal the run's time earns is paid as
-in Drive. A win against a Pro field on Rookie Oval pays $1,520 and 46 points on top of the medal.
+in a time trial. A win against a Pro field on Rookie Oval pays $1,520 and 46 points on top of the medal.
 
 | Mid-race (an Elite field on Rookie Oval) | The podium and the finish panel |
 | --- | --- |
-| ![Race the field on Rookie Oval against an Elite field on lap 2: at the top right the timing tower (LAP 2/3, DUA the leader, the others with their gaps, your row 6th in yellow) and under it P6/6 with the car ahead, your best and the bronze time; the minimap at the top left with every car as a dot](docs/screenshots/field-race.png) | ![The podium on the start straight (Ines Duarte in the Apex, Rico Vance, Ada Brandt) with the finish panel on the right, over the timing tower: 6th of 6, the finishing order as F1-style rows with car, time and gap to the winner, a gold medal and a new personal best, $1,600 and 70 points](docs/screenshots/field-podium.png) |
+| ![A grid race on Rookie Oval against an Elite field on lap 2: at the top right the timing tower (LAP 2/3, DUA the leader, the others with their gaps, your row 6th in yellow) and under it P6/6 with the car ahead, your best and the bronze time; the minimap at the top left with every car as a dot](docs/screenshots/field-race.png) | ![The podium on the start straight (Ines Duarte in the Apex, Rico Vance, Ada Brandt) with the finish panel on the right, over the timing tower: 6th of 6, the finishing order as F1-style rows with car, time and gap to the winner, a gold medal and a new personal best, $1,600 and 70 points](docs/screenshots/field-podium.png) |
 
 ### Endurance races (version 6.33.0)
 
-On a circuit (not a sprint), Race the field can also be an **endurance race**: ten cars, you and nine AI drivers,
-for **10, 20, 30 or 40 laps**. Pick a level in the AI driver block, press **Race the field**, and on the car page pick
-the **race length** under the cars: **Normal** is the usual field race (six cars, the track's own laps), **10**, **20**,
-**30** or **40** an endurance race (click a chip, or press **L** to step through them; the gamepad reaches them from
-the upgrade chips). The line at the top of the page says what will start ("Endurance race: 20 laps, ten cars").
+On a circuit (not a sprint), a grid race can also be an **endurance race**: ten cars, you and nine AI drivers,
+for **10, 20, 30 or 40 laps**. Pick **Grid race** on the race page, then the AI drivers' level and the **laps** beside
+it: the first choice is the usual grid race (six cars, the track's own laps), **10** to **40** are endurance races with
+ten cars.
 
-- **The field.** Nine of the eleven drivers (the usual race's five first), their paces spread as in a field race:
+- **The field.** Nine of the eleven drivers (the usual race's five first), their paces spread as in a grid race:
   the pole sitter 4 % slower than the level, the last AI on the grid at the level's pace with your car. You start
   last on a grid of ten.
 - **The chequered flag.** When the leader finishes, the race is over for the others at the line: each car finishes
@@ -737,12 +724,12 @@ the upgrade chips). The line at the top of the page says what will start ("Endur
 - **Pause.** **Esc** (gamepad Menu) pauses the race: nothing moves, the screen says PAUSED and the engines go quiet.
   **Enter** (B) goes on, **R** (View) starts the race again and **Esc** goes back to the menu. R while racing pauses
   too, so a stray key doesn't throw a long race away. Nothing is saved during a race: leaving it or closing the game
-  ends it. After the finish R and Esc work as in a field race.
+  ends it. After the finish R and Esc work as in a grid race.
 - **No nitro**, as in every race against the field.
 - **What counts.** An endurance race doesn't count for medals, records, your ghost, your best score or opening tracks
   (those are for the track's own laps), and pays no medal or author money. Every lap and sector counts for the top 10s
   (see [Top 10s](#top-10s-the-fastest-laps-and-sectors-version-6320)), and the score pays its money as in every run.
-- **Pay by place.** 9th to 1st pay, scaled like a field race by the field's level and the track and also by the
+- **Pay by place.** 9th to 1st pay, scaled like a grid race by the field's level and the track and also by the
   race's length against the track's own: 10 laps of Rookie Oval (a 3-lap track) pay 10 / 3 × as much, 10 laps of Le Mans
   (a 1-lap track) 10 ×. A place pays the places below it too, once per track, car, race length and level.
 
@@ -755,11 +742,12 @@ So a first win there pays $5,640 and 170 points; 40 laps pay four times as much 
 Pro field at Le Mans pays $54,000. The HUD's timing tower lists all ten cars, and the finish panel the ten with their
 times, gaps and laps down ("1st of 10 · Pro field · 20 laps").
 
-| The car page | The finish |
+| Choosing it | The finish |
 | --- | --- |
-| ![The car page for Race the field on Rookie Oval: "Endurance race: 10 laps, ten cars (Pro field)" at the top, the nine cars and the upgrade chips, and under them the RACE LENGTH row with Normal, 10 (picked), 20, 30 and 40 and the note "Ten cars for 10 laps · paid by place · no records or medals"](docs/screenshots/endurance-car-page.png) | ![The finish of a 10-lap endurance race on Rookie Oval: 1st of 10 · Pro field · 10 laps in 6:49.983, the ten rows with the lapped Drifter "+1 lap" and the others still racing to the line, and the pay: the nine places from 9th to 1st, the score's money and the top 10s, $6,878 and 574 points in all](docs/screenshots/endurance-finish.png) |
+| ![The race page for Rookie Oval with Grid race picked, "A win pays $11,250": under the cards the AI drivers' level, Pro, and the laps, 20 of 3, 10, 20, 30 and 40, and the line "Endurance: ten cars, 43 km, tyres wear. No records or medals. No nitro."](docs/screenshots/endurance-race-page.png) | ![The finish of a 10-lap endurance race on Rookie Oval: 1st of 10 · Pro field · 10 laps in 6:49.983, the ten rows with the lapped Drifter "+1 lap" and the others still racing to the line, and the pay: the nine places from 9th to 1st, the score's money and the top 10s, $6,878 and 574 points in all](docs/screenshots/endurance-finish.png) |
 
-**The car shop.** Choose a race, pick a locked car on the car page and press START (it reads BUY): it asks first, then the car is yours for good.
+**The car shop.** Pick a car with a padlock, on the car page or in the garage: the yellow button reads its price ("Buy
+$10,000", or how much more you need), asks first, and then the car is yours for good.
 
 | Car | Racer | Kestrel | Drifter | Dune | Thunder | Quadra | Vortex | Apex | Sarthe |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -769,18 +757,18 @@ A player who wins gold and beats the Expert on every track with the Racer has $8
 $13,200 after three (a second car), $122,400 after 17, enough for the six cars up to the Vortex ($120,000), and
 $144,400 after 19 (the four rally stages pay well). The Apex ($40,000) on top of those comes after 21 of the 23
 ($168,000; the three grand-prix circuits of version 6.28.0 and Le Mans pay the most, $193,200 after all 23), or sooner with the Elite
-AI and author times (a career of those earns $328,440), a second car's medals, Race the field or the cups, which all pay
+AI and author times (a career of those earns $328,440), a second car's medals, grid races or the cups, which all pay
 as well. The Sarthe ($50,000, version 6.29.0) is the dearest: every car together costs $210,000, more than one gold
 and Expert career, so the last car needs money from a second car, the AI races or the cups. Silver and the Pro
 everywhere buy the Kestrel after five tracks.
 
 ### Championships
 
-(Version 6.14.0.) Press **Cups** (next to the **2 Race** heading) or **T** on the menu. A championship is three
+(Version 6.14.0.) They are on the menu's **Cups** tab (or **T**). A championship is three
 races back to back (four in the Rally Cup) against the same five AI drivers: the standings after each race set the
-next grid, and the final standings give trophies and a big payout. Since version 6.19.0 the car page comes up before
-every race of a cup, showing the car you drove last: pick another car you own and the rest of the cup is driven with
-it (the AI drivers and the standings stay as they are).
+next grid, and the final standings give trophies and a big payout. The car page comes up before every race of a cup,
+showing the car you drove last: pick another car you own and the rest of the cup is driven with it (the AI drivers and
+the standings stay as they are).
 
 | | Cup | Tracks | Opens with track |
 | --- | --- | --- | --- |
@@ -796,31 +784,32 @@ Together they cover the first 22 tracks (Le Mans, track 23, is in none of them).
 is the only one of four races: forest gravel, desert sand, a frozen lake and jungle mud, a different road in every race,
 so the car that wins one stage may struggle on the next (you can change cars between the races). The Grand Prix Cup
 comes last: the three real circuits, two laps each, ending in the Monaco streets. A cup opens when all
-of its tracks are open (a locked cup can be picked: it says which tracks are still locked). Pick a cup with ↑ / ↓ and the field's level
-(**Rookie** to **Elite**) with ← / →, and press **START CUP** (Enter).
+of its tracks are open (a shut cup can be picked too: its yellow button goes to the track you need next). Pick a cup from
+the photos at the bottom with ← →, go up (↑) to the **AI drivers** for their level (**Rookie** to **Elite**, each with what
+winning the cup pays), and press **Start cup**.
 
-- **The races.** Each race is a [field race](#race-the-field) on the cup's next track with its usual pay (medals,
-  records, your ghost and opening tracks count as in Drive), plus points for the championship: **10, 8, 6, 5, 4, 3**
+- **The races.** Each race is a [grid race](#grid-races) on the cup's next track with its usual pay (medals,
+  records, your ghost and opening tracks count as in a time trial), plus points for the championship: **10, 8, 6, 5, 4, 3**
   for 1st to 6th (none for a car out of the race). The finish panel says what the race scored; **Enter** shows the
   standings. The cup's five drivers are picked by the cup and level and stay the same in every race.
-- **The standings** come between the races, over the menu (with the next track picked behind them): one F1-style
-  row per driver, the leader first, with the place in a box, the driver's colour, the place in every race run so far
-  (P1, P2 ...; a win in green, a dot for a race to come) and the points. Equal points go to the better best place, then
-  to the better place in the latest race. **RACE 2** (Enter) starts the next one, **Quit cup** (Q) ends the cup
-  (it asks first; the cup pays nothing, the races you ran keep their pay), **Esc** closes them and keeps the cup.
-- **The grid** follows the standings: the leader on pole, the last last. Race 1 starts as a field race (you last);
-  later you start where the standings put you, still on the usual start spot (so the race stays as long as in Drive),
+- **The standings** come between the races, on the Cups page: a row per driver, the leader first, with the place in
+  every race run so far (a dot for a race to come) and the points, and over it the cup's races with the next one lit.
+  Equal points go to the better best place, then to the better place in the latest race. **Race 2** (Enter) starts the
+  next one; **Quit cup** ends the cup (it asks first; the cup pays nothing, the races you ran keep their pay); **Esc**
+  goes back to the tracks and keeps the cup, which waits on the Cups page.
+- **The grid** follows the standings: the leader on pole, the last last. Race 1 starts as a grid race (you last);
+  later you start where the standings put you, still on the usual start spot (so the race stays as long as a time trial),
   with the cars behind you in the standings lined up behind you.
 - **In a race** R restarts it before the finish; **Esc** goes back to the standings without counting it (race it
   again). After your finish the cars still racing keep the order they had when you leave.
 - **The end.** After the last race, Enter: the **trophy moment**: the top three of the final standings on the podium
   with gold, silver and bronze trophies and their points, the final standings and the cup's pay. Enter goes back to
-  the menu, whose cabinet shows your trophy.
-- **Saved as you go.** A cup in progress is kept in the save file after every race: close the game and the Cups button
-  opens its standings again.
+  the Cups page, which shows your trophy.
+- **Saved as you go.** A cup in progress is kept in the save file after every race: close the game and the Cups page
+  shows its standings again.
 
 **The cup's pay** by your final place, on top of the races' own pay (the Rookie Cup at Pro; the levels pay 0.6 ×,
-1 ×, 1.5 ×, 2.1 × and 3 × as for field races, and each later cup a quarter more: an Elite win in the Grand Finale pays
+1 ×, 1.5 ×, 2.1 × and 3 × as for grid races, and each later cup a quarter more: an Elite win in the Grand Finale pays
 $25,200 and 660 points, in the Rally Cup $28,360 and 743 points):
 
 | Final place | 4th | 3rd | 2nd | 1st | 5th, 6th |
@@ -831,14 +820,13 @@ $25,200 and 660 points, in the Rally Cup $28,360 and 743 points):
 As for medals and field places, each place is paid once per cup and level (whatever car), and a better place later
 pays only the difference (a 3rd, then a win, pays $1,500, then $4,800).
 
-**The trophy cabinet.** The Cups button shows a trophy per cup in the colour of your best place at the highest level
-you have a trophy at, with five pips under it for Rookie to Elite; its tooltip and the cup picker spell it out (a gold,
-silver or bronze trophy per level). `reset career` keeps the trophies (it makes the cup payouts pay again and drops a
-cup in progress).
+**Your trophies.** Every cup has a trophy to win at each of the five levels, 35 in all: the Cups page shows the picked
+cup's five in gold, silver or bronze, and each cup's photo has the medal of the best one. `reset career` keeps the trophies
+(it makes the cup payouts pay again and drops a cup in progress).
 
-| The cup picker (the cabinet per cup and level) | The standings between the races |
+| The Cups page | The standings between the races |
 | --- | --- |
-| ![The Championships screen over the menu: seven cups with their tracks, difficulty bars and a trophy place per level, the Grand Prix Cup (Silverstone, Spielberg, Monaco) picked, the field level chips with Rookie picked, what a win pays and START CUP](docs/screenshots/cup-picker.png) | ![The Rookie Cup's standings after race 1 as F1-style rows: you 1st with 10 points ahead of five AI drivers, P1 to P6 under Rookie and dots for the two races to come, the next race on Hairpin Valley from pole, RACE 2: HAIRPIN VALLEY and Quit cup](docs/screenshots/cup-standings.png) |
+| ![The Cups page with the Rookie Cup picked: on the left "3 races", the AI drivers with Pro picked and what winning pays, and the yellow button Start cup; on the right its three tracks as cards and under them the trophies, gold as Rookie, silver as Amateur, bronze as Pro, Expert and Elite still to win; below, the photos of the seven cups with the last three shut](docs/screenshots/cup-picker.png) | ![The Rookie Cup after race 1: "You are 1st after 1 race. Next: Hairpin Valley, where you start 1st on the grid.", the yellow button Race 2 and beside it Quit cup, the three races as cards with Hairpin Valley lit, and the standings: you 1st with 10 points ahead of five AI drivers](docs/screenshots/cup-standings.png) |
 
 ![The trophy moment after the Rookie Cup: the top three on the podium with gold, silver and bronze trophies, the final standings as F1-style rows with gold, silver and bronze place boxes (you 1st with 30 points) and the cup's pay on the right](docs/screenshots/cup-trophy.png)
 
@@ -849,14 +837,12 @@ Money also buys **upgrades** for the cars you own: eleven parts per car (weight 
 since 6.36.0, the [suspension](#the-suspension) since 6.37.0, the [wing](#the-wing) since 6.38.0, the
 [nitro tune](#the-nitro-tune) since 6.40.0), ten levels each (version 6.16.0; three before; the supercharger, the aero
 tune, the brakes, the suspension, the wing and the nitro tune five), bought one
-level at a time and in order. They are in the [garage](#playing) (version 6.43.0; on the car page before it): the picked car shows eleven chips,
-one a row with what the next level does, each with the part's name, a pip per level (green: bought; levels 8-10 in a lighter green) and the next level's
-price (yellow when you can afford it, grey when not, MAX when all ten are bought; from $100,000 it is shortened, like
-$105k). Click a chip (or press its number, 1 to 9, 0 for the tenth and - for the eleventh, or highlight it with the gamepad and press A) to buy the next level: it asks
-first and says what the level does and what is left. A car you don't own shows its parts greyed out: buy the car
-first. The car's stat bars then show the stock car in white (yellow when picked) and what the upgrades add in green;
-its top speed and weight turn green when the top speed is higher or the car lighter. The `upgrade` and `buy <car> <part>` commands of
-[the terminal](#the-terminal) do the same.
+level at a time and in order. They are on the menu's **Garage** tab (**U**; see [The garage](#the-garage)): the list has a row per part
+with its levels as small blocks and the price of the next one (green when you can pay it, grey when not, **Full** at the top
+level). Pick a part with ↑ ↓ or a click, and the yellow button on the right buys its next level. The parts that are fitted
+with a trial ask first; the others are bought at once. For a car you don't own the button buys the car.
+The bars show the car as it is in white and what the next level would add in green. The `upgrade` and `buy <car> <part>`
+commands of [the terminal](#the-terminal) do the same.
 
 Levels 1-3 each add the part's full step (as in versions 6.11-6.15, exactly); levels 4-10 add less and less (0.8,
 0.7, 0.6, 0.5, 0.4, 0.3 and 0.2 of a step), so level 10 is 6.5 steps over the stock car.
@@ -904,7 +890,7 @@ did before version 6.16.0 ($248,200 for the six cars of that version, $519,700 f
 (level k costs 0.1, 0.2, 0.35, 0.55, 0.8, 1.1, 1.45, 1.85, 2.3, 2.8 × the car's price × the part's share). A player who
 wins gold and beats the Expert on every track earns $193,200 per car driven (author and the Elite everywhere
 $328,440): the Racer at level 7 everywhere costs less than one author-and-Elite career with it ($256,500), and its levels
-8-10 another $391,900, so a fully upgraded car is a late-career goal (money from other cars, Race the field and cups
+8-10 another $391,900, so a fully upgraded car is a late-career goal (money from other cars, grid races and cups
 counts too). Every level of every part of every car costs $19,908,850 ($12,000,200 of it for the five parts in the
 table, the rest for [the supercharger](#the-supercharger), [the aero tune](#the-aero-tune), [the brakes](#the-brakes),
 [the suspension](#the-suspension), [the wing](#the-wing) and [the nitro tune](#the-nitro-tune)).
@@ -913,7 +899,7 @@ table, the rest for [the supercharger](#the-supercharger), [the aero tune](#the-
   so an upgraded car makes medals easier. Since version 6.25.0 the AI opponents always drive their car with every
   part at level 3, whatever you have bought (before, they drove stock cars; they have no supercharger, aero tune or nitro tune), so beating
   the Elite takes upgrades of your own or a very good run. Each reward is still paid only once.
-- **Where they count:** Drive, Race the AI and, with your own network (My AI), Watch the AI, Race my AI and the
+- **Where they count:** every race you drive and, with your own network (My AI), its duels, Watch the AI and the
   training screen all use the car with its upgrades. The AI opponents keep their own level 3 car.
 - **Records and ghosts** remember the levels of the run (they are kept in the save file with it); a ghost replays the
   run exactly whatever the car has now, since it stores where the car was. Older records and ghosts count as stock.
@@ -923,11 +909,11 @@ table, the rest for [the supercharger](#the-supercharger), [the aero tune](#the-
   the Drifter, which has its own, nor on the open-wheeled Dune) and a carbon cover over every wheel's hub with the
   weight part, bigger with each level.
 - **A lighter car in a pack.** Contacts between cars are shared by weight, so a lightened car is pushed about a
-  little more by a heavier one in Race the field and the cups.
+  little more by a heavier one in grid races and the cups.
 
 #### The supercharger
 
-Version 6.34.0 adds a sixth part, the **supercharger**: forced induction on top of the engine. Its chip reads
+Version 6.34.0 adds a sixth part, the **supercharger**: forced induction on top of the engine. Its row reads
 "Engine 5" (greyed) until the car's engine is at level 5, then it has **five levels**, each **+6 % power** on top of
 the engine's (level 5: +30 %; the torque is the stock curve × (1 + engine) × (1 + supercharger)). That is much more
 than the engine's last levels add: from engine 5, the five supercharger levels take 14-25 % off the time to 200 km/h
@@ -947,10 +933,10 @@ than the engine's last levels add: from engine 5, the five supercharger levels t
 
 The prices are those of engine levels 6-10. Most cars hit the rev limiter in top gear before the extra power adds
 much top speed (the aero tune below is for that); the Vortex and the Sarthe, whose gearing leaves room, gain 14-33 km/h.
-The measurements were made on engine level 5 (`tools/upgrades.gd`); the car page scales them to the car's engine.
+The measurements were made on engine level 5 (`tools/upgrades.gd`); the garage scales them to the car's engine.
 
 **Fitting it takes a trial.** Each level asks first (what it does, the price, the trial), then a row of arrows appears
-over the car page. It shows for a moment ("Get ready"), then the bar starts to run: press the arrows in the order
+over the garage. It shows for a moment ("Get ready"), then the bar starts to run: press the arrows in the order
 shown before it runs out, with the arrow keys, W A S D, the d-pad, or a click on the four arrow buttons. Each right
 press lights its arrow green. Every level is harder: more arrows and less time for each.
 
@@ -966,17 +952,17 @@ A wrong arrow, the bar running out, Esc (B on the pad) or the Give up button is 
 and **half the price comes back** (the other half is gone). You can try again straight away, paying the full price
 again. The row is new every time and never has the same arrow three times in a row. The result shows for a moment
 (Enter, Space or A skips it). Presses before the bar starts are ignored, so there is no penalty for jumping the gun.
-`buy <car> supercharger` in the terminal doesn't fit it (it says to use the car page); `upgrade <car> supercharger <0-5>`
+`buy <car> supercharger` in the terminal doesn't fit it (it says to use the garage); `upgrade <car> supercharger <0-5>`
 sets it for free, on engine 5 or above (an engine set below 5 takes the supercharger off). The
 [aero tune](#the-aero-tune) and the [nitro tune](#the-nitro-tune) are fitted the same way.
 
 | The supercharger's trial (level 5: eight arrows, half of them pressed) |
 | --- |
-| ![The trial over the car page: Fit the supercharger, a line with the level, price and what a miss costs, a row of eight slanted arrow plates with the first four green, the time bar half run out, GO in yellow and four arrow buttons with a Give up button](docs/screenshots/supercharger-trial.png) |
+| ![The trial over the garage: Fit the supercharger, a line with the level, the price and what a miss gives back, a row of eight slanted arrow plates with the first four green and the fifth yellow, GO, four arrow buttons and Give up, and the time bar with a quarter gone](docs/screenshots/supercharger-trial.png) |
 
 #### The aero tune
 
-Version 6.35.0 adds a seventh part, the **aero tune**: a slipperier body for a higher top speed. Its chip reads
+Version 6.35.0 adds a seventh part, the **aero tune**: a slipperier body for a higher top speed. Its row reads
 "Weight 5" (greyed) until the car's weight part is at level 5, then it has **five levels**, each **-6 % drag** (level 5:
 -30 %). Less drag alone would add little on most cars, which already hit the rev limiter in top gear, so the tune also
 makes the top gear longer, by the cube root of the drag's share (level 5: 0.888 × the ratio): that is how much the speed
@@ -1000,7 +986,7 @@ Every level adds 4-9 km/h at the top, and the time to 200 km/h drops 2-15 % too 
 the slower, draggier cars like the Dune and the Kestrel). The
 measurements were made on weight level 5 (`tools/upgrades.gd`); the last column measures each car with every part at
 its top (as of version 6.35.0: [the wing](#the-wing) at 5 takes 1.5-5 % off again, so turn it down on a fast track). The nitro can't push the top speed further with the tune fitted: the longer top gear runs into the rev limiter
-at the new top speed. `buy <car> aero` points at the car page; `upgrade <car> aero <0-5>` sets it for free on weight 5
+at the new top speed. `buy <car> aero` points at the garage; `upgrade <car> aero <0-5>` sets it for free on weight 5
 or above (a weight set below 5 takes it off).
 
 With every part at its top (the supercharger and the aero tune at 5 too) the cars stay as steady as before in the
@@ -1073,7 +1059,7 @@ suspension <0-5>` sets it for free. The AI opponents keep the stock suspension.
 #### The wing
 
 Version 6.38.0 adds a tenth part, the **wing**: five levels, open from the start and bought like the brakes (no trial;
-key 0 on the car page; 0.15, 0.3, 0.55, 0.85, 1.25 × the car's price × 0.9). Each level adds downforce worth **5 % of
+0.15, 0.3, 0.55, 0.85, 1.25 × the car's price × 0.9). Each level adds downforce worth **5 % of
 the car's weight at 180 km/h** (level 5: 25 %; downforce grows with the square of the speed, so at 90 km/h it is a
 quarter of that), 70 % of it on the rear wheels, and **2 % more drag**. With the wing pressing mostly on the back the car
 stays as steady at speed as before (with the car's own front/rear split the fully upgraded Thunder weaved under the
@@ -1098,11 +1084,10 @@ the Kestrel 12.1 instead of 11.3; the others 1-4 % longer. The **Apex**'s number
 its steering, not its grip, is the limit (2.42 g stock), and the wing's weight on the rear wheels makes it run a
 little wider there; its grip on the slow circle rises 4 %, and it is quicker with the wing on twisty tracks.
 
-**Set it for each track.** When you choose a race, the car page shows a **Wing** row for that race's track: ← Less,
-how much of its wing the car uses there ("3 of 3", "2 of 3", "Off"; "None" until a level is bought) and More →, with
-what that does to the car's grip in fast corners and its top speed. F gives more, Shift+F less (the gamepad: down to
-the row, then A). It is free and kept for each car and track (in the save file); where you haven't turned it down a car
-uses all its wing, levels bought later included. Every race uses the setting (Drive, Race the AI, Race the field, the
+**Set it for each track.** The car page's set-up panel has the **wing** for the race's track: **Off**, or how many of the
+levels you have bought the car uses there, and under it what that does to the grip in fast corners and the top speed. (With
+the keys: ↑ from the cars, then ← →.) It is free and kept for each car and track (in the save file); where you haven't turned it down a car
+uses all its wing, levels bought later included. Every race uses the setting (time trials, duels, grid races, the
 cups, and My AI's runs); the training screen uses the whole wing. Records and ghosts remember the levels the run used.
 On a lap (the medal autopilot, every car with the wing at 5 against none): 1.5-4.5 % quicker on Rookie Oval (the
 Apex 0.7 % slower: its steering is its limit there too), 1-3 % on Technical Trial, 1-2 % on Silverstone and 1-1.5 % in
@@ -1112,10 +1097,9 @@ have no wing, and the medal times stay stock.
 
 #### Tyres
 
-Version 6.39.0 adds **tyre compounds**. Next to the Wing row on the car page, a **Tyres** row picks what the car races
+Version 6.39.0 adds **tyre compounds**. The car page's set-up panel picks what the car races
 on at that race's track: **Soft**, **Medium** (the stock tyre), **Hard** or **Rally**. Like the wing it is free and kept
-for each car and track (T gives the next compound, Shift+T the one before; on the gamepad: down to the row, then A),
-and the line under the row says what the compound does.
+for each car and track, and the line under the choice says what the compound does.
 
 | Compound | Grip on asphalt | Grip on dirt, gravel, snow, ice, sand, mud | Wear | A race on asphalt, new (Rookie Oval, Technical Trial, Silverstone) |
 | --- | --- | --- | --- | --- |
@@ -1144,7 +1128,7 @@ without wear, and the medal times stay stock. Records and ghosts note the car's 
 #### The nitro tune
 
 Version 6.40.0 adds an eleventh part, the **nitro tune**: a stronger nitro push. The [Nitro](#nitro) part makes the
-tank bigger and the refill faster; the tune makes what comes out of it hit harder. Its chip reads "Nitro 5" (greyed)
+tank bigger and the refill faster; the tune makes what comes out of it hit harder. Its row reads "Nitro 5" (greyed)
 until the car's nitro part is at level 5, then it has **five levels**, each **+12 % nitro push** (level 5: +60 %, at
 low speed and at speed alike). The tank lasts as long as before, and the push still fades out at the same speed just
 under the car's top speed with nitro (most cars hit the rev limiter in top gear there anyway), so it is harder
@@ -1169,17 +1153,16 @@ On a lap the nitro only burns for a few seconds at a time, so the tune is worth 
 (which uses its nitro on the straights), nitro 5 + tune 5 is 0.6-1 % quicker than nitro 5 alone on Rookie Oval and
 0.1-1.3 % on Silverstone, and with every other part at its top 0.3-0.6 % and 0.1-0.4 %. Where it shows is the
 moment you fire it: out of a slow corner, after a respawn, at the start.
-`buy <car> nitrotune` points to the car page; `upgrade <car> nitrotune <0-5>` sets it for free, on nitro 5 or above
+`buy <car> nitrotune` points to the garage; `upgrade <car> nitrotune <0-5>` sets it for free, on nitro 5 or above
 (a nitro part set below 5 takes the tune off). The AI opponents have no nitro tune, and the medal times stay stock.
 
 | The garage, every part of the Racer bought | On the car |
 | --- | --- |
-| ![The garage with the Racer fully upgraded (80 of 80 levels): the red Racer from the front on its turntable, "Racer · 324 km/h · 1.01 t with its upgrades", the Looks buttons at Factory paint, Factory livery and No glow, and the eleven part rows all at MAX, each line saying what all its levels add (+33 % power, +26 % asphalt grip ... +60 % nitro push); $5,000 left](docs/screenshots/upgrades.png) | ![The Racer from behind, stock and with every part at level 3: bigger exhaust tips with blue nitro bands and a yellow ring on the tyre](docs/screenshots/upgrades-car.png) |
+| ![The garage with the Racer fully upgraded: all eleven parts Full, "80 of 80 upgrade levels" at the bottom right, the red Racer from the front on its stand, and on the right the engine at level 10 of 10, "Now +33 % power", over the bars](docs/screenshots/upgrades.png) | ![The Racer from behind, stock and with every part at level 3: bigger exhaust tips with blue nitro bands and a yellow ring on the tyre](docs/screenshots/upgrades-car.png) |
 
 ### Looks (version 6.41.0)
 
-Version 6.41.0 lets you dress up every car you own. A **Looks** row (in the garage since version 6.43.0; beside the
-Wing and Tyres rows on the car page before it) has three buttons for the picked car:
+Version 6.41.0 lets you dress up every car you own: in the garage, **Looks** at the top (**Tab**, or **X** on a gamepad).
 
 - **Paint**: the car's factory colour or one of 13 others (Red, Orange, Yellow, Lime, Green, Teal, Blue, Navy, Purple,
   Pink, White, Silver, Black).
@@ -1190,15 +1173,15 @@ Wing and Tyres rows on the car page before it) has three buttons for the picked 
 - **Glow**: an underglow, a coloured light on the road under the car: Off, Cyan, Magenta, Lime, Amber, Red, Blue or
   White. It shows best at night, on Night Highway or Northern Lights.
 
-A click on a button picks the next one, a right click the one before (keys: P, V and G; with Shift, back). The
-looks are free, kept for each car on every track, and shown on its card (the paint and the livery) and on the car in
-every race you drive, the field races and the cups included, and when you watch your own AI network drive that car.
+Pick with the arrows or a click; the car on its stand changes at once. The looks are free, kept for each car on every
+track, and shown on its photo and on the car in every race you drive, grid races and cups included, and when you watch
+your own AI drive that car.
 They are looks only: the car drives exactly the same, and the AI opponents' cars and the ghosts stay as they
 come.
 
-| The garage with looks (version 6.43.0) | The Thunder at night |
+| The garage's looks | The Thunder at night |
 | --- | --- |
-| ![The garage for the Thunder on Night Highway: the Thunder from behind on its turntable, blue with twin white stripes, its tail lights and a cyan underglow on the floor; the Looks buttons read Blue paint (a blue swatch), Stripes livery and Cyan glow (a cyan swatch), and the eleven part rows at level 0 with what their first level does](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 133 km/h, twin white stripes down its tail and a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
+| ![The garage's looks for the Thunder: the fourteen paints as colours with Blue picked, the six liveries with Stripes picked, the underglows with Cyan picked, and on the stand the blue Thunder with white stripes and a cyan light under it](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 133 km/h, twin white stripes down its tail and a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
 
 ### Your ghost
 
@@ -1206,10 +1189,10 @@ When you set a personal best, the run is saved as the **ghost** of that track an
 see-through light-blue car (the same model as yours, with flames where you used nitro) drives your best run
 alongside you, so you can see where you gain or lose time. It is only drawn: you can drive through it, and it
 never affects your race. It fades out while it is right on top of your car (every race starts that way) and
-disappears once it has finished. **G** (or **Y** on a gamepad) shows or hides it during a race, and the
-**Race my best-run ghost** option (on the race page and in Settings) sets the same choice; it is remembered. The menu's
-track panel says "Ghost: Saved" when the picked car has one saved. Runs in **Race the AI ghost** count too (that
-race shows the AI; your own ghost appears in Drive).
+disappears once it has finished. **G** (or **Y** on a gamepad) shows or hides it during a race, and **Your best
+run as a ghost** on the race page and **Race your best run** in the settings are the same choice; it is remembered. The race page
+says so when the picked car has no run saved on the track yet. Duels and grid races save a ghost too; it drives along in
+time trials only.
 
 A ghost stores the car's position, angles, wheel speed and nitro 30 times a second (plus the moments of landings,
 wall hits and respawns) and replays within a few centimetres of the original run. It stores where the car was, not
@@ -1349,7 +1332,7 @@ The three tracks of version 6.4.0 were made for the surfaces: see [Tracks](#trac
 asphalt and unchanged. On loose ground the tyres throw up **dust** on dirt and **snow spray** (blue-grey, so it shows
 on the white road) on snow (more when you slide; fewer particles at Medium and Low graphics; the AI opponent you race
 throws them up too), leave **tyre tracks in the colour of the surface** (faint ones even without sliding). The
-menu's track panel names a track's surfaces ("Circuit · 3 laps · 2.37 km a lap · Asphalt + dirt").
+track page names a track's surfaces ("Circuit · 3 laps · 2.37 km a lap · Asphalt, dirt").
 
 **How they look (version 6.10.0).**
 
@@ -1358,7 +1341,7 @@ menu's track panel names a track's surfaces ("Circuit · 3 laps · 2.37 km a lap
   frost grows in from the corners; a few clods or flakes fly past close to the camera. It builds up with speed, with
   sliding and when you follow the AI car close behind on loose ground, and on asphalt it slides off and fades within
   about two seconds. It always stays out of an oval around the middle of the screen, so the road ahead stays clear;
-  there are fewer splats at lower graphics quality, and **Screen dirt and snow** in [Settings](#settings) turns it off.
+  there are fewer splats at lower graphics quality, and **Mud and snow on the screen** in [Settings](#settings) turns it off.
   (It replaces version 6.3's camera rumble on loose ground; hitting or scraping a wall still shakes the camera.)
 - **The roads.** Dirt has two worn wheel ruts in each lane (darker and packed, fewer stones), damp patches, small dark
   puddles in the ruts, pebbles and cracks, and a colour that drifts over 50-200 m; snow has packed grey tyre tracks in
@@ -1573,9 +1556,9 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
 
 ## Training the AI
 
-1. On the menu, click **Train the AI**.
+1. Open the menu's **AI lab** tab, pick a car and press **Train one** (or **Train more** when it has an AI already).
 2. Pick the settings, then **START TRAINING**:
-   - **Car**: the car the AI learns to drive. The car picked on the menu is preselected; click another tile to
+   - **Car**: the car the AI learns to drive. The one from the AI lab is preselected; click another tile to
      train that one. The small "gen N" on a tile means that car already has a trained network.
    - **Population size**: cars per generation (default 80). More cars learn faster per generation but each generation takes longer.
    - **Mutation rate**: chance that each weight is nudged when breeding (default 0.1).
@@ -1584,7 +1567,7 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
    - **Walls**: **Ride them** (default) lets a car that hits a wall keep driving (it just loses the speed the
      wall costs), so the AI can learn to use a wall where that is quicker than braking. **Crash out** takes a car
      out of the run the moment it touches a wall, so it learns clean racing lines instead.
-   - **Train on**: one or more tracks (the menu's track is ticked). With several, every car drives each track in
+   - **Train on**: one or more tracks (the track picked in the menu is ticked). With several, every car drives each track in
      turn and its fitness is averaged, which gives a driver that generalises better.
    - **Continue from saved network**: keep training the car's network instead of starting from random drivers.
 3. Use the speed buttons: **1×** (real time), **Fast ×6** (six physics steps per drawn frame), or **Max**, which
@@ -1665,10 +1648,10 @@ finish in generation 0 against 44); the simulation here is the same, so expect t
 - The best network is **autosaved in the save file** as the session's car's network whenever it improves, so it
   survives closing the game. Tick **Continue from saved network** on the training screen to keep training it.
 - **Save best network** (training screen) also writes a copy as a file, `ai-<car>-gen<N>.json` (for example
-  `ai-thunder-gen40.json`), in the `networks` folder next to the save file. **Save network…** (menu) saves the
+  `ai-thunder-gen40.json`), in the `networks` folder next to the save file. **Save to a file** in the AI lab saves the
   picked car's network wherever you choose.
-- **Load network…** loads such a file: on the menu as the picked car's network, on the training screen as the
-  session's car's, and training continues from it (the new population is made of the loaded network plus mutated
+- **Load a file** in the AI lab loads such a file as the picked car's network; **Load network…** on the training screen
+  loads it as the session's car's, and training continues from it (the new population is made of the loaded network plus mutated
   copies). A network trained with another car loads too, with a note saying which car it learned; it then drives
   the picked car, so expect it to brake too early or too late until it has been trained with that car.
 
@@ -1684,18 +1667,20 @@ and are refused with a message.
 
 ### Watching and racing the AI
 
-The race page's AI driver block races either an **AI opponent** (Rookie to Elite, shipped with the game, see
-[Money, points and cars](#money-points-and-cars)) or **My AI**, the network you trained for the picked car.
+The AI lab shows the picked car's AI: how many generations it has learned, on which tracks, and its network. **Watch it**
+and **Race it** open the race page with **My AI** picked. The race page offers it too, next to the **AI opponents** (Rookie
+to Elite, shipped with the game, see [Money, points and cars](#money-points-and-cars)).
 
-- **Watch the AI** (race page) or **Watch best** (training screen): the AI drives a full race on the selected track
-  with its car (on the menu the picked car, on the training screen the session's car), with its network and
+- **Watch the AI** (race page) or **Watch best** (training screen): the AI drives a full race on the picked track
+  with its car (from the menu the car you pick next, on the training screen the session's car), with its network and
   sensor rays shown live. If it gets stuck for 3 s it is put back at its last checkpoint.
-- **Race the AI** (menu: "Race the Pro AI", "Race my AI") or **Race best (ghost)** (training screen): you race the
-  AI with the car you picked; the AI is a see-through copy of its car you can drive through. The HUD shows how far
+- **Duel** (race page) or **Race best (ghost)** (training screen): you race the
+  AI with the car you picked; the AI is a see-through copy of its car you can drive through. The race screen shows how far
   ahead or behind you are at each checkpoint, and the finish panel who won and by how much. You race only on an
   open track ([Unlocking tracks](#unlocking-tracks)); watching works on every track.
-- With **My AI** picked and no network for that car yet, the AI driver block says so, and Watch and Race stay
-  off until you train one (**Train the AI** starts with that car) or load a network file.
+- A car without a network of its own shows **My AI** as "not trained" until you train one in the AI lab or load a file.
+
+![The AI lab for the Vortex: "Vortex AI", generation 120, trained on Rookie Oval, the yellow button Train more with Watch it and Race it beside it, the car on its stand, and on the right its network: what it senses on the left, what it does on the right, with Save to a file and Load a file under it](docs/screenshots/ai-lab.png)
 
 ### Training without the game window (optional)
 
@@ -1714,7 +1699,7 @@ godot --headless --path . --script res://tools/headless_train.gd -- hairpin-vall
 `--car` picks the car to train (default the Racer); the file records it. `--no-nitro` trains with empty tanks (the
 way the shipped AI opponents were trained, since they race without nitro); such a network never saw a full tank
 and may drive worse with one (Watch the AI gives it one: on Rookie Oval 2:17.083 instead of 2:02.800). To use the network in the game, pick
-that car on the menu and **Load network…**. The physics is deterministic, so a network trained from the command
+that car in the AI lab and press **Load a file**. The physics is deterministic, so a network trained from the command
 line drives exactly the same in the game.
 
 ## Sound and music
@@ -1746,8 +1731,8 @@ the desert, canyon, mountain and autumn tracks; of the rally stages Pine Ridge p
 Dune Sea and Monsoon Trail Dust Devil). The menus click as you move and pick, the shop rings when you buy, the
 terminal's keys click as you type.
 
-**Settings → Audio** has four volumes (**Master**, **Music**, **Effects** and **Engines**, in steps of 10 %; 0 is
-off) and **Mute in the background** (on by default: no sound while another window is in front).
+**Settings → Sound** has four volumes (**Everything**, **Music**, **Engines** and **Effects**, in steps of 10 %; 0 is
+off) and **Quiet in the background** (on by default: no sound while another window is in front).
 
 Every sound is made by the project itself: the engines are synthesized while you play (`audio/engine_voice.gd`) and the
 effects and music were generated by `tools/gen_sounds.py` (no recordings or sound packs; see
@@ -1756,37 +1741,39 @@ files; less inside the exported game, which compresses the effects).
 
 ## Settings
 
-The **Settings** screen (the button in the menu's header, or **O**) has:
+The gear at the top right, or **O** (**Menu** on a gamepad), opens the settings: four parts on the left, their settings on
+the right.
 
-| Setting | Choices | What it does |
-| --- | --- | --- |
-| Graphics quality | High (default) / Low | **High** starts with everything on and steps down to medium and then low by itself when frames get slow. **Low** stays low: less scenery, fewer sparks and shorter nitro trails, no scenery shadows or grass, and a lower rendering resolution. |
-| Screen dirt and snow | On (default) / Off | (Version 6.10.0) On dirt and snow, mud and snow splash onto the screen around its edges (never over the middle) and slide off on asphalt. Off: a clean screen. |
-| Fullscreen | On / Off | Fill the whole screen instead of a window. |
-| Vertical sync | On (default) / Off | Match the monitor's refresh rate: no tearing, a little more input lag. |
-| Interface size | Auto (default), 100 %-200 % | The size of the menus and the HUD. Auto: 100 % up to 1920x1080, bigger on larger screens. |
-| Race my best-run ghost | On (default) / Off | The same as the option on the race page and **G** in a race. |
-| Master volume | 0-100 % (default 100 %) | (Version 6.12.0) Everything the game plays. |
-| Music | 0-100 % (default 70 %) | The menu and race music. |
-| Effects | 0-100 % (default 80 %) | Tyres, ground, walls, wind, the race's sounds and the menus' clicks. |
-| Engines | 0-100 % (default 80 %) | Your car's engine and the AI car's. |
-| Mute in the background | On (default) / Off | No sound while another window is in front. |
-| Terminal | Open | Opens [the terminal](#the-terminal) (also the `` ` `` key). |
-| Reset all progress | Reset | (Version 6.18.0) Puts the game back to a fresh install: money, points, cars, upgrades, best times, medals, ghosts, opened tracks, trophies and trained AI networks all go; the settings stay. It asks twice (the first Yes only brings up a second question, so a stray Enter never wipes a career), writes a backup of the save first and then says where the backup is. The same as `reset everything` in the terminal. |
+| Part | Setting | Choices | What it does |
+| --- | --- | --- | --- |
+| Display | Fullscreen | On / Off | Fills the whole screen instead of a window. |
+| | Graphics | High (default) / Low | **High** starts with everything on and steps down to medium and then low by itself when frames get slow. **Low** stays low: less scenery, fewer sparks and shorter nitro trails, no scenery shadows or grass, and a lower rendering resolution. |
+| | Vertical sync | On (default) / Off | Matches the monitor's refresh rate: no tearing, a little more input lag. |
+| | Interface size | Full (default), 90 %, 80 %, 70 % | The size of the menus and the race display. They grow with the window by themselves; a smaller size leaves more room around them. |
+| | Mud and snow on the screen | On (default) / Off | On dirt and snow, mud and snow splash onto the screen around its edges (never over the middle) and slide off on asphalt. |
+| Sound | Everything | 0-100 % (default 100 %) | The whole game's volume. |
+| | Music | 0-100 % (default 70 %) | The menu and race music. |
+| | Engines | 0-100 % (default 80 %) | Your car's engine and the AI cars'. |
+| | Effects | 0-100 % (default 80 %) | Tyres, ground, walls, wind, the race's sounds and the menus' clicks. |
+| | Quiet in the background | On (default) / Off | No sound while another window is in front. |
+| Controls | | | Every key and gamepad button, for driving and for the menus. |
+| Game | Race your best run | On (default) / Off | The same as the ghost on the race page and **G** in a race. |
+| | Terminal | Open | Opens [the terminal](#the-terminal) (also the `` ` `` key). |
+| | Start over | Reset | Puts the game back to a fresh install: money, points, cars, upgrades, best times, medals, ghosts, opened tracks, trophies and trained AI networks all go; the settings stay. It asks twice (Cancel is lit both times, so a stray Enter never wipes a career), writes a backup of the save first and then says where the backup is. The same as `reset everything` in the terminal. |
 
-Up / down (or W / S, the d-pad) pick a row, left / right or Enter change it (a volume by 10 %), Esc or O closes the
-screen; the mouse clicks the choices and clicks or drags a volume bar. The choices are saved straight away. At
-1280 x 720 and larger the screen has two columns (Audio and Career on the right) and needs no scrolling; a smaller
-window shows one column that scrolls to the row you pick.
+↑ ↓ pick a part or a setting, → or Enter goes from the part to its settings, ← → change one, Enter flips a switch or takes
+the next choice. The mouse clicks the choices and clicks or drags a volume. A change counts and is saved straight away.
+
+![The settings: the parts Display, Sound, Controls and Game on the left, and Display's five settings with their choices on the right, the picked ones yellow](docs/screenshots/settings.png)
 
 ### The terminal
 
-The terminal is a small console for changing your career by typing. Open it with **Terminal: Open** in Settings or
-with the `` ` `` key (the key under Esc) on the menu or in Settings; it never opens during a race (`` ` `` does
+The terminal is a small console for changing your career by typing. The `` ` `` key (the key under Esc) opens it on every
+page of the menu, and so does **Terminal** in Settings, Game; it never opens during a race (`` ` `` does
 nothing there). Type a command and press **Enter**; it prints what it did and the new value, saves at once, and the menu
 behind it shows the new money, points and cars straight away.
 
-![The terminal over the menu after help, money 25000, points 200, a typing mistake, a bad number and status](docs/screenshots/terminal.png)
+![The terminal under the tabs of the menu after points 200, a typing mistake ("Did you mean money?"), a bad number and status](docs/screenshots/terminal.png)
 
 | Command | What it does |
 | --- | --- |
@@ -1795,21 +1782,21 @@ behind it shows the new money, points and cars straight away.
 | `money set <n>` | Sets your money to exactly n (`money set 12000`). `money` alone shows it |
 | `points <n>` / `points set <n>` | The same for career points (`points 200`, `points set 1000`) |
 | `car <name>` / `car all` | Gives you a car without paying (`car vortex`, names in any case), or every car. `car` alone lists the cars and their prices |
-| `buy <name>` | Buys a car with your money, as BUY on the car page does (`buy kestrel`) |
-| `buy <name> <part>` | Buys the next level of a part of a car you own with your money, as its chip on the car page does (`buy dune engine`; parts: `engine`, `tyres`, `nitro`, `loose`, `weight`, `brakes`, `suspension`, `wing`; the `supercharger`, the `aero` tune and the `nitrotune` are fitted on the car page, with their trial) |
+| `buy <name>` | Buys a car with your money, as the car page does (`buy kestrel`) |
+| `buy <name> <part>` | Buys the next level of a part of a car you own with your money, as the garage does (`buy dune engine`; parts: `engine`, `tyres`, `nitro`, `loose`, `weight`, `brakes`, `suspension`, `wing`; the `supercharger`, the `aero` tune and the `nitrotune` are fitted in the garage, with their trial) |
 | `upgrade <name> <part> <level>` | Sets a part of a car you own to a level, 0 to 10 (the supercharger 0 to 5 on engine 5 or above, the aero tune 0 to 5 on weight 5 or above, the nitro tune 0 to 5 on nitro 5 or above, the brakes, the suspension and the wing 0 to 5), without paying (`upgrade dune tyres 7`, `upgrade dune super 3`, `upgrade dune aero 2`, `upgrade dune nitrotune 4`); `upgrade dune max` puts every part at its top (the supercharger, the aero tune, the brakes, the suspension, the wing and the nitro tune at 5), `upgrade dune stock` back to 0, `upgrade all max` / `upgrade all stock` every car you own; `upgrade dune` shows its levels and next prices, `upgrade` alone every car's |
 | `unlock all` | Every car is yours and every track is open, for good (`unlock cars` / `unlock tracks`: only those) |
 | `cup` / `cup <cup> <level> <place>` | Lists the trophy cabinet (your best place in each cup at each level) / records a place without racing and without pay (`cup rookie pro 1`: a gold in the Rookie Cup at Pro; place 0 takes it away). Cups: `rookie`, `asphalt`, `technical`, `dirt-snow`, `finale` |
 | `status` | Your money, points, the cars you own and their upgrades, how many medals you hold, how many tracks are open (and what opens the next one) and how many cup trophies you have |
 | `reset career` | Starts the career over: $0, 0 points, only the Racer (stock), and every medal and AI win pays again (best times, ghosts, AI networks and settings stay). The tracks medals opened stay open; those only `unlock tracks` opened lock again. It asks first and changes nothing until you answer: type `yes` (or the whole line again with `confirm` at the end, `reset career confirm`) |
-| `reset everything` | Puts the game back to a fresh install: $0, 0 points, only the Racer (stock), only Rookie Oval open, and no paid rewards, trophies, cup in progress, best times, medals, ghosts, scores, archived records or trained AI networks. Your settings (graphics, sound, display) stay. First it writes a backup of the save next to it, `trackrush_save.backup.json`, and prints where it is (see [Saved data](#saved-data) to undo it). It asks first and changes nothing until you answer: type `yes` (or `reset everything confirm`). Settings' **Reset all progress** button does the same without typing |
+| `reset everything` | Puts the game back to a fresh install: $0, 0 points, only the Racer (stock), only Rookie Oval open, and no paid rewards, trophies, cup in progress, best times, medals, ghosts, scores, archived records or trained AI networks. Your settings (graphics, sound, display) stay. First it writes a backup of the save next to it, `trackrush_save.backup.json`, and prints where it is (see [Saved data](#saved-data) to undo it). It asks first and changes nothing until you answer: type `yes` (or `reset everything confirm`). **Start over** in Settings, Game does the same without typing |
 | `clear` | Clears the terminal (Ctrl+L too) |
 | `exit` | Closes the terminal (Esc or `` ` `` too) |
 
 **Tab** completes a command's name and its first word (`unl` Tab gives `unlock `, `car v` Tab gives `car vortex `;
 with several matches it lists them), **Up** / **Down** bring back the lines you typed before, and a typing mistake
 gets a short message saying what to type instead (`mony 5000`: "Did you mean money?"). Typing needs a keyboard; a
-gamepad can open the terminal from Settings (highlight Terminal, A) and close it (B).
+gamepad can open the terminal from Settings, Game and close it (B).
 
 ## Saved data
 
@@ -1833,7 +1820,7 @@ and a cup in progress, and (6.26.0) the sector records of every track with the c
 
 The file is written safely (to a temporary file first, then swapped in), so a crash can't leave half a save. If
 it can't be read, it is kept as `trackrush_save.json.bad` and the game starts fresh. To start over, press
-**Reset all progress** in Settings, or type `reset everything` and then `yes` in the terminal (or close the game and
+**Start over** in Settings, Game, or type `reset everything` and then `yes` in the terminal (or close the game and
 delete the file).
 
 `reset everything` first copies the save to `trackrush_save.backup.json` in the same folder (an older backup there is
@@ -1852,7 +1839,7 @@ time changes. A save from before 6.11.0 starts with every car stock (no upgrades
 stock runs.
 
 Saves from the browser version (kept in the browser's storage) can't be carried over; AI networks can (save the
-network in the browser, then use **Load network…** here).
+network in the browser, then use **Load a file** in the AI lab here).
 
 ## The browser version (`web/`)
 
@@ -1874,7 +1861,7 @@ In the Godot editor:
 2. **Project → Export…**, pick **Windows Desktop**, click **Export Project…**, untick **Export With Debug**,
    and save as `build/windows/TrackRush.exe`.
 3. For a zip to share: put `TrackRush.exe` and `libtrackrush.windows.template_release.x86_64.dll` (plus a short
-   README) in a zip, like `TrackRush-6.15.0-windows.zip`.
+   README) in a zip, like `TrackRush-7.0.0-windows.zip`.
 
 From the command line (the same presets; delete the `.godot` folder first for a clean build):
 
@@ -1884,8 +1871,8 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Track
 godot --headless --path . --export-release "Linux" build/linux/TrackRush.x86_64
 ```
 
-`tools/release.sh 6.23.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
-project and writes `build/TrackRush-6.23.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
+`tools/release.sh 7.0.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
+project and writes `build/TrackRush-7.0.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
 
 The Windows build can be made on Linux and the other way round. The Linux build's training library needs a
 recent Linux (glibc 2.38, as in Ubuntu 24.04 or newer); on an older one the game runs and trains in GDScript.
@@ -1899,8 +1886,8 @@ on Linux): a script error at start-up leaves Godot waiting instead of exiting.
 
 | Command | What it does |
 | --- | --- |
-| `godot --headless --path . --script res://tests/run_tests.gd` | The test suite, about 6 minutes: `sim` (tracks, physics, road surfaces, race, points, ghosts, medals, save file, money and points, unlocking tracks, the faster bronze, car upgrades, the cups: points, standings, grids, payouts; the numbers are compared with the browser version's on the browser's versions of the tracks: all asphalt, and the five reworked in 6.6.0 as they were before), `ui`, `world` (3D building, no window; the engine sounds and a car's sounds from the physics), `game` (the game shell, input, modes, the car shop, races against the AI opponents, the terminal's commands, locked tracks, upgrades, sound: buses, volumes, the background mute and the sounds of a race and the shop, Race the field, endurance races, championships) and `ai` (network, sensors, FleetSim against the GDScript simulation with every car, stock and upgraded, training with every car, the training screen, the AI opponents' levels, whole AI field races). Add `-- sim ai` to run only some. It also runs on GitHub Actions for every push (`.github/workflows/test.yml`). |
-| `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1280x720 --script res://tests/e2e/game_e2e.gd -- scenario=races save=/tmp/e2e.json gfx=low` | End-to-end tests of the real game in a window (Linux with a virtual display; on Windows leave out `xvfb-run ...`). Scenarios: `races`, `modes`, `cars` (an AI network per car: train one, watch it, race it), `menu`, `settings1` then `settings2` (same save file), `shots` (the README screenshots), `economy` (money, points, races against the AI opponents, buying a car), `surfaces` (dirt and snow: the menu's surface line, dust, snow spray, tyre-mark colours, mud and snow on the screen and gone again on asphalt; give `gfx=high`, for its screenshots and its snow-spray check, which `gfx=low` thins out to a coin flip; since 6.23.0 also the four rally stages with the Racer: gravel, sand, ice and mud, `stages=only` runs only them and `stages=0` leaves them out), `terminal` (the terminal: open it with `` ` `` and from Settings, type commands, add money, buy cars with it, close it; `` ` `` in a race does nothing), `unlock` (a new career: locked tracks refuse Drive and Race the AI, Watch and Train work, a bronze on Rookie Oval opens Hairpin Valley), `upgrades` (a new career: the part chips, buying every level of every part of the Racer by clicking, a faster race with the same autopilot, the upgraded run's ghost), `audio` (sound and music: the menu music, the Settings sliders and the background mute, two races with the engine's pitch measured against the revs, the cues heard when they play, gravel and snow, a wall hit, the AI car's sound; it records the sound and logs every frame; run it with `--write-movie out.avi` (Movie Maker) so the sound is mixed in step with the frames, and with `--audio-driver Dummy` on a machine without a sound card), `field` (Race the field: the grid, a race, the podium), `endurance` (version 6.33.0: the car page's race length, a 10-lap race of ten cars fast-forwarded, the pause, the chequered flag, the finish panel and the podium; `laps=20` for another length), `cup` (a championship: the cup picker, its races driven by the autopilot, the standings between them, the trophy moment and the cabinet; `cup=rally` picks another cup, `races=1` drives only the first race), `perf`. Always give `save=` so your own save file is left alone. See the top of `tests/e2e/game_e2e.gd`. |
+| `godot --headless --path . --script res://tests/run_tests.gd` | The test suite, about 6 minutes: `sim` (tracks, physics, road surfaces, race, points, ghosts, medals, save file, money and points, unlocking tracks, the faster bronze, car upgrades, the cups: points, standings, grids, payouts; the numbers are compared with the browser version's on the browser's versions of the tracks: all asphalt, and the five reworked in 6.6.0 as they were before), `ui`, `menu` (every page of the menu with keys, mouse and gamepad, and that nothing overlaps in six window shapes), `world` (3D building, no window; the engine sounds and a car's sounds from the physics), `game` (the game shell, input, modes, the car shop, races against the AI opponents, the terminal's commands, locked tracks, upgrades, sound: buses, volumes, the background mute and the sounds of a race and the shop, grid races, endurance races, championships) and `ai` (network, sensors, FleetSim against the GDScript simulation with every car, stock and upgraded, training with every car, the training screen, the AI opponents' levels, whole AI field races). Add `-- sim ai` to run only some. It also runs on GitHub Actions for every push (`.github/workflows/test.yml`). |
+| `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1280x720 --script res://tests/e2e/game_e2e.gd -- scenario=races save=/tmp/e2e.json gfx=low` | End-to-end tests of the real game in a window (Linux with a virtual display; on Windows leave out `xvfb-run ...`). Scenarios: `races`, `modes`, `cars` (an AI network per car: train one, watch it, race it), `menu` (every page of the menu by keys, mouse and gamepad), `garage` (buying levels and picking looks, then a race that shows them), `cones`, `settings1` then `settings2` (same save file), `shots` (the README screenshots), `economy` (money, points, races against the AI opponents, buying a car), `surfaces` (dirt and snow: the track page's surface line, dust, snow spray, tyre-mark colours, mud and snow on the screen and gone again on asphalt; give `gfx=high`, for its screenshots and its snow-spray check, which `gfx=low` thins out to a coin flip; since 6.23.0 also the four rally stages with the Racer: gravel, sand, ice and mud, `stages=only` runs only them and `stages=0` leaves them out), `terminal` (the terminal: open it with `` ` `` and from Settings, type commands, add money, buy cars with it, close it; `` ` `` in a race does nothing), `unlock` (a new career: a shut track offers only Watch the AI, training works there, a bronze on Rookie Oval opens Hairpin Valley), `upgrades` (a new career: buying every level of every part of the Racer in the garage, a faster race with the same autopilot, the upgraded run's ghost), `audio` (sound and music: the menu music, the settings' sliders and the background mute, two races with the engine's pitch measured against the revs, the cues heard when they play, gravel and snow, a wall hit, the AI car's sound; it records the sound and logs every frame; run it with `--write-movie out.avi` (Movie Maker) so the sound is mixed in step with the frames, and with `--audio-driver Dummy` on a machine without a sound card), `field` (a grid race: the grid, the race, the podium), `endurance` (version 6.33.0: the race page's laps, a 10-lap race of ten cars fast-forwarded, the pause, the chequered flag, the finish panel and the podium; `laps=20` for another length), `cup` (a championship: the Cups page, its races driven by the autopilot, the standings between them, the trophy moment and the trophies; `cup=rally` picks another cup, `races=1` drives only the first race), `perf`. Always give `save=` so your own save file is left alone. See the top of `tests/e2e/game_e2e.gd`. |
 | `godot --headless --path . --script res://tools/headless_train.gd -- ...` | Trains the AI without the game window (see above) |
 | `godot --headless --path . --script res://tools/gen_tracks.gd` | Regenerates `data/tracks.json` from the track designs in the same file and checks the design rules (`-- --check` only compares) |
 | `godot --headless --path . --script res://tools/medals.gd` | Works out the medal times of every track and car and writes `data/medals.json`: about 45 minutes on 3 cores for eight cars (one car on all 22 tracks: 11 minutes on 4 threads; `-- --check` only compares, `-- --jobs=N` threads, `-- --update --tracks=a,b` sweeps only those tracks and keeps the others' times: 17 minutes for four tracks; `-- --factors` works gold, silver and bronze out again from the author times already in the file after a factor in `sim/medals.gd` changes, in a second, as version 6.9.0 did for bronze; `-- --js=<file>` compares with the browser version's times, author, gold and silver only since 6.9.0) |
@@ -1909,7 +1896,8 @@ on Linux): a script error at start-up leaves Godot waiting instead of exiting.
 | `godot --headless --path . --script res://tools/car_stats.gd` | Measures every car's stats with the real physics and prints the `stats` lines for `sim/cars.gd` (`-- --check` only compares; about a minute; `-- --surface=dirt` or `snow` measures the cars on that surface instead, the numbers in [Road surfaces](#road-surfaces)) |
 | `godot --headless --path . --script res://tools/upgrades.gd` | Measures what the upgrades do with the real physics: every car stock and with each part's levels (`tools/car_stats.gd`'s numbers), the grip on dirt and snow with loose grip, and prints the `MEASURED` lines for `sim/upgrades.gd` (the engine's, the tyres' and the weight's levels: about 25 minutes on 4 threads; `--parts=weight` measures only some parts and prints the others as stored, about 9 minutes a part; `-- --check` only compares; `-- --laps` the medal autopilot's best lap times on four tracks stock and upgraded, `--quick` on 10 settings instead of 50, `--tracks=a,b --cars=a,b --sets=W10,all10`) |
 | `godot --headless --path . --script res://tools/bench.gd` | Measures how fast the GDScript physics runs |
-| `godot --headless --path . --script res://tools/field.gd` | Measures Race the field without the game: whole field races with every car (yours too) driven by its AI on five tracks at every level; prints whether every AI finished, the contacts, the respawns, how often the finishing order follows the drivers' paces and the script time per step (`-- --tracks=a,b --levels=a,b --car=racer --threads=3`, `--solo` also races each AI alone to compare; about 4 minutes for 15 races on 3 threads with `--solo`) |
+| `godot --headless --path . --script res://tools/field.gd` | Measures the grid races without the game: whole field races with every car (yours too) driven by its AI on five tracks at every level; prints whether every AI finished, the contacts, the respawns, how often the finishing order follows the drivers' paces and the script time per step (`-- --tracks=a,b --levels=a,b --car=racer --threads=3`, `--solo` also races each AI alone to compare; about 4 minutes for 15 races on 3 threads with `--solo`) |
+| `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 640x360 --script res://tools/photos.gd` | Takes the menu's pictures of the tracks in the game's own world into `assets/photos/` (`-- tracks=a,b` only some, `cars=1` the cars, `events=1` the kinds of race). Run it after a track's layout or theme or a car's shape changes; on Windows leave out `xvfb-run ...` |
 | `python3 tools/gen_sounds.py` | Makes every sound effect (`assets/audio/sfx/`) and music track (`assets/audio/music/`) from code (needs Python 3 with numpy, and ffmpeg for the music; `--only sfx` or `music`, `--names a,b` for some; about a minute). The same run writes the same files |
 | `godot --headless --path . --script res://tools/engine_preview.gd -- cars=thunder out=/tmp/engines` | Renders each car's engine to WAV files (a rev sweep and a medal-autopilot lap with the sim's own revs and gears) and prints its levels, the firing frequency it carries and what it costs |
 | `tools/parity/` | The scripts that compared this version with the browser version number by number (they need Node.js and `web/`; each file says how to run it) |
@@ -1941,9 +1929,9 @@ numbers (FleetSim gets the table as data, so the native library needs no rebuild
 it uses and its `scale` of it, its colours, a `look` (one of the road shader's three: earth, snow, ice), four `style`
 numbers for that look, the `slot` it likes and a detail texture (`tex`: a generator in `world/textures.gd`
 `surface()`). Add new surfaces at the end of the table (the tracks store their index). The menu, minimaps, scenery
-and AI pick a new track up by themselves; the menu has keys for 12 tracks (1-9, 0, -, =), further tracks are picked
-with the mouse, arrows or gamepad, and its grid makes rows as full as it can (23 tracks: four rows of six, the last of five, which fit
-a 1280 x 720 window without scrolling). A circuit runs 3 laps unless its design sets `laps` (6.28.0: the
+and AI pick a new track up by themselves; the strip of photos holds 24 tracks in its two rows of twelve, with the keys
+1-9, 0, - and = for the first twelve. A new track needs a photo: `tools/photos.gd` takes them in the game's own world and
+writes `assets/photos/` (its first lines say how to run it). A circuit runs 3 laps unless its design sets `laps` (6.28.0: the
 grand-prix circuits run 2). A track added after the others opens for an old save when the track before it
 already has a bronze (`Unlocks.catch_up`, run when the save's `tracks_known` is not the number of tracks). A track's scenery is a theme in `world/themes.gd` (sky, light, fog, ground
 colours, mountains and scenery species, all data; since 6.4.0 also `woods` for a forest close to the road,
@@ -1965,12 +1953,13 @@ main.tscn               the main scene: one node with game/app.gd
 game/                   the game shell: modes, threaded track loading, quality, settings, AI network files (app.gd),
                         keyboard and gamepad (input.gd), the AI link (ai_link.gd), messages, the terminal's
                         commands (terminal.gd: one table of commands)
-modes/                  menu, play (Drive, Race the AI), field (Race the field), watch (Watch the AI) and train (the training screen)
+modes/                  menu (menu_drive.gd: the car that drives behind the track page), play (time trials, duels), field (grid
+                        races, cups), watch (Watch the AI) and train (the training screen)
 sim/                    game logic without any graphics: tracks, road surfaces, car physics and nitro, the nine cars,
                         collisions, race timing, points, ghosts, medals, the save file, the autopilot, money and
                         points (economy.gd: the reward table and the shop), the AI opponents' levels (opponents.gd),
-                        car upgrades (upgrades.gd: the parts, their levels, prices and the upgraded specs), Race the
-                        field (field.gd: the drivers, paces and grid; field_race.gd: the race; car_contact.gd: solid cars),
+                        car upgrades (upgrades.gd: the parts, their levels, prices and the upgraded specs), grid
+                        races (field.gd: the drivers, paces and grid; field_race.gd: the race; car_contact.gd: solid cars),
                         championships (cups.gd: the cups, points, standings and grids; cup_run.gd: a cup in progress),
                         the three sectors of a lap and their clock (sectors.gd), the top-10 lists (top_lists.gd)
 ai/                     the AI: network, evolution, sensors and driver, trainer, an opponent's race (opponent_race.gd)
@@ -1981,20 +1970,23 @@ world/                  3D: track mesh, terrain and scenery, sky and themes, car
                         the skeleton's animation and lights), effects (smoke, dust, snow spray, skids, sparks, nitro),
                         chase camera, the AI fleet and sensor rays, the podium (podium.gd) and its trophies (trophy.gd); shaders/ (road_surface: dirt
                         and snow roads)
-ui/                     the interface, built in code: style, menu, Controls, Settings and terminal screens, HUD, finish panel,
-                        training dashboard (car_chip.gd: its car tiles), network view, fitness chart, the car
-                        picker's part chips (part_chip.gd), the volume bars (volume_bar.gd), the championships (cup_screen.gd,
-                        cup_table.gd, cup_cabinet.gd: the menu's Cups button), the race minimap (race_minimap.gd), the
-                        Records screen with the top 10s (records_screen.gd), ui_sound.gd (the
-                        interface's sounds, without depending on audio/)
+ui/                     the interface, built in code: the menu's frame (main_menu.gd), all it knows about the game (ui_data.gd),
+                        colours, type and sizes (ui_style.gd), the car on its stand (car_stand.gd), the trial of arrows, the
+                        terminal, the race screen (race_hud.gd, race_minimap.gd, timing_tower.gd), the finish panel, the training
+                        screen (train_dashboard.gd) and its network and fitness drawings, ui_sound.gd (the interface's
+                        sounds, without depending on audio/)
+ui/kit/                 the parts every page is made of (v7.0.0): the bar with the tabs, the bar with the keys, the leaning buttons,
+                        photo strips, cards, choices, sliders, tables, a car's bars, messages; page.gd: how a page moves
+ui/pages/               the menu's pages: track_page, race_page, car_page, garage_page, cup_page, records_page, ai_page, settings_page
 audio/                  sound (v6.12.0): the buses, volumes, pooled players and music (game_audio.gd), every sound
                         file as data (sound_bank.gd), the live engine synthesizer (engine_voice.gd) and a car's
                         sounds from its physics (car_audio.gd)
 assets/audio/           the effects (sfx/, WAV) and music (music/, Ogg Vorbis) made by tools/gen_sounds.py; CREDITS.md
 assets/fonts/           Barlow and Barlow Condensed (SIL Open Font License, OFL.txt)
+assets/photos/          the menu's pictures of the tracks, cars and kinds of race, taken in the game by tools/photos.gd
 data/                   tracks.json, medals.json and opponents/ (an AI opponent network per track and car, with its
                         levels; made by tools/)
-tools/                  track generator, turtle, medal times, AI opponents, car stats, upgrades' effects, field races, headless
+tools/                  track generator, turtle, medal times, AI opponents, car stats, upgrades' effects, field races, photos, headless
                         trainer, benchmark, parity checks, the sound generator (gen_sounds.py) and engine preview
 tests/                  run_tests.gd and test_*.gd (headless), e2e/ (the real game), visual/ (screenshots), fixtures/
 docs/screenshots/       the pictures in this file (Godot ignores docs/: it holds a .gdignore file)

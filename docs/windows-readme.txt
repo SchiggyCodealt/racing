@@ -1,5 +1,5 @@
-Track Rush 6.43.0 for Windows (64-bit)
-======================================
+Track Rush 7.0.0 for Windows (64-bit)
+=====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
 with dirt or packed snow, four of them rally stages on gravel, sand, ice and
@@ -10,14 +10,18 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 6.43.0: the garage, a page of its own for the picked car's upgrades
-and looks (the Garage button beside RACE, on the car page, or U). The car
-turns on a stand in its paint, livery and underglow with the parts its
-upgrades show (drag it to turn it); every part has a row with its key, its
-price and what the next level does, and the supercharger, the aero tune and
-the nitro tune say what they need first. C shows another car, Esc goes back.
+New in 7.0.0: a new menu, built again from the ground up. Every page has the
+same frame: the tabs Race, Garage, Cups, Records and AI lab on top, photos of
+the tracks and cars to pick from, one yellow button for the next step, and
+the keys that work right now along the bottom. A race takes three steps: the
+track, the kind of race (time trial, duel, grid race, watch the AI), the car.
+Everything works with the arrows, the mouse or a gamepad. The race screen and
+the AI training screen are still the old ones; their new look comes next.
+Also fixed: a best run that knocked over a cone never showed its ghost.
 
 Earlier versions, newest first:
+6.43.0  the garage, a page of its own for the picked car's upgrades and
+        looks, with the car turning on a stand as it is now.
 6.42.0  a race page: click the selected track again (or Enter, or RACE)
         for four cards, Time trial, Race the AI, Race the field and Watch
         the AI, with the AI levels under them; 1-4 choose, Esc goes back.
@@ -119,7 +123,7 @@ Earlier versions, newest first:
         race cues, four music tracks, volumes in Settings.
 6.11.0  car upgrades: engine, tyres, nitro and loose grip, bought on the car
         page.
-The terminal in Settings (or the ` key, under Esc, on the menu) takes commands
+The terminal (the ` key, under Esc, on the menu, or Settings, Game) takes commands
 such as "money 5000", "car vortex", "upgrade dune max" or "unlock all" (every
 car and track); "help" lists them all.
 
@@ -139,16 +143,13 @@ then "Run anyway".
 
 Controls
 --------
-Arrows or W A S D drive, Space is the handbrake, Shift is nitro, R restarts,
-Enter respawns at the last checkpoint, G shows or hides your ghost, Esc goes
-back to the menu. On the menu Enter opens the race page (1-4 or Enter
-choose the race; then the car page: arrows or C pick the car, Enter
-starts, Esc goes back), U the garage (upgrades and looks), T opens the
-cups, R the records (top 10s). Press H for every key and gamepad button, and
-O for the settings (graphics quality, screen dirt and snow, fullscreen,
-vertical sync, interface size, the volumes, the terminal, the reset). The `
-key opens the terminal on the menu (not during a race). Any standard gamepad
-works.
+Driving: arrows or W A S D, Space is the handbrake, Shift is nitro, R
+restarts, Enter goes back to the last checkpoint, G shows or hides your ghost,
+Esc goes back to the menu.
+In the menu: arrows move, Enter is the yellow button, Esc goes back, Q and E
+change the tab, C the car. U opens the garage, T the cups, R the records, O
+the settings, H the list of every key and gamepad button, ` the terminal (not
+during a race). Any standard gamepad works.
 
 Where your saves go
 -------------------
@@ -159,7 +160,7 @@ AI network are kept in
   %APPDATA%\TrackRush\trackrush_save.json
 
 (paste %APPDATA%\TrackRush into the address bar of a File Explorer window).
-To start over, press "Reset all progress" in Settings (a backup is written
+To start over, press "Start over" in Settings, Game (a backup is written
 first, trackrush_save.backup.json in the same folder; to undo the reset, close
 the game and rename the backup to trackrush_save.json).
 Records set on an older version of a track (the four tracks that got dirt or

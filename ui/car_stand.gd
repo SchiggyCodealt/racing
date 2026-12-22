@@ -1,17 +1,28 @@
 class_name CarStand
-extends SubViewportContainer
-## car_stand.gd (v6.43.0): a car on a turntable, for the garage (ui/garage_screen.gd). The car's model
+extends Control
+## car_stand.gd (v6.43.0): a car on a turntable, behind the car page and the garage. The car's model
 ## (world/car_model.gd) with its upgrade levels (the parts they show) and its looks (paint, livery,
 ## underglow), in a SubViewport with a world of its own: a dark studio with a floor disc, a key light, a
 ## fill and a rim light. It turns slowly; a drag with the mouse turns it by hand (it carries on from there).
+## (v7.0) It fills a whole page, drawn at the window's own pixels; `room` is the part of it the car should
+## stand in (between the page's columns), so the camera moves over and back until it fits there.
 ##
 ##   var stand := CarStand.new()
+##   stand.room = Rect2(440, 20, 480, 440)
 ##   stand.show_car("thunder", UiData.upgrade_levels("thunder"), UiData.get_looks("thunder"))
 
 const CarBuildScript := preload("res://world/car_build.gd")
 
+## A car turned any way fits in a box this wide and high (m), the near end bigger as the camera sees it.
+const FITS := Vector2(5.9, 2.6)
+
 ## Turning speed (rad/s) when nobody drags it.
 var spin := 0.4
+## The part of the control the car stands in (no size: all of it).
+var room := Rect2():
+	set(v):
+		room = v
+		_fit()
 ## The car shown ("" none), and what its model shows, so an unchanged car is not rebuilt.
 var car_id := ""
 var model: CarModel = null
@@ -19,21 +30,29 @@ var _key := ""
 var _vp: SubViewport
 var _pivot: Node3D
 var _cam: Camera3D
+var _pic: TextureRect
 var _drag := false
 var _idle := 0.0   # seconds since the last drag (the turning picks up again after a moment)
 
 
 func _init() -> void:
 	name = "CarStand"
-	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_DRAG
 	tooltip_text = "Drag to turn the car"
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.msaa_3d = Viewport.MSAA_4X
-	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA # (the thin edges of the wings)
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vp)
+	_pic = TextureRect.new()
+	_pic.texture = _vp.get_texture()
+	_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_pic.stretch_mode = TextureRect.STRETCH_SCALE
+	_pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_pic)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.055, 0.058, 0.066)
@@ -91,6 +110,28 @@ func _init() -> void:
 	_vp.add_child(_cam)
 	_cam.look_at_from_position(_cam.position, Vector3(0, 0.5, 0))
 	_cam.current = true
+	resized.connect(_fit)
+	visibility_changed.connect(_on_shown)
+
+
+func _on_shown() -> void:
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if is_visible_in_tree() else SubViewport.UPDATE_DISABLED
+	_fit()
+
+
+## The viewport at the window's pixels, the camera so the car fits `room`.
+func _fit() -> void:
+	if size.x < 2.0 or size.y < 2.0:
+		return
+	var k := get_global_transform_with_canvas().get_scale() * (get_viewport().get_final_transform().get_scale() if is_inside_tree() else Vector2.ONE)
+	_vp.size = Vector2i(maxi(2, roundi(size.x * k.x)), maxi(2, roundi(size.y * k.y)))
+	var r := room if room.size.x > 1.0 and room.size.y > 1.0 else Rect2(Vector2.ZERO, size)
+	var ppm := minf(r.size.x / FITS.x, r.size.y / FITS.y) # px a metre
+	var dist := _cam.position.distance_to(Vector3(0, 0.5, 0))
+	_cam.fov = clampf(rad_to_deg(2.0 * atan(size.y / ppm * 0.5 / dist)), 12.0, 90.0)
+	var off := (r.get_center() - size * 0.5) / ppm
+	_cam.h_offset = -off.x
+	_cam.v_offset = off.y
 
 
 ## Show car `id` with upgrade `levels` and `looks` ({paint, livery, glow}); rebuilt only when one changed.

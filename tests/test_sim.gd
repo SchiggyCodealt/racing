@@ -2177,6 +2177,20 @@ func _ghosts() -> void:
 	t.check(ignored == bad.size() and not Replay.unpack_ghost(good, t0, 3).is_empty(),
 		"ghost data: %d of %d foreign or broken saved ghosts ignored (other format, physics, track, layout, laps, car, time, sample count, bad base64, bad nitro data, wrong types)" % [ignored, bad.size()])
 
+	# (v7.0) cone penalties: the run took less time than its result says; its ghost still replays
+	var loose: BuiltTrack = null
+	for tr: BuiltTrack in tracks:
+		if tr.open_edges and loose == null:
+			loose = tr
+	var fits := func(tr: BuiltTrack, time: float, penalty: float) -> bool:
+		var d: Dictionary = Replay.pack_ghost(rec0, {track = tr, laps = 1, time = time, penalty = penalty})
+		return Replay.unpack_ghost(JSON.parse_string(JSON.stringify(d)), tr, 1).get("end") == 120
+	var broken: Dictionary = Replay.pack_ghost(rec0, {track = loose, laps = 1, time = 3.0, penalty = 1.0})
+	broken.pen = "1"
+	t.check(fits.call(loose, 2.0, 0.0) and fits.call(loose, 3.0, 1.0) and not fits.call(loose, 3.0, 0.5) and fits.call(loose, 3.5, 0.0) and not fits.call(loose, 3.2, 0.0) and
+		not fits.call(t0, 3.0, 0.0) and Replay.unpack_ghost(broken, loose, 1).is_empty(),
+		"a run with cone penalties (%s): its ghost replays, also one saved before v7.0; no such slack on a track with barriers" % loose.name)
+
 	# a ghost keeps its car and its nitro: a Kestrel run that burns nitro in bursts (no refills)
 	var kspec: CarSpec = Cars.spec("kestrel")
 	var car := Car.new(t0, t0.start_idx, kspec)

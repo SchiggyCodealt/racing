@@ -2,7 +2,7 @@ class_name Sectors
 extends RefCounted
 ## sectors.gd (v6.26.0): every track's lap in three sectors, timed as the car crosses them, as in the
 ## F1 games. Pure logic (no nodes), used by the play modes (modes/play_mode.gd, field_mode.gd), the
-## HUD's minimap (ui/race_minimap.gd) and the records page (ui/records_screen.gd).
+## HUD's minimap (ui/race_minimap.gd) and the records page (ui/pages/records_page.gd).
 ## ------------------------------------------------------------------
 ## The sectors split a lap into thirds by distance: on a circuit from the start line (sample 0) to a
 ## third of the lap, to two thirds and back to the line; on a sprint from the start spot to the finish

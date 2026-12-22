@@ -8,7 +8,7 @@ extends RefCounted
 ## medals below it too (a gold time is a silver and a bronze time), and beating an AI level
 ## pays the levels below it on that track with that car (they are slower: their times are fixed
 ## and known, so you would have beaten them too). Later tracks pay more: track k (0-based, menu
-## order) pays × (1 + TRACK_STEP × k). Money buys cars (the car picker's shop: Cars DEFS
+## order) pays × (1 + TRACK_STEP × k). Money buys cars (on the car page: Cars DEFS
 ## `price`; a car that costs 0 is owned from the start, the Racer). Points are a career total
 ## and buy nothing; they are not the style score of one run (sim/score.gd).
 ## Data-driven: REWARDS is the whole reward table, in one place.

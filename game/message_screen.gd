@@ -1,65 +1,74 @@
-extends "res://ui/dialog_screen.gd"
-## message_screen.gd
-## ------------------------------------------------------------------
-## A short message over the menu in the interface's dialog style (the web game used the
-## browser's alert()): "Could not load network: …", "AI not ready: …". One OK button; Enter,
-## Space, Esc, Backspace or the pad's A / B close it (the menu_accept / menu_back actions),
-## as do the Close button and a click beside the panel.
-## ask() is the same with a question and two buttons (v6.5.0: buying a car): the yes button
-## (Enter, Space, the pad's A) runs its callback, Cancel (Esc, Backspace, the pad's B, Close, a
-## click beside the panel) only closes.
-##   show_message(title, text)
-##   ask(title, text, yes_text, on_yes: Callable)
+class_name MessageScreen
+extends UiBand
+## message_screen.gd (v7.0.0: on ui/kit/band.gd): what the game has to say ("Network loaded", "Not enough
+## money") or asks ("Buy the Kestrel?"), over the menu.
+##   show_message(title, text)                       one button, OK
+##   ask(title, text, yes_text, on_yes, danger)      the yes button runs `on_yes`; Cancel only closes
+## Enter, Space or A presses the button that is lit (yes; for a `danger` question, something that can't be
+## undone, Cancel), left and right move between them, Esc, Backspace or B cancels.
 
-var _text: Label
-var _ok: Button
-var _yes: Button
+var _yes: UiSlab
+var _ok: UiSlab
 var _on_yes: Callable = Callable()
+var _on := 0          # the button Enter presses: 0 yes, 1 the other one
 
 
 func _init() -> void:
-	super("Message")
-	max_width = 560.0
-	body.add_child(UiStyle.gap(0, UiStyle.S4))
-	_text = UiStyle.label("", "text", UiStyle.FS_M, UiStyle.TEXT, 0.0, false, false, false, 24)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size.x = 1
-	body.add_child(_text)
-	body.add_child(UiStyle.gap(0, UiStyle.S5))
-	var row := UiStyle.hbox(UiStyle.S4, BoxContainer.ALIGNMENT_END)
-	_ok = UiStyle.button("OK", "PrimaryButton", 40)
-	_ok.custom_minimum_size.x = 120
+	super()
+	body.add_child(UiStyle.gap(0, 26))
+	var row := UiStyle.hbox(10)
+	row.add_child(UiStyle.gap(0))
+	_yes = UiSlab.make("", "main", ["Enter", "PadA"])
+	_yes.tall = 52.0
+	_yes.font_size = 24
+	_yes.visible = false
+	_yes.pressed.connect(confirm)
+	row.add_child(_yes)
+	_ok = UiSlab.make("OK", "main", ["Enter", "PadA"])
+	_ok.tall = 52.0
+	_ok.font_size = 24
 	_ok.pressed.connect(func() -> void:
 		UiSound.play("ui_back")
 		close())
 	row.add_child(_ok)
-	_yes = UiStyle.button("", "PrimaryButton", 40)
-	_yes.custom_minimum_size.x = 120
-	_yes.visible = false
-	_yes.pressed.connect(confirm)
-	row.add_child(_yes)
 	body.add_child(row)
 
 
-## Show `text` under `title` (replaces a message that is still open).
-func show_message(title: String, text: String) -> void:
-	_set_texts(title, text)
+## Show `words` under `title` (in place of a message that is still open).
+func show_message(title: String, words: String) -> void:
+	set_texts(title, words)
 	_on_yes = Callable()
 	_yes.visible = false
-	_ok.text = "OK"
-	_ok.theme_type_variation = "PrimaryButton"
+	_dress(_ok, "main", "OK", ["Enter", "PadA"])
+	_light(1, false)
 	open()
 
 
-## Ask a question: `yes_text` on the yes button (which calls `on_yes`, then closes), Cancel beside it.
-func ask(title: String, text: String, yes_text: String, on_yes: Callable) -> void:
-	_set_texts(title, text)
+## Ask: `yes_text` on the button that calls `on_yes` (after closing), Cancel beside it.
+func ask(title: String, words: String, yes_text: String, on_yes: Callable, danger: bool = false) -> void:
+	set_texts(title, words)
 	_on_yes = on_yes
-	_yes.text = yes_text
 	_yes.visible = true
-	_ok.text = "Cancel"
-	_ok.theme_type_variation = ""
+	_dress(_yes, "danger" if danger else "main", yes_text, [])
+	_dress(_ok, "main" if danger else "plain", "Cancel", [])
+	_light(1 if danger else 0, false)
 	open()
+
+
+func _dress(b: UiSlab, kind: String, text: String, codes: Array) -> void:
+	b.kind = kind
+	b.codes = codes
+	b.text = text
+
+
+## Enter presses button `k` now (its key moves there with it).
+func _light(k: int, ring: bool) -> void:
+	_on = k
+	_yes.focused = ring and k == 0
+	_ok.focused = ring and k == 1
+	if _yes.visible:
+		_dress(_yes, _yes.kind, _yes.text, ["Enter", "PadA"] if k == 0 else [])
+		_dress(_ok, _ok.kind, _ok.text, ["Enter", "PadA"] if k == 1 else ["Escape", "PadB"])
 
 
 ## True while a question (ask) is open.
@@ -68,7 +77,7 @@ var asking: bool:
 		return visible and _yes.visible
 
 
-## The yes button of a question: run its callback and close.
+## The yes button: closes and runs its callback.
 func confirm() -> void:
 	UiSound.play("ui_confirm")
 	var cb := _on_yes
@@ -78,38 +87,26 @@ func confirm() -> void:
 		cb.call()
 
 
-func _set_texts(title: String, text: String) -> void:
-	var head: Label = _title_label()
-	if head != null:
-		head.text = title
-	_text.text = text
-
-
-## The message's text (tests).
+## The words shown (tests).
 func text() -> String:
-	return _text.text
+	return text_l.text
 
 
-func _title_label() -> Label:
-	var head := body.get_child(0)
-	for c in head.get_children():
-		if c is Label:
-			return c
-	return null
-
-
-## Keys and pad while it is open (the app forwards its input): any accept or back key closes a
-## message; a question takes accept as yes and back as Cancel.
+## Keys and pad while it is open (the game hands over its input).
 func handle_keys(inp: Object) -> void:
-	if asking:
-		if inp.consume(["menu_accept", "PadA"]):
+	follow_pad(inp, [_yes, _ok])
+	var d := UiPage.direction(inp)
+	if asking and (d == "left" or d == "right"):
+		UiSound.play("ui_move")
+		_light(0 if d == "left" else 1, true)
+	elif inp.consume(["menu_accept"] + UiPage.GO):
+		if asking and _on == 0:
 			inp.clear_pressed()
 			confirm()
 			return
-		if inp.consume(["menu_back", "menu", "PadB"]):
-			UiSound.play("ui_back")
-			close()
-	elif inp.consume(["menu_accept", "menu_back", "menu", "PadA", "PadB"]):
+		UiSound.play("ui_back")
+		close()
+	elif inp.consume(["menu_back", "menu", "PadStart"] + UiPage.BACK):
 		UiSound.play("ui_back")
 		close()
 	inp.clear_pressed()

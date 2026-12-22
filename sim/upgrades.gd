@@ -1,7 +1,7 @@
 class_name Upgrades
 extends RefCounted
 ## upgrades.gd: car upgrades (v6.11.0; v6.16.0: ten levels; v6.21.0: the weight part): five parts
-## per car, ten levels each, bought in order with the career's money on the car page (or with the
+## per car, ten levels each, bought in order with the career's money in the garage (or with the
 ## terminal's `upgrade`).
 ## ------------------------------------------------------------------
 ## An upgraded car is its stock spec (sim/cars.gd) with a few numbers scaled, so everything that
@@ -26,7 +26,7 @@ extends RefCounted
 ##           car (sim/car_contact.gd shares a contact by mass)
 ##   super   (v6.34) the supercharger: five levels, opened by engine level 5, +6 % power a level on
 ##           top of the engine's (level 5 +30 %: the torque curve × (1 + engine) × (1 + super)).
-##           Its levels are fitted, not just bought: the car page runs a trial (sim/tune_trial.gd,
+##           Its levels are fitted, not just bought: the garage runs a trial (sim/tune_trial.gd,
 ##           ui/trial_screen.gd) and a miss pays half the price back and fits nothing
 ##   aero    (v6.35) the aero tune: five levels, opened by weight level 5, -6 % drag a level (level 5
 ##           -30 %) and the top gear longer by the cube root of that (the speed where the power
@@ -65,7 +65,7 @@ extends RefCounted
 ## (levels 8-10 of a part cost about 11 × levels 1-3 together: a late-career goal). Every part of
 ## every car costs total_all() (see the README).
 ## Data-driven: PARTS and LEVEL_SHARE are the whole table; MEASURED is what tools/upgrades.gd
-## measured with the real physics for the car picker's bars (`tools/upgrades.gd --check` measures
+## measured with the real physics for the car page's bars (`tools/upgrades.gd --check` measures
 ## again and compares; the tests check each level's gain is in range).
 ##
 ##   Upgrades.ids() -> ["engine", "tyres", "nitro", "loose", "weight", "supercharger", "aero", "brakes", "suspension", "wing", "nitrotune"];  Upgrades.part(id) -> {...} or {}
@@ -89,8 +89,9 @@ extends RefCounted
 ##   Upgrades.code(levels) -> "E2 T1 N0 L3 W0" ("E5 T1 N5 L3 W5 S2 A1 B3 U1 D2 X1" with a supercharger,
 ##       an aero tune, brakes, suspension, a wing and a nitro tune); Upgrades.text(levels) -> "engine 2, tyres 1, ..." (those two only when fitted)
 ##   Upgrades.stats(car_id, levels) -> the car's stats (sim/cars.gd) with the measured upgrades
-##   Upgrades.bars(car_id, levels) -> Cars.stat_bars of those stats (the car picker)
-##   Upgrades.effect(part, level) -> "+10 % power", "-6 % weight" (the page's and the terminal's words)
+##   Upgrades.bars(car_id, levels) -> Cars.stat_bars of those stats (the car page, the garage)
+##   Upgrades.effect(part, level) -> "+10 % power", "-6 % weight" (the questions' and the terminal's words);
+##       effect_brief(part, level) the same in a few words (the garage's table)
 
 const MAX_LEVEL: int = 10
 ## What a part adds at level k (index 0..10), in units of its `step` over stock: one step each for
@@ -141,7 +142,7 @@ const PARTS: Array[Dictionary] = [
 		what = "a lighter car: it pulls harder at speed, stops shorter and gets more from the nitro", effect = "-%d %% weight"},
 	{id = "supercharger", name = "Supercharger", chip = "Super", short = "S", step = 0.06, cost = 1.25, max = 5, needs = ["engine", 5], trial = true, extra = true,
 		alias = ["super", "supercharging", "charger", "blower", "sc"],
-		what = "forced induction: much more power on top of the engine's, for quicker acceleration everywhere", effect = "+%d %% power",
+		what = "much more power on top of the engine's: quicker acceleration everywhere", effect = "+%d %% power",
 		over = "on top of the engine's"},
 	{id = "aero", name = "Aero tune", chip = "Aero", short = "A", step = 0.06, cost = 1.1, max = 5, needs = ["weight", 5], trial = true, extra = true,
 		alias = ["aerotune", "aero-tune", "drag", "aerodynamics", "aearo", "streamline", "cd"],
@@ -152,14 +153,16 @@ const PARTS: Array[Dictionary] = [
 		what = "stronger brakes: a shorter stop from any speed (the tyres still set the limit)", effect = "+%d %% brake force"},
 	{id = "suspension", name = "Suspension", chip = "Susp", short = "U", step = 0.06, cost = 0.75, max = 5, extra = true, share = [0.15, 0.3, 0.55, 0.85, 1.25],
 		alias = ["susp", "springs", "dampers", "shocks", "suspention", "suspencion", "ride", "landing", "landings"],
-		what = "stiffer springs: less nose dive under braking, so the rear keeps its grip; hard landings cost less speed and spin the car less", effect = "-%d %% nose dive, softer landings"},
+		what = "stiffer springs: less nose dive under braking, so the rear keeps its grip, and landings that cost less speed", effect = "-%d %% nose dive, softer landings",
+		brief = "-%d %% nose dive"},
 	{id = "wing", name = "Wing", short = "D", step = 0.05, cost = 0.9, max = 5, extra = true, share = [0.15, 0.3, 0.55, 0.85, 1.25],
 		alias = ["wings", "downforce", "spoiler", "aerowing", "df"],
-		what = "a downforce wing: more grip the faster the corner, a little more drag (turn it down for a track on the car page)",
+		what = "more grip the faster the corner, for a little more drag; before a race you pick how much of it you use",
+		brief = "+%d %% downforce",
 		effect = "+%d %% of the weight in downforce at 180 km/h"},
 	{id = "nitrotune", name = "Nitro tune", chip = "Nitro+", short = "X", step = 0.12, cost = 0.6, max = 5, needs = ["nitro", 5], trial = true, extra = true,
 		alias = ["nitro-tune", "nitrotuning", "ntune", "nos", "nitrous", "nitrotunne", "nt"],
-		what = "a stronger nitro push: harder acceleration while it burns, from a tank that lasts as long", effect = "+%d %% nitro push",
+		what = "a harder push while the nitro burns, from a tank that lasts as long", effect = "+%d %% nitro push",
 		over = "over the stock push"},
 ]
 
@@ -557,6 +560,14 @@ static func effect(part_id: String, level: int) -> String:
 	return String(PARTS[i].effect) % roundi(gain(i, level) * 100.0)
 
 
+## The same in at most three words after the number, for a table (the garage).
+static func effect_brief(part_id: String, level: int) -> String:
+	var i: int = index_of(part_id)
+	if i < 0 or level <= 0:
+		return "Stock"
+	return String(PARTS[i].get("brief", PARTS[i].effect)) % roundi(gain(i, level) * 100.0)
+
+
 ## The car's stats (sim/cars.gd `stats`) with the measured effect of the engine and the tyres
 ## (MEASURED) and the nitro tank's length; the other numbers stay the stock car's. (v6.21) The
 ## weight part gives the mass, and what it was measured to do alone (MEASURED.weight) goes on top
@@ -608,6 +619,6 @@ static func stats(car_id: String, levels: PackedInt32Array) -> Dictionary:
 	return out
 
 
-## The car picker's bars of car `car_id` with `levels` (Cars.stat_bars of stats()).
+## The bars of car `car_id` with `levels` (Cars.stat_bars of stats()).
 static func bars(car_id: String, levels: PackedInt32Array) -> Dictionary:
 	return Cars.stat_bars(stats(car_id, levels), spec(car_id, levels))

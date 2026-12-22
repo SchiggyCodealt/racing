@@ -103,105 +103,59 @@ func _rename(i: int, name_: String) -> void:
 		UiData.fixture().tracks[i].name = name_
 
 
+## Every page of the menu, then the pages with the most to fit (long names, 12-minute times, a rich career).
 func _menu_screens() -> void:
 	_backdrop("menu")
 	Fx.save_data_v5()
 	var ui := _make_ui(9)
 	ui.show_menu(true)
-	var menu := ui.menu
 	await process_frame
 	print("interface %s at scale %.2f" % [_view, ui.ui_scale])
-	if _want("menu"):
-		await _shot("menu")
-		_check_menu(menu, "menu")
-	if _want("menu-pad"):
-		# the gamepad: down from the bottom row of tracks to the cars, then right to the Kestrel
-		var inp := Fx.FakeInput.new()
-		inp.pad_active = true
-		for code in ["NavDown", "NavDown", "NavRight"]:
-			inp.press(code)
-			menu.handle_keys(inp)
-			await process_frame
-		await _shot("menu-pad")
-		menu.handle_keys(_pad_press("PadB"))
-		UiData.set_setting("car", "racer")
-		menu.refresh()
-	if _want("menu-upgrades"):
-		# (v6.16) ten levels: the Vortex owned with a part at 10 (MAX), others part way, the dearest next price ($105,000)
-		UiData.store.career.cars = ["racer", "vortex"]
-		UiData.store.career.upgrades = {"vortex": [9, 6, 10, 0]}
-		UiData.store.career.money = 60000
-		UiData.set_setting("car", "vortex")
-		menu.refresh()
-		await process_frame
-		await _shot("menu-upgrades")
-		_check_menu(menu, "menu-upgrades")
-		UiData.store.career.upgrades = {}
-		UiData.set_setting("car", "racer")
-		menu.refresh()
-	if _want("controls"):
-		menu.show_controls(true)
-		await _shot("controls")
-		_check_inside(menu.controls.panel, "controls panel", true)
-		menu.show_controls(false)
-	if _want("settings"):
-		menu.show_settings(true)
-		await _shot("settings")
-		_check_inside(menu.settings.panel, "settings panel", true)
-		menu.show_settings(false)
+	await _menu_pages(ui.menu, "menu")
 	if _want("menu-stress"):
-		# long names, 12-minute times, a seven-digit score, a long AI status, the Thunder picked, no network buttons
 		Fx.save_data_stress()
+		UiData.store.career.merge({"money": 3500000, "points": 98765, "upgrades": {"racer": [10, 3, 5, 0, 5, 2, 0, 1, 1, 5, 0]},
+			"cups": {"paid": [], "trophies": {"rookie": {"pro": 1, "elite": 3}}}}, true)
 		var names: Array = []
 		for i in UiData.track_count():
 			names.append(UiData.track_info(i).name)
-		_rename(9, "Night Highway Extended Grand Prix Circuit")
+		_rename(9, "Night Highway Extended Grand Prix")
 		_rename(3, "Banked Speedway Of The Seven Hills")
 		ui.queue_free()
 		ui = _make_ui(9)
 		ui.show_menu(true)
-		menu = ui.menu
 		await process_frame
-		await _shot("menu-stress")
-		_check_menu(menu, "menu-stress")
+		await _menu_pages(ui.menu, "menu-stress")
 		for i in names.size():
 			_rename(i, names[i])
-		UiData.store.network = null
-		UiData.set_setting("car", "drifter")
-		ui.queue_free()
-		ui = _make_ui(5)
-		ui.show_menu(true)
-		menu = ui.menu
-		await process_frame
-		await _shot("menu-nonet")
-		_check_menu(menu, "menu-nonet")
 	ui.queue_free()
+	Fx.save_data_v5()
 	await process_frame
 
 
-func _pad_press(code: String) -> Object:
-	var inp := Fx.FakeInput.new()
-	inp.pad_active = true
-	inp.press(code)
-	return inp
+## One picture and one check of every page, named `prefix`-page.
+func _menu_pages(menu: MainMenu, prefix: String) -> void:
+	menu.ai.net_of = func(_id: String) -> Dictionary: return Fx.network()
+	for s: Array in [
+			["tracks", func() -> void: menu.go_tab("race")],
+			["races", func() -> void: menu.open_races("duel")],
+			["car", func() -> void: menu.ask_car("drive")],
+			["garage", func() -> void: menu.go_tab("garage")],
+			["looks", func() -> void: menu.garage.show_view("looks")],
+			["cups", func() -> void: menu.go_tab("cups")],
+			["records", func() -> void: menu.go_tab("records")],
+			["ai", func() -> void: menu.go_tab("ai")],
+			["settings", func() -> void: menu.show_settings(true)],
+			["controls", func() -> void: menu.show_controls(true)]]:
+		var name := "%s-%s" % [prefix, s[0]]
+		(s[1] as Callable).call()
+		if _want(name) or only.has(prefix):
+			await _shot(name)
+			_check_tree(menu, name, Rect2(Vector2.ZERO, menu.size))
 
 
-## The menu must fit the window without scrolling from 1280 x 720 up, and nothing may stick out.
-func _check_menu(menu: MainMenu, name: String) -> void:
-	var main: Control = menu.get("_main")
-	var r := main.get_global_rect()
-	var view := Rect2(Vector2.ZERO, menu.size)
-	var scrolls := r.end.y > view.end.y + 0.5 or r.position.y < -0.5
-	if scrolls and view.size.x >= 1280 and view.size.y >= 720:
-		problems.append("%s %s: the menu is %d px tall in a %d px window (it scrolls)" % [name, _tag, r.size.y, view.size.y])
-	if scrolls:
-		# (smaller windows scroll the menu, as the web's does: only the width must fit)
-		print("%s %s: the menu scrolls (%d px in %d)" % [name, _tag, r.size.y, view.size.y])
-		view = Rect2(0, -100000, view.size.x, 200000)
-	_check_tree(main, name, view)
-
-
-## Every visible Control of `root` inside `view`, and no Button or Label narrower than its minimum.
+## Every visible Control of `root` inside `view`, and no Button or Label narrower than its minimum. What a
+## strip or a list scrolls out of sight (inside a control that clips) is not looked at.
 func _check_tree(root: Control, name: String, view: Rect2) -> void:
 	var stack: Array = [root]
 	while not stack.is_empty():
@@ -213,6 +167,8 @@ func _check_tree(root: Control, name: String, view: Rect2) -> void:
 			problems.append("%s %s: %s %s sticks out of %s" % [name, _tag, c.get_class(), _describe(c), r])
 		if (c is Button or c is Label) and c.size.x + 0.5 < c.get_combined_minimum_size().x:
 			problems.append("%s %s: %s %s squeezed (%d < %d)" % [name, _tag, c.get_class(), _describe(c), c.size.x, c.get_combined_minimum_size().x])
+		if c.clip_contents and c != root and c.name != "Pages":
+			continue
 		for k in c.get_children():
 			if k is Control:
 				stack.append(k)

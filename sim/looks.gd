@@ -1,6 +1,6 @@
 class_name Looks
 extends RefCounted
-## looks.gd (v6.41.0): cosmetics, chosen for each car you own on the car page (SaveData's looks:
+## looks.gd (v6.41.0): cosmetics, chosen for each car you own in the garage (SaveData's looks:
 ## `paint`, `livery`, `glow`, each an index into the lists below; 0, the default, is the car as it
 ## comes). Looks only: nothing here touches the physics, the AI or the medal times. Free.
 ## ------------------------------------------------------------------

@@ -5,8 +5,8 @@ extends RefCounted
 ## helpers (respawn, roll-out, the stuck watchdog, a short race through the play mode), and
 ## (v6.5.0) the career in the app: the car shop, races against the AI opponents and their payout;
 ## (v6.7.0) the terminal's commands (game/terminal.gd: every command, bad input, Tab, the save file)
-## and the terminal in the app (opened from the menu and Settings, the menu redrawn, ` in a race);
-## (v6.11.0) car upgrades: the car picker's part chips in the app (asking first, money short, a
+## and the terminal in the app (opened from the menu and the settings, the menu redrawn, ` in a race);
+## (v6.11.0) car upgrades: the garage in the app (bought at once, money short, a
 ## locked car, the top level), the races driving the upgraded car (the AI opponents stock), and the
 ## terminal's upgrade and buy <car> <part>; (v6.12.0) sound: the buses and their limiter, the volume
 ## settings (applied, saved, read back, old files), the background mute, the sound files, pooled
@@ -275,11 +275,15 @@ func _app(t) -> void:
 	t.check(app.ui.input == app.input and app.ui.menu.input == app.input, "the interface reads the game's input")
 	# (the player's own network first: the opponent "My AI"; the AI levels are checked in _app_career)
 	app.ui.menu.select_opponent(UiData.MY_AI)
-	t.check(app.ui.menu.get("_ghost_btn").disabled and app.network.is_empty(), "no AI network yet: Race the AI ghost is off")
+	var races: RacePage = app.ui.menu.race_page
+	var mine := func() -> Dictionary: return races.ai_c.options.back()
+	app.ui.menu.open_races("duel")
+	t.check(mine.call().id == UiData.MY_AI and mine.call().off and mine.call().sub == "not trained" and app.network.is_empty(), "no AI network yet: My AI can't be picked for a duel")
+	app.ui.menu.go_tab("race")
 	app.play("ai", false)
-	var msg: Label = app.message.get("_text")
-	t.check(app.mode == app.menu_mode and (not AiLink.ready() or (app.message.visible and msg.text.contains("Racer has no trained AI network") and
-		msg.text.contains("Train the AI"))), "Watch the AI without a network stays on the menu, saying so (and how to train one)")
+	var msg: Label = app.message.text_l
+	t.check(app.mode == app.menu_mode and (not AiLink.ready() or (app.message.visible and msg.text.contains("Racer has no AI you trained yet") and
+		msg.text.contains("AI Lab"))), "Watch the AI without a network stays on the menu, saying so (and how to get one)")
 	app.message.close()
 	var m: Node = app.start_play({"track": app.tracks[0], "driver": "human"})
 	t.check(app.mode == m and m.get("phase") == "countdown" and app.ui.hud.visible and not app.ui.menu.visible, "Drive: the race mode with the HUD")
@@ -295,7 +299,8 @@ func _app(t) -> void:
 	var fixture := "res://tests/fixtures/game_net.json"
 	if FileAccess.file_exists(fixture):
 		var err := app.load_network_file(ProjectSettings.globalize_path(fixture))
-		t.check(err == "" and not app.network.is_empty() and not app.ui.menu.get("_ghost_btn").disabled, "a network file loads: the AI buttons are on")
+		app.ui.menu.open_races("duel")
+		t.check(err == "" and not app.network.is_empty() and not mine.call().off and str(mine.call().sub).begins_with("generation "), "a network file loads: My AI can be picked (%s)" % mine.call().sub)
 		app.play("ai", false)
 		t.check(app.mode != app.menu_mode and app.mode.get("driver") == "ai", "Watch the AI")
 		for i in 60 * 6:
@@ -347,8 +352,12 @@ func _app(t) -> void:
 		ov.visible = true
 		app._sync_3d()
 		app.train_mode.emit_signal("exit_requested")
-		t.check(app.mode == app.menu_mode and app.ui.menu.visible, "Menu / Esc on the training screen: back to the menu")
-		t.check(not app.get_viewport().disable_3d, "leaving the training screen at Max: the 3D view draws again")
+		t.check(app.mode == app.menu_mode and app.ui.menu.visible and app.ui.menu.page() == app.ui.menu.ai, "Menu / Esc on the training screen: back to the menu, at the AI lab")
+		app._sync_3d()
+		var covered := app.get_viewport().disable_3d
+		app.ui.menu.go_tab("race")
+		app._sync_3d()
+		t.check(covered and not app.get_viewport().disable_3d, "the AI lab covers the 3D view (not drawn); on the tracks page it draws again")
 	if app.mode != app.menu_mode:
 		app.show_menu()
 	if AiLink.ready() and FileAccess.file_exists(fixture):
@@ -393,31 +402,36 @@ func _app(t) -> void:
 	UiData.reset()
 
 
-## The AI networks per car: the menu's AI block, Watch the AI, Race the AI ghost and Load
+## The AI networks per car: the AI lab, Watch the AI, Race the AI ghost and Load
 ## network… use the picked car's network, which drives that car.
 func _app_cars(t, app: GameApp, fixture: String) -> void:
 	t.section("the app: an AI network per car")
-	var menu: Node = app.ui.menu
-	var msg: Label = app.message.get("_text")
+	var menu: MainMenu = app.ui.menu
+	var lab: AiPage = menu.ai
+	var learned := func() -> Array: return lab.facts.rows.filter(func(r: Dictionary) -> bool: return r.text == "Learned with")
+	var msg: Label = app.message.text_l
 	SaveData.give_car("dune") # (the shop is checked in _app_career)
 	menu.select_car("racer")
 	var racer_net: Dictionary = app.network
 	menu.select_car("dune")
+	menu.open_races("duel")
+	var off: bool = menu.race_page.ai_c.options.back().off
+	menu.go_tab("ai")
 	var st := UiData.ai_status()
-	t.check(app.network.is_empty() and not st.ready and menu.get("_ghost_btn").disabled and menu.get("_watch_btn").disabled and
-		(menu.get("_ai_cap") as Label).text == "AI driver · Dune" and str(menu.get("_ai_status_text")).contains("No Dune network yet") and
-		str(menu.get("_ai_status_text")).contains("Train the AI"), "pick the Dune (no network): the AI block says so and offers to train one; Watch and Race the AI ghost are off")
+	t.check(app.network.is_empty() and not st.ready and off and lab.name_l.text == "Dune AI" and lab.text_l.text.contains("no AI of its own yet") and
+		lab.train_btn.text == "Train one" and not lab.watch_btn.visible and not lab.race_btn.visible and not lab.save_btn.visible and lab.load_btn.visible,
+		"pick the Dune (no network): the AI lab says so and offers to train or load one; My AI can't be picked for a race")
 	app.play("human", true)
-	t.check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("The Dune has no trained AI network yet"), "Race the AI ghost with the Dune: a note, still on the menu")
+	t.check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("The Dune has no AI you trained yet"), "Race the AI ghost with the Dune: a note, still on the menu")
 	app.message.close()
-	t.check(app.load_network_file(ProjectSettings.globalize_path(fixture)) == "" and app.message.visible and msg.text.contains("trained with the Racer") and
+	t.check(app.load_network_file(ProjectSettings.globalize_path(fixture)) == "" and app.message.visible and msg.text.contains("learned to drive with the Racer") and
 		msg.text.contains("drives the Dune"), "loading a Racer network with the Dune picked: allowed, with a note")
 	app.message.close()
 	st = UiData.ai_status()
 	var dune_saved: Variant = SaveData.load_network("dune")
 	t.check(not app.network.is_empty() and app.network != racer_net and st.ready and st.get("car") == "dune" and st.get("trained_car") == "racer" and
-		str(menu.get("_ai_status_text")).contains("trained with the Racer") and dune_saved is Dictionary and SaveData.load_network("racer") is Dictionary and
-		not menu.get("_watch_btn").disabled, "it is the Dune's network now (in the save file); the AI block says it was trained with the Racer")
+		learned.call().size() == 1 and learned.call()[0].value == "the Racer" and dune_saved is Dictionary and SaveData.load_network("racer") is Dictionary and
+		lab.watch_btn.visible and lab.race_btn.visible and lab.save_btn.visible, "it is the Dune's network now (in the save file); the AI lab says it learned with the Racer")
 	app.play("ai", false)
 	var car: Car = app.mode.get("car")
 	t.check(app.mode != app.menu_mode and app.mode.get("driver") == "ai" and car.spec == Cars.get_car("dune").spec and
@@ -431,12 +445,14 @@ func _app_cars(t, app: GameApp, fixture: String) -> void:
 	t.check(app.mode.get("with_ghost") == true and (gh.car as Car).spec == Cars.get_car("dune").spec and (app.mode.get("ghost_model") as CarModel).car_id == "dune" and
 		(app.mode.get("car") as Car).spec == Cars.get_car("dune").spec, "Race the AI ghost: the Dune against the Dune AI's ghost")
 	app.show_menu()
+	menu.go_tab("ai")
 	menu.select_car("racer")
 	t.check(app.network == racer_net and UiData.ai_status().get("car") == "racer" and UiData.ai_status().get("trained_car") == "racer" and
-		not str(menu.get("_ai_status_text")).contains("trained with"), "back to the Racer: its own network again")
+		lab.name_l.text == "Racer AI" and lab.facts.visible and learned.call().is_empty(), "back to the Racer: its own network again")
 	menu.select_car("kestrel")
 	t.check(app.network.is_empty() and SaveData.network_cars() == PackedStringArray(["racer", "dune"]), "the Kestrel has none; the save file holds the Racer's and the Dune's")
 	menu.select_car("racer")
+	menu.go_tab("race")
 
 
 
@@ -444,15 +460,16 @@ func _app_cars(t, app: GameApp, fixture: String) -> void:
 ## My AI or a level, the training screen's Race best) you have your nitro, the AI none; Drive keeps it.
 func _app_nitro(t, app: GameApp, fixture: String) -> void:
 	t.section("the app: AI nitro; your nitro against a single AI (v6.31), none in the field (v6.15)")
-	var menu: Node = app.ui.menu
+	var menu: MainMenu = app.ui.menu
 	var hud: Node = app.ui.hud
 	menu.select_car("racer")
 	menu.select(0)
-	var note: Label = menu.get("nitro_note")
-	menu.open_races() # (v6.42: the AI driver row is on the race page)
-	t.check(note != null and note.text == "No nitro in the field" and note.is_visible_in_tree() and note.tooltip_text.contains("no nitro for anyone") and
-		note.tooltip_text.contains("Racing a single AI you have your nitro"), "the race page says: No nitro in the field (v6.31; the tooltip says a single AI race has yours)")
-	menu.show_race_page(false)
+	menu.open_races("grid")
+	var grid_line := menu.race_page.info_l.text
+	menu.open_races("duel")
+	t.check(grid_line.ends_with("No nitro.") and not menu.race_page.info_l.text.contains("nitro"), "the race page says a grid race has no nitro (\"%s\"); a duel's line doesn't" % grid_line)
+	menu.go_tab("race")
+	RacePage.kind = "trial"
 	# a network that leans on nitro: the test file's network with its nitro output's bias raised
 	var parsed := AiLink.parse_network_file(JSON.parse_string(FileAccess.get_file_as_string(fixture)))
 	var net: NeuralNetwork = (parsed.net as NeuralNetwork).clone()
@@ -558,8 +575,8 @@ func _texts(n: Node) -> PackedStringArray:
 	return out
 
 
-## v6.13.0: Race the field. The menu's button (off with My AI, a locked track's refused, an unowned
-## car offered), a Pro field on Rookie Oval through the app: five AI cars on the grid ahead of you, the
+## v6.13.0: Race the field. The race page's card (with My AI picked it falls back to a level, a locked track's
+## race is refused, an unowned car offered), a Pro field on Rookie Oval through the app: five AI cars on the grid ahead of you, the
 ## HUD's place and standings, the finish panel docked right with the field's rows and pay by place,
 ## the podium, the medal and the track it opens counting as in Drive, R and Esc.
 func _app_field(t, app: GameApp) -> void:
@@ -568,20 +585,23 @@ func _app_field(t, app: GameApp) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	SaveData.use_file(path)
-	var menu: Node = app.ui.menu
-	var msg: Label = app.message.get("_text")
-	var btn: Button = menu.get("_field_btn")
+	var menu: MainMenu = app.ui.menu
+	var msg: Label = app.message.text_l
 	menu.select_car("racer")
 	menu.select(0)
 	menu.select_opponent(UiData.MY_AI)
-	var off_my := btn.disabled
 	app.play_field()
-	var refused_my := app.mode == app.menu_mode and app.message.visible and msg.text.contains("Pick their level")
+	var refused_my: bool = app.mode == app.menu_mode and app.message.visible and msg.text.contains("Pick how good they are first")
 	app.message.close()
+	menu.open_races("grid")
+	var falls_back: bool = menu.race_page.field_c.value == "rookie" and RacePage.field_level() == "rookie"
 	menu.select_opponent("pro")
 	var win_pay := UiData.field_pays(Tracks.ids()[0], "racer", "pro", 1)
-	t.check(off_my and refused_my and not btn.disabled and btn.text == "Race the field" and btn.tooltip_text.contains("+" + UiFormat.money(int(win_pay.money))),
-		"the menu: Race the field is off with My AI (and refused, asking for a level); with the Pro AI picked it is on, its tooltip saying a win pays %s" % UiFormat.money(int(win_pay.money)))
+	var card := menu.race_page.cards.cards[2]
+	t.check(refused_my and falls_back and menu.race_page.field_c.value == "pro" and card.title == "Grid race" and card.foot == "A win pays %s" % UiFormat.money(int(win_pay.money)),
+		"the race page: with My AI picked a grid race takes the Rookies (started without a level it is refused); with the Pro AI picked its card says \"%s\"" % card.foot)
+	menu.go_tab("race")
+	RacePage.kind = "trial"
 	menu.select(1)
 	app.play_field()
 	t.check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("opens when you win"), "a locked track's field race is refused, saying what opens it")
@@ -668,8 +688,8 @@ func _app_field(t, app: GameApp) -> void:
 	SaveData.use_file(SAVE)
 
 
-## v6.33.0: an endurance race through the app, on a new save file: the car page's race length (on a
-## circuit only), START with 10 laps: ten cars, every race 10 laps, the HUD's ENDURANCE line, no medal
+## v6.33.0: an endurance race through the app, on a new save file: the race page's laps (on a
+## circuit only), Start with 10 laps: ten cars, every race 10 laps, the HUD's ENDURANCE line, no medal
 ## target or best time; Esc pauses (nothing steps, PAUSED), Enter goes on, R while racing pauses too and R
 ## paused starts again; a finish (put in by hand) pays the endurance places and no medal, saves no record
 ## or best score, and the panel says "of 10 · Pro field · 10 laps".
@@ -680,24 +700,26 @@ func _app_endurance(t, app: GameApp) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	SaveData.use_file(path)
 	var menu: MainMenu = app.ui.menu
-	var page: CarScreen = menu.car_page
+	var races: RacePage = menu.race_page
+	var page: CarPage = menu.car_page
+	RacePage.laps = 0
 	menu.select_car("racer")
 	menu.select(0)
 	menu.select_opponent("pro")
-	menu.ask_car("drive")
-	var none_drive := not page.laps_choice and not page.laps_row.visible
-	page.close()
-	menu.ask_car("race_field")
-	var shown := page.laps_choice and page.laps_row.visible and page.race_laps == 0 and page.laps_btns.size() == 5 and page.event_text.begins_with("Race the field (Pro)")
-	app.input.press("KeyL")
-	menu.handle_keys(app.input)
-	var ten := page.race_laps == 10 and page.event_text.begins_with("Endurance race: 10 laps, ten cars (Pro field)")
-	(page.laps_btns[4] as Button).pressed.emit()
-	var forty := page.race_laps == 40 and page.event_text.contains("40 laps")
-	(page.laps_btns[1] as Button).pressed.emit()
-	t.check(none_drive and shown and ten and forty and page.race_laps == 10,
-		"the car page: no race length for a time trial; Race the field on Rookie Oval shows Normal, 10, 20, 30, 40 (Normal picked); L picks 10 laps (\"%s\"), a chip 40, then 10 again" % page.event_text)
-	page.press_start()
+	menu.open_races("trial")
+	var none_trial := not races.laps_c.visible
+	menu.open_races("grid")
+	var laps_of: Array = races.laps_c.options.map(func(o: Dictionary) -> int: return int(o.id))
+	var shown: bool = races.laps_c.visible and laps_of == [0, 10, 20, 30, 40] and int(races.laps_c.value) == 0
+	races.laps_c.pick(4)
+	var forty := RacePage.laps == 40 and races.info_l.text.begins_with("Endurance: ten cars")
+	races.laps_c.pick(1)
+	races.go_on()
+	t.check(none_trial and shown and forty and RacePage.laps == 10 and menu.page() == page and page.stamp.text == "Rookie Oval · Pro grid, 10 laps",
+		"the race page: no laps to pick for a time trial; a grid race on Rookie Oval has its own 3, 10, 20, 30 or 40; with 10 the car page says \"%s\"" % page.stamp.text)
+	page.go_on()
+	RacePage.laps = 0
+	RacePage.kind = "trial"
 	var m: Node = app.mode
 	var fr: FieldRace = m.get("field") if m != app.menu_mode else null
 	if fr == null:
@@ -709,8 +731,8 @@ func _app_endurance(t, app: GameApp) -> void:
 		laps_ok = laps_ok and r.race.laps == 10
 	var mode_text := str(app.ui.hud.get("_mode").text)
 	t.check(laps_ok and int(m.get("endurance")) == 10 and mode_text.begins_with("ENDURANCE · 10 LAPS · PRO FIELD") and m.get("medal_target") == null and
-		(m.get("record") as Dictionary).is_empty() and m.get("rec") == null and not m.counts_for_records() and not page.is_open,
-		"START: ten cars (nine AI models), every race 10 laps, the HUD says %s; no medal target, best time or ghost recording" % mode_text)
+		(m.get("record") as Dictionary).is_empty() and m.get("rec") == null and not m.counts_for_records() and not menu.visible,
+		"Start: ten cars (nine AI models), every race 10 laps, the HUD says %s; no medal target, best time or ghost recording" % mode_text)
 	_run_until(m, func() -> bool: return m.get("phase") == "race" and race.time > 1.0, 10.0)
 	app.input.pressed["menu"] = true
 	m.update(1.0 / 60.0)
@@ -755,14 +777,14 @@ func _app_endurance(t, app: GameApp) -> void:
 	SaveData.use_file(SAVE)
 
 
-## v6.14.0: championships through the app, on a new save file: the menu's Cups button (the empty
-## cabinet) and T open the cup screen; a locked cup is refused; with the tracks open a Pro Rookie Cup
-## starts its first race (the field's grid, you last); race 1 driven by the medal autopilot: the finish
-## panel's cup line and keys, R doesn't race it again, Enter goes to the standings (the menu with the cup
-## screen, the next track picked, the cup in the save file); race 2 from your slot by the standings, Esc
+## v6.14.0 (the menu: v7.0.0): championships through the app, on a new save file: T opens the cups, with no
+## trophy yet; a shut cup is refused; with the tracks open a Pro Rookie Cup asks for the car, then starts
+## its first race (the field's grid, you last); race 1 driven by the medal autopilot: the finish
+## panel's cup line and keys, R doesn't race it again, Enter goes to the standings (the cups page over the
+## menu, the next track picked, the cup in the save file); race 2 from your slot by the standings, Esc
 ## before the finish doesn't count it; race 2's results given, race 3 left at once: the trophy moment
 ## (the top three of the standings with their trophies on the podium, the final standings and the cup's
-## pay on the panel, the trophy in the cabinet), Enter to the menu; the same cup again pays nothing new;
+## pay on the panel, the trophy on the cups page), Enter to the menu; the same cup again pays nothing new;
 ## Quit cup asks, then drops the cup and pays nothing.
 func _app_cup(t, app: GameApp) -> void:
 	t.section("the app: championships (v6.14.0)")
@@ -772,39 +794,37 @@ func _app_cup(t, app: GameApp) -> void:
 	SaveData.use_file(path)
 	app.cup = null
 	var menu: MainMenu = app.ui.menu
-	var cups: CupScreen = menu.cups
-	var msg: Label = app.message.get("_text")
+	var cups: CupPage = menu.cups
+	var msg: Label = app.message.text_l
+	CupPage.picked_cup = ""
+	CupPage.picked_level = ""
+	menu.go_tab("race")
 	menu.select_car("racer")
 	menu.select(0)
-	menu.refresh()
-	var cab: CupCabinet = menu.get("_cups_btn")
-	var empty_cab := cab.cells.size() == Cups.ids().size()
-	for c: Dictionary in cab.cells:
-		empty_cab = empty_cab and String(c.trophy) == ""
 	app.input.press("KeyT")
 	menu.handle_keys(app.input)
-	var picker_ok := cups.visible and not cups.is_standings and cups.picked_cup == "rookie" and (cups.get("_start_btn") as Button).disabled
-	t.check(empty_cab and cab.text == "" and cab.tooltip_text.contains("0 of 35") and picker_ok,
-		"the menu's Cups button shows an empty cabinet (7 cups, 0 of 35 trophies); T opens the cup picker: the Rookie Cup picked but locked (START off) on a new career")
+	var no_trophy := cups.strip.tiles.size() == Cups.ids().size() and cups.strip.tiles.all(func(x: UiTile) -> bool: return x.medal == "")
+	t.check(menu.page() == cups and not cups.is_standings and CupPage.picked_cup == "rookie" and cups.strip.tiles[0].locked and cups.go_btn.text == "Go to Rookie Oval" and
+		cups.pay_l.text.begins_with("Still shut: it opens with Hairpin Valley") and no_trophy and cups.note() == "0 of 35 trophies",
+		"T opens the cups on a new career: 7 cups, 0 of 35 trophies; the Rookie Cup is picked and shut (\"%s\"), its button goes to Rookie Oval" % cups.pay_l.text)
 	app.start_cup("rookie", "pro")
 	t.check(app.mode == app.menu_mode and app.cup == null and app.message.visible and msg.text.contains("Hairpin Valley"), "a locked cup is refused, naming the tracks still locked")
 	app.message.close()
 	SaveData.unlock_tracks(true)
-	cups.refresh()
-	cups.pick_level("pro")
-	var info: String = (cups.get("_info") as RichTextLabel).get_parsed_text()
+	CupPage.picked_level = "pro"
+	menu.refresh()
 	var win := UiData.cup_pays("rookie", "pro", 1)
-	t.check(not (cups.get("_start_btn") as Button).disabled and info.contains("+" + UiFormat.money(int(win.money))) and info.contains("you pick your car before each race"),
-		"with the tracks open START is on: \"%s\"" % info)
+	t.check(cups.go_btn.text == "Start cup" and not cups.go_btn.disabled and cups.level_c.value == "pro" and cups.pay_l.text.contains(UiFormat.money(int(win.money))),
+		"with the tracks open the button reads Start cup: \"%s\"" % cups.pay_l.text)
 	app.input.press("Enter")
 	menu.handle_keys(app.input)
-	t.check(menu.car_page.is_open and app.cup == null and app.mode == app.menu_mode and menu.car_page.event_text.begins_with("Rookie Cup · Pro field"),
-		"v6.19: START CUP (Enter) asks for the car first: the car page (\"%s\"); no cup yet" % menu.car_page.event_text)
+	t.check(menu.page() == menu.car_page and app.cup == null and app.mode == app.menu_mode and menu.car_page.stamp.text == "Rookie Cup · Pro drivers",
+		"v6.19: Enter asks for the car first: the car page (\"%s\"); no cup yet" % menu.car_page.stamp.text)
 	app.input.press("Enter")
 	menu.handle_keys(app.input)
 	var m: Node = app.mode
 	var fr: FieldRace = m.get("field") if m != app.menu_mode else null
-	t.check(fr != null and not menu.car_page.is_open and app.cup != null and m.get("cup") == app.cup and str(app.ui.hud.get("_mode").text).begins_with("ROOKIE CUP · RACE 1/3 · PRO") and not cups.visible and
+	t.check(fr != null and not menu.visible and app.cup != null and m.get("cup") == app.cup and str(app.ui.hud.get("_mode").text).begins_with("ROOKIE CUP · RACE 1/3 · PRO") and
 		fr.racers[fr.player_index].slot == 5 and SaveData.get_cup_run().get("cup") == "rookie",
 		"Enter starts it: race 1 of 3 on Rookie Oval (%s), you last on the grid, the cup in the save file" % str(app.ui.hud.get("_mode").text))
 	if fr == null:
@@ -830,10 +850,10 @@ func _app_cup(t, app: GameApp) -> void:
 	app.input.pressed["respawn"] = true
 	m.update(1.0 / 60.0)
 	var after1: Array = app.cup.races[0].keys() if app.cup != null and app.cup.races.size() > 0 else []
-	t.check(still and app.mode == app.menu_mode and cups.visible and cups.is_standings and app.cup.races_done() == 1 and after1.size() == 6 and
+	t.check(still and app.mode == app.menu_mode and menu.page() == cups and cups.is_standings and app.cup.races_done() == 1 and after1.size() == 6 and
 		int(app.cup.races[0]["you"].place) == place and menu.selected_track == 1 and CupRun.from_dict(SaveData.get_cup_run()).to_dict() == app.cup.to_dict() and
-		(cups.get("_table") as CupTable).rows.size() == 6 and (cups.get("_race_btn") as Button).text == "RACE 2: HAIRPIN VALLEY",
-		"R after the finish doesn't race it again; Enter: the standings over the menu (six rows, you %s), Hairpin Valley picked behind them, the cup saved; RACE 2: HAIRPIN VALLEY" % Field.place_name(app.cup.place()))
+		cups.table.rows.size() == 7 and cups.go_btn.text == "Race 2" and cups.text_l.text.contains("Next: Hairpin Valley") and cups.cards.at == 1,
+		"R after the finish doesn't race it again; Enter: the standings over the menu (six rows, you %s), Hairpin Valley picked behind them, the cup saved; the button reads Race 2" % Field.place_name(app.cup.place()))
 	# race 2: from your slot by the standings; Esc before the finish doesn't count it (v6.19: Enter on the
 	# standings opens the car page, Enter there starts the race)
 	app.input.press("Enter")
@@ -867,14 +887,18 @@ func _app_cup(t, app: GameApp) -> void:
 	# becomes the cup's car from this race on; one you don't own is offered for sale and nothing starts
 	menu.select_car("kestrel")
 	cups.next_race.emit()
-	var page_ok: bool = menu.car_page.is_open and UiData.picked_car() == "racer" and app.mode == app.menu_mode and menu.car_page.event_text.contains("race 3 of 3")
-	menu.car_page.pick("kestrel")
-	menu.car_page.press_start()
-	var refused: bool = app.mode == app.menu_mode and app.cup.car == "racer" and app.message.visible and msg.text.contains("Kestrel costs")
+	var page: CarPage = menu.car_page
+	var page_ok: bool = menu.page() == page and UiData.picked_car() == "racer" and app.mode == app.menu_mode and page.stamp.text == "Rookie Cup · Race 3: Ramp Rally"
+	menu.select_car("kestrel")
+	var price := UiData.car_price("kestrel")
+	SaveData.add_money(maxi(0, price - UiData.money()))
+	menu.refresh()
+	page.go_on()
+	var refused: bool = app.mode == app.menu_mode and app.cup.car == "racer" and app.message.visible and app.message.asking and msg.text.contains("Kestrel costs")
 	app.message.close()
 	SaveData.give_car("kestrel")
 	menu.refresh()
-	var reads_start: bool = menu.car_page.start_btn.text == "START"
+	var reads_race: bool = page.go_btn.text == "Race"
 	app.input.press("Enter")
 	menu.handle_keys(app.input)
 	m = app.mode
@@ -882,9 +906,9 @@ func _app_cup(t, app: GameApp) -> void:
 	if fr == null:
 		t.check(false, "race 3 starts")
 		return
-	t.check(page_ok and refused and reads_start and app.cup.car == "kestrel" and SaveData.get_cup_run().get("car") == "kestrel" and str((m.get("car_def") as Dictionary).id) == "kestrel" and
-		app.cup.races_done() == 2 and not menu.car_page.is_open,
-		"v6.19: RACE 3 opens the car page with the cup's car (the Racer); the Kestrel is refused until it is yours, then race 3 runs with it and the cup keeps it (2 races stay counted)")
+	t.check(page_ok and refused and reads_race and app.cup.car == "kestrel" and SaveData.get_cup_run().get("car") == "kestrel" and str((m.get("car_def") as Dictionary).id) == "kestrel" and
+		app.cup.races_done() == 2 and not menu.visible,
+		"v6.19: Race 3 opens the car page with the cup's car (the Racer); the Kestrel is offered for sale until it is yours, then race 3 runs with it and the cup keeps it (2 races stay counted)")
 	var money1 := UiData.money()
 	m.set("phase", "finished")
 	app.input.pressed["respawn"] = true
@@ -902,13 +926,16 @@ func _app_cup(t, app: GameApp) -> void:
 		pod.trophy(3).kind == "bronze" and pod.camera.current)
 	t.check(m.get("trophy_on") == true and podium_ok and fs3.has("cup_final") and texts3.has("Rookie Cup") and texts3.has(Field.place_name(cplace)) and texts3.has("menu") and
 		pids == cupids and UiData.money() == money1 + int(pay.get("money", 0)) and SaveData.cup_place("rookie", "pro") == cplace and SaveData.get_cup_run().is_empty(),
-		"race 3 left at once: the trophy moment: the top three of the standings on the podium with gold, silver and bronze trophies, the panel with the final standings (you %s) and the cup's pay (%s: %s), the place in the cabinet, the cup gone from the save file" % [
+		"race 3 left at once: the trophy moment: the top three of the standings on the podium with gold, silver and bronze trophies, the panel with the final standings (you %s) and the cup's pay (%s: %s), the place kept, the cup gone from the save file" % [
 		Field.place_name(cplace), ", ".join(pids), UiFormat.money(int(pay.get("money", 0)))])
 	app.input.pressed["respawn"] = true
 	m.update(1.0 / 60.0)
-	var cell: Dictionary = cab.cells[0]
-	t.check(app.mode == app.menu_mode and app.cup == null and menu.visible and not cups.visible and String(cell.trophy) == Cups.trophy(cplace) and String((cell.levels as Array)[2]) == Cups.trophy(cplace),
-		"Enter: the menu; the cabinet shows the Rookie Cup's %s at Pro (%s)" % [Cups.trophy(cplace) if cplace <= 3 else "place", cab.tooltip_text.get_slice("\n", 2)])
+	var on_menu: bool = app.mode == app.menu_mode and app.cup == null and menu.visible and menu.page() == menu.track_page
+	menu.show_cups(true)
+	var got := Cups.trophy(cplace)
+	t.check(on_menu and not cups.is_standings and int((UiData.cup_trophies().get("rookie", {}) as Dictionary).get("pro", 0)) == cplace and cups.strip.tiles[0].medal == got and
+		cups.cabinet.cup == "rookie" and cups.note() == "%d of 35 trophies" % (1 if got != "" else 0),
+		"Enter: the menu; the cups page shows the Rookie Cup's %s (%s)" % [got if got != "" else "place", cups.note()])
 	# the same cup and place again pays nothing new
 	var again := Economy.cup_payout("rookie", "pro", cplace, SaveData.cup_paid())
 	# Quit cup: asks, then drops the cup without pay
@@ -916,21 +943,22 @@ func _app_cup(t, app: GameApp) -> void:
 	var money2 := UiData.money()
 	app.cup_result(rows2.map(func(r: Dictionary) -> Dictionary: return {"id": String(r.id) if String(r.id) == Cups.PLAYER else app.cup.drivers[int(r.place) - 2], "place": r.place}))
 	app.cup_standings()
-	app.input.press("KeyQ")
-	menu.handle_keys(app.input)
+	var quit_shown: bool = cups.quit_btn.visible
+	cups.quit_btn.pressed.emit()
 	var asked: bool = app.message.visible and app.message.asking and msg.text.contains("pays nothing")
 	app.message.confirm()
-	t.check(again.items.is_empty() and asked and app.cup == null and SaveData.get_cup_run().is_empty() and UiData.money() == money2 and cups.visible and not cups.is_standings,
-		"the same place in the same cup again pays nothing new; Q (Quit cup) asks first, then the cup is gone, nothing paid, the picker back")
-	cups.close()
+	t.check(again.items.is_empty() and quit_shown and asked and app.cup == null and SaveData.get_cup_run().is_empty() and UiData.money() == money2 and menu.page() == cups and
+		not cups.is_standings and not cups.quit_btn.visible,
+		"the same place in the same cup again pays nothing new; Quit cup asks first, then the cup is gone, nothing paid, the cups to pick from back")
+	menu.show_cups(false)
 	# (a sound's minimum gap is real time: the next section's first Buy confirm isn't held back by Quit cup's)
 	(app.audio.get("_last") as Dictionary).clear()
 	SaveData.use_file(SAVE)
 
 
-## v6.8.0: the tracks open one at a time, on a new save file. Only Rookie Oval is open; the other
-## tiles are locked (a padlock, "Bronze on 01"); a locked track can be picked, and its panel says
-## what opens it; Drive reads LOCKED and Drive / Race the AI are refused with a message, while
+## v6.8.0 (the menu: v7.0.0): the tracks open one at a time, on a new save file. Only Rookie Oval is open;
+## the other tiles have a padlock. A shut track can be picked: its page says what opens it and its button
+## goes to the track to win first; Drive and Race the AI are refused with a message, while
 ## Watch the AI and the training screen (but not its Race best) work there. A bronze on Rookie
 ## Oval opens Hairpin Valley: the finish panel says so and its tile is NEW until it is picked.
 func _app_unlock(t, app: GameApp) -> void:
@@ -940,33 +968,36 @@ func _app_unlock(t, app: GameApp) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	SaveData.use_file(path)
 	var menu: MainMenu = app.ui.menu
-	var msg: Label = app.message.get("_text")
-	var drive_btn: Button = menu.get("_drive_btn")
-	var tiles: Array = menu.get("_tiles")
+	var msg: Label = app.message.text_l
+	var page: TrackPage = menu.track_page
+	var tiles: Array[UiTile] = page.strip.tiles
+	menu.go_tab("race")
 	menu.select_car("racer")
 	menu.select_opponent("rookie")
 	menu.select(1)
-	var locked := tiles.filter(func(x: Control) -> bool: return x.locked).size()
-	t.check(not tiles[0].locked and locked == 22 and tiles[1].lock_note == "Bronze on 01" and tiles[2].lock_note == "Bronze on 02" and
-		str(tiles[1].tooltip_text).contains("bronze on Rookie Oval opens it") and UiData.open_track_count() == 1,
-		"a new career: only Rookie Oval is open; 22 tiles locked (Hairpin Valley: %s)" % tiles[1].lock_note)
-	var lock_note: Control = menu.get("_td_lock")
-	var lock_text: String = (menu.get("_td_lock_text") as RichTextLabel).get_parsed_text()
-	t.check(menu.selected_track == 1 and lock_note.visible and lock_text.contains("Locked: win bronze or better on Rookie Oval") and
-		lock_text.contains("Watch AI and Train AI work here anyway") and drive_btn.text == "LOCKED" and drive_btn.tooltip_text.contains("Hairpin Valley is locked"),
-		"Hairpin Valley can be picked: its panel says what opens it and that the AI lab works there; Drive reads LOCKED")
+	var locked := tiles.filter(func(x: UiTile) -> bool: return x.locked).size()
+	t.check(not tiles[0].locked and locked == 22 and tiles[1].tooltip_text.contains("bronze or better on Rookie Oval to open it") and
+		tiles[2].tooltip_text.contains("Hairpin Valley") and UiData.open_track_count() == 1 and page.note() == "1 of 23 tracks open",
+		"a new career: only Rookie Oval is open; 22 tiles locked (Hairpin Valley: %s)" % tiles[1].tooltip_text)
+	t.check(menu.selected_track == 1 and page.lock_row.visible and page.lock_l.text == "Win bronze or better on Rookie Oval to open it" and
+		page.race_btn.text == "Go to Rookie Oval" and page.watch_btn.visible,
+		"Hairpin Valley can be picked: the page says what opens it, its button goes to Rookie Oval, and the AI can be watched there")
 	app.play("human", false)
 	t.check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("Hairpin Valley opens when you win a bronze medal or better on Rookie Oval") and
-		msg.text.contains("Watch the AI and Train the AI work on every track"), "Drive there: refused with a message saying what opens it")
+		msg.text.contains("You can watch the AI drive it"), "Drive there: refused with a message saying what opens it")
 	app.message.close()
 	app.play("human", true)
 	t.check(app.mode == app.menu_mode and app.message.visible and msg.text.contains("Hairpin Valley opens"), "Race the Rookie AI there: refused too")
 	app.message.close()
 	inp_enter(app)
-	var rp_open: bool = app.ui.menu.race_page.is_open
-	inp_enter(app)
-	t.check(rp_open and app.mode == app.menu_mode and app.message.visible and not app.ui.menu.race_page.is_open, "Enter on the locked tile: the race page (v6.42); Enter there: the same message")
-	app.message.close()
+	t.check(app.mode == app.menu_mode and not app.message.visible and menu.page() == page and menu.selected_track == 0, "Enter on the shut track: to Rookie Oval, the one to win first")
+	menu.select(1)
+	page.watch_btn.pressed.emit()
+	menu.race_page.pick("trial")
+	var shut: Array = menu.race_page.cards.cards.map(func(c: Control) -> bool: return c.get("locked"))
+	t.check(menu.page() == menu.race_page and RacePage.kind == "watch" and shut == [true, true, true, false], "Watch the AI there: the race page, with every other kind shut")
+	menu.go_tab("race")
+	RacePage.kind = "trial"
 	if AiLink.ready():
 		app.play("ai", false)
 		t.check(app.mode != app.menu_mode and app.mode.get("driver") == "ai" and app.mode.get("track") == app.tracks[1],
@@ -977,14 +1008,16 @@ func _app_unlock(t, app: GameApp) -> void:
 		t.check(tm != null and app.mode == tm and int(tm.get("_track_index")) == 1, "Train the AI opens there too (on Hairpin Valley; its Race best is checked in test_ai.gd)")
 		if tm != null and app.mode == tm:
 			tm.emit_signal("exit_requested")
-		t.check(app.mode == app.menu_mode, "back on the menu")
+		t.check(app.mode == app.menu_mode and menu.page() == menu.ai, "back on the menu, at the AI lab")
+		menu.go_tab("race")
 	# a bronze on Rookie Oval opens Hairpin Valley
 	menu.select(0)
 	var track: BuiltTrack = app.tracks[0]
 	var medals := Medals.medal_times(track, "racer")
+	var reads_race: bool = page.race_btn.text == "Race" and not page.watch_btn.visible and not page.lock_row.visible
 	app.play("human", false)
 	var m: Node = app.mode
-	t.check(m != app.menu_mode and m.get("track") == track and drive_btn.text == "TIME TRIAL", "Rookie Oval drives")
+	t.check(m != app.menu_mode and m.get("track") == track and reads_race, "Rookie Oval drives")
 	# (the medal autopilot's author run: any medal from bronze up opens the next track)
 	_feed(app, Autopilot.medal(track, float(medals.run.aLat), float(medals.run.lookK), true, Autopilot.DECEL, Cars.spec("racer")))
 	_run_until(m, func() -> bool: return m.get("phase") == "finished", 200.0)
@@ -1002,16 +1035,16 @@ func _app_unlock(t, app: GameApp) -> void:
 		texts.has("Hairpin Valley unlocked") and texts.has("track 02 is open: pick it on the menu"),
 		"the %s medal on Rookie Oval: the finish panel says Hairpin Valley unlocked (track 02 is open)" % String(fs.get("payout", {}).get("medal", "")))
 	app.show_menu()
-	t.check(not tiles[1].locked and tiles[1].is_new and tiles[2].locked and UiData.open_track_count() == 2 and SaveData.opened_tracks() == PackedStringArray(["hairpin-valley"]),
+	t.check(not tiles[1].locked and tiles[1].tag == "NEW" and tiles[2].locked and UiData.open_track_count() == 2 and SaveData.opened_tracks() == PackedStringArray(["hairpin-valley"]),
 		"back on the menu: Hairpin Valley's tile is open and NEW; Ramp Rally is still locked")
 	menu.select(1)
-	t.check(not tiles[1].is_new and drive_btn.text == "TIME TRIAL" and not (menu.get("_td_lock") as Control).visible, "picking it clears NEW; the button reads TIME TRIAL")
+	t.check(tiles[1].tag == "" and page.race_btn.text == "Race" and not page.lock_row.visible, "picking it clears NEW; the button reads Race")
 	UiData.mark_new_track("hairpin-valley")
 	menu.refresh()
-	var shown: bool = tiles[1].is_new
+	var shown: bool = tiles[1].tag == "NEW"
 	m = app.start_play({"track": track, "driver": "human"})
 	app.show_menu()
-	t.check(shown and not UiData.is_new_track("hairpin-valley") and not tiles[1].is_new, "NEW shows once: leaving the menu clears it too")
+	t.check(shown and not UiData.is_new_track("hairpin-valley") and tiles[1].tag == "", "NEW shows once: leaving the menu clears it too")
 	# a finish without a medal opens nothing; a bronze on an open track whose next one is open: no announcement
 	var none := Unlocks.claim("hairpin-valley", "")
 	var again := Unlocks.claim("rookie-oval", "author")
@@ -1033,8 +1066,8 @@ func inp_enter(app: GameApp) -> void:
 	app.input.clear_pressed()
 
 
-## v6.5.0: the career in the app, on a new save file: $0, 0 points and only the Racer; a locked
-## car's Drive says how much money is missing, or (with the money) asks and buys it; Race the AI
+## v6.5.0: the career in the app, on a new save file: $0, 0 points and only the Racer; a car that isn't
+## yours says how much money is missing, or (with the money) asks and is bought; Race the AI
 ## against a level is the shipped network with that level's speed cap, which finishes in its
 ## stored time; the finish pays the medal and the win (once); losing to the Elite pays nothing
 ## new; an older save file's medals are paid once, with a message.
@@ -1044,42 +1077,43 @@ func _app_career(t, app: GameApp) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	SaveData.use_file(path)
-	var menu: Node = app.ui.menu
-	var msg: Label = app.message.get("_text")
-	var money_l: Label = menu.get("_money_l")
-	var points_l: Label = menu.get("_points_l")
-	var drive_btn: Button = menu.get("_drive_btn")
-	var ghost_btn: Button = menu.get("_ghost_btn")
+	var menu: MainMenu = app.ui.menu
+	var msg: Label = app.message.text_l
+	var money_l := menu.top.money_l
+	var points_l := menu.top.points_l
+	var races: RacePage = menu.race_page
+	var page: CarPage = menu.car_page
+	menu.go_tab("race")
+	menu.select(0)
 	menu.select_car("racer")
 	menu.select_opponent("rookie")
 	t.check(UiData.money() == 0 and UiData.points() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and money_l.text == "$0" and
-		points_l.text == "0 pts" and drive_btn.text == "TIME TRIAL", "a new career: $0, 0 points, only the Racer (the menu's header: %s, %s)" % [money_l.text, points_l.text])
+		points_l.text == "0 PTS" and menu.track_page.race_btn.text == "Race", "a new career: $0, 0 points, only the Racer (the top bar: %s, %s)" % [money_l.text, points_l.text])
 
-	# the shop (v6.19: the car page, opened by choosing a race): a locked car's START
+	# the shop (v6.19: the car page, opened by choosing a race): the yellow button of a car that isn't yours
 	menu.ask_car("drive")
-	var start_btn: Button = menu.car_page.start_btn
-	menu.car_page.pick("kestrel")
-	var lock: Label = menu.car_page.car_lock
-	t.check(menu.car_page.is_open and start_btn.text == "LOCKED" and lock.visible and lock.text.contains("$10,000") and not ghost_btn.disabled and not (menu.get("_watch_btn") as Button).disabled and
-		drive_btn.text == "TIME TRIAL", "the Kestrel picked on the car page: locked at $10,000 (START reads LOCKED; the menu's race buttons stay on)")
+	var go: UiSlab = page.go_btn
+	menu.select_car("kestrel")
+	t.check(menu.page() == page and go.text == "Need $10,000 more" and go.disabled and not page.garage_btn.visible and not page.setup.visible and page.strip.tiles[1].side == "$10,000",
+		"the Kestrel picked on the car page: not yours, for $10,000 (the button reads \"%s\"; no set-up, no garage)" % go.text)
 	app.play("human", false)
 	t.check(app.mode == app.menu_mode and app.message.visible and not app.message.asking and msg.text.contains("costs $10,000") and
 		msg.text.contains("$10,000 more to go"), "Drive it with $0: a message says how much is missing; still on the menu")
 	app.message.close()
 	SaveData.add_money(12500)
 	menu.refresh()
-	t.check(start_btn.text == "BUY $10,000" and money_l.text == "$12,500" and menu.car_page.money_l.text == "$12,500", "with $12,500 START reads BUY $10,000")
-	app.play("human", false)
+	t.check(go.text == "Buy $10,000" and not go.disabled and money_l.text == "$12,500", "with $12,500 the button reads Buy $10,000")
+	go.pressed.emit()
 	t.check(app.message.asking and msg.text.contains("costs $10,000") and msg.text.contains("$2,500 is left") and app.mode == app.menu_mode,
-		"BUY asks first (what it costs, what is left)")
+		"Buy asks first (what it costs, what is left)")
 	app.message.close()
 	t.check(not SaveData.owns_car("kestrel") and UiData.money() == 12500, "Cancel: nothing bought")
-	app.play("human", false)
+	go.pressed.emit()
 	app.message.confirm()
-	t.check(SaveData.owns_car("kestrel") and UiData.money() == 2500 and start_btn.text == "START" and not lock.visible and money_l.text == "$2,500" and
-		app.mode == app.menu_mode and not app.message.visible and menu.car_page.is_open, "yes: the Kestrel is yours, $2,500 left (the header says so); the car page reads START")
-	start_btn.pressed.emit()
-	t.check(app.mode != app.menu_mode and str(app.mode.get("car_def").id) == "kestrel" and not menu.car_page.is_open, "now START drives it (the car page closes)")
+	t.check(SaveData.owns_car("kestrel") and UiData.money() == 2500 and go.text == "Start" and page.setup.visible and page.garage_btn.visible and money_l.text == "$2,500" and
+		app.mode == app.menu_mode and not app.message.visible and menu.page() == page, "yes: the Kestrel is yours, $2,500 left (the top bar says so); the car page reads Start")
+	go.pressed.emit()
+	t.check(app.mode != app.menu_mode and str(app.mode.get("car_def").id) == "kestrel" and not menu.visible, "now Start drives it")
 	app.show_menu()
 
 	# Race the Rookie AI on Seaside Stunts with the Racer (the author run of the medal sweep; the
@@ -1092,11 +1126,12 @@ func _app_career(t, app: GameApp) -> void:
 	var track: BuiltTrack = app.tracks[ti]
 	var rookie_t := Opponents.time_of(tid, "racer", "rookie")
 	var elite_t := Opponents.time_of(tid, "racer", "elite")
-	var st := str(menu.get("_ai_status_text"))
+	menu.open_races("duel")
+	var duel := races.cards.cards[1]
 	var pays: int = int(Economy.payout(tid, "", "rookie", PackedStringArray()).money)
-	t.check(rookie_t > 0.0 and st.contains("Rookie AI") and st.contains(UiFormat.time(rookie_t)) and st.contains("+" + UiFormat.money(pays)) and
-		ghost_btn.text == "Race the Rookie AI" and not ghost_btn.disabled, "the AI block: the Rookie AI finishes Seaside Stunts in %s; beating it pays %s" % [
-		UiFormat.time(rookie_t), UiFormat.money(pays)])
+	t.check(rookie_t > 0.0 and races.ai_c.value == "rookie" and races.ai_c.options[0].sub == RacePage.short_time(rookie_t) and UiFormat.time(rookie_t).begins_with(races.ai_c.options[0].sub) and
+		duel.foot == "Beating Rookie pays %s" % UiFormat.money(pays), "the race page: the Rookie AI finishes Seaside Stunts in %s; \"%s\"" % [races.ai_c.options[0].sub, duel.foot])
+	menu.go_tab("race")
 	var money0 := UiData.money()
 	var points0 := UiData.points()
 	app.play("human", true)
@@ -1156,7 +1191,8 @@ func _app_career(t, app: GameApp) -> void:
 	t.check(gr.finished and absf(gr.finish_time - rookie_t) < 0.0005, "the Rookie AI finishes in its stored time %s (%s: the race against it is the one tools/opponents.gd measured)" % [
 		UiFormat.time(rookie_t), RaceState.format_time(gr.finish_time)])
 	app.show_menu()
-	t.check(money_l.text == UiFormat.money(money0 + w_money) and str(menu.get("_ai_status_text")).contains("Beaten: paid"), "back on the menu: %s; the Rookie AI is paid" % money_l.text)
+	menu.open_races("duel")
+	t.check(money_l.text == UiFormat.money(money0 + w_money) and duel.foot == "Rookie beaten already", "back on the menu: %s; %s" % [money_l.text, duel.foot])
 
 	# lose to the Elite AI: nothing new is paid
 	menu.select_opponent("elite")
@@ -1179,9 +1215,12 @@ func _app_career(t, app: GameApp) -> void:
 	app.show_menu()
 
 	# My AI: the player's own network as before (no AI rewards)
+	menu.open_races("duel")
 	menu.select_opponent(UiData.MY_AI)
-	t.check(ghost_btn.text == "Race my AI" and UiData.get_setting("opponent") == UiData.MY_AI, "My AI: the buttons race and watch the car's own network again")
+	t.check(races.ai_c.value == UiData.MY_AI and duel.foot == "Your own AI pays nothing" and UiData.get_setting("opponent") == UiData.MY_AI, "My AI: a duel against the car's own network, which pays nothing")
 	menu.select_opponent("rookie")
+	menu.go_tab("race")
+	RacePage.kind = "trial"
 
 	# an older save file: its medals are paid once, with a message
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -1201,8 +1240,8 @@ func _app_career(t, app: GameApp) -> void:
 	menu.refresh()
 
 
-## v6.11.0: the car picker's part chips in the app: a locked car's part says so, money short says
-## how much, the chip asks first and buys the next level; the races drive the upgraded car, the AI
+## v6.11.0 (the garage: v7.0.0): the garage in the app: a locked car's part says so, money short says
+## how much, the yellow button buys the next level; the races drive the upgraded car, the AI
 ## opponents their own car (v6.25: every part at level 3, whatever you bought); Watch the AI with the
 ## player's own network too.
 func _app_upgrades(t, app: GameApp) -> void:
@@ -1212,47 +1251,49 @@ func _app_upgrades(t, app: GameApp) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	SaveData.use_file(path)
 	var menu: MainMenu = app.ui.menu
-	var msg: Label = app.message.get("_text")
-	var money_l: Label = menu.get("_money_l")
-	var chips: Array = menu.car_page.part_chips # (v6.19: on the car page; the menu's refresh redraws it)
+	var msg: Label = app.message.text_l
+	var money_l := menu.top.money_l
+	var page: GaragePage = menu.garage
+	menu.show_garage(true)
 	menu.select_car("kestrel")
-	menu.refresh()
-	t.check(chips.size() == 11 and (chips[0] as Button).disabled and bool(chips[10].get("locked")), "the Kestrel not yours: its eleven part chips are off")
+	t.check(menu.page() == page and page.list.rows.size() == 11 and page.list.rows.all(func(r: Dictionary) -> bool: return r.value == "" and r.dim) and
+		page.level_l.text == "Not yours yet" and page.buy_btn.text == "Need %s more" % UiFormat.money(UiData.car_price("kestrel")),
+		"the Kestrel not yours: its eleven parts have no price, the yellow button is the car's (\"%s\")" % page.buy_btn.text)
 	app.offer_upgrade("kestrel", "engine")
 	t.check(app.message.visible and not app.message.asking and msg.text.contains("Buy the Kestrel first"), "a locked car's part: a message says buy the car first")
 	app.message.close()
 	menu.select_car("racer")
+	page.part = "engine"
 	menu.refresh()
 	var e1 := Upgrades.price("racer", "engine", 1)
-	t.check(not (chips[0] as Button).disabled and int(chips[0].get("price")) == e1 and not bool(chips[0].get("affordable")) and int(chips[0].get("level")) == 0,
-		"the Racer (yours) with $0: its engine chip shows level 0 and the next level's %s, not affordable" % UiFormat.money(e1))
-	(chips[0] as Button).pressed.emit()
+	t.check(page.list.rows[0].text == "Engine" and page.list.rows[0].value == UiFormat.money(e1) and page.level_l.text == "Level 0 of 10" and page.now_l.text == "Stock" and
+		page.buy_btn.disabled and page.buy_btn.text == "Need %s more" % UiFormat.money(e1),
+		"the Racer (yours) with $0: its engine at level 0, the next level %s, the button off (\"%s\")" % [UiFormat.money(e1), page.buy_btn.text])
+	inp_enter(app)
 	t.check(app.message.visible and not app.message.asking and msg.text.contains("%s more to go" % UiFormat.money(e1)) and SaveData.get_upgrades("racer")[0] == 0,
-		"pressing it with $0: a message says %s more to go; nothing bought" % UiFormat.money(e1))
+		"Enter on it with $0: a message says %s more to go; nothing bought" % UiFormat.money(e1))
 	app.message.close()
 	SaveData.add_money(e1 + 1000)
 	menu.refresh()
-	(chips[0] as Button).pressed.emit()
-	t.check(app.message.asking and msg.text.contains("Level 1 of 10") and msg.text.contains("+5 % power") and msg.text.contains("Medal times and the AI opponents (every part at level 3) stay as they are") and
-		msg.text.contains("$1,000 is left"), "with the money: it asks first (level 1 of 10, +5 % power, what is left, medal times and the AI's level 3 cars unchanged)")
-	app.message.close()
-	t.check(SaveData.get_upgrades("racer")[0] == 0 and UiData.money() == e1 + 1000, "Cancel: nothing bought")
-	(chips[0] as Button).pressed.emit()
-	app.message.confirm()
-	t.check(SaveData.get_upgrades("racer") == PackedInt32Array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) and UiData.money() == 1000 and money_l.text == "$1,000" and int(chips[0].get("level")) == 1 and
-		int(chips[0].get("price")) == Upgrades.price("racer", "engine", 2) and not app.message.visible,
-		"yes: the Racer's engine is at level 1, $1,000 left; the chip shows level 1 and the next price")
+	var ready: bool = not page.buy_btn.disabled and page.buy_btn.text == "Buy %s" % UiFormat.money(e1) and page.next_l.text == "+5 % power"
+	inp_enter(app)
+	t.check(ready and SaveData.get_upgrades("racer") == PackedInt32Array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) and UiData.money() == 1000 and money_l.text == "$1,000" and
+		page.level_l.text == "Level 1 of 10" and page.list.rows[0].value == UiFormat.money(Upgrades.price("racer", "engine", 2)) and not app.message.visible,
+		"with the money: the button reads Buy %s and level 1 gives +5 %% power; Enter buys it at once: $1,000 left, level 1 and the next price in the list" % UiFormat.money(e1))
 	SaveData.set_upgrades("racer", PackedInt32Array([3, 3, 3, 3, 3]))
+	page.part = "tyres"
 	menu.refresh()
-	t.check(not (chips[1] as Button).disabled and int(chips[1].get("price")) == Upgrades.price("racer", "tyres", 4) and int(chips[1].get("max_level")) == 10,
-		"v6.16: at level 3 the chip offers level 4 (%s) of 10" % UiFormat.money(Upgrades.price("racer", "tyres", 4)))
-	_app_trial(t, app, chips, msg)
+	t.check(page.level_l.text == "Level 3 of 10" and int(GaragePage.part_state("racer", "tyres").price) == Upgrades.price("racer", "tyres", 4),
+		"v6.16: at level 3 of 10 the garage offers level 4 (%s)" % UiFormat.money(Upgrades.price("racer", "tyres", 4)))
+	_app_trial(t, app)
 	SaveData.set_upgrades("racer", PackedInt32Array([10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5]))
+	page.part = "tyres"
 	menu.refresh()
 	app.offer_upgrade("racer", "tyres")
-	t.check((chips[1] as Button).disabled and chips[1].call("price_text") == "MAX" and app.message.visible and not app.message.asking and msg.text.contains("level 10 of 10 already"),
-		"every level bought: the chip reads MAX and is off; the app says so")
+	t.check(not page.buy_btn.visible and page.list.rows.all(func(r: Dictionary) -> bool: return r.value == "Full") and app.message.visible and not app.message.asking and
+		msg.text.contains("level 10 of 10 already"), "every level bought: the list reads Full, no button; the app says so")
 	app.message.close()
+	menu.show_garage(false)
 	# Drive: the upgraded car; Race the Rookie AI: the AI's car stock, its time the stored one
 	app.selected_track = 0
 	menu.select(0)
@@ -1323,45 +1364,52 @@ func _app_upgrades(t, app: GameApp) -> void:
 	menu.refresh()
 
 
-## (v6.34) The supercharger in the app: shut below engine 5 (the app says why); at 5 the chip asks
-## (the price, the trial, half back on a miss), then the trial screen; nothing is paid until it
+## (v6.34; the garage: v7.0.0) The supercharger in the app: shut below engine 5 (the button and the app say
+## why); at 5 the button asks (the trial, half back on a miss), then the trial opens; nothing is paid until it
 ## ends; a miss takes half the price and fits nothing, a win fits the level.
-func _app_trial(t, app: GameApp, chips: Array, msg: Label) -> void:
+func _app_trial(t, app: GameApp) -> void:
 	var menu: MainMenu = app.ui.menu
+	var page: GaragePage = menu.garage
+	var msg: Label = app.message.text_l
 	var tr: TrialScreen = menu.trial
+	var level_of := func(id: String) -> int: return int(GaragePage.part_state("racer", id).level)
 	SaveData.set_upgrades("racer", PackedInt32Array([10, 0, 0, 0, 4, 0, 0]))
+	page.part = "aero"
 	menu.refresh()
-	(chips[6] as Button).pressed.emit()
-	t.check(app.message.visible and not app.message.asking and msg.text.contains("opens once the Racer's weight is at level 5 (now 4)") and not tr.visible,
-		"the aero tune (v6.35) with the weight at 4: the app says it opens at weight 5; no trial")
+	var aero_off: bool = page.buy_btn.disabled and page.buy_btn.text == "Needs %s 5" % String(Upgrades.part("weight").name)
+	app.offer_upgrade("racer", "aero")
+	t.check(aero_off and app.message.visible and not app.message.asking and msg.text.contains("it opens at level 5") and msg.text.contains("is at level 4 now") and not tr.visible,
+		"the aero tune (v6.35) with the weight at 4: its button reads \"%s\", the app says it opens at level 5; no trial" % page.buy_btn.text)
 	app.message.close()
 	SaveData.set_upgrades("racer", PackedInt32Array([4, 0, 0, 0, 0, 0, 0]))
+	page.part = "supercharger"
 	menu.refresh()
-	(chips[5] as Button).pressed.emit()
-	t.check(app.message.visible and not app.message.asking and msg.text.contains("opens once the Racer's engine is at level 5 (now 4)") and not tr.visible,
-		"the supercharger with the engine at 4: the app says it opens at engine 5; no trial")
+	var super_off: bool = page.buy_btn.disabled and page.buy_btn.text == "Needs %s 5" % String(Upgrades.part("engine").name)
+	app.offer_upgrade("racer", "supercharger")
+	t.check(super_off and app.message.visible and not app.message.asking and msg.text.contains("it opens at level 5") and msg.text.contains("is at level 4 now") and not tr.visible,
+		"the supercharger with the engine at 4: \"%s\", the app says it opens at level 5; no trial" % page.buy_btn.text)
 	app.message.close()
 	SaveData.set_upgrades("racer", PackedInt32Array([5, 0, 0, 0, 0, 0, 0]))
 	var s1 := Upgrades.price("racer", "supercharger", 1)
 	SaveData.add_money(2 * s1)
 	var m0 := UiData.money()
 	menu.refresh()
-	(chips[5] as Button).pressed.emit()
-	var asked: bool = app.message.asking and msg.text.contains("press 4 arrows in the order shown, within 3.6 s") and \
-		msg.text.contains("gives half back (%s)" % UiFormat.money(s1 / 2)) and msg.text.contains("+6 % power")
+	page.buy_btn.pressed.emit()
+	var asked: bool = app.message.asking and msg.text.contains("press 4 arrows in the order shown, within 3.6 seconds") and \
+		msg.text.contains("half the price (%s) comes back" % UiFormat.money(s1 / 2))
 	app.message.confirm()
-	var opened: bool = tr.visible and tr.running and tr.trial.level == 1 and UiData.money() == m0 and SaveData.get_upgrades("racer")[5] == 0
-	t.check(asked and opened, "at engine 5 the chip asks (4 arrows in 3.6 s, half back: %s), then the trial opens; nothing paid yet" % UiFormat.money(s1 / 2))
+	var opened: bool = tr.visible and tr.running and tr.trial.level == 1 and UiData.money() == m0 and level_of.call("supercharger") == 0
+	t.check(asked and opened, "at engine 5 the button asks (4 arrows in 3.6 seconds, half back: %s), then the trial opens; nothing paid yet" % UiFormat.money(s1 / 2))
 	# a miss: a wrong arrow
 	tr.step(TuneTrial.READY_TIME + 0.05)
 	tr.press("up" if tr.trial.sequence[0] != "up" else "down")
 	tr.step(TrialScreen.RESULT_TIME + 0.05)
-	t.check(not tr.visible and SaveData.get_upgrades("racer")[5] == 0 and UiData.money() == m0 - (s1 - s1 / 2) and app.message.visible and
-		msg.text.contains("%s of the %s came back" % [UiFormat.money(s1 / 2), UiFormat.money(s1)]) and int(chips[5].get("level")) == 0,
+	t.check(not tr.visible and level_of.call("supercharger") == 0 and UiData.money() == m0 - (s1 - s1 / 2) and app.message.visible and
+		msg.text.contains("%s of the %s came back" % [UiFormat.money(s1 / 2), UiFormat.money(s1)]) and page.level_l.text == "Level 0 of 5",
 		"a wrong arrow: no level, half of %s back (%s left); the app says so" % [UiFormat.money(s1), UiFormat.money(UiData.money())])
 	app.message.close()
 	# again, and a win
-	(chips[5] as Button).pressed.emit()
+	page.buy_btn.pressed.emit()
 	app.message.confirm()
 	tr.step(TuneTrial.READY_TIME + 0.05)
 	for d: String in tr.trial.sequence:
@@ -1369,13 +1417,12 @@ func _app_trial(t, app: GameApp, chips: Array, msg: Label) -> void:
 		tr.step(0.2)
 	tr.step(TrialScreen.RESULT_TIME + 0.05)
 	t.check(not tr.visible and SaveData.get_upgrades("racer") == PackedInt32Array([5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]) and UiData.money() == m0 - (s1 - s1 / 2) - s1 and
-		not app.message.visible and int(chips[5].get("level")) == 1 and int(chips[5].get("price")) == Upgrades.price("racer", "supercharger", 2),
-		"again and every arrow in time: supercharger level 1 fitted for %s; the chip offers level 2 (%s)" % [UiFormat.money(s1), UiFormat.money(Upgrades.price("racer", "supercharger", 2))])
+		not app.message.visible and page.level_l.text == "Level 1 of 5" and page.list.rows[1].value == UiFormat.money(Upgrades.price("racer", "supercharger", 2)),
+		"again and every arrow in time: supercharger level 1 fitted for %s; the garage offers level 2 (%s)" % [UiFormat.money(s1), UiFormat.money(Upgrades.price("racer", "supercharger", 2))])
 
 
-
-## v6.7.0: the terminal in the app: ` opens it on the menu and on Settings (and Settings' Terminal
-## row), its commands change the save file and the menu at once, the keys typed into it never
+## v6.7.0: the terminal in the app: ` opens it on the menu and over the settings (and the settings' Terminal
+## button), its commands change the save file and the menu at once, the keys typed into it never
 ## reach the menu, and ` in a race does nothing.
 func _app_terminal(t, app: GameApp) -> void:
 	t.section("the app: the terminal (v6.7.0)")
@@ -1386,9 +1433,11 @@ func _app_terminal(t, app: GameApp) -> void:
 	var menu: MainMenu = app.ui.menu
 	var term: TerminalScreen = menu.terminal
 	var inp: GameInput = app.input
-	var money_l: Label = menu.get("_money_l")
-	var points_l: Label = menu.get("_points_l")
-	var drive_btn: Button = menu.get("_drive_btn")
+	var money_l := menu.top.money_l
+	var points_l := menu.top.points_l
+	var race_btn := menu.track_page.race_btn
+	var go := menu.car_page.go_btn # (the car page is opened under the terminal, so it is redrawn after each command)
+	menu.go_tab("race")
 	menu.select_car("racer")
 	menu.refresh()
 	t.check(term.commands != null and term.commands.has_method("run") and not term.is_open, "the app hands the terminal its commands (game/terminal.gd)")
@@ -1398,39 +1447,38 @@ func _app_terminal(t, app: GameApp) -> void:
 	t.check(term.is_open and app.mode == app.menu_mode, "` on the menu opens it")
 	term.submit("money 25000")
 	term.submit("points 200")
-	t.check(SaveData.get_money() == 25000 and money_l.text == "$25,000" and points_l.text == "200 pts", "money 25000, points 200: the menu's header shows %s, %s at once" % [money_l.text, points_l.text])
-	term.submit("car dune")
+	t.check(SaveData.get_money() == 25000 and money_l.text == "$25,000" and points_l.text == "200 PTS", "money 25000, points 200: the top bar shows %s, %s at once" % [money_l.text, points_l.text])
+	menu.select(0)
+	menu.ask_car("drive")
 	menu.select_car("dune")
-	# (Drive reads LOCKED instead when the track picked by the tests before is locked in this new career)
-	t.check(SaveData.owns_car("dune") and drive_btn.text == ("DRIVE" if UiData.track_open(menu.selected_track) else "LOCKED"),
-		"car dune: the Dune is yours (%s, not BUY)" % drive_btn.text)
+	var before := go.text
+	term.submit("car dune")
+	t.check(before.begins_with("Buy $") and SaveData.owns_car("dune") and go.text == "Start", "car dune: the Dune is yours (the car page's button: %s, before %s)" % [go.text, before])
 	term.submit("buy kestrel")
 	t.check(SaveData.owns_car("kestrel") and SaveData.get_money() == 15000 and money_l.text == "$15,000", "buy kestrel: bought with the money, $15,000 left")
 	inp.press("Escape")
 	menu.handle_keys(inp)
-	t.check(not term.is_open and app.mode == app.menu_mode, "Esc closes it (the Esc doesn't reach the menu)")
+	t.check(not term.is_open and app.mode == app.menu_mode and menu.page() == menu.car_page, "Esc closes it (the Esc doesn't reach the menu)")
 	inp.press("KeyO")
 	menu.handle_keys(inp)
 	inp.press("Backquote")
 	menu.handle_keys(inp)
-	t.check(term.is_open and menu.settings.is_open, "O, then `: the terminal over Settings")
+	t.check(term.is_open and menu.settings.is_open, "O, then `: the terminal over the settings")
 	inp.press("Backquote")
 	menu.handle_keys(inp)
-	var rows: Array = menu.settings.get("_rows")
-	var row_of := func(key: String) -> int:
-		for k in rows.size():
-			if str((rows[k].def as Dictionary).get("key", "")) == key:
-				return k
-		return -1
-	menu.settings.step_row(row_of.call("terminal"), 1)
-	t.check(term.is_open and menu.settings.is_open, "` closes it; Settings' Terminal row opens it again")
+	var closed: bool = not term.is_open
+	menu.settings.show_part("game")
+	menu.settings.controls.terminal.pressed.emit()
+	t.check(closed and term.is_open and menu.settings.is_open, "` closes it; the settings' Terminal button opens it again")
+	menu.back()
 	term.submit("reset career")
 	t.check(SaveData.get_money() == 15000 and SaveData.owns_car("dune"), "reset career only asks")
 	term.submit("reset career confirm")
-	t.check(SaveData.get_money() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and money_l.text == "$0" and menu.car_page.start_btn.text == "LOCKED",
-		"reset career confirm: $0, only the Racer; the picked Dune is for sale again (the car page's START reads %s)" % menu.car_page.start_btn.text)
+	t.check(SaveData.get_money() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and money_l.text == "$0" and
+		go.text == "Need %s more" % UiFormat.money(UiData.car_price("dune")) and go.disabled,
+		"reset career confirm: $0, only the Racer; the picked Dune is for sale again (the car page's button reads %s)" % go.text)
 	term.submit("unlock all")
-	t.check(SaveData.owned_cars().size() == Cars.ids().size() and SaveData.tracks_unlocked() and menu.car_page.start_btn.text == "START" and drive_btn.text == "TIME TRIAL", "unlock all: every car (START), every track")
+	t.check(SaveData.owned_cars().size() == Cars.ids().size() and SaveData.tracks_unlocked() and go.text == "Start" and not go.disabled, "unlock all: every car (Start), every track")
 	# (v6.17) reset everything: it asks first; then a backup next to the save file, a fresh install with the
 	# settings kept, and the app drops the network and the cup it held; a second one keeps the first backup
 	var clean_bk := func() -> void:
@@ -1446,6 +1494,7 @@ func _app_terminal(t, app: GameApp) -> void:
 	SaveData.set_upgrades("racer", PackedInt32Array([10, 4, 0, 2, 0]))
 	SaveData.set_cup_place("rookie", "pro", 1)
 	UiData.set_setting("grime", false)
+	menu.go_tab("race")
 	menu.select(4)
 	term.submit("reset everything")
 	t.check(SaveData.get_money() == 15000 and not SaveData.get_record("rookie-oval", "racer").is_empty() and not FileAccess.file_exists(SaveData.backup_path()),
@@ -1457,7 +1506,8 @@ func _app_terminal(t, app: GameApp) -> void:
 	t.check(SaveData.get_money() == 0 and SaveData.get_points() == 0 and SaveData.owned_cars() == PackedStringArray(["racer"]) and Upgrades.is_stock(SaveData.get_upgrades("racer")) and
 		SaveData.get_record("rookie-oval", "racer").is_empty() and SaveData.network_cars().is_empty() and SaveData.cup_trophies().is_empty() and
 		not SaveData.tracks_unlocked() and SaveData.opened_tracks().size() <= 1 and UiData.get_setting("grime") == false and UiData.picked_car() == "racer" and
-		money_l.text == "$0" and app.network.is_empty() and app.cup == null and app.selected_track == 0 and drive_btn.text == "TIME TRIAL" and menu.car_page.start_btn.text == "START",
+		money_l.text == "$0" and app.network.is_empty() and app.cup == null and app.selected_track == 0 and menu.selected_track == 0 and
+		race_btn.text == "Race" and menu.track_page.strip.tiles.filter(func(x: UiTile) -> bool: return x.locked).size() == 22,
 		"reset everything confirm: $0, 0 pts, the Racer stock, no records, networks, trophies; Rookie Oval only, picked; a setting kept (no mud on the screen); the app holds no network (%s before)" % ("loaded" if net_err == "" else net_err))
 	t.check(bk is Dictionary and int(bk.career.money) == 15000 and (bk.records as Dictionary).has("rookie-oval") and (bk.networks as Dictionary).size() == (1 if net_err == "" else 0) and
 		log_t.contains("Backup of the old save: %s" % ProjectSettings.globalize_path(SaveData.backup_path())) and log_t.contains("To undo it"),
@@ -1476,11 +1526,8 @@ func _app_terminal(t, app: GameApp) -> void:
 	term.submit("exit")
 	inp.press("Enter")
 	menu.handle_keys(inp)
-	t.check(not term.is_open and app.mode == app.menu_mode, "exit + Enter: closed, still on the menu (the Enter doesn't drive)")
-	inp.press("Escape")
-	menu.handle_keys(inp)
-	t.check(not menu.settings.is_open, "Esc closes Settings")
-	# (v6.18.0) Settings' Reset all progress row: no typing; it asks twice, then the terminal's wipe
+	t.check(not term.is_open and app.mode == app.menu_mode and menu.page() == menu.track_page, "exit + Enter: closed, still on the menu (the Enter doesn't go on to a race)")
+	# (v6.18.0) the settings' Start over row: no typing; it asks twice, then the terminal's wipe
 	clean_bk.call()
 	SaveData.add_money(900)
 	SaveData.submit_record("rookie-oval", "racer", 131.0, [])
@@ -1488,16 +1535,17 @@ func _app_terminal(t, app: GameApp) -> void:
 	menu.refresh()
 	inp.press("KeyO")
 	menu.handle_keys(inp)
-	t.check(row_of.call("reset") >= 0 and row_of.call("reset") == rows.size() - 1, "Settings has a Reset all progress row, the last one (after the Terminal)")
-	menu.settings.step_row(row_of.call("reset"), 1)
+	menu.settings.show_part("game")
+	t.check(menu.settings.is_open and str(SettingsPage.PARTS[3].rows.back().key) == "reset" and menu.settings.controls.has("reset"), "the settings have a Start over row, the last one (after the Terminal)")
+	menu.settings.controls.reset.pressed.emit()
 	t.check(app.message.asking and app.message.text().contains("fresh install") and app.message.text().contains("backup") and SaveData.get_money() == 900,
-		"the Reset row asks first (what goes, the backup); nothing changed")
+		"its button asks first (what goes, the backup); nothing changed")
 	app.message.handle_keys(inp) # (no key: it stays)
 	inp.press("menu_back")
 	app.message.handle_keys(inp)
 	t.check(not app.message.visible and SaveData.get_money() == 900 and not SaveData.get_record("rookie-oval", "racer").is_empty() and not FileAccess.file_exists(SaveData.backup_path()),
 		"Esc on the question: nothing reset, no backup")
-	menu.settings.step_row(row_of.call("reset"), 1)
+	menu.settings.controls.reset.pressed.emit()
 	app.message.confirm()
 	t.check(app.message.asking and app.message.text().contains("Last check") and SaveData.get_money() == 900 and not SaveData.get_record("rookie-oval", "racer").is_empty(),
 		"the first yes asks again (a stray Enter never wipes): still $900 and the best time")
@@ -1847,7 +1895,7 @@ func _terminal_upgrades(t) -> void:
 	var nt_off: Dictionary = term.run("upgrade racer nitro 4")
 	t.check(text_of.call(nt_shut).contains("the nitro tune opens at nitro level 5 (the Racer's is at 0)") and
 		x3 == PackedInt32Array([0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 3]) and text_of.call(r).contains("nitro tune level 3 (+36 % nitro push)") and
-		text_of.call(nt_buy).contains("the nitro tune is fitted on the car page") and
+		text_of.call(nt_buy).contains("the nitro tune is fitted in the garage") and
 		SaveData.get_upgrades("racer") == PackedInt32Array([0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0]) and text_of.call(nt_off).contains("the nitro tune comes off: it needs nitro level 5"),
 		"upgrade racer nitrous 3: on nitro 5 only (%s); buy sends you to the car page's trial; the nitro at 4 takes it off" % text_of.call(r))
 	term.run("upgrade racer stock")
@@ -1875,7 +1923,7 @@ func _terminal_upgrades(t) -> void:
 	var r9: Dictionary = term.run("buy racer suspension")
 	t.check(kind_of.call(r) == "info" and text_of.call(r).contains("level 10 already") and kind_of.call(r3) == "error" and text_of.call(r3).contains("don't own the Vortex") and
 		kind_of.call(r4) == "error" and text_of.call(r4).contains("no part called") and kind_of.call(r5) == "error" and SaveData.get_money() == 100 and
-		kind_of.call(r6) == "error" and text_of.call(r6).contains("fitted on the car page, with a trial of arrows") and text_of.call(r6).contains("upgrade racer supercharger 1") and kind_of.call(r7) == "error" and text_of.call(r7).contains("aero tune is fitted on the car page") and
+		kind_of.call(r6) == "error" and text_of.call(r6).contains("fitted in the garage, with a trial of arrows") and text_of.call(r6).contains("upgrade racer supercharger 1") and kind_of.call(r7) == "error" and text_of.call(r7).contains("aero tune is fitted in the garage") and
 		kind_of.call(r8) == "loss" and SaveData.get_upgrades("racer")[7] == 1 and text_of.call(r8).contains("level 1 (+8 % brake force)") and
 		kind_of.call(r9) == "loss" and SaveData.get_upgrades("racer")[8] == 1 and text_of.call(r9).contains("level 1 (-6 % nose dive, softer landings)") and SaveData.get_money() == 100,
 		"buy at the top level: already; a car not yours, an unknown part, too many words: errors; the supercharger and the aero tune: on the car page (their trial); the brakes (%s) and the suspension (%s): bought at once" % [UiFormat.money(b1), UiFormat.money(u1)])

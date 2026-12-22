@@ -37,7 +37,7 @@ extends RefCounted
 ##   (0-200 with nitro from a full tank); topNitro km/h; tankTime s; tankDist m;
 ##   brake100 m (100-0 km/h); grip / gripFast g (30 m / 120 m skidpad); drift s
 ##   (how long a keyboard driver holds a handbrake-started drift; median of 192 tries).
-## price (v6.5.0): what the car costs in the car picker's shop (sim/economy.gd); 0 = owned from
+## price (v6.5.0): what the car costs on the car page (sim/economy.gd); 0 = owned from
 ## the start (the Racer). A new player owns only the Racer.
 ## Specs are read-only once a car uses them; every car shares the racer's collision
 ## capsule and wall constants. The AI trains with any car (its sensors scale speed by the
@@ -287,7 +287,7 @@ static func default_spec() -> CarSpec:
 	return _cars[DEFAULT_CAR].spec
 
 
-## 0..1 bars for the car picker, from a car's measured stats (fixed scales, so the cars compare).
+## 0..1 bars for the car page, from a car's measured stats (fixed scales, so the cars compare).
 static func stat_bars(stats: Dictionary, car_spec: CarSpec) -> Dictionary:
 	var top: float = stats.top
 	var accel100: float = stats.accel100

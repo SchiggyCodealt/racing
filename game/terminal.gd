@@ -15,7 +15,7 @@ extends RefCounted
 ## command is one entry here and one method.
 ## Everything that changes the career goes through the save file's own functions, which write the
 ## file at once: SaveData.add_money / add_points (never below 0), give_car, unlock_tracks,
-## reset_career, set_upgrades (v6.11.0), set_cup_place (v6.14.0: cup), and Economy.buy / buy_upgrade (the car picker's shop). `changed` then tells the screen to
+## reset_career, set_upgrades (v6.11.0), set_cup_place (v6.14.0: cup), and Economy.buy / buy_upgrade (what the car page and the garage buy with). `changed` then tells the screen to
 ## redraw the menu. Nothing a command is given can raise a script error: a bad command or
 ## argument prints a short message saying what to type instead.
 ##
@@ -49,8 +49,8 @@ const COMMANDS: Array[Dictionary] = [
 		more = ["car vortex gives you the Vortex for free; car all gives you every car. Names in any case.",
 			"car on its own lists the cars and what they cost in the shop. buy <car> pays for one instead."], complete = ["all", "@cars"]},
 	{name = "buy", args = "<car> [part]", help = "buy a car, or a part's next level, with your money", run = "_buy",
-		more = ["buy kestrel pays the Kestrel's price from your money, like BUY on the car picker.",
-			"buy kestrel engine pays for the Kestrel's next engine level, like its chip on the car picker",
+		more = ["buy kestrel pays the Kestrel's price from your money, like Buy on the car page.",
+			"buy kestrel engine pays for the Kestrel's next engine level, like Buy in the garage",
 			"(parts: engine, tyres, nitro, loose, weight)."], complete = ["@cars"]},
 	{name = "upgrade", args = "<car> <part> <level> | <car> max | all max", help = "set a car's upgrades without paying", run = "_upgrade",
 		more = ["upgrade dune engine 7 sets the Dune's engine to level 7 (0 to 10, free; parts: engine, tyres, nitro, loose, weight).",
@@ -402,8 +402,8 @@ func _buy_part(id: String, word: String, out: Out) -> void:
 		return
 	var pname := String(Upgrades.part(part).name).to_lower()
 	if Upgrades.has_trial(part):
-		# (v6.34) its levels are fitted with the car page's trial (upgrade sets one for free)
-		out.add("error", "buy: the %s is fitted on the car page, with a trial of arrows (a miss gives half back). Try: upgrade %s %s %d (free)." % [
+		# (v6.34) its levels are fitted with the garage's trial (upgrade sets one for free)
+		out.add("error", "buy: the %s is fitted in the garage, with a trial of arrows (a miss gives half back). Try: upgrade %s %s %d (free)." % [
 			pname, id, part, mini(Upgrades.max_level(part), SaveData.get_upgrades(id)[Upgrades.index_of(part)] + 1)])
 		return
 	var r := Economy.buy_upgrade(id, part)

@@ -27,6 +27,55 @@ static func text(ci: CanvasItem, font: Font, size: int, x: float, top: float, li
 		ci.draw_string(font, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
+## (v7.0) Draw one line of text with its capitals and figures centred on height `cy` (Barlow's are 0.7 em
+## tall) from x on, or ending at x (`align` right), or around it (centre); cut with an ellipsis to `max_w`
+## when that is > 0. Returns the width drawn.
+static func mid(ci: CanvasItem, font: Font, size: int, x: float, cy: float, s: String, color: Color,
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, max_w: float = 0.0) -> float:
+	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var y := cy + 0.35 * size
+	if max_w > 0.0 and w > max_w:
+		var at := x if align == HORIZONTAL_ALIGNMENT_LEFT else (x - max_w if align == HORIZONTAL_ALIGNMENT_RIGHT else x - max_w * 0.5)
+		ellipsis(ci, font, size, Vector2(at, y), s, max_w, color)
+		return max_w
+	if align == HORIZONTAL_ALIGNMENT_RIGHT:
+		x -= w
+	elif align == HORIZONTAL_ALIGNMENT_CENTER:
+		x -= w * 0.5
+	ci.draw_string(font, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	return w
+
+
+## (v7.0) The size (at most `size`, at least `least`) at which `s` in face `kind` fits `max_w`.
+static func fit_size(kind: String, s: String, size: int, max_w: float, least: int, spacing_em: float = 0.0) -> int:
+	while size > least and UiStyle.text_width(s, kind, size, spacing_em) > max_w:
+		size -= 1
+	return size
+
+
+## (v7.0) A solid leaning shape (buttons, tabs, tags) filling `r`, its edges smooth.
+static func slab(ci: CanvasItem, r: Rect2, color: Color) -> void:
+	ci.draw_style_box(UiStyle.slab_box(color), r)
+
+
+## (v7.0) The outline round what the keys are on or what is picked: `w` px wide, `gap` px outside `r`.
+static func ring(ci: CanvasItem, r: Rect2, color: Color, skewed: bool = false, gap: float = 0.0, w: float = UiStyle.RING) -> void:
+	ci.draw_style_box(UiStyle.ring_box(color, skewed, w), r.grow(gap + w))
+
+
+## (v7.0) A tick `s` px big centred on `c`.
+static func tick(ci: CanvasItem, c: Vector2, s: float, color: Color) -> void:
+	ci.draw_polyline(PackedVector2Array([c + Vector2(-0.42, 0.02) * s, c + Vector2(-0.1, 0.34) * s, c + Vector2(0.44, -0.32) * s]), color, maxf(1.5, 0.19 * s), true)
+
+
+## (v7.0) The settings gear, `s` px across, centred on `c`.
+static func gear(ci: CanvasItem, c: Vector2, s: float, color: Color) -> void:
+	for k in 8:
+		var a := TAU * k / 8.0
+		ci.draw_line(c + Vector2.from_angle(a) * 0.3 * s, c + Vector2.from_angle(a) * 0.5 * s, color, 0.17 * s, true)
+	ci.draw_arc(c, 0.26 * s, 0, TAU, 24, color, 0.17 * s, true)
+
+
 ## Draw `s` on baseline `pos`, cut with an ellipsis to `max_w` px (CSS text-overflow: ellipsis).
 static func ellipsis(ci: CanvasItem, font: Font, size: int, pos: Vector2, s: String, max_w: float, color: Color) -> void:
 	var line := TextLine.new()

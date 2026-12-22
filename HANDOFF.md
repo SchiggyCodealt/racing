@@ -4,7 +4,11 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-01 (v6.43.0: round 10, item 2 of 2, the last: the garage (`ui/garage_screen.gd` `GarageScreen`, a
+_Last updated: 2026-12-22 (v7.0.0: the UI redesign, step 1 of 3: the whole menu built again on one set of parts, `ui/kit/`
+and `ui/pages/`; see [The UI redesign](#the-ui-redesign-v700-on). It replaced `race_screen`, `car_screen`, `garage_screen`,
+`cup_screen`, `cup_cabinet`, `records_screen`, `settings_screen`, `controls_screen`, `dialog_screen`, `track_tile`, `car_card`,
+`part_chip` and `volume_bar`, which the older sections below still name. Older versions, newest first:
+v6.43.0: round 10, item 2 of 2, the last: the garage (`ui/garage_screen.gd` `GarageScreen`, a
 DialogScreen after the car page in the menu's children, so it draws over it): the picked car on a turntable
 (`ui/car_stand.gd` `CarStand`: a CarModel with its levels and looks in a SubViewport with its own world), the looks
 buttons and the eleven part chips, both the car page's own controls reparented into it, each chip on a row with its
@@ -104,7 +108,10 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v6.43.0, round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.0.0, the UI redesign, step 1 of 3 done (the menus; next the race display, a pause menu and the results, then the AI training screen) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+
+The UI redesign (asked on 2026-12-21): the menus (v7.0.0, done), the race display with a pause menu and the results
+(v7.1.0, next), the AI training screen (v7.2.0): see [The UI redesign](#the-ui-redesign-v700-on).
 
 Round 10 (asked on 2026-12-01): the race page (v6.42.0, done) and a garage window for the upgrades and looks with a turning car (v6.43.0, done): see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on).
 
@@ -1274,8 +1281,8 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   `class_name`, run `godot --headless --path . --import` once before running scripts.
 - **Data, not code**, where the next features will grow: the cars (`sim/cars.gd` `CARS`), medals (`sim/medals.gd`
   `ORDER` / `FACTORS`, stored with the times in `data/medals.json`; after changing a factor run
-  `tools/medals.gd -- --factors`, no sweep; `WEB_FACTORS` are the browser's, for `--js`), the settings rows (`ui/settings_screen.gd`
-  `ROWS`, with an `action` row type: v6.7.0's Terminal row), the terminal's commands (`game/terminal.gd` `COMMANDS`:
+  `tools/medals.gd -- --factors`, no sweep; `WEB_FACTORS` are the browser's, for `--js`), the settings (`ui/pages/settings_page.gd`
+  `PARTS`: toggle, choice, slider and action rows), the terminal's commands (`game/terminal.gd` `COMMANDS`:
   name, usage, help, the method that runs it, the words Tab offers, `wipes` for commands that ask for `confirm`), the tracks (`data/tracks.json`), the themes (`world/themes.gd`),
   the road surfaces (`sim/surfaces.gd` `DEFS`: physics and look columns; FleetSim gets the physics columns from
   `Trainer.track_data`, the road shader has colour slots for table entries 1 and 2; v6.4.0 added the optional look
@@ -1362,9 +1369,9 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   `complete(line)`; the app gives it `game/terminal.gd`), so ui/ doesn't depend on game/. A command method gets the
   arguments (lower case) and an `Out` (`add(kind, text)`, `row(label, value)`, `confirm(what)`, `changed`, `close`,
   `clear`); line kinds are ok / info / gain / loss / error / warn / row, coloured by the screen (gains green, losses
-  red, errors and warnings in the accent). It opens only where the menu reads keys (`MainMenu.handle_keys`: the menu
-  and Settings), never in a race. While it is open the menu hands every key to it and drops the rest; when it closes
-  itself (`exit`, its Close button) the keys of that frame are dropped too (`_terminal_was_open`), so the Enter that
+  red, errors and warnings in the accent). It opens on every page of the menu
+  (`MainMenu.handle_keys`), never in a race. While it is open the menu hands every key to it and drops the rest; when it
+  closes itself (`exit`) the keys of that frame are dropped too (`_terminal_was_open`), so the Enter that
   ran `exit` doesn't drive.
 - **AI opponents are data made by a tool**: `data/opponents/<car>.json` holds, per track, the network (the web
   game's file format), the track signature it was trained on, and each level's `{cap, time}` (cap in m/s, null =
@@ -1373,8 +1380,9 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   opponent drives (`ai/opponent_race.gd`) is the play mode's AI ghost loop step for step (drive, step, race update,
   stuck after 3 s: respawn standing); change one, change both, and `tools/opponents.gd --check` must say every stored
   time is reproduced. Caps are stored as k / 100.0 so they read back as the same double (`snappedf` does not).
-- **The interface is built in code** from the tokens in `ui/ui_style.gd` (colours, four text sizes, 4 px spacing
-  grid, one slant); red / green only for losses / gains, the yellow accent for the one thing that matters.
+- **The interface is built in code** from the tokens in `ui/ui_style.gd` (colours, the `T_` text sizes, a 4 px spacing
+  grid, one slant) and the parts in `ui/kit/`; red / green only for losses / gains, yellow only for what is picked or the
+  next step (see [The UI redesign](#the-ui-redesign-v700-on)).
 - **Locked tracks** (v6.8.0): `Unlocks.is_open(id)` is the one question (unknown ids, such as test roads, are open);
   the interface asks `UiData.track_open(i)` / `track_lock(i)`, whose in-memory store (tests, previews) has
   `career.tracks_open = null`, meaning every track open: set a list to test locked tiles. Only a finish opens a track
@@ -1421,7 +1429,6 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   - The grid behind you on a sprint is compressed into the run-up before the start (Summit Rush and the other sprints
     have 18 samples there): the last cars start closer together than 10 m. Tested on every track for every slot (on
     asphalt, 1 m spare, 2 m apart, no turns over 20°); not looked at on every track in 3D.
-  - The trophy cabinet button is small (a 16 px trophy per cup, 2 px level pips); the picker spells it out.
   - Drivers keep their pace slot for the whole cup (the slowest of the five stays the slowest); the standings mostly
     follow the paces, so the cup is about beating the fastest driver.
   - Nobody has played a whole cup with a real graphics card or a gamepad in hand; the e2e run drives it with the
@@ -1467,14 +1474,13 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
     `CarAudio` stays silent (the race's next frames started its loops again, so `scenario=perf`, which quits
     mid-race, printed "6 ObjectDB instances leaked" until that was fixed); `tests/test_world.gd` runs its sound
     tests before the long ones.
-  - Settings at 1024 x 600 (one column) now scroll (622 px at 640 x 360): the Audio section added 5 rows; from 1100 px
-    wide there are two columns and everything fits.
   - Engine sounds don't change with upgrades (an engine 3 sounds like stock).
 - **Car upgrades (v6.11.0)**:
   - **Medals and AI wins get easier with upgrades, on purpose** (the owner's default): a fully upgraded car beats the
     stock author time with the same driving (the medal autopilot's runs: 4-8 % faster on four tracks), and the
     best-time lists mix stock and upgraded runs (a record keeps its levels as `up`, but nothing shows them yet: the
-    menu's record line, the finish panel and the HUD don't say a run was upgraded).
+    menu's record line, the finish panel and the HUD don't say a run was upgraded; the Records page's rows do, in their
+    tooltip).
   - **The tyre level makes a keyboard driver weave a little more**: the Racer with tyres 3, holding a lane at 120 km/h
     by tapping the keys with a 20 m look-ahead, yaws 5.05° (stock 4.89°; v6.10's fishtail test calls 5° a fishtail)
     while sliding only 2°. The upgraded check compares with the stock car (no slide; at most 0.5° more slip or weave);
@@ -1621,9 +1627,6 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   `tracks_open` (older games don't touch unknown career keys), but medals won in the older game open nothing until a
   finish in v6.8.0 or later. Not done (not asked): unlocking cars or AI levels by progress, a message when a newer
   medal table would have opened a track.
-- **The menu's side column is 28 px wider on tracks with a long surface line** (Hairpin Valley "Asphalt + packed
-  snow", from v6.3.0, not new): the meta label doesn't wrap, so the tiles get a little narrower while such a track is
-  picked. Seen on the v6.8.0 screenshots; harmless, but a wrap or an ellipsis there would keep the layout still.
 - Archived records, scores and ghosts (save file `"archive"`) are kept but nothing in the game shows them yet
   (`SaveData.get_archived` reads them).
 - `web/docs/tracks-overview.svg` shows the layouts only, not the surfaces, and only the first 12 tracks.
@@ -1665,6 +1668,58 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   author); car balance, nitro and points were tuned with autopilots, not people; with Walls:
   Ride them the AI uses walls as brakes on twisty tracks; tracks can't cross themselves (no bridges). See
   web/HANDOFF.md for the full list.
+
+## The UI redesign (v7.0.0 on)
+
+Asked on 2026-12-21: "I want you to redesign the entire ui from the ground up to male it more intuitive and usable. Feel
+free to take inspiration from other racing games. Keep the design language consistent". Five drawings went to the owner
+first (the project folder's `ui-redesign/`). Three releases: the menus (v7.0.0, done); the race display, a pause menu on
+Esc in every race and the results (v7.1.0); the AI training screen, its form split into basic and advanced (v7.2.0).
+
+### The rules every screen follows
+
+- **One frame.** The bar on top (`UiTopBar`: tabs, money, points, gear) and the bar at the bottom (`UiPromptBar`: the keys
+  that work now, each clickable) never move; one page shows between them. `MainMenu.stack` is the way back.
+- **One yellow button** (`UiSlab` "main") per page: the next step, on Enter / Space / A from anywhere on the page unless
+  the highlight is on another button. Yellow means "picked" or "next step", nothing else; the white ring is where the keys
+  are, shown only while keys or a pad are used.
+- **The same moves everywhere** (`UiPage`): `stops` are what the arrows go to; a stop gets the direction first (`nav`),
+  then the nearest stop that way is next (`PadNav`). Enter: `accept()` of the stop or the page's `go_on()`. Esc: `go_back()`.
+  Tabs Q / E or LB / RB; C or Y the car; U, T, R, O, H and `` ` `` jump straight to a page.
+- **Words**: say what a button does with its object ("Go to Hairpin Valley", "Buy $10,550", "Need $1,200 more"); numbers
+  with their unit; no text under 14 px (`UiStyle.T_TINY`). Questions that can't be undone light Cancel first.
+- **Layout** for 1280 x 720 interface pixels and up; `UiRoot` scales it with the window ("Interface size" only makes it
+  smaller). `tests/test_menu.gd` checks that nothing overlaps or leaves the page in six window shapes.
+
+### The files (v7.0.0)
+
+- `ui/main_menu.gd`: the frame, the pages, the global keys, the signals to `game/app.gd`. `covers_world` stops the 3D view
+  behind the pages that cover it.
+- `ui/kit/`: `page` (the base of a page), `top_bar`, `prompt_bar`, `slab` (button), `tile` / `tiles` (photo strip), `cards`,
+  `choice` / `grid_choice` / `slider`, `tower` (a table to read), `pick_list` (a table to pick from), `bars`, `stamp`, `band`
+  (messages, the trial), `photos` (`assets/photos/`, made by `tools/photos.gd`).
+- `ui/pages/`: `track_page` -> `race_page` -> `car_page`; `garage_page`, `cup_page`, `records_page`, `ai_page`, `settings_page`;
+  `track_strip` and `car_strip` are shared; `car_photos` takes the picture of a painted or upgraded car on the fly.
+- `modes/menu_drive.gd`: the picked car driven round the picked track by the shipped AI behind the track page.
+- `game/message_screen.gd`, `ui/trial_screen.gd`, `ui/terminal_screen.gd`: on the same parts.
+- Still in the old look until 7.1.0 and 7.2.0, with the old sizes (`UiStyle.FS_*`): `race_hud`, `finish_panel`, `timing_tower`,
+  `race_minimap`, `rev_bar`, `nitro_gauge`, `cup_table`, `result_row`, `train_dashboard`, `car_chip`.
+
+### Also in v7.0.0
+
+- **Ghosts of runs that hit a cone** (a fault since v6.27.0): the penalty was in the time but not in the ghost's steps, so
+  `unpack_ghost` refused it. `pack_ghost` now keeps the penalty (`pen`, seconds); a ghost saved without it on a track with
+  open edges is accepted when the difference is a whole number of `Cones.PENALTY` (`sim/replay.gd` `_time_fits`).
+- The menu held an arrow key's repeat across a frame that hung; it now counts at most 0.05 s a frame.
+
+### How v7.0.0 was checked
+
+- Headless: `tests/run_tests.gd`, every file: sim, ui, menu (new: 200 checks of every page with keys, mouse and pad),
+  world, game, ai.
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 19 scenarios, now played through the new pages. `races` ran on
+  Rookie Oval and Mountain Pass with the Racer and the Sarthe only (the other pairs were not run for this release).
+- Not checked: Windows, a real graphics card, a real gamepad (as before). At 80 % interface size some 1 px divider lines
+  in the settings vanish.
 
 ## Round 10: the race page and the garage (v6.42.0 on)
 

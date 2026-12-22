@@ -760,7 +760,7 @@ func _save_run(time: float) -> String:
 	var cid: String = car_def.id
 	if rec == null or rec.full:
 		return "Run too long to keep as a ghost"
-	var data := Replay.pack_ghost(rec, {"track": track, "laps": race.laps, "time": time, "car": cid, "up": levels})
+	var data := Replay.pack_ghost(rec, {"track": track, "laps": race.laps, "time": time, "car": cid, "up": levels, "penalty": race.penalty})
 	if not SaveData.save_ghost(track.id, cid, data):
 		return "Ghost not saved: the save file can't be written"
 	var g := Replay.unpack_ghost(data, track, race.laps, cid)
@@ -768,9 +768,9 @@ func _save_run(time: float) -> String:
 	if not g.is_empty():
 		next_pb = Replay.GhostPlayer.new(g)
 	if not pb_shown:
-		return "Ghost saved (ghosts are off: %s)" % ('tick "Race my best-run ghost" on the menu' if with_ghost
+		return "Ghost saved (ghosts are off: %s)" % ("turn it on for a time trial" if with_ghost
 			else "%s shows it" % ("Y" if app.input.pad_active else "G"))
-	return "Ghost saved: race it in Drive" if with_ghost else "Ghost saved: race it with R"
+	return "Ghost saved: race it in a time trial" if with_ghost else "Ghost saved: race it with R"
 
 
 func toggle_ghost() -> void:
