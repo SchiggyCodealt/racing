@@ -7,7 +7,7 @@ extends "res://modes/play_mode.gd"
 ## network says so, refilling its tank from clean gates as in training, and the HUD shows the tank. If it
 ## makes no progress for STUCK_TIME seconds (nose against a wall: walls don't bounce cars
 ## back), it is put back at its last checkpoint, standing, like a player pressing Enter, and
-## the HUD says so. The finish panel compares its time with your best with that car.
+## the HUD says so. The results compare its time with your best with that car, and lead to a duel with it.
 ## setup(app, {track, net, ai_car, return_to, level, cap}) as play_mode.gd (the driver is always "ai";
 ## level / cap: watch an AI opponent level, sim/opponents.gd).
 
@@ -23,17 +23,36 @@ func setup(p_app: GameApp, opts: Dictionary) -> void:
 	name = "WatchMode"
 
 
-func _mode_text(cname: String) -> String:
-	if level != "":
-		return "WATCHING THE %s AI · %s · %s" % [Opponents.level_name(level).to_upper(), track.name, cname]
-	return "WATCHING AI · %s · %s" % [track.name, cname]
+func _kind_text() -> String:
+	return "Watching %s" % ai_name()
+
+
+## Watching is over: race this AI yourself (with a car of your own, on an open track), or watch it again.
+func result_buttons(s: Dictionary) -> Array:
+	if return_to == Callable(app, "train"):
+		return super(s)
+	var again := {"id": "retry", "text": "Watch again", "codes": ["KeyR", "PadBack"]}
+	var out: Array = [again]
+	if UiData.owns_car(String(car_def.id)) and UiData.track_open(app.selected_track):
+		out.push_front({"id": "race", "text": "Race it", "codes": ["KeyN", "PadX"]})
+	out[0].also = out[0].codes
+	out[0].codes = ["Enter", "PadA"]
+	out.append({"id": "menu", "text": "Menu", "codes": ["Escape", "PadB"], "also": ["PadStart"]})
+	return out
+
+
+func _on_action(id: String) -> void:
+	if id == "race":
+		app.play("human", true)
+	else:
+		super(id)
 
 
 func _enter_view() -> void:
 	ai = AiLink.driver(net, cap) # (an AI opponent level drives with its speed cap)
 	rays = SensorRays.new()
 	app.world.add_child(rays)
-	app.ui.hud.show_watch(true)
+	app.ui.hud.show_watch(true, "What the AI thinks")
 
 
 func _exit_view() -> void:

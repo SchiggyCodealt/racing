@@ -68,6 +68,25 @@ static func tick(ci: CanvasItem, c: Vector2, s: float, color: Color) -> void:
 	ci.draw_polyline(PackedVector2Array([c + Vector2(-0.42, 0.02) * s, c + Vector2(-0.1, 0.34) * s, c + Vector2(0.44, -0.32) * s]), color, maxf(1.5, 0.19 * s), true)
 
 
+## (v7.1) A solid little triangle `s` px wide centred on `c`: up (a place gained, the car ahead) or down.
+static func wedge(ci: CanvasItem, c: Vector2, s: float, up: bool, color: Color) -> void:
+	var h := (-0.42 if up else 0.42) * s
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, h), c + Vector2(0.5 * s, -h), c + Vector2(-0.5 * s, -h)]), color)
+
+
+## (v7.1) The chequered square of a car that has finished, `s` px big, centred on `c`.
+static func chequer(ci: CanvasItem, c: Vector2, s: float) -> void:
+	var q := s * 0.5
+	ci.draw_rect(Rect2(c.x - q, c.y - q, s, s), UiStyle.TEXT)
+	ci.draw_rect(Rect2(c.x - q, c.y - q, q, q), UiStyle.BG_0)
+	ci.draw_rect(Rect2(c.x, c.y, q, q), UiStyle.BG_0)
+
+
+## A driver's colour for the bar in a table: a very dark one a little lighter, so it shows on the dark rows.
+static func bar_color(c: Color) -> Color:
+	return c.lerp(Color("#8c93a0"), 0.55) if c.get_luminance() < 0.2 else c
+
+
 ## (v7.0) The settings gear, `s` px across, centred on `c`.
 static func gear(ci: CanvasItem, c: Vector2, s: float, color: Color) -> void:
 	for k in 8:

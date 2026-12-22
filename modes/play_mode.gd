@@ -2,40 +2,45 @@ extends Node
 ## play_mode.gd (port of web/src/game/playMode.js)
 ## ------------------------------------------------------------------
 ## A race on one track. Three flavours:
-##   driver "human"                  you drive (Drive)
-##   driver "human" + ghost network  you race a see-through AI car (Race the AI ghost)
-##   driver "ai"                     watch the AI drive with its live network (Watch the AI:
-##                                   modes/watch_mode.gd, which only adds its view)
+##   driver "human"                  a time trial
+##   driver "human" + ghost network  a duel with a see-through AI car
+##   driver "ai"                     watch the AI drive with its live network
+##                                   (modes/watch_mode.gd, which only adds its view)
 ## The player drives with the keyboard or a gamepad (game/input.gd actions: View restart,
-## B respawn, Y ghost, Menu back; the HUD names them while the pad is the last input used).
+## B respawn, Y ghost, Menu pause; the race display names them while the pad is the last input used).
+##
+## (v7.1) Esc pauses every race: nothing steps, the engines are quiet, and the pause page says what can be
+## done (ui/race/pause_page.gd: go on, start again, the last checkpoint, the settings, leave). RESULTS_AT s
+## after the finish the results come up (ui/race/results_page.gd): what the race was worth and what is next:
+## the next track, again, the garage or the menu. Both are pages over the race (ui/race/race_menu.gd); what
+## is chosen there comes back as `action` (_on_action).
 ##
 ## The player drives the car picked on the menu (the "car" setting); Shift / X / RB burns its
 ## nitro tank, full at every start and kept on respawn. The watched AI and the AI ghost drive
 ## the car their network belongs to (opts.ai_car: the menu's car, whose network it is, or the
 ## training session's car), in that car's own colours. v6.15: the watched AI uses nitro as it
 ## learned to (a full tank at the start, refilled from clean gates: ai/sensors.gd NitroRefill;
-## the HUD shows its tank). In a field race (`nitro_on` false: modes/field_mode.gd's field and cups)
+## the HUD shows its tank). In a grid race (`nitro_on` false: modes/field_mode.gd, the cups too)
 ## nobody has nitro: every tank starts empty, the style points and the AI refill nothing, the HUD
-## shows "No nitro in field races" where the gauge was and the key hints leave nitro out. v6.31:
-## against a single AI (the AI ghost of any level or My AI, the training screen's Race best; it was
-## without nitro from v6.15) you have your nitro again, as in Drive; the AI car still has none (its
-## levels were measured without, and the shipped networks never boost). The run counts as in Drive
-## (record, ghost, medal).
+## says so where the gauge was and the keys at the start leave nitro out. v6.31: in a duel (with any
+## AI level or your own AI, the training screen's Race best; it was without nitro from v6.15) you have
+## your nitro again, as in a time trial; the AI car still has none (its levels were measured without, and
+## the shipped networks never boost). The run counts as in a time trial (record, ghost, medal).
 ##
 ## Best times, ghosts and medals are per track and car: the player's runs are recorded
 ## (sim/replay.gd); a new personal best with the car is saved (sim/save.gd) with its ghost.
-## In plain Drive the best run's ghost of the car you drive races along (G / Y shows or hides
+## In a time trial the best run's ghost of the car you drive races along (G / Y shows or hides
 ## it, remembered as the "ghost" setting), drawn as that car with its nitro flames. It is only
 ## drawn: it never collides and counts for nothing. It runs on the race clock: physics steps
 ## since GO, the same count the recording was made with.
 ##
 ## Medal times (sim/medals.gd, data/medals.json): the HUD shows the next medal above your best
-## time with the car, the finish panel the medal the run earned and whether it is new.
+## time with the car, the results the medal the run earned.
 ##
-## Style score (sim/score.gd): the player's runs (Drive and Race the AI ghost, not Watch the
+## Style score (sim/score.gd): the player's runs (time trials and duels, not Watch the
 ## AI) score points for clean checkpoints (with a combo), drifts, jumps and close calls, and
 ## lose some for wall contacts and respawns; banked points refill the nitro tank. The HUD shows
-## the score, the combo, what is building up and a popup per event; the finish panel the
+## the score, the combo, what is building up and a popup per event; the results the
 ## breakdown and the best score for this track and car (saved when beaten).
 ##
 ## Car upgrades (v6.11.0, sim/upgrades.gd): the player's car is the picked car with the levels bought
@@ -48,7 +53,7 @@ extends Node
 ## Money and points (v6.5.0, sim/economy.gd): at the finish the player's run is paid the medal
 ## it won (and the medals below it) and, racing an AI opponent level, that level and the levels
 ## below it when you finish ahead of it (or it has not finished); each reward once per track and
-## car. The finish panel shows what was paid and why (`payout`). The AI opponent is the shipped
+## car. The results show what was paid and why (`payout`). The AI opponent is the shipped
 ## network of the track and car with its level's speed cap (opts.level, opts.cap); without a
 ## level the AI ghost is the car's own trained network and pays nothing.
 ##
@@ -84,16 +89,17 @@ const NOTE_TIME := 2.5 # s a HUD note (ghost on / off) stays up
 const POPS_KEPT := 8 # score events kept for the HUD between two frames
 const RESPAWN_AHEAD := 6 # samples a respawned car is moved past its checkpoint (12 m)
 const MUSIC_DB := -3.0 # (v6.12) the race music's level against the menu's
-const FINISH_DUCK_DB := -8.0 # the music under the finish panel
+const FINISH_DUCK_DB := -8.0 # the music under the results and in the pause
+const RESULTS_AT := 1.0 # (v7.1) s after the finish: the results
 const STINGER_AT := 0.9 # s after the finish sound: the medal or best-time stinger
 
 ## The app shows the race HUD for this mode.
 var uses_hud := true
-## (v6.13) Plain Drive races the best-run ghost; Race the field (modes/field_mode.gd) doesn't.
+## (v6.13) A time trial races the best-run ghost; a grid race (modes/field_mode.gd) doesn't.
 var uses_pb := true
 ## (v6.33) The race's laps (-1: the track's own); an endurance race sets 10 to 40.
 var race_laps := -1
-## (v6.33) Paused (an endurance race: modes/field_mode.gd): nothing steps, the HUD reads PAUSED.
+## Paused (v7.1: every race; v6.33: endurance races): nothing steps, the pause page is up.
 var paused := false
 var app: GameApp
 var track: BuiltTrack
@@ -157,8 +163,10 @@ var phase := "countdown"
 var clock := COUNTDOWN
 var go_timer := 0.0
 var acc := 0.0
-var ghost_text := ""
-## The finish panel's state of the last finish ({} before), kept for tests.
+## (v7.1) A duel: when you and the AI passed each stretch of road, for the live gap between you.
+var my_marks: Marks = null
+var ai_marks: Marks = null
+## The results of the last finish ({} before): ui/race/results_page.gd's state.
 var finish_state: Dictionary = {}
 ## (v6.26) the sectors (sim/sectors.gd): this run's clock, the track's records when it began (SaveData
 ## get_sectors), the best of each sector so far (records and this run), the HUD's cells for the lap,
@@ -253,35 +261,49 @@ func enter() -> void:
 	app.audio.music(SoundBank.race_music(track.theme))
 	app.audio.music_level(MUSIC_DB)
 	_enter_view()
-	var hud := app.ui.hud
-	var cname: String = car_def.name
-	hud.set_mode(_mode_text(cname))
-	hud.set_minimap(track) # (v6.26)
-	var keys: Array = []
-	if driver == "human" and nitro_on:
-		keys.append(["Shift", "nitro", "X / RB"])
-	keys.append(["R", "restart", "View"])
-	if driver == "human":
-		keys.append(["Enter", "respawn", "B"])
-	if pb_model != null:
-		keys.append(["G", "ghost", "Y"])
-	keys.append(["Esc", "menu", "Menu"])
-	hud.set_keys(keys, app.input.pad_active)
+	app.ui.race.action.connect(_on_action)
+	app.ui.hud.set_minimap(track) # (v6.26)
+	app.ui.hud.show_start({"number": _stamp(), "text": race_text(), "keys": start_keys()})
 	restart()
 
 
-## The HUD's top line.
-func _mode_text(cname: String) -> String:
-	if with_ghost:
-		var who := ("%s AI" % Opponents.level_name(level).to_upper()) if level != "" else "AI GHOST"
-		var vs := "VS " + who if ai_def.id == car_def.id else "VS %s (%s)" % [who, ai_def.name]
-		return "%s · %s · %s" % [vs, track.name, cname]
-	return "%s · %s" % [track.name, cname]
+## The keys the race display names before the start (ui/race/start_card.gd).
+func start_keys() -> Array:
+	var out: Array = []
+	if driver == "human":
+		out.append({"keys": ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"], "pad": ["PadRT", "PadLT", "PadNav"], "text": "Drive"})
+		out.append({"keys": ["Space"], "pad": ["PadA"], "text": "Drift"})
+		if nitro_on:
+			out.append({"keys": ["ShiftLeft"], "pad": ["PadX"], "text": "Nitro"})
+	if _can_restart():
+		out.append({"keys": ["KeyR"], "pad": ["PadBack"], "text": "Restart"})
+	if driver == "human":
+		out.append({"keys": ["Enter"], "pad": ["PadB"], "text": "Last checkpoint"})
+	if pb_model != null:
+		out.append({"keys": ["KeyG"], "pad": ["PadY"], "text": "Ghost"})
+	out.append({"keys": ["Escape"], "pad": ["PadStart"], "text": "Pause"})
+	return out
 
 
-## What the HUD and the finish panel call the AI car: "Pro AI", or "AI ghost" (the player's own network).
+## The number in the white block before race_text(): the track's.
+func _stamp() -> String:
+	return UiFormat.track_number(maxi(0, Tracks.index_of(track.id)))
+
+
+## What is being raced: "Mountain Pass · Time trial · Drifter" (the start, the pause and the results).
+func race_text() -> String:
+	return "%s · %s · %s" % [track.name, _kind_text(), car_def.name]
+
+
+func _kind_text() -> String:
+	if with_ghost: # (another car than yours: the training screen's)
+		return "Against %s%s" % [ai_name(), "" if ai_def.id == car_def.id else " (%s)" % ai_def.name]
+	return "Time trial"
+
+
+## What the race calls the AI car: "the Pro AI", or "your AI" (the car's own network).
 func ai_name() -> String:
-	return "%s AI" % Opponents.level_name(level) if level != "" else "AI ghost"
+	return "the %s AI" % Opponents.level_name(level) if level != "" else "your AI"
 
 
 ## Hook for the AI view (watch_mode.gd).
@@ -300,7 +322,8 @@ func exit() -> void:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	_exit_view()
-	app.ui.hud.hide_panel()
+	app.ui.race.action.disconnect(_on_action)
+	app.ui.race.close()
 
 
 func _exit_view() -> void:
@@ -308,6 +331,8 @@ func _exit_view() -> void:
 
 
 func restart() -> void:
+	set_paused(false)
+	app.ui.race.close()
 	var tops := _save_sectors() # (v6.26: the sector times of the run left behind count; v6.32: its laps too)
 	car = Car.new(track, track.start_idx, car_spec) # a full nitro tank (the player's upgrades, v6.11)
 	car.fit_tyres(compound) # (v6.39) a new set of tyres
@@ -347,16 +372,16 @@ func restart() -> void:
 		(ghost.car as Car).nitro = 0.0 # (v6.15: the AI races without nitro, as its levels were measured; v6.31: you have yours)
 		(ghost.car as Car).fit_tyres(ai_compound)
 		(ghost.ai as Object).set("refill", false)
+		my_marks = Marks.new(car.prog)
+		ai_marks = Marks.new((ghost.car as Car).prog)
 	watch = _new_watch(car, 0.0)
 	ai_note = 0.0
 	phase = "countdown"
 	clock = COUNTDOWN
 	go_timer = 0.0
 	acc = 0.0
-	ghost_text = ""
 	finish_state = {}
-	app.ui.hud.hide_panel()
-	app.ui.hud.reset_score()
+	app.ui.hud.new_race()
 	app.input.steer = 0.0
 	_restart_view()
 	_save_prev()
@@ -408,16 +433,23 @@ func respawn(standing: bool = false) -> void:
 
 func update(dt: float) -> void:
 	var inp := app.input
-	if inp.consume(["menu"]):
-		return_to.call()
-		return
-	if inp.consume(["restart"]):
+	var pages := app.ui.race
+	pages.advance(dt)
+	if pages.busy: # (the pause or the results take the keys)
+		pages.handle_keys(inp, dt)
+		if app.mode != self:
+			return
+	elif phase != "finished" and inp.consume(["menu"]):
+		pause()
+	elif inp.consume(["restart"]) and _can_restart():
 		restart()
-	if driver == "human" and phase == "race" and inp.consume(["respawn"]):
+	elif driver == "human" and phase == "race" and inp.consume(["respawn"]):
 		respawn()
-	if pb_model != null and inp.consume(["ghost"]):
+	elif pb_model != null and inp.consume(["ghost"]):
 		toggle_ghost()
 	inp.clear_pressed()
+	if paused:
+		return
 	if not note.is_empty():
 		note.t = float(note.t) - dt
 		if float(note.t) <= 0.0:
@@ -432,6 +464,117 @@ func update(dt: float) -> void:
 		steps_run += 1
 	step_usec += Time.get_ticks_usec() - t0
 	render(dt, acc / STEP)
+
+
+# ---------------------------------------------------------------- the pause and the results (v7.1)
+
+## Stand still (or go on): nothing steps, the engines go quiet and the music down.
+func set_paused(on: bool) -> void:
+	if on == paused:
+		return
+	paused = on
+	for a: CarAudio in [car_audio, ghost_audio]:
+		if a != null:
+			a.set_active(not on)
+	app.audio.duck(FINISH_DUCK_DB if on else 0.0)
+
+
+## Pause, with row `pick` of the page lit.
+func pause(pick: String = "resume") -> void:
+	if paused or phase == "finished":
+		return
+	set_paused(true)
+	app.ui.race.open_pause(pause_state(pick))
+
+
+func resume() -> void:
+	set_paused(false)
+	app.ui.race.close()
+
+
+## R starts the race again (a cup's finished race can't be).
+func _can_restart() -> bool:
+	return true
+
+
+## Where leaving the race goes, for the pause page: [what its row says, the sentence about it].
+func _leave_words() -> Array:
+	if return_to == Callable(app, "train"):
+		return ["Back to training", "The AI trains on where it stopped."]
+	return ["Quit to the menu", "This run doesn't count." if driver == "human" else "Back to the tracks."]
+
+
+## The pause page's state (ui/race/pause_page.gd).
+func pause_state(pick: String = "resume") -> Dictionary:
+	var rows: Array = [{"id": "resume", "text": "Resume", "codes": ["Escape", "PadStart"], "hint": "Go on where you stopped."}]
+	if _can_restart():
+		rows.append({"id": "restart", "text": "Restart", "codes": ["KeyR", "PadBack"], "hint": _restart_hint()})
+	if driver == "human" and phase == "race":
+		rows.append({"id": "respawn", "text": "Last checkpoint", "hint": "Back to the last checkpoint with the speed you had there. The clock runs on."})
+	rows.append({"id": "settings", "text": "Settings", "codes": ["KeyO"], "hint": "Picture, sound, keys. A change counts at once."})
+	var away := _leave_words()
+	rows.append({"id": "menu", "text": away[0], "hint": away[1]})
+	return {"number": _stamp(), "text": race_text(), "rows": rows, "facts": _facts(), "pick": pick}
+
+
+func _restart_hint() -> String:
+	return "The race starts again from the line."
+
+
+## How the race stands, for the pause page (rows of ui/kit/tower.gd).
+func _facts() -> Array:
+	var rows: Array = [{"head": true, "text": "This race"}]
+	if track.closed:
+		rows.append({"text": "Lap", "value": "%d of %d" % [race.lap(), race.laps]})
+	rows.append({"text": "Time", "value": UiFormat.time(race.time)})
+	if record.has("time"):
+		rows.append({"text": "Your best", "value": UiFormat.time(record.time)})
+	if medal_target is Dictionary:
+		rows.append({"text": "%s medal" % UiStyle.MEDAL_NAMES[medal_target.medal], "dot": medal_target.medal, "value": UiFormat.time(medal_target.time), "tick": bool(medal_target.get("all", false))})
+	return rows
+
+
+## What was chosen on the pause page or the results.
+func _on_action(id: String) -> void:
+	match id:
+		"resume": resume()
+		"restart", "retry": restart()
+		"respawn":
+			resume()
+			respawn()
+		"menu": return_to.call()
+		"next": app.go_next_track("race_ghost" if with_ghost else "drive")
+		"garage": app.go_garage()
+
+
+## The results' buttons, the next step first (it is the yellow one): on to the next track when this one went
+## well, else again.
+func result_buttons(s: Dictionary) -> Array:
+	const GO := ["Enter", "PadA"]
+	const OUT := ["Escape", "PadB"]
+	if return_to == Callable(app, "train"):
+		return [{"id": "menu", "text": "Back to training", "codes": GO, "also": OUT + ["PadStart"]},
+			{"id": "retry", "text": "Again", "codes": ["KeyR", "PadBack"]}]
+	var again := {"id": "retry", "text": "Retry", "codes": ["KeyR", "PadBack"]}
+	var out: Array = [again]
+	if app.next_track() >= 0:
+		var next := {"id": "next", "text": "Next track", "codes": ["KeyN", "PadX"]}
+		if _went_well(s):
+			out.push_front(next)
+		else:
+			out.append(next)
+	out[0].also = out[0].codes
+	out[0].codes = GO
+	out.append({"id": "garage", "text": "Garage", "codes": ["KeyU", "PadY"]})
+	out.append({"id": "menu", "text": "Menu", "codes": OUT, "also": ["PadStart"]})
+	return out
+
+
+## The race is behind you: you hold a medal here with this car; a duel you won.
+func _went_well(s: Dictionary) -> bool:
+	if s.has("duel"):
+		return bool(s.duel.won)
+	return Medals.medal_for(medals, float(record.get("time", INF))) != ""
 
 
 func fixed_step(dt: float) -> void:
@@ -483,6 +626,8 @@ func _race_step(dt: float) -> void:
 		gcar.step(track, gc, dt)
 		_cone_hits(gcar, grace, false, ghost.cones)
 		grace.update(gcar, dt)
+		my_marks.note(car.prog, race_step * STEP)
+		ai_marks.note(gcar.prog, race_step * STEP)
 		if not grace.finished and is_stuck(ghost.watch, gcar, grace):
 			respawn_car(gcar, grace, track, false)
 			ghost.watch = _new_watch(gcar, grace.time)
@@ -540,19 +685,14 @@ func _on_gate(ev: Dictionary) -> void:
 	var splits: Array = record.get("splits", [])
 	var best: Variant = splits[gi] if gi < splits.size() else null
 	var delta: Variant = float(ev.time) - float(best) if best != null else null
-	var label: String
 	if ev.kind == "cp":
-		label = "SPLIT %d" % (int(gate.cp) + 1) # (v6.27: "CP %d" before; no checkpoint gates or counter now)
+		hud.split("SPLIT %d" % (int(gate.cp) + 1), ev.time, delta) # (v6.27: "CP %d" before; no checkpoint gates or counter now)
 		app.audio.play("checkpoint")
 	elif ev.kind == "lap":
-		label = "LAP %d" % (int(gate.lap) + 1)
+		hud.split("LAP %d" % (int(gate.lap) + 1), ev.lap_time, delta) # (v7.1: the lap's own time)
 		app.audio.play("lap")
 	else:
-		label = "FINISH"
-	hud.split(label, ev.time, delta)
-	if not ghost.is_empty():
-		var gs: PackedFloat64Array = (ghost.race as RaceState).splits
-		ghost_text = ("%s %s" % [ai_name(), RaceState.format_delta(float(ev.time) - gs[gi])]) if gi < gs.size() else "%s behind you" % ai_name()
+		hud.split("FINISH", ev.time, delta)
 	_update_gates(ev.kind != "cp")
 	if ev.kind == "finish":
 		_on_finish()
@@ -562,7 +702,9 @@ func _on_finish() -> void:
 	phase = "finished"
 	model.celebrate() # the driver's fist pump (reset_effects() on restart ends it)
 	var t: float = race.finish_time
-	var s := {"title": "AI finished" if driver == "ai" else "Finish", "time": t, "ai": driver == "ai"}
+	var s := {"number": _stamp(), "text": race_text(), "time": t, "ai": driver == "ai", "car": String(car_def.name),
+		"laps": Array(race.lap_times), "sectors": sectors.times,
+		"sector_was": sector_rec.map(func(r: Dictionary) -> Variant: return r.get("time"))}
 	if driver == "human" and not counts_for_records():
 		# (v6.33) an endurance race: its laps and sectors go in the top 10s and it pays its place and score;
 		# no record, medal, ghost or opened track (those are for the track's own laps)
@@ -578,9 +720,11 @@ func _on_finish() -> void:
 			s.ghost_note = _save_run(t)
 		else:
 			s.best = {"car": car_def.name, "time": prev}
-		var nx := _next_medal(t, t if is_record else prev)
+		var best: float = t if is_record else float(prev)
+		var nx := _next_medal(t, best)
 		if not nx.is_empty():
 			s.next = nx
+		s.all_medals = Medals.medal_for(medals, best) == "author"
 		s.payout = _finish_payout(t, s)
 		# bronze or better opens the next track (v6.8.0, sim/unlocks.gd)
 		var opened := Unlocks.claim(track.id, String(s.payout.medal))
@@ -593,57 +737,36 @@ func _on_finish() -> void:
 		# (v6.26) the run's sector times: those that beat the track's records (any car's) are kept;
 		# (v6.32) its laps and sectors go in the track's top 10s, each place paying points
 		var tops := _save_sectors()
-		var better: PackedInt32Array = tops.get("records", PackedInt32Array())
-		if not better.is_empty():
-			var names := PackedStringArray()
-			for k in better:
-				names.append(Sectors.name(k))
-			var l: Array = s.get("lines", [])
-			l.append("New sector record%s: %s (any car on this track)" % ["s" if names.size() > 1 else "", ", ".join(names)])
-			s.lines = l
+		s.sector_records = Array(tops.get("records", PackedInt32Array()))
 		_tops_payout(s.payout, tops)
 	else:
 		s.medal = _medal_line(t, null)
 		if not record.is_empty():
 			s.best = {"car": car_def.name, "time": record.time}
-	_cone_line(s, race)
-	if race.lap_times.size() > 1:
-		s.laps = Array(race.lap_times)
-	s.pad = app.input.pad_connected # name the gamepad buttons too
+	if cones != null: # (v6.27: how many the run knocked over and the time they added, which is in the time)
+		s.cones = {"count": race.penalties, "penalty": race.penalty}
+	s.buttons = result_buttons(s)
 	finish_state = s
-	app.ui.hud.show_panel(s)
+	app.ui.race.open_results(s, _results_wait())
 	_finish_sounds(s)
 
 
-## (v6.27) On a track with cones, the finish panel's line on them: how many the run knocked over and
-## the time they added (the time shown includes it).
-func _cone_line(s: Dictionary, r: RaceState) -> void:
-	if cones == null:
-		return
-	var l: Array = s.get("lines", [])
-	if r.penalties == 0:
-		l.append("No cones knocked over")
-	else:
-		l.append("%d cone%s knocked over: +%s s (in the time)" % [r.penalties, "" if r.penalties == 1 else "s", _secs(r.penalty)])
-	s.lines = l
+## s from the finish to the results.
+func _results_wait() -> float:
+	return RESULTS_AT
 
 
-## The run's payout (and, racing the AI car, the line saying who won, in `s`).
+## The run's payout (and, in a duel, who won it, in `s`).
 func _finish_payout(t: float, s: Dictionary) -> Dictionary:
 	var won := false
 	if not ghost.is_empty():
 		var gr: RaceState = ghost.race
 		won = not gr.finished or t <= gr.finish_time
-		if gr.finished:
-			var by := absf(gr.finish_time - t)
-			s.lines = ["%s: %s, %s" % [ai_name(), RaceState.format_time(gr.finish_time),
-				("you win by %s s!" % JsMath.to_fixed(by, 3)) if won else ("the AI wins by %s s" % JsMath.to_fixed(by, 3))]]
-		else:
-			s.lines = ["%s hasn't finished: you win!" % ai_name()]
+		s.duel = {"won": won, "name": ai_name(), "by": absf(gr.finish_time - t) if gr.finished else INF}
 	return _payout(t, level if won else "")
 
 
-## (v6.12) The finish rings and the music goes down under the finish panel; then a new medal (or,
+## (v6.12) The finish rings and the music goes down under the results; then a new medal (or,
 ## without one, a new best time) gets its stinger, and an opened track its own after that.
 func _finish_sounds(s: Dictionary) -> void:
 	var au := app.audio
@@ -662,7 +785,7 @@ func _finish_sounds(s: Dictionary) -> void:
 
 
 ## Pay the run (Economy.claim): the medal time `t` won and the AI level `beaten` ("" none). The
-## finish panel's payout: {items [{id, kind, label, money, points}], money, points, money_total,
+## results' payout: {items [{id, kind, label, money, points}], money, points, money_total,
 ## points_total, repeat [reward ids earned before], medal (the run's), level (the AI raced, "" none),
 ## won (beat it)}.
 func _payout(t: float, beaten: String) -> Dictionary:
@@ -684,7 +807,7 @@ func _add_score_events(events: Array) -> void:
 		score_events = score_events.slice(score_events.size() - POPS_KEPT)
 
 
-## The finish panel's score: total, breakdown, the nitro it refilled and the best score for
+## The results' score: total, breakdown, the nitro it refilled and the best score for
 ## this track and car (saved if beaten; (v6.33) `keep` false: not saved, an endurance race's).
 func _score_state(keep: bool = true) -> Dictionary:
 	var sc := score
@@ -754,23 +877,20 @@ func _load_pb() -> Replay.GhostPlayer:
 	return Replay.GhostPlayer.new(g) if not g.is_empty() else null
 
 
-## Save the run that just set a personal best as the ghost of this track and car. Returns the
-## line for the finish panel.
+## Save the run that just set a personal best as the ghost of this track and car. Returns what the results
+## say about it ("": it is saved and will race you).
 func _save_run(time: float) -> String:
 	var cid: String = car_def.id
 	if rec == null or rec.full:
-		return "Run too long to keep as a ghost"
+		return "The run was too long to keep as a ghost."
 	var data := Replay.pack_ghost(rec, {"track": track, "laps": race.laps, "time": time, "car": cid, "up": levels, "penalty": race.penalty})
 	if not SaveData.save_ghost(track.id, cid, data):
-		return "Ghost not saved: the save file can't be written"
+		return "Its ghost is not saved: the save file can't be written."
 	var g := Replay.unpack_ghost(data, track, race.laps, cid)
 	# the ghost that is still racing keeps going; the new one starts with the next race
 	if not g.is_empty():
 		next_pb = Replay.GhostPlayer.new(g)
-	if not pb_shown:
-		return "Ghost saved (ghosts are off: %s)" % ("turn it on for a time trial" if with_ghost
-			else "%s shows it" % ("Y" if app.input.pad_active else "G"))
-	return "Ghost saved: race it in a time trial" if with_ghost else "Ghost saved: race it with R"
+	return "" if pb_shown else "Your ghost is off: %s turns it on in a time trial." % ("Y" if app.input.pad_active else "G")
 
 
 func toggle_ghost() -> void:
@@ -924,7 +1044,7 @@ func _save_sectors() -> Dictionary:
 	return SaveData.submit_tops(track.id, car_def.id, race.lap_times, sectors.times, levels)
 
 
-## (v6.32) The finish panel's payout gets one item per top-10 list the run made (kind "top", points
+## (v6.32) The payout gets one item per top-10 list the run made (kind "top", points
 ## only): "Top 10 laps: 1st, 4th" +43.
 func _tops_payout(p: Dictionary, tops: Dictionary) -> void:
 	if tops.is_empty() or int(tops.get("points", 0)) <= 0:
@@ -941,8 +1061,8 @@ func _tops_payout(p: Dictionary, tops: Dictionary) -> void:
 		for pl: int in places:
 			names.append(Field.place_name(pl))
 			pts += TopLists.points_for(pl)
-		items.append({"id": "top-" + TopLists.LISTS[i], "kind": "top", "money": 0, "points": pts,
-			"label": "Top 10 %s: %s" % ["laps" if i == 0 else TopLists.list_name(i), ", ".join(names)]})
+		items.append({"id": "top-" + TopLists.LISTS[i], "kind": "top", "money": 0, "points": pts, "places": Array(places),
+			"label": "Top 10 %s: %s" % [("laps" if track.closed else "run") if i == 0 else TopLists.list_name(i), ", ".join(names)]})
 	p.items = items
 	p.points = int(p.get("points", 0)) + int(tops.points)
 	p.points_total = int(tops.points_total)
@@ -979,12 +1099,10 @@ func _minimap_state() -> Dictionary:
 	return {"sector": sectors.sector(), "cells": sector_cells, "records": recs, "cars": _map_cars()}
 
 
-## The HUD of this frame.
+## The race display of this frame.
 func _render_hud(dt: float) -> void:
 	var hud := app.ui.hud
-	if paused:
-		hud.countdown("PAUSED")
-	elif phase == "countdown":
+	if phase == "countdown":
 		hud.countdown(str(ceili(clock)))
 	elif go_timer > 0.0:
 		hud.countdown("GO!")
@@ -997,37 +1115,91 @@ func _render_hud(dt: float) -> void:
 		var l := score.live()
 		live = l if not l.is_empty() else null
 		sc = {"total": score.total, "mult": score.multiplier(), "live": live}
-	var gt := ghost_text
+	var say := ""
 	if ai_note > 0.0:
-		gt = "AI was stuck: back to its last checkpoint"
+		say = "The AI was stuck: back to its last checkpoint"
 	elif not note.is_empty():
-		gt = note.text
+		say = note.text
 	var s := {
 		"time": race.finish_time if race.finished else race.time,
 		"lap": race.lap(),
 		"laps": race.laps,
 		"sprint": not track.closed,
+		"to_go": (float(race.gates[race.gates.size() - 1].prog) - car.prog) * track.seg_len,
 		"speed": car.speed,
 		"gear": car.gear,
 		"rpm": car.rpm,
 		"spec": _rev_spec, # the rev bar's scale
-		"nitro": car.nitro if nitro_on else null, # (v6.15: the watched AI's tank too; none in an AI race)
+		"nitro": car.nitro if nitro_on else null, # (v6.15: the watched AI's tank too; none in a grid race)
 		"nitro_off": not nitro_on,
 		"boosting": car.boosting,
 		"score": sc, # none when watching the AI
 		"best": record.get("time"),
 		"medal": medal_target,
 		"finished": race.finished,
-		"ghost_text": gt,
-		"pad": app.input.pad_active, # key hints name the gamepad buttons
+		"note": say,
 		"minimap": _minimap_state(), # (v6.26)
 		"tyres": _tyre_state(), # (v6.39)
 	}
+	if not counts_for_records():
+		s.long = _lap_goals()
+	if not ghost.is_empty() and phase == "race" and not (ghost.race as RaceState).finished:
+		s.vs = {"name": "AI", "gap": duel_gap()}
 	_hud_extra(s)
 	hud.update(s, dt)
 	if not score_events.is_empty():
 		hud.score_pops(score_events)
 		score_events = []
+
+
+## (v7.1) An endurance race's last and best lap ({last, best}, null none yet), in place of the medal.
+func _lap_goals() -> Dictionary:
+	var laps := race.lap_times
+	var best: Variant = null
+	for t: float in laps:
+		if best == null or t < float(best):
+			best = t
+	return {"last": laps[laps.size() - 1] if laps.size() > 0 else null, "best": best}
+
+
+## (v7.1) A duel's gap (s): how long ago the one ahead was where the other is now; + the AI is ahead.
+func duel_gap() -> float:
+	var gcar: Car = ghost.car
+	var now := race_step * STEP
+	var ahead := gcar.prog > car.prog
+	var at := (ai_marks if ahead else my_marks).time_at(minf(gcar.prog, car.prog))
+	var g := maxf(0.0, now - at) if at >= 0.0 else absf(gcar.prog - car.prog) * track.seg_len / maxf(10.0, minf(gcar.speed, car.speed))
+	return g if ahead else -g
+
+
+## (v7.1) The race time at which a car passed every EVERY-th sample of the road (a car put back passes
+## them again: the last time counts).
+class Marks extends RefCounted:
+	const EVERY := 5
+	var at := PackedFloat64Array()
+	var k := 0
+	var first := 0
+
+	func _init(prog: float) -> void:
+		first = floori(prog / EVERY)
+		k = first
+		at.append(0.0)
+
+	func note(prog: float, time: float) -> void:
+		var now := maxi(first, floori(prog / EVERY))
+		if now > k:
+			at.resize(maxi(at.size(), now - first + 1))
+			for i in range(k + 1, now + 1):
+				at[i - first] = time
+		k = now
+
+	## When the car was at `prog` (-1: it hasn't been there).
+	func time_at(prog: float) -> float:
+		var p := prog / EVERY - first
+		var i := floori(p)
+		if i < 0 or k <= first + i:
+			return -1.0
+		return lerpf(at[i], maxf(at[i], at[i + 1]), p - i)
 
 
 ## Hook for the AI view (sensor rays, the network): watch_mode.gd.

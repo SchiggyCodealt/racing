@@ -1,6 +1,6 @@
 class_name Podium
 extends Node3D
-## podium.gd (v6.13.0): the podium at the end of a field race (modes/field_mode.gd).
+## podium.gd (v6.13.0): the podium at the end of a grid race (modes/field_mode.gd).
 ## ------------------------------------------------------------------
 ## Three blocks on the road of the start straight (the grid's stretch, which every track keeps straight
 ## and clear), across the road: 2nd on the left, 1st in the middle and highest, 3rd on the right (seen
@@ -10,28 +10,32 @@ extends Node3D
 ## boxes, three number labels and three name labels; the cars are the race's own models, moved here.
 ##
 ##   var p := Podium.new(track, sample)        # world.add_child(p)
-##   p.put(place, model, name, color)          # place 1..3: the car model and the name above it
+##   p.put(place, model, name)                 # place 1..3: the car model and the name above it
 ##   p.has(place), p.clear()
 ##   p.put_trophy(place)                       # (v6.14) the cup's trophy on block `place` (world/trophy.gd:
 ##                                             # gold, silver, bronze), in front of its car
 ##   p.camera                                  # make_current() to look at it; update(dt) moves it
-##   p.view_shift                              # 0..0.5 of the view's width the podium sits left of
-##                                             # the middle (the finish panel docks on the right)
+##   p.view_at                                 # where in the view the podium's middle is (0..1 across and
+##                                             # down) and
+##   p.view_w                                  # the share of the view's width it takes at most (v7.1: the
+##                                             # room the results page leaves it, ui/race/results_page.gd)
 
 const BLOCK_W := 3.4      # m across the road, each
 const BLOCK_D := 5.8      # m along it
 const HEIGHTS := [1.25, 0.85, 0.55]   # 1st, 2nd, 3rd
 const GAP := 0.25
 const COLORS := [Color("#d9b23a"), Color("#c3c7cf"), Color("#c0773a")]
-const CAM_DIST := 15.5
-const CAM_H := 4.2
+const CAM_NEAREST := 17.0 # m
+const CAM_RISE := 0.26    # the camera's height over its distance
+const SPAN := 13.6        # m: the plinth's width in the picture, its near edge and the swing counted in
+const MIDDLE := 1.45      # m: the middle of the blocks with the cars on them
 const TURN := 0.38        # rad the cars are turned towards the camera's side
-const ORBIT := 0.32       # rad the camera swings either way
+const ORBIT := 0.26       # rad the camera swings either way
 const ORBIT_SPEED := 0.12 # rad/s
 
 var camera: Camera3D
-## Share of the view's width the podium sits left of the middle.
-var view_shift := 0.18
+var view_at := Vector2(0.52, 0.6)
+var view_w := 0.44
 var spots: Array[Transform3D] = []
 var _t := 0.0
 var _base: Transform3D
@@ -118,10 +122,10 @@ func _init(track: BuiltTrack, sample: int) -> void:
 		nm.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		nm.font = UiStyle.font("display_bold", 48)
 		nm.font_size = 48
-		nm.pixel_size = 0.0075
-		nm.outline_size = 10
-		nm.outline_modulate = Color(0, 0, 0, 0.75)
-		nm.position = Vector3(xs[k], 0.18 + h + 2.1, 0.0)
+		nm.pixel_size = 0.0095
+		nm.outline_size = 12
+		nm.outline_modulate = Color(UiStyle.BG_0, 0.8)
+		nm.position = Vector3(xs[k], 0.18 + h + 2.35, 0.0)
 		nm.no_depth_test = true
 		add_child(nm)
 		_names.append(nm)
@@ -148,7 +152,7 @@ func _box(size: Vector3, color: Color, rough: float, metal: float) -> MeshInstan
 
 
 ## Put car `model` (a CarModel already in the world) on place `place` (1..3), with `who` above it.
-func put(place: int, model: Node3D, who: String, color: Color = Color.WHITE) -> void:
+func put(place: int, model: Node3D, who: String) -> void:
 	if place < 1 or place > 3:
 		return
 	_filled[place - 1] = true
@@ -157,20 +161,24 @@ func put(place: int, model: Node3D, who: String, color: Color = Color.WHITE) -> 
 		model.visible = true
 	var nm := _names[place - 1]
 	nm.text = who
-	nm.modulate = color.lerp(Color.WHITE, 0.35)
+	nm.modulate = UiStyle.TEXT
 
 
 ## The camera's slow swing round the front (dt: the frame time).
 func update(dt: float) -> void:
 	_t += dt
 	var a := sin(_t * ORBIT_SPEED * TAU / 2.0) * ORBIT
-	var pos := Vector3(sin(a) * CAM_DIST, CAM_H, cos(a) * CAM_DIST)
-	var look := Vector3(0, 1.6, 0)
-	camera.transform = Transform3D(Basis(), pos).looking_at(look, Vector3.UP)
-	# the podium sits left of the middle (the finish panel docks on the right)
 	var vp := get_viewport()
 	var aspect := 16.0 / 9.0
 	if vp != null:
 		var r := vp.get_visible_rect().size
 		aspect = r.x / maxf(1.0, r.y)
-	camera.h_offset = view_shift * 2.0 * pos.distance_to(look) * tan(deg_to_rad(camera.fov) * 0.5) * aspect
+	# as near as its share of the width allows, then moved to its place in the picture
+	var tall := 2.0 * tan(deg_to_rad(camera.fov) * 0.5) # (the view's height at 1 m)
+	var dist := maxf(CAM_NEAREST, SPAN / (tall * aspect * view_w))
+	var look := Vector3(0, MIDDLE, 0)
+	var pos := look + Vector3(sin(a), CAM_RISE, cos(a)) * dist
+	camera.transform = Transform3D(Basis(), pos).looking_at(look, Vector3.UP)
+	var far := pos.distance_to(look)
+	camera.h_offset = (0.5 - view_at.x) * tall * far * aspect
+	camera.v_offset = (view_at.y - 0.5) * tall * far

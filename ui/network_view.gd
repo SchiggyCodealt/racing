@@ -43,14 +43,15 @@ func _draw() -> void:
 	# input labels: smaller type when the rows are close (a short panel), and only every other
 	# label when even that would overprint
 	var row_in := minf(26.0, (h - top - bottom) / maxf(1, sizes[0]))
-	var in_size := int(clampf(roundf(row_in), 8, 12))
+	var in_size := int(clampf(roundf(row_in), 8, 14))
 	var every_other := row_in < 7
 	var f := UiStyle.face("text")
 	var label_w := 0.0
 	for l in inputs:
 		label_w = maxf(label_w, f.get_string_size("%s -0.00" % l if live else String(l), HORIZONTAL_ALIGNMENT_LEFT, -1, in_size).x)
 	var left := label_w + 18.0
-	var right := 80.0
+	var out_size := in_size if in_size >= 12 else 12
+	var right := 24.0 + 5.4 * out_size
 	var n_layers := sizes.size()
 	var xs: Array[float] = []
 	var ys: Array = []
@@ -59,7 +60,8 @@ func _draw() -> void:
 		xs.append(left + (w - left - right) * l / maxf(1, n_layers - 1))
 		var n: int = sizes[l]
 		max_n = maxi(max_n, n)
-		var g := minf(26.0, (h - top - bottom) / maxf(1, n))
+		# (the outputs further apart: each has two lines beside it)
+		var g := minf(26.0 if l < n_layers - 1 else 44.0, (h - top - bottom) / maxf(1, n))
 		var total := g * (n - 1)
 		var col: Array[float] = []
 		for i in n:
@@ -97,7 +99,7 @@ func _draw() -> void:
 			elif l == n_layers - 1:
 				var nm: String = outputs[i] if i < outputs.size() else "out %d" % i
 				if not live:
-					draw_string(f, Vector2(p.x + r + 5, p.y + 4), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT)
+					draw_string(f, Vector2(p.x + r + 5, p.y + 4), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, out_size, UiStyle.TEXT)
 					continue
 				var hint := ""
 				if i == 0:
@@ -106,8 +108,8 @@ func _draw() -> void:
 					hint = " burn" if a > 0.0 else " off"
 				else:
 					hint = " brake" if a < 0 else " gas"
-				draw_string(f, Vector2(p.x + r + 5, p.y - 7 + 4), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT)
-				draw_string(f, Vector2(p.x + r + 5, p.y + 7 + 4), "%.2f%s" % [a, hint], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT_2)
+				draw_string(f, Vector2(p.x + r + 5, p.y - 0.6 * out_size + 4), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, out_size, UiStyle.TEXT)
+				draw_string(f, Vector2(p.x + r + 5, p.y + 0.6 * out_size + 4), "%.2f%s" % [a, hint], HORIZONTAL_ALIGNMENT_LEFT, -1, out_size, UiStyle.TEXT_2)
 
 
 static func _activation_color(a: float) -> Color:

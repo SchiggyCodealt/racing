@@ -70,6 +70,29 @@ static func name_of(code: String) -> String:
 	return code
 
 
+## (v7.1) How wide the cap of `code` is when draw_cap draws it ("" 0).
+static func cap_width(code: String) -> float:
+	if code == "":
+		return 0.0
+	if code in ["PadA", "PadB", "PadX", "PadY"] or ARROW_CODES.has(code):
+		return 22.0
+	return maxf(22.0, UiStyle.text_width(name_of(code), "display", UiStyle.T_TINY, 0.02) + 12.0)
+
+
+## (v7.1) Draw the cap of `code` in a button or a row of a list: from x on, centred on height `cy`, its
+## letters in `ink` on `back`.
+static func draw_cap(ci: CanvasItem, x: float, cy: float, code: String, ink: Color, back: Color) -> void:
+	var r := Rect2(x, cy - 11.0, cap_width(code), 22.0)
+	if code in ["PadA", "PadB", "PadX", "PadY"]:
+		ci.draw_circle(r.get_center(), 11.0, back, true, -1.0, true)
+	else:
+		ci.draw_rect(r, back)
+	if ARROW_CODES.has(code):
+		W.arrow(ci, r.get_center(), ARROWS[ARROW_CODES[code]], ink, 12.0)
+	else:
+		W.mid(ci, UiStyle.font("display", UiStyle.T_TINY, 0.02), UiStyle.T_TINY, r.get_center().x, cy, name_of(code), ink, HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER

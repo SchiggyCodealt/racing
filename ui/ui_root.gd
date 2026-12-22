@@ -2,9 +2,10 @@ class_name UiRoot
 extends CanvasLayer
 ## ui_root.gd
 ## ------------------------------------------------------------------
-## The whole interface on one canvas layer above the 3D view: the race display, the menu, the gamepad
-## notice on top, and the MenuInput that feeds the menu keys and pad presses. The game connects the
-## menu's signals and drives the race display; this node only puts the pieces together.
+## The whole interface on one canvas layer above the 3D view: the race display, the pages over a race (the
+## pause and the results: ui/race/race_menu.gd), the menu, the gamepad notice on top, and the MenuInput that
+## feeds the menu keys and pad presses. The game connects the menu's signals, and the race modes drive the
+## race display and its pages; this node only puts the pieces together.
 ##
 ## Size (v7.0.0): every screen is laid out for 1280x720 and scaled with the window (the project's
 ## canvas_items stretch, which draws the text at the window's own pixels), so a big window shows the
@@ -14,6 +15,7 @@ extends CanvasLayer
 
 var input: MenuInput
 var hud: RaceHud
+var race: RaceMenu
 var menu: MainMenu
 var notice: PadNotice
 ## Holds every screen; its size is the window in interface pixels.
@@ -32,15 +34,20 @@ func _init() -> void:
 	add_child(input)
 	hud = RaceHud.new()
 	frame.add_child(hud)
+	race = RaceMenu.new()
+	race.input = input
+	race.covered.connect(func(on: bool) -> void: hud.cover(on))
+	frame.add_child(race)
 	menu = MainMenu.new()
 	menu.input = input
 	frame.add_child(menu)
 	notice = PadNotice.new()
 	frame.add_child(notice)
 	input.notice = notice.show_text
-	menu.settings.setting_changed.connect(func(key: String, _v: Variant) -> void:
-		if key == "ui_scale":
-			fit())
+	for page: SettingsPage in [menu.settings, race.settings]:
+		page.setting_changed.connect(func(key: String, _v: Variant) -> void:
+			if key == "ui_scale":
+				fit())
 
 
 func _ready() -> void:
