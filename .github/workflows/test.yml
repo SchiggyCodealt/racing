@@ -6,7 +6,7 @@ on:
 
 jobs:
   # The Godot game (the repo root): import the project with Godot 4.7.2, then run the
-  # headless test suite (tests/run_tests.gd: sim, ui, world, game, ai; about 2-3 minutes).
+  # headless test suite (tests/run_tests.gd: sim, ui, menu, world, game, ai).
   # ubuntu-24.04: the native training library in bin/ needs glibc 2.38 or newer.
   godot-tests:
     runs-on: ubuntu-24.04
@@ -26,7 +26,7 @@ jobs:
       - name: Headless tests
         run: |
           set -o pipefail
-          timeout 1500 "$GODOT" --headless --path . --script res://tests/run_tests.gd -- sim ui world game ai 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          timeout 1500 "$GODOT" --headless --path . --script res://tests/run_tests.gd -- sim ui menu world game ai 2>&1 | tee "$RUNNER_TEMP/tests.log"
           # a script error ends a test function early without failing a check: count it as a failure
           if grep -q "SCRIPT ERROR" "$RUNNER_TEMP/tests.log"; then echo "::error::script error in the tests"; exit 1; fi
 

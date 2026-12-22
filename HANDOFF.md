@@ -1714,7 +1714,7 @@ Esc in every race and the results (v7.1.0); the AI training screen, its form spl
 
 ### How v7.0.0 was checked
 
-- Headless: `tests/run_tests.gd`, every file: sim, ui, menu (new: 289 checks of every page with keys, mouse and pad),
+- Headless: `tests/run_tests.gd`, every file: sim, ui, menu (new: 200 checks of every page with keys, mouse and pad),
   world, game, ai.
 - The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 19 scenarios, now played through the new pages. `races` ran on
   Rookie Oval and Mountain Pass with the Racer and the Sarthe only (the other pairs were not run for this release).
