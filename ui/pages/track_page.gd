@@ -157,7 +157,7 @@ func refresh() -> void:
 		var f := frontier(i)
 		lock_l.text = "Win %s or better on %s to open it" % [String(lock.medal), String(lock.name)]
 		if f != i - 1: # (that one is shut too)
-			lock_l.text += ". %s comes first" % UiData.track_info(f).name
+			lock_l.text += ". %s comes first." % UiData.track_info(f).name
 		race_btn.text = "Go to %s" % UiData.track_info(f).name
 	tower.rows = medal_rows(t.id, car)
 	map_view.map = UiData.track_map(i)

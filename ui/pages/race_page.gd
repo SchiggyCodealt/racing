@@ -226,7 +226,7 @@ func info(t: Dictionary, car: String, cname: String, l: Dictionary, st: Dictiona
 		"duel":
 			if opp == UiData.MY_AI:
 				return "Your %s's own AI, generation %s." % [cname, str(st.get("generation", "?"))] if st.ready else "Train it in the AI Lab first."
-			return "%s %s. Times are with the %s." % [String(l.get("name", "")), String(l.get("blurb", "")).get_slice(":", 0), cname] if not l.is_empty() else ""
+			return "%s: %s. Times are with the %s." % [String(l.get("name", "")), String(l.get("blurb", "")).get_slice(": ", 1), cname] if not l.is_empty() else ""
 		"grid":
 			if laps > 0:
 				return "Endurance: ten cars, %s km, tyres wear. No records or medals. No nitro." % String.num(float(t.length) * laps / 1000.0, 0)

@@ -83,6 +83,7 @@ func _init() -> void:
 	nt.text = "Left what it senses, right what it does. Blue lines push one way, red ones the other; thick ones count most."
 	nb.add_child(nt)
 	net_view = NetworkView.new()
+	net_view.live = false
 	net_view.custom_minimum_size = Vector2(RIGHT_W - 28.0, 296)
 	nb.add_child(net_view)
 	var fr := UiStyle.hbox(10)

@@ -1,7 +1,7 @@
 class_name Upgrades
 extends RefCounted
 ## upgrades.gd: car upgrades (v6.11.0; v6.16.0: ten levels; v6.21.0: the weight part): five parts
-## per car, ten levels each, bought in order with the career's money on the car page (or with the
+## per car, ten levels each, bought in order with the career's money in the garage (or with the
 ## terminal's `upgrade`).
 ## ------------------------------------------------------------------
 ## An upgraded car is its stock spec (sim/cars.gd) with a few numbers scaled, so everything that
@@ -26,7 +26,7 @@ extends RefCounted
 ##           car (sim/car_contact.gd shares a contact by mass)
 ##   super   (v6.34) the supercharger: five levels, opened by engine level 5, +6 % power a level on
 ##           top of the engine's (level 5 +30 %: the torque curve × (1 + engine) × (1 + super)).
-##           Its levels are fitted, not just bought: the car page runs a trial (sim/tune_trial.gd,
+##           Its levels are fitted, not just bought: the garage runs a trial (sim/tune_trial.gd,
 ##           ui/trial_screen.gd) and a miss pays half the price back and fits nothing
 ##   aero    (v6.35) the aero tune: five levels, opened by weight level 5, -6 % drag a level (level 5
 ##           -30 %) and the top gear longer by the cube root of that (the speed where the power

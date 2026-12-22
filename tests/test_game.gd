@@ -1895,7 +1895,7 @@ func _terminal_upgrades(t) -> void:
 	var nt_off: Dictionary = term.run("upgrade racer nitro 4")
 	t.check(text_of.call(nt_shut).contains("the nitro tune opens at nitro level 5 (the Racer's is at 0)") and
 		x3 == PackedInt32Array([0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 3]) and text_of.call(r).contains("nitro tune level 3 (+36 % nitro push)") and
-		text_of.call(nt_buy).contains("the nitro tune is fitted on the car page") and
+		text_of.call(nt_buy).contains("the nitro tune is fitted in the garage") and
 		SaveData.get_upgrades("racer") == PackedInt32Array([0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0]) and text_of.call(nt_off).contains("the nitro tune comes off: it needs nitro level 5"),
 		"upgrade racer nitrous 3: on nitro 5 only (%s); buy sends you to the car page's trial; the nitro at 4 takes it off" % text_of.call(r))
 	term.run("upgrade racer stock")
@@ -1923,7 +1923,7 @@ func _terminal_upgrades(t) -> void:
 	var r9: Dictionary = term.run("buy racer suspension")
 	t.check(kind_of.call(r) == "info" and text_of.call(r).contains("level 10 already") and kind_of.call(r3) == "error" and text_of.call(r3).contains("don't own the Vortex") and
 		kind_of.call(r4) == "error" and text_of.call(r4).contains("no part called") and kind_of.call(r5) == "error" and SaveData.get_money() == 100 and
-		kind_of.call(r6) == "error" and text_of.call(r6).contains("fitted on the car page, with a trial of arrows") and text_of.call(r6).contains("upgrade racer supercharger 1") and kind_of.call(r7) == "error" and text_of.call(r7).contains("aero tune is fitted on the car page") and
+		kind_of.call(r6) == "error" and text_of.call(r6).contains("fitted in the garage, with a trial of arrows") and text_of.call(r6).contains("upgrade racer supercharger 1") and kind_of.call(r7) == "error" and text_of.call(r7).contains("aero tune is fitted in the garage") and
 		kind_of.call(r8) == "loss" and SaveData.get_upgrades("racer")[7] == 1 and text_of.call(r8).contains("level 1 (+8 % brake force)") and
 		kind_of.call(r9) == "loss" and SaveData.get_upgrades("racer")[8] == 1 and text_of.call(r9).contains("level 1 (-6 % nose dive, softer landings)") and SaveData.get_money() == 100,
 		"buy at the top level: already; a car not yours, an unknown part, too many words: errors; the supercharger and the aero tune: on the car page (their trial); the brakes (%s) and the suspension (%s): bought at once" % [UiFormat.money(b1), UiFormat.money(u1)])

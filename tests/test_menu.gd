@@ -557,7 +557,7 @@ func _locked(t) -> void:
 	_keys(menu, ["Enter"])
 	t.check(menu.selected_track == 1 and menu.page() == tp, "Enter goes to Hairpin Valley")
 	menu.select(5)
-	t.check(tp.lock_l.text.ends_with(". Hairpin Valley comes first") and tp.race_btn.text == "Go to Hairpin Valley", "one further on: \"%s\"" % tp.lock_l.text)
+	t.check(tp.lock_l.text.ends_with(". Hairpin Valley comes first.") and tp.race_btn.text == "Go to Hairpin Valley", "one further on: \"%s\"" % tp.lock_l.text)
 	tp.watch_btn.pressed.emit()
 	var rp := menu.race_page
 	var only_watch: bool = menu.page() == rp and RacePage.kind == "watch" and rp.cards.cards[0].locked and rp.cards.cards[1].locked and rp.cards.cards[2].locked and not rp.cards.cards[3].locked
@@ -611,7 +611,7 @@ func _kinds(t) -> void:
 		subs[5] == "generation 60", "2: Duel; five AI levels with the time each finishes in and My AI (%s)" % ", ".join(subs))
 	menu.select_opponent("pro")
 	var pay := Economy.payout("night-highway", "", "pro", PackedStringArray())
-	t.check(foots.call()[1] == "Beating Pro pays %s" % UiFormat.money(int(pay.money)) and rp.info_l.text.begins_with("Pro "), "the Pro: beating it pays %s; \"%s\"" % [UiFormat.money(int(pay.money)), rp.info_l.text])
+	t.check(foots.call()[1] == "Beating Pro pays %s" % UiFormat.money(int(pay.money)) and rp.info_l.text.begins_with("Pro: between gold and silver pace."), "the Pro: beating it pays %s; \"%s\"" % [UiFormat.money(int(pay.money)), rp.info_l.text])
 	UiData.store.career.paid["night-highway|racer"] = ["ai-rookie", "ai-amateur", "ai-pro"]
 	menu.refresh()
 	t.check(foots.call()[1] == "Pro beaten already", "beaten before: \"%s\"" % foots.call()[1])

@@ -589,7 +589,7 @@ func offer_upgrade(car_id: String, part: String) -> void:
 
 
 ## (v6.34) Fit the next level of part `part` (the supercharger, the aero tune, the nitro tune) on car `car_id`: the trial screen
-## over the car page; its result buys the level (won) or takes half the price (missed).
+## over the garage; its result buys the level (won) or takes half the price (missed).
 func start_trial(car_id: String, part: String) -> void:
 	var p := Upgrades.part(part)
 	var lv: int = UiData.upgrade_levels(car_id)[Upgrades.index_of(part)] + 1

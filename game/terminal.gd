@@ -402,8 +402,8 @@ func _buy_part(id: String, word: String, out: Out) -> void:
 		return
 	var pname := String(Upgrades.part(part).name).to_lower()
 	if Upgrades.has_trial(part):
-		# (v6.34) its levels are fitted with the car page's trial (upgrade sets one for free)
-		out.add("error", "buy: the %s is fitted on the car page, with a trial of arrows (a miss gives half back). Try: upgrade %s %s %d (free)." % [
+		# (v6.34) its levels are fitted with the garage's trial (upgrade sets one for free)
+		out.add("error", "buy: the %s is fitted in the garage, with a trial of arrows (a miss gives half back). Try: upgrade %s %s %d (free)." % [
 			pname, id, part, mini(Upgrades.max_level(part), SaveData.get_upgrades(id)[Upgrades.index_of(part)] + 1)])
 		return
 	var r := Economy.buy_upgrade(id, part)

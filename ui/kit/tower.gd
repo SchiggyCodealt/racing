@@ -83,8 +83,8 @@ static func draw_row(ci: CanvasItem, box: Rect2, r: Dictionary, line: bool, pad:
 		ci.draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), UiStyle.LINE)
 	var x := box.position.x + pad
 	if String(r.get("tag", "")) != "" and bool(r.get("quiet", false)):
-		W.mid(ci, UiStyle.font("display", fs, 0.0, true), fs, x + 9.0, cy, String(r.tag), UiStyle.ACCENT_INK if on else UiStyle.TEXT_3, HORIZONTAL_ALIGNMENT_CENTER)
-		x += 30.0
+		W.mid(ci, UiStyle.font("display", fs, 0.0, true), fs, box.position.x + box.size.y * 0.5, cy, String(r.tag), UiStyle.ACCENT_INK if on else UiStyle.TEXT_3, HORIZONTAL_ALIGNMENT_CENTER)
+		x = box.position.x + box.size.y + 10.0
 	elif String(r.get("tag", "")) != "":
 		var tf := UiStyle.font("display_bold", fs, 0.0, true)
 		var tw := box.size.y

@@ -9,9 +9,11 @@ extends Control
 ##   - nodes glow warm (positive) or cool (negative) with their activation
 ## draw_net(net) with net = {sizes: [18, 12, 2], weights: [per layer: o * n_in + i],
 ## acts: [per layer: activations]} (the AI's network after its last step). Labels come from
-## UiData.network_labels().
+## UiData.network_labels(). `live` off (v7.0: the AI lab's page) leaves out the numbers of a net that is
+## not driving.
 
 var net: Dictionary = {}
+var live := true
 var _labels: Dictionary = {}
 
 
@@ -46,7 +48,7 @@ func _draw() -> void:
 	var f := UiStyle.face("text")
 	var label_w := 0.0
 	for l in inputs:
-		label_w = maxf(label_w, f.get_string_size("%s -0.00" % l, HORIZONTAL_ALIGNMENT_LEFT, -1, in_size).x)
+		label_w = maxf(label_w, f.get_string_size("%s -0.00" % l if live else String(l), HORIZONTAL_ALIGNMENT_LEFT, -1, in_size).x)
 	var left := label_w + 18.0
 	var right := 80.0
 	var n_layers := sizes.size()
@@ -87,11 +89,16 @@ func _draw() -> void:
 			if l == 0:
 				if every_other and i % 2 == 1:
 					continue
-				var t := "%s %.2f" % [inputs[i] if i < inputs.size() else "in %d" % i, a]
+				var t := String(inputs[i]) if i < inputs.size() else "in %d" % i
+				if live:
+					t += " %.2f" % a
 				var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, in_size).x
 				draw_string(f, Vector2(p.x - r - 4 - tw, p.y + in_size * 0.35), t, HORIZONTAL_ALIGNMENT_LEFT, -1, in_size, UiStyle.TEXT_2)
 			elif l == n_layers - 1:
 				var nm: String = outputs[i] if i < outputs.size() else "out %d" % i
+				if not live:
+					draw_string(f, Vector2(p.x + r + 5, p.y + 4), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT)
+					continue
 				var hint := ""
 				if i == 0:
 					hint = " left" if a > 0.05 else " right" if a < -0.05 else ""
