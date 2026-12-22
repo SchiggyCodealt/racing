@@ -3,9 +3,10 @@ extends SceneTree
 ## ------------------------------------------------------------------
 ## Renders every screen of the interface with fixture data (tests/visual/ui_fixture.gd) at the
 ## window size Godot was started with, saves PNGs and checks the layout: nothing outside the
-## window, no HUD read-outs on top of each other, no button or label squeezed below its size.
+## window, no parts of the race display, the pause or the results on top of each other, no button or
+## label squeezed below its size.
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path <copy> --resolution 1280x720 \
-##     --script res://tests/visual/ui_preview.gd -- --out=/tmp/shots [--bg=/dir] [--screens=menu,hud]
+##     --script res://tests/visual/ui_preview.gd -- --out=/tmp/shots [--bg=/dir] [--screens=menu,drive,pause,results]
 ## --bg: a folder with backdrops bg-menu-WxH.png / bg-drive-WxH.png (the web game's 3D view
 ## without its interface; the 1280x720 ones are scaled to other sizes), else a dark gradient.
 ## Prints one line per screen and "LAYOUT PROBLEMS: n"; quits with 1 when there are any.
@@ -46,7 +47,7 @@ func _run() -> void:
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	get_root().add_child(_bg)
 	await _menu_screens()
-	await _hud_screens()
+	await _race_screens()
 	print("LAYOUT PROBLEMS: %d" % problems.size())
 	for p in problems:
 		print("  ", p)
@@ -191,105 +192,73 @@ func _check_inside(c: Control, what: String, may_scroll: bool = false) -> void:
 		problems.append("%s %s: %s outside the window (%s)" % [what, _tag, what, r])
 
 
-# ================================================================= the race HUD
+# ================================================================= the race
 
-func _hud_screens() -> void:
+## The race display, the pause and the results with made-up states (each named here can be asked for).
+func _race_screens() -> void:
 	_backdrop("drive")
 	Fx.save_data_v5()
 	var ui := _make_ui(9)
 	ui.show_menu(false)
 	var hud := ui.hud
+	var race := ui.race
+	race.input = null
+	var night := Tracks.build("night-highway")
 	hud.show_hud(true)
-	hud.set_mode("Night Highway · Racer")
-	hud.set_keys(Fx.STATE_KEYS, false)
+	hud.set_minimap(night)
 	await process_frame
+	const KEYS := [{"keys": ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"], "pad": ["PadRT", "PadLT", "PadNav"], "text": "Drive"}, {"keys": ["Space"], "pad": ["PadA"], "text": "Drift"},
+		{"keys": ["ShiftLeft"], "pad": ["PadX"], "text": "Nitro"}, {"keys": ["KeyR"], "pad": ["PadBack"], "text": "Restart"}, {"keys": ["Enter"], "pad": ["PadB"], "text": "Last checkpoint"},
+		{"keys": ["KeyG"], "pad": ["PadY"], "text": "Ghost"}, {"keys": ["Escape"], "pad": ["PadStart"], "text": "Pause"}]
+	if _want("drive-start"):
+		hud.show_start({"number": "10", "text": "Night Highway · Time trial · Racer", "keys": KEYS})
+		hud.countdown("2")
+		await _display(hud, "drive-start", Fx.hud_drive().merged({"time": 0.0, "speed": 0.0, "gear": 1, "rpm": 1500.0, "nitro": 1.0, "boosting": false, "score": {"total": 0, "mult": 1, "live": null}}, true), night)
 	if _want("drive"):
-		hud.update(Fx.hud_drive(), 0.016)
-		await _shot("drive")
-		_check_hud(hud, "drive")
-	if _want("drive-events"):
-		# a drift building up, popups, a split and the countdown's GO!, ghost note; gamepad key names
-		var s := Fx.hud_drive()
-		s.score = {"total": 23450, "mult": 3, "live": {"kind": "drift", "time": 1.8, "points": 1240}}
-		s.pad = true
-		s.ghost_text = "Ghost on (Y)"
-		s.countdown = "GO!"
-		s.split = {"label": "SPLIT 6", "time": 57.533, "delta": -0.412}
-		s.pops = Fx.pops()
-		hud.update(s, 0.016)
-		for i in 3:
-			s.erase("pops")
-			s.erase("split")
-			hud.update(s, 0.25)
-		await _shot("drive-events")
-		_check_hud(hud, "drive-events")
-		hud.show_hud(true)
-	if _want("drive-stress"):
-		# 12-minute times, a seven-digit score, a wall contact, an empty tank, the medal ticked
-		var s := Fx.hud_drive()
-		s.merge({"time": 754.321, "lap": 12, "laps": 12, "cp": 17, "cps": 17, "best": 761.234, "nitro": 0.0, "boosting": false,
-			"gear": -1, "rpm": 7900.0, "speed": 356.0 / 3.6, "finished": true,
-			"medal": {"medal": "author", "time": 755.0, "all": true},
-			"score": {"total": 9876543, "mult": 1, "live": {"kind": "wall", "time": 0.6, "points": -1350}},
-			"ghost_text": "No Thunder ghost yet: set a best time first",
-			"split": {"label": "LAP 12", "time": 700.123, "delta": 12.345}, "pops": [
-				{"kind": "wall", "text": "Wall", "points": -1350, "mult": 1, "combo_lost": true},
-				{"kind": "respawn", "text": "Respawn", "points": -500, "mult": 1},
-				{"kind": "drift", "text": "Drift lost", "points": 0, "mult": 1},
-				{"kind": "run", "text": "Clean run", "points": 5000, "mult": 1}]}, true)
-		hud.set_mode("VS AI GHOST · Night Highway Extended Grand Prix Circuit · Thunder")
-		hud.update(s, 0.016)
-		s.erase("pops")
-		s.erase("split")
-		hud.update(s, 0.3)
-		await _shot("drive-stress")
-		_check_hud(hud, "drive-stress")
-		hud.show_hud(true)
-		hud.set_mode("Night Highway · Racer")
-	if _want("drive-low"):
-		var s := Fx.hud_drive()
-		s.merge({"nitro": 0.18, "boosting": false, "best": null, "medal": {"medal": "bronze", "time": 293.0},
-			"score": {"total": 0, "mult": 1, "live": {"kind": "air", "time": 1.2, "points": 600}}, "sprint": true, "lap": 1, "laps": 1}, true)
-		hud.update(s, 0.016)
-		await _shot("drive-low")
-		_check_hud(hud, "drive-low")
-	if _want("finish"):
-		hud.show_hud(true)
-		var s := Fx.hud_finish()
-		s.split = {"label": "FINISH", "time": 221.967, "delta": 6.917}
-		s.pops = [{"kind": "checkpoints", "text": "Clean finish", "points": 2500, "mult": 5}]
-		hud.update(s, 0.016)
-		s.erase("pops")
-		s.erase("split")
-		hud.update(s, 0.3)
-		hud.show_panel(Fx.panel_finish())
-		await _shot("finish")
-		_check_hud(hud, "finish")
-	if _want("finish-record"):
-		hud.show_panel(Fx.panel_record())
-		await _shot("finish-record")
-		_check_hud(hud, "finish-record")
-	if _want("finish-stress"):
-		hud.show_panel(Fx.panel_stress())
-		await _shot("finish-stress")
-		_check_hud(hud, "finish-stress")
+		await _display(hud, "drive", Fx.hud_drive(), night)
+	if _want("drive-events"): # a drift building up, popups, a split, a note
+		hud.score_pops(Fx.pops())
+		hud.split("SPLIT 6", 57.533, -0.412)
+		await _display(hud, "drive-events", Fx.hud_drive().merged({"note": "Ghost on (G)", "score": {"total": 23450, "mult": 3, "live": {"kind": "drift", "time": 1.8, "points": 1240}}}, true), night)
+	if _want("drive-grid"):
+		await _display(hud, "drive-grid", Fx.hud_grid(), night)
+	if _want("drive-duel"): # the medal's time is gone, the tank almost empty, a sprint
+		await _display(hud, "drive-duel", Fx.hud_drive().merged({"sprint": true, "to_go": 2437.0, "vs": {"name": "AI", "gap": 0.423}, "nitro": 0.18, "boosting": false, "best": null, "medal": {"medal": "bronze", "time": 50.0}}, true), night)
+	if _want("drive-stress"): # everything at once: ten cars, 12-minute times, a seven-digit score
+		hud.show_start({"number": "7", "text": "Dirt and Snow Cup, race 2 of 4 · Grand Marathon · Amateur grid · Le Mans Prototype", "keys": KEYS})
+		hud.score_pops(Fx.pops())
+		hud.split("LAP 12", 700.123, 12.345)
+		await _display(hud, "drive-stress", Fx.hud_stress(), night)
 	if _want("watch"):
-		hud.show_hud(true)
-		hud.set_mode("WATCHING AI · Night Highway")
-		hud.set_keys([["R", "restart", "View"], ["Esc", "menu", "Menu"]], false)
-		var s := Fx.hud_drive()
-		s.merge({"nitro": null, "score": null, "medal": null, "ghost_text": "AI was stuck: back to its last checkpoint", "boosting": false}, true)
-		hud.update(s, 0.016)
-		hud.show_watch(true)
+		hud.show_watch(true, "What the AI thinks")
 		hud.watch_net(Fx.network())
-		await _shot("watch")
-		_check_hud(hud, "watch")
-		hud.show_panel(Fx.panel_ai())
-		await _shot("watch-finish")
-		_check_hud(hud, "watch-finish")
+		await _display(hud, "watch", Fx.hud_drive().merged({"score": null, "medal": null, "note": "AI was stuck: back to its last checkpoint"}, true), night)
 		hud.show_watch(false)
+	# the pages over it
+	var room := Rect2(Vector2.ZERO, _view - Vector2(0, UiStyle.BOTTOM_H))
+	if _want("pause"):
+		race.open_pause(Fx.pause())
+		await _shot("pause")
+		_check_page(race, "pause", Fx.pause_fits(race.pause, room))
+	for part: String in ["display", "sound", "controls", "game"]:
+		if _want("pause-settings"):
+			race.open_settings(part)
+			race.settings.show_part(part)
+			await _shot("pause-settings-" + part)
+			_check_page(race, "pause-settings-" + part, Fx.apart(room, [race.settings.list, race.settings.panel]))
+	var states := {"trial": Fx.results(), "won": Fx.results_won(), "grid": Fx.results_grid(), "cup-race": Fx.results_cup_race(), "endurance": Fx.results_endurance(), "trophy": Fx.results_trophy(),
+		"stress": Fx.results_stress(), "watch": Fx.results_watch()}
+	for id: String in states:
+		var name := "results-" + id
+		if not _want(name):
+			continue
+		race.open_results(states[id])
+		for d: Dictionary in ResultsPage.tables(states[id]):
+			race.results.show_table(d.id)
+			await _shot("%s-%s" % [name, d.id])
+			_check_page(race, "%s-%s" % [name, d.id], Fx.results_fit(race.results, room))
+	race.close()
 	if _want("notice"):
-		hud.hide_panel()
 		var n := ui.notice
 		n.show_text("Gamepad connected: Xbox Wireless Controller · RT accelerate · LT brake · A handbrake · X nitro · View on the menu lists every button")
 		for i in 20:
@@ -301,45 +270,19 @@ func _hud_screens() -> void:
 	await process_frame
 
 
-## The HUD's read-outs must stay inside the window and off each other (and off the finish panel).
-func _check_hud(hud: RaceHud, name: String) -> void:
-	var view := Rect2(Vector2.ZERO, hud.size)
-	var parts := {}
-	for key in ["_mode", "_time_plate", "_split", "_left", "_right", "_nitro", "_speed_row", "_rev", "_keys", "watch_panel", "finish"]:
-		var c: Control = hud.get(key)
-		if c.is_visible_in_tree() and c.modulate.a > 0.01:
-			parts[key] = _content_rect(c)
-	for key in parts:
-		var r: Rect2 = parts[key]
-		if not view.grow(1.0).encloses(r):
-			problems.append("%s %s: %s outside the window (%s)" % [name, _tag, key, r])
-	var keys := parts.keys()
-	for i in keys.size():
-		for j in range(i + 1, keys.size()):
-			var a: Rect2 = parts[keys[i]]
-			var b: Rect2 = parts[keys[j]]
-			if a.intersects(b):
-				problems.append("%s %s: %s overlaps %s (%s / %s)" % [name, _tag, keys[i], keys[j], a, b])
+## The race display with state `s`: a picture, and whether its parts fit.
+func _display(hud: RaceHud, name: String, s: Dictionary, track: BuiltTrack) -> void:
+	s.minimap = Fx.map_state(track)
+	for i in 8:
+		hud.update(s, 0.03)
+	await _shot(name)
+	var w := Fx.hud_fits(hud)
+	if w != "":
+		problems.append("%s %s: %s" % [name, _tag, w])
+	hud.show_hud(true)
 
 
-## The rect a HUD part really covers: its visible children (a column's empty space doesn't count),
-## grown by the slant of the plates.
-func _content_rect(c: Control) -> Rect2:
-	if c is VBoxContainer or c is HFlowContainer:
-		var r := Rect2()
-		var first := true
-		for k in c.get_children():
-			if k is Control and k.is_visible_in_tree() and k.size.y > 0:
-				var kr := _content_rect(k)
-				r = kr if first else r.merge(kr)
-				first = false
-		return r
-	if c is MarginContainer and c.get_child_count() == 1:
-		return _content_rect(c.get_child(0))
-	var g := c.get_global_rect()
-	# a slanted plate reaches half its skew past its rect on each side
-	var sb: StyleBox = c.get_theme_stylebox("panel") if c is PanelContainer else null
-	if sb is StyleBoxFlat and (sb as StyleBoxFlat).skew.x != 0.0:
-		var d := g.size.y * absf((sb as StyleBoxFlat).skew.x) * 0.5
-		return g.grow_individual(d, 0, d, 0)
-	return g
+func _check_page(race: RaceMenu, name: String, w: String) -> void:
+	if w != "":
+		problems.append("%s %s: %s" % [name, _tag, w])
+	_check_tree(race, name, Rect2(Vector2.ZERO, race.size))

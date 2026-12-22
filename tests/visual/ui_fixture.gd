@@ -294,3 +294,55 @@ class FakeInput:
 		return ""
 	func clear_pressed() -> void:
 		pressed.clear()
+
+
+# ---------------------------------------------------------------- what fits (tests/test_race_ui.gd, ui_preview.gd)
+
+## "" when the visible ones of `list` are inside `room` and apart from each other, else what is wrong.
+static func apart(room: Rect2, list: Array) -> String:
+	var seen: Array = []
+	for c: Control in list:
+		if not c.is_visible_in_tree() or c.size.x < 1.0 or c.size.y < 1.0:
+			continue
+		var r := c.get_global_rect()
+		if c is RaceClock: # (its box is as wide as a note may get)
+			var w := clock_width(c)
+			r = r.grow_individual((w - r.size.x) * 0.5, 0.0, (w - r.size.x) * 0.5, 0.0)
+		if not room.grow(0.6).encloses(r):
+			return "%s sticks out: %s of %s" % [c.get_class() if c.name == "" else str(c.name), r, room]
+		for o: Array in seen:
+			if (o[1] as Rect2).grow(-0.6).intersects(r.grow(-0.6)):
+				return "%s over %s (%s, %s)" % [c.name, o[0], r, o[1]]
+		seen.append([str(c.name), r])
+	return ""
+
+
+## How wide the race display's clock is with what it says now.
+static func clock_width(c: RaceClock) -> float:
+	return maxf(RaceClock.LEAST_W, UiStyle.text_width(c.lines[2], "text", 16) + 28.0 if c.lines[2] != "" else 0.0)
+
+
+static func hud_fits(hud: RaceHud) -> String:
+	return apart(Rect2(Vector2.ZERO, hud.size), [hud.tower, hud.clock, hud.goals, hud.minimap, hud.speedo, hud.start_card.get("_box"), hud.watch_panel])
+
+
+static func pause_fits(p: PausePage, room: Rect2) -> String:
+	return apart(room, [p.stamp, p.list, p.hint_l, p.facts, p.facts.get_parent().get_child(1)])
+
+
+static func results_fit(p: ResultsPage, room: Rect2) -> String:
+	var w := apart(room, [p.stamp, p.big, p.text_l, p.get("_right")] + p.buttons.values())
+	if w == "" and big_width(p.big) > p.big.size.x:
+		w = "the headline is %d wide, its room %d" % [roundi(big_width(p.big)), roundi(p.big.size.x)]
+	if w == "" and p.text_l.get_content_height() + p.text_l.global_position.y > (p.buttons.values()[0] as Control).global_position.y:
+		w = "the words reach the buttons"
+	return w
+
+
+## How wide what the results' headline draws is, from its left edge.
+static func big_width(b: ResultsPage.Big) -> float:
+	var fs := b.head_size()
+	var one := UiStyle.text_width(b.head.to_upper(), "display_bold", fs) + (ResultsPage.Big.SIZE * 0.95 if b.trophy != "" else 0.0) + (18.0 + UiStyle.text_width(b.aside, "display", 26) if b.aside != "" else 0.0)
+	var two := (UiStyle.text_width(b.time, "display_bold", 44, 0.0, true) + 26.0 if b.time != "" else 0.0) + (45.0 if b.medal != "" else 0.0) + \
+		(UiStyle.text_width(b.words.to_upper(), "display_bold", 38) + 18.0 if b.words != "" else 0.0) + (UiStyle.text_width(b.tag.to_upper(), "display_bold", 18, 0.04) + 22.0 if b.tag != "" else 0.0)
+	return maxf(one, two)

@@ -108,6 +108,7 @@ func open_results(state: Dictionary, wait: float = 0.0) -> void:
 		_wait = wait
 	else:
 		_show(results)
+		show_prompts() # (the results of a cup's last race are already up when its trophies come)
 
 
 func update_results(state: Dictionary) -> void:

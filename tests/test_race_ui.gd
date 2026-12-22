@@ -582,29 +582,6 @@ func _results(t) -> void:
 
 # ================================================================= in windows of every shape
 
-## "" when `list`'s visible controls are inside `room` and apart.
-func _apart(room: Rect2, list: Array) -> String:
-	var seen: Array = []
-	for c: Control in list:
-		if not c.is_visible_in_tree() or c.size.x < 1.0 or c.size.y < 1.0:
-			continue
-		var r := c.get_global_rect()
-		if c is RaceClock: # (its box is as wide as a note may get)
-			r = r.grow_individual((_clock_width(c) - r.size.x) * 0.5, 0.0, (_clock_width(c) - r.size.x) * 0.5, 0.0)
-		if not room.grow(0.6).encloses(r):
-			return "%s sticks out: %s of %s" % [c, r, room]
-		for o: Array in seen:
-			if (o[1] as Rect2).grow(-0.6).intersects(r.grow(-0.6)):
-				return "%s over %s (%s, %s)" % [c, o[0], r, o[1]]
-		seen.append([c, r])
-	return ""
-
-
-## How wide the race display's clock is with what it says now.
-func _clock_width(c: RaceClock) -> float:
-	return maxf(RaceClock.LEAST_W, UiStyle.text_width(c.lines[2], "text", 16) + 28.0 if c.lines[2] != "" else 0.0)
-
-
 func _fit(t) -> void:
 	t.section("the race display, the pause and the results in windows of every shape")
 	var oval := Tracks.build("rookie-oval")
@@ -628,7 +605,7 @@ func _fit(t) -> void:
 			hud.score_pops(Fx.pops())
 			hud.split("LAP 12", 700.123, 12.345)
 			_settle(hh[0])
-			var w := _apart(Rect2(Vector2.ZERO, case[0]), [hud.tower, hud.clock, hud.goals, hud.minimap, hud.speedo, hud.start_card.get("_box"), hud.watch_panel])
+			var w := Fx.hud_fits(hud)
 			if w != "":
 				bad.append("%s: %s" % [name, w])
 		(hh[0] as Control).free()
@@ -640,14 +617,14 @@ func _fit(t) -> void:
 			race.pause.list.at = race.pause.index_of(id)
 			race.pause._show_hint()
 			_settle(rr[0])
-			var w := _apart(room, [race.pause.stamp, race.pause.list, race.pause.hint_l, race.pause.facts, race.pause.facts.get_parent().get_child(1)])
+			var w := Fx.pause_fits(race.pause, room)
 			if w != "":
 				bad.append("pause: %s" % w)
 		race.open_settings("display")
 		for id: String in ["display", "sound", "controls", "game"]:
 			race.settings.show_part(id)
 			_settle(rr[0])
-			var w := _apart(room, [race.settings.list, race.settings.panel])
+			var w := Fx.apart(room, [race.settings.list, race.settings.panel])
 			if w != "":
 				bad.append("settings %s: %s" % [id, w])
 		var states := {"trial": Fx.results(), "won": Fx.results_won(), "grid": Fx.results_grid(), "a cup's race": Fx.results_cup_race(), "endurance": Fx.results_endurance(), "champion": Fx.results_trophy(1),
@@ -658,22 +635,8 @@ func _fit(t) -> void:
 			for d: Dictionary in ResultsPage.tables(states[name]):
 				res.show_table(d.id)
 				_settle(rr[0])
-				# (the words end where the table begins: what they need, not the room they have)
-				var w := _apart(room, [res.stamp, res.big, res.text_l, res.get("_right")] + res.buttons.values())
-				if w == "" and _big_width(res.big) > res.big.size.x:
-					w = "the headline is %d wide, its room %d" % [roundi(_big_width(res.big)), roundi(res.big.size.x)]
-				if w == "" and res.text_l.get_content_height() + res.text_l.position.y > (res.buttons.values()[0] as Control).get_global_rect().position.y:
-					w = "the words reach the buttons"
+				var w := Fx.results_fit(res, room)
 				if w != "":
 					bad.append("%s, %s: %s" % [name, d.id, w])
 		t.check(bad.is_empty(), "%dx%d (%s): every part inside and apart%s" % [case[0].x, case[0].y, case[1], "" if bad.is_empty() else ": " + "; ".join(bad)])
 		(rr[0] as Control).free()
-
-
-## How wide what the results' headline draws is, from its left edge.
-func _big_width(b: ResultsPage.Big) -> float:
-	var fs := b.head_size()
-	var one := UiStyle.text_width(b.head.to_upper(), "display_bold", fs) + (ResultsPage.Big.SIZE * 0.95 if b.trophy != "" else 0.0) + (18.0 + UiStyle.text_width(b.aside, "display", 26) if b.aside != "" else 0.0)
-	var two := (UiStyle.text_width(b.time, "display_bold", 44, 0.0, true) + 26.0 if b.time != "" else 0.0) + (45.0 if b.medal != "" else 0.0) + \
-		(UiStyle.text_width(b.words.to_upper(), "display_bold", 38) + 18.0 if b.words != "" else 0.0) + (UiStyle.text_width(b.tag.to_upper(), "display_bold", 18, 0.04) + 22.0 if b.tag != "" else 0.0)
-	return maxf(one, two)
