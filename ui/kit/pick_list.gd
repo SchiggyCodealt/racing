@@ -5,9 +5,13 @@ extends Control
 ## and `sub` (it belongs to the row above: indented with a corner line). Up and down (nav) or a click
 ## pick; Enter or a click on the picked one chooses it.
 ##   signal picked(i), signal chosen(i)
+## (v7.1) A list of things to do (`commands`: the pause menu): the mouse over a row picks it, one click
+## chooses it, up from the first goes to the last, and a row can show the key that does it at its right
+## (`codes`: [the keyboard's, the pad's]).
 
 const W := preload("res://ui/widgets.gd")
 const Tower := preload("res://ui/kit/tower.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
 
 signal picked(i: int)
 signal chosen(i: int)
@@ -34,13 +38,22 @@ var focused := false:
 	set(v):
 		focused = v
 		queue_redraw()
+## a list of things to do, not of things to look at (see the header)
+var commands := false
 var _hot := -1
+var _pad_mode := false
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	add_to_group("ui_keys")
+
+
+func show_pad(on: bool) -> void:
+	_pad_mode = on
+	queue_redraw()
 
 
 func _get_minimum_size() -> Vector2:
@@ -63,6 +76,8 @@ func nav(dir: String) -> bool:
 	if dir != "up" and dir != "down":
 		return false
 	var to := at + (1 if dir == "down" else -1)
+	if commands:
+		to = posmod(to, maxi(1, rows.size()))
 	if to < 0 or to >= rows.size():
 		return false
 	pick(to)
@@ -96,11 +111,14 @@ func _gui_input(e: InputEvent) -> void:
 		if k != _hot:
 			_hot = k
 			queue_redraw()
+			if commands:
+				pick(k)
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var k := int((e as InputEventMouseButton).position.y / row_h)
 		if k >= 0 and k < rows.size():
 			accept_event()
-			if k == at:
+			if k == at or commands:
+				at = k
 				chosen.emit(k)
 			else:
 				pick(k)
@@ -123,6 +141,11 @@ func _draw() -> void:
 		var pips: Array = r.get("pips", [])
 		if pips.is_empty() and not bool(r.get("sub", false)):
 			Tower.draw_row(self, box, r, k > 0 and k - 1 != at, pad_x, font_size)
+			var codes: Array = r.get("codes", [])
+			if not codes.is_empty():
+				var c := String(codes[1]) if _pad_mode and codes.size() > 1 else String(codes[0])
+				KeyCap.draw_cap(self, size.x - pad_x - KeyCap.cap_width(c), box.get_center().y, c, UiStyle.ACCENT_INK if on else UiStyle.TEXT_2,
+					Color(UiStyle.ACCENT_INK, 0.17) if on else Color(1, 1, 1, 0.10))
 			continue
 		var dim := bool(r.get("dim", false))
 		if on:

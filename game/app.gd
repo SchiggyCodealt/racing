@@ -144,6 +144,7 @@ func _ready() -> void:
 	ui.input.free()
 	ui.input = input
 	ui.menu.input = input
+	ui.race.input = input
 	var term := Terminal.new()
 	term.wiped.connect(_after_wipe)
 	ui.menu.terminal.commands = term
@@ -228,9 +229,12 @@ func set_mode(m: Node) -> void:
 	mode = m
 	if m.get_parent() == null:
 		add_child(m)
+	var race: bool = m.get("uses_hud") == true # (the race modes draw the race display)
+	ui.race.close()
+	ui.race.driving = race
 	ui.menu.show_menu(m == menu_mode)
-	ui.hud.show_hud(m.get("uses_hud") == true) # (the race modes draw the HUD)
-	if m.get("uses_hud") != true:
+	ui.hud.show_hud(race)
+	if not race:
 		# the menu and the training screen: the menu's music, nothing else (v6.12.0)
 		audio.stop_effects()
 		audio.music(SoundBank.MENU_MUSIC)
@@ -285,6 +289,31 @@ func _keep_frame(on: bool) -> void:
 
 func show_menu() -> void:
 	set_mode(menu_mode)
+
+
+## (v7.1) The track after the one just raced, -1 when there is none or it isn't open yet.
+func next_track() -> int:
+	var i := selected_track + 1
+	return i if i < tracks.size() and UiData.track_open(i) else -1
+
+
+## (v7.1) From the results to the next track: the same `kind` of race there ("drive", "race_ghost",
+## "race_field", "watch_ai"), at the car page, whose yellow button starts it.
+func go_next_track(kind: String) -> void:
+	var i := next_track()
+	show_menu()
+	if i < 0:
+		return
+	if not tracks[i].closed:
+		RacePage.laps = 0 # (an endurance race needs a circuit)
+	ui.menu.select(i)
+	ui.menu.ask_car(kind)
+
+
+## (v7.1) From the results to the garage, over the menu.
+func go_garage() -> void:
+	show_menu()
+	ui.menu.show_garage(true)
 
 
 ## Leaving the game (Esc on the menu's first page): asks first.
@@ -486,10 +515,12 @@ func cup_standings() -> void:
 	ui.menu.show_cups(true)
 
 
-## The trophy moment is over: the menu (its cabinet shows the new trophy).
-func end_cup() -> void:
+## The trophy moment is over: the cups, whose cabinet shows the new trophy, or (`to_menu`) the tracks.
+func end_cup(to_menu: bool = false) -> void:
 	cup = null
 	show_menu()
+	if not to_menu:
+		ui.menu.show_cups(true)
 
 
 ## Quit cup (the cup screen's button): asks first; quitting pays nothing for the cup (the races run
@@ -631,7 +662,7 @@ func buy_upgrade(car_id: String, part: String) -> Dictionary:
 	return r
 
 
-## Start a race mode (opts: see modes/play_mode.gd; return_to: where Esc goes, default the
+## Start a race mode (opts: see modes/play_mode.gd; return_to: where leaving it goes, default the
 ## menu; the training screen passes its own). Returns the mode.
 func start_play(opts: Dictionary) -> Node:
 	var m: Node = (WatchMode if str(opts.get("driver", "human")) == "ai" else PlayMode).new()

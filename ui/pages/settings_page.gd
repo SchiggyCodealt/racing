@@ -7,6 +7,7 @@ extends UiPage
 ##   signal setting_changed(key, value)   for the game
 ##   signal action(key)                   "terminal", "reset"
 ## "fullscreen" and "vsync" are the window's: this page applies them itself (apply_display; off in tests).
+## (v7.1) The pause menu of a race has this page too (`in_race`: without the terminal and starting over).
 
 signal setting_changed(key: String, value: Variant)
 signal action(key: String)
@@ -46,7 +47,7 @@ const DRIVING := [
 	["To the last checkpoint", ["Enter", "Backspace"], ["PadB"]],
 	["Start again", ["KeyR"], ["PadBack"]],
 	["Ghost on or off", ["KeyG"], ["PadY"]],
-	["Back to the menu", ["Escape"], ["PadStart"]],
+	["Pause", ["Escape"], ["PadStart"]],
 ]
 const MENUS := [
 	["Move around", ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "Stick or D-pad"],
@@ -70,6 +71,8 @@ const TIPS := [
 
 ## Apply "fullscreen" and "vsync" to the window when they change.
 var apply_display := true
+## Opened from a race: what would change the career isn't there.
+var in_race := false
 ## The part shown (kept while the game runs).
 var part := "display"
 var list: UiPickList
@@ -133,7 +136,7 @@ func show_part(id: String) -> void:
 	if id == "controls":
 		_build_controls()
 	else:
-		var rows: Array = PARTS[k].rows
+		var rows: Array = (PARTS[k].rows as Array).filter(func(r: Dictionary) -> bool: return not in_race or String(r.type) != "action")
 		for i in rows.size():
 			if i > 0:
 				_box.add_child(_rule())
@@ -234,8 +237,8 @@ func set_value(key: String, value: Variant) -> void:
 
 func _build_controls() -> void:
 	var row := UiStyle.hbox(40)
-	row.add_child(_table("Driving", DRIVING))
-	row.add_child(_table("Menus", MENUS))
+	row.add_child(keys_table("Driving", DRIVING))
+	row.add_child(keys_table("Menus", MENUS))
 	_box.add_child(row)
 	_box.add_child(UiStyle.gap(0, 10))
 	for tip: String in TIPS:
@@ -244,10 +247,11 @@ func _build_controls() -> void:
 		_box.add_child(l)
 
 
-static func _table(head: String, rows: Array) -> Control:
+## A list of keys (DRIVING, MENUS) under its name, `w` px wide (also the pause menu's).
+static func keys_table(head: String, rows: Array, w: float = (PANEL_W - 52.0 - 40.0) * 0.5) -> Control:
 	var col := UiStyle.vbox(0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.custom_minimum_size.x = (PANEL_W - 52.0 - 40.0) * 0.5
+	col.custom_minimum_size.x = w
 	var h := UiStyle.hbox(0)
 	var hl := UiStyle.label(head, "display_bold", 22, UiStyle.TEXT, 0.03, true)
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

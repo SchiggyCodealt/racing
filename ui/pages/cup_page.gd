@@ -320,7 +320,7 @@ func _show_standings() -> void:
 		var ps: Array = r.places
 		for k in n:
 			cs.append(Field.place_name(int(ps[k])) if k < ps.size() and int(ps[k]) > 0 else ("Out" if k < done else "·"))
-		rows.append({"tag": str(int(r.pos)), "bar": r.color, "text": r.name, "cols": cs, "value": str(int(r.points)), "value_w": 64.0, "on": bool(r.me)})
+		rows.append({"tag": str(int(r.pos)), "bar": W.bar_color(r.color), "text": r.name, "cols": cs, "value": str(int(r.points)), "value_w": 64.0, "on": bool(r.me)})
 	table.rows = rows
 
 

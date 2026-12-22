@@ -94,12 +94,7 @@ func _cap() -> String:
 
 
 func _cap_w() -> float:
-	var c := _cap()
-	if c == "":
-		return 0.0
-	if c in ["PadA", "PadB", "PadX", "PadY"] or KeyCap.ARROW_CODES.has(c):
-		return 22.0
-	return maxf(22.0, UiStyle.text_width(KeyCap.name_of(c), "display", UiStyle.T_TINY, 0.02) + 12.0)
+	return KeyCap.cap_width(_cap())
 
 
 func _get_minimum_size() -> Vector2:
@@ -134,17 +129,7 @@ func _draw() -> void:
 	var x := (size.x - tw - (cw + 14.0 if cw > 0.0 else 0.0)) * 0.5
 	W.mid(self, _font(), fs, x, size.y * 0.5, text.to_upper(), ink)
 	if cw > 0.0:
-		var c := _cap()
-		var r := Rect2(x + tw + 14.0, size.y * 0.5 - 11.0, cw, 22.0)
-		var cb := Color(UiStyle.ACCENT_INK, 0.17) if main else Color(1, 1, 1, 0.10)
-		if c in ["PadA", "PadB", "PadX", "PadY"]:
-			draw_circle(r.get_center(), 11.0, cb, true, -1.0, true)
-		else:
-			draw_rect(r, cb)
-		if KeyCap.ARROW_CODES.has(c):
-			W.arrow(self, r.get_center(), KeyCap.ARROWS[KeyCap.ARROW_CODES[c]], ink, 12.0)
-		else:
-			W.mid(self, UiStyle.font("display", UiStyle.T_TINY, 0.02), UiStyle.T_TINY, r.get_center().x, r.get_center().y, KeyCap.name_of(c), ink, HORIZONTAL_ALIGNMENT_CENTER)
+		KeyCap.draw_cap(self, x + tw + 14.0, size.y * 0.5, _cap(), ink, Color(UiStyle.ACCENT_INK, 0.17) if main else Color(1, 1, 1, 0.10))
 
 
 ## Enter / A on it.

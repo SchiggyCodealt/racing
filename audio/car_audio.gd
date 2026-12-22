@@ -34,6 +34,10 @@ const LAND_MIN := 2.5             # m/s down onto the road for a landing thump
 const REV_SHARE := 0.72           # the countdown's free rev: this share of the rev range at full throttle
 const GROUP := "car_audio"        # every CarAudio in the tree (GameAudio.shutdown() silences them)
 
+## Tests that drive for minutes inside one frame of the engine turn every car's sound off (update() does nothing):
+## the audio server tidies up after the frame, and tens of thousands of volume changes at once take it minutes.
+static var off := false
+
 var audio: GameAudio
 var car_id := "racer"
 var positional := false
@@ -157,7 +161,7 @@ func set_active(on: bool) -> void:
 ## One frame: `car` is the sim's car after the last physics step, `dt` the frame time. `rev` 0..1:
 ## the countdown's free rev (the throttle held before GO; -1 = none, the car drives).
 func update(car: Car, track: BuiltTrack, dt: float, rev: float = -1.0) -> void:
-	if silenced or not active:
+	if silenced or not active or off:
 		return
 	var t0 := Time.get_ticks_usec()
 	dt = clampf(dt, 0.0, 0.1)

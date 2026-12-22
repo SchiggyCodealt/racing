@@ -5,7 +5,7 @@ extends RefCounted
 ## the AI, the field, cups; Watch the AI and training don't count). A time that makes a list earns
 ## career points by the place it takes: 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 (the F1 points). Pure
 ## logic (no nodes): SaveData keeps the lists (get_tops / submit_tops), the play modes submit a run's
-## laps and sectors, the finish panel shows what they earned and the Records screen shows the lists.
+## laps and sectors, the results show what they earned and the Records page shows the lists.
 ## ------------------------------------------------------------------
 ## Every lap counts, the first one (a standing start) as much as the others, and a run can put more
 ## than one lap (or sector) in a list. A sprint's one lap is its run from the start to the finish.

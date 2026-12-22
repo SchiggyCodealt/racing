@@ -205,7 +205,7 @@ static func car_ids() -> Array[String]:
 
 
 ## A car's menu data (unknown ids give the racer, like getCar): name, description, paint,
-## top speed (km/h), mass (kg), the five 0..1 bars and the rev limits for the rev bar.
+## top speed (km/h), mass (kg), the five 0..1 bars and the rev limits for the speed block's rev line.
 static func car_info(id: String) -> Dictionary:
 	var cars := _cars_script()
 	if cars != null:

@@ -1,47 +1,47 @@
 extends "res://modes/play_mode.gd"
-## field_mode.gd (v6.13.0): Race the field: you against five AI drivers on a starting grid, with solid
+## field_mode.gd (v6.13.0): a grid race: you against five AI drivers on a starting grid, with solid
 ## cars, positions, a podium and pay by finishing place.
 ## ------------------------------------------------------------------
 ## The play mode (modes/play_mode.gd) with a field (sim/field_race.gd) instead of one see-through car:
-## the AI drivers of sim/field.gd's lineup for the track and the field level, each the shipped AI
+## the AI drivers of sim/field.gd's lineup for the track and the AI level, each the shipped AI
 ## opponent network of its car with its own speed cap, in its own colours, solid (sim/car_contact.gd).
-## You start last on the grid, on the usual start spot, so the run counts as in Drive: the record, its
-## ghost, the medal and the track it opens (the best-run ghost doesn't race along here).
+## You start last on the grid, on the usual start spot, so the run counts as in a time trial: the record,
+## its ghost, the medal and the track it opens (the best-run ghost doesn't race along here).
 ##
 ## Every step after GO the whole field steps (FieldRace.step: your controls, the AI's, the contacts,
-## the races); the HUD shows your place (P3/6), the gaps to the cars ahead and behind and the standings
-## (RaceHud's field block). Mud and snow reach your screen from any car close ahead. The five AI engines
+## the races); the race display shows your place (P3), the standings with the gaps, and the gaps to the
+## cars ahead and behind. Mud and snow reach your screen from any car close ahead. The five AI engines
 ## are heard from where they are, but only the VOICES nearest at once (the others are paused: the
 ## synthesis costs script time).
 ##
-## At your finish your place is known (whoever is still racing is behind you): the finish panel docks
-## on the right with the standings, the times and gaps as they come in, and the payout (the medal as
-## in Drive, plus the place rewards of sim/economy.gd for this field level, each place once per track
-## and car). The AI still racing finish within a few frames (FAST_USEC of extra steps a frame, hidden),
-## and PODIUM_AT s after your finish the top three stand on a podium on the start straight
-## (world/podium.gd), with a slow camera move. R races again, Esc goes back.
+## At your finish your place is known (whoever is still racing is behind you). PODIUM_AT s later (or at once
+## on Enter) the podium on the start straight comes into the picture (world/podium.gd: the top three, with a
+## slow camera move) and over it the results: your place, the order with the gaps as they come in, and the
+## pay (the medal as in a time trial, plus the place rewards of sim/economy.gd for this AI level, each place
+## once per track and car). The AI still racing finish within a few frames (FAST_USEC of extra steps a frame,
+## hidden).
 ##
 ## opts (setup): {track, field: the level id, lineup: Field.lineup(...), nets: one network per AI
 ## driver (AiLink.clone_net), car (default the picked car), return_to}.
 ##
 ## v6.14.0, a race of a championship (opts.cup: the CupRun, sim/cup_run.gd; opts.player_slot: your grid
-## slot by the standings, still on the usual start spot; return_to: the standings): the same race, but
-## R only restarts it before the finish; at the finish Enter (or Esc) takes its results to the cup (the
+## slot by the standings, still on the usual start spot; return_to: the standings): the same race, but it can
+## only be started again before the finish; the results' button takes them to the cup (the
 ## cars still racing are classified in the order they are running) and goes to the standings. After the
-## last race, PODIUM_AT s after your finish (or at once on Enter), the trophy moment: the cup's top three
-## on the podium with their trophies (world/trophy.gd: gold, silver, bronze), the finish panel showing
-## the final standings and the cup's pay (GameApp.cup_result); Enter or Esc goes back to the menu.
+## last race comes the trophy moment instead: the cup's top three
+## on the podium with their trophies (world/trophy.gd: gold, silver, bronze), and the results show
+## the final standings and the pay of the race and the cup (GameApp.cup_result); then the cups, or the menu.
 
 ## v6.33.0, an endurance race (opts.laps: 10, 20, 30 or 40 on a circuit; lineup: Field.ENDURANCE_AI
 ## drivers, ten cars with you): the same race over that many laps, with the chequered flag rule of
 ## sim/field_race.gd (when the leader finishes, every other car finishes at the line, a lapped car a lap
 ## or more short). It doesn't count for records, medals, the ghost or unlocks (PlayMode.counts_for_records):
 ## the finish pays the endurance place (Economy, kind "endurance") and the score's money, and the laps and
-## sectors go in the top 10s. Esc (or R) pauses it before the finish: Enter goes on, R starts it again,
-## Esc goes back to the menu. Nothing is saved mid-race.
+## sectors go in the top 10s. R pauses it with Restart lit instead of starting it again at once: ten laps are
+## too many to lose to one key. Nothing is saved mid-race.
 
 const FAST_USEC := 6000       # script time a frame may spend finishing the AI's races after yours (µs)
-const PODIUM_AT := 1.8        # s after your finish
+const PODIUM_AT := 1.8        # s after your finish: the podium and the results
 const VOICES := 3             # AI engines heard at once
 const VOICE_SWAP := 10.0      # m: a farther car's engine takes over only when it is this much nearer
 const BUMP_MIN := 1.5         # m/s: the slowest contact heard
@@ -55,7 +55,7 @@ var ai_models: Array[CarModel] = []
 var ai_audio: Array[CarAudio] = []
 var podium: Podium = null
 var podium_on := false
-## The HUD's last field block and the finish panel's rows (tests).
+## The race display's last standings (tests).
 var board: Dictionary = {}
 ## Script time of the AI cars' sound (µs, summed) and frames (the e2e perf check).
 var voice_usec := 0
@@ -70,7 +70,7 @@ var player_slot := -1
 var cup_done := false
 var trophy_on := false
 var cup_end: Dictionary = {}
-## (v6.33) An endurance race's laps (0: a usual field race).
+## (v6.33) An endurance race's laps (0: a usual grid race).
 var endurance := 0
 
 
@@ -85,7 +85,7 @@ func setup(p_app: GameApp, opts: Dictionary) -> void:
 	lineup = opts.get("lineup", [])
 	nets = opts.get("nets", [])
 	uses_pb = false
-	nitro_on = false # (v6.15: no nitro in races against the AI; FieldRace empties every tank)
+	nitro_on = false # (v6.15: no nitro in a grid race; FieldRace empties every tank)
 	cup = opts.get("cup") if opts.get("cup") is CupRun else null
 	player_slot = int(opts.get("player_slot", -1))
 	var laps := int(opts.get("laps", 0))
@@ -121,75 +121,59 @@ func exit() -> void:
 	super.exit()
 
 
-func _mode_text(cname: String) -> String:
-	if endurance > 0:
-		return "ENDURANCE · %d LAPS · %s FIELD · %s · %s" % [endurance, Opponents.level_name(field_level).to_upper(), track.name, cname]
+## "Mountain Pass · Pro grid · Drifter", "... · Pro grid, 20 laps · ...", "Rookie Cup, race 2 of 4 · ...".
+func race_text() -> String:
 	if cup != null:
-		return "%s · RACE %d/%d · %s · %s · %s" % [Cups.name_of(cup.cup).to_upper(), cup.races_done() + 1, cup.race_count(),
-			Opponents.level_name(field_level).to_upper(), track.name, cname]
-	return "%s FIELD · %s · %s" % [Opponents.level_name(field_level).to_upper(), track.name, cname]
+		return "%s, race %d of %d · %s" % [Cups.name_of(cup.cup), cup.races_done() + (0 if cup_done else 1), cup.race_count(), super()]
+	return super()
+
+
+func _kind_text() -> String:
+	return "%s grid%s" % [Opponents.level_name(field_level), ", %d laps" % endurance if endurance > 0 else ""]
 
 
 func enter() -> void:
 	_enter_field()
-	if cup != null:
-		app.ui.hud.set_keys([["R", "restart", "View"], ["Enter", "respawn", "B"], ["Esc", "standings", "Menu"]], app.input.pad_active)
-	elif endurance > 0:
-		app.ui.hud.set_keys(RACE_KEYS, app.input.pad_active)
 
 
-## (v6.33) An endurance race's key hints: racing, and paused.
-const RACE_KEYS := [["Enter", "respawn", "B"], ["Esc", "pause", "Menu"]]
-const PAUSE_KEYS := [["Enter", "go on", "B"], ["R", "restart", "View"], ["Esc", "menu", "Menu"]]
-
-
-## (v6.33) Pause an endurance race (or go on): nothing steps while paused, the engines go quiet.
+## The pause (v6.33: endurance races): the AI's engines go quiet too.
 func set_paused(on: bool) -> void:
 	if on == paused:
 		return
-	paused = on
-	app.ui.hud.set_keys(PAUSE_KEYS if on else RACE_KEYS, app.input.pad_active)
-	if car_audio != null:
-		car_audio.set_active(not on)
+	super(on)
 	if on:
 		for a: CarAudio in ai_audio:
 			a.set_active(false)
-		app.audio.duck(FINISH_DUCK_DB)
 	else:
-		app.audio.duck(0.0)
 		_voiced = []
 
 
-## (v6.33) An endurance race before the finish: Esc or R pauses; paused, Enter goes on, R starts again, Esc
-## goes back to the menu. True when the frame was handled here (paused).
-func _endurance_keys(dt: float) -> bool:
-	if endurance <= 0 or phase == "finished":
-		if paused:
-			set_paused(false)
-		return false
-	var inp := app.input
-	if not paused:
-		if inp.consume(["menu", "restart"]):
-			set_paused(true)
-		else:
-			return false
-	elif inp.consume(["respawn"]):
-		set_paused(false)
-		inp.clear_pressed()
-		return true
-	elif inp.consume(["restart"]):
-		set_paused(false)
-		inp.clear_pressed()
-		restart()
-		return true
-	elif inp.consume(["menu"]):
-		set_paused(false)
-		inp.clear_pressed()
-		return_to.call()
-		return true
-	inp.clear_pressed()
-	_render_hud(dt)
-	return true
+## A cup race that is over counts: it can't be driven again.
+func _can_restart() -> bool:
+	return cup == null or phase != "finished"
+
+
+func _restart_hint() -> String:
+	return restart_words(race.lap_times.size() if endurance > 0 and phase == "race" else 0)
+
+
+static func restart_words(laps_done: int) -> String:
+	if laps_done <= 0:
+		return "The race starts again from the grid."
+	return "The race starts again from the grid: you lose the %s you have done." % ("lap" if laps_done == 1 else "%d laps" % laps_done)
+
+
+func _leave_words() -> Array:
+	if cup != null:
+		return ["Quit to the standings", "The cup waits for you there. This race starts over the next time."]
+	return ["Quit to the menu", "This race doesn't count."]
+
+
+func _facts() -> Array:
+	var rows := super()
+	if field != null and phase == "race":
+		rows.insert(1, {"text": "Place", "value": "%s of %d" % [Field.place_name(field.position(field.player_index)), field.racers.size()]})
+	return rows
 
 
 ## The field's drivers and every car on its grid slot (your car on the last one).
@@ -260,22 +244,14 @@ func _bumps() -> void:
 
 
 func update(dt: float) -> void:
-	if _endurance_keys(dt):
-		return
-	if cup != null and phase == "finished" and field != null:
-		# (v6.14) a cup race after your finish: Enter or Esc goes on (the standings, or the trophy moment
-		# and then the menu); R doesn't race it again (its result counts)
-		var inp := app.input
-		inp.consume(["restart"])
-		if inp.consume(["respawn", "menu"]):
-			inp.clear_pressed()
-			cup_continue()
-			return
-	super.update(dt)
-	if phase != "finished" or field == null or trophy_on:
+	if endurance > 0 and phase != "finished" and not app.ui.race.busy and app.input.consume(["restart"]):
+		pause("restart")
+		app.input.clear_pressed()
+	super(dt)
+	if app.mode != self or phase != "finished" or field == null or trophy_on:
 		return
 	_since_finish += minf(dt, 0.1)
-	if not podium_on and _since_finish >= PODIUM_AT:
+	if not podium_on and (_since_finish >= PODIUM_AT or app.ui.race.page() != null):
 		if _last_cup_race():
 			_trophy_on()
 			return
@@ -289,6 +265,11 @@ func update(dt: float) -> void:
 		_fill_podium()
 	if not finish_state.is_empty():
 		_refresh_results()
+
+
+## The podium brings the results with it.
+func _results_wait() -> float:
+	return PODIUM_AT
 
 
 func _save_prev() -> void:
@@ -393,7 +374,7 @@ func _finish_payout(t: float, s: Dictionary) -> Dictionary:
 		e.won = place == 1
 		e.field = field_level
 		e.place = place
-		s.dock = "right"
+		s.podium = true
 		s.field = _field_state(place)
 		return e
 	var medal := Medals.medal_for(medals, t)
@@ -404,11 +385,29 @@ func _finish_payout(t: float, s: Dictionary) -> Dictionary:
 	p.won = place == 1
 	p.field = field_level
 	p.place = place
-	s.dock = "right"
+	s.podium = true
 	s.field = _field_state(place)
-	if cup != null:
-		s.keys = [["Enter", "B", "the championship" if _last_cup_race() else "standings"]]
 	return p
+
+
+func result_buttons(s: Dictionary) -> Array:
+	if cup != null:
+		return [{"id": "standings", "text": "Standings", "codes": ["Enter", "PadA"], "also": ["Escape", "PadB", "PadStart"]}]
+	return super(s)
+
+
+## On to the next track from the podium.
+func _went_well(s: Dictionary) -> bool:
+	return int(s.field.place) <= 3
+
+
+func _on_action(id: String) -> void:
+	match id:
+		"standings": cup_continue()
+		"cups": app.end_cup()
+		"next": app.go_next_track("race_field")
+		"menu" when trophy_on: app.end_cup(true)
+		_: super(id)
 
 
 func _field_state(place: int) -> Dictionary:
@@ -416,7 +415,7 @@ func _field_state(place: int) -> Dictionary:
 	if endurance > 0:
 		f.laps = endurance
 	if cup != null:
-		f.cup = "%s, race %d of %d: +%d points" % [Cups.name_of(cup.cup), cup.races_done() + (0 if cup_done else 1), cup.race_count(), Cups.points_for(place)]
+		f.cup = {"name": Cups.name_of(cup.cup), "race": cup.races_done() + (0 if cup_done else 1), "of": cup.race_count(), "points": Cups.points_for(place)}
 	return f
 
 
@@ -427,8 +426,8 @@ func _last_cup_race() -> bool:
 	return cup != null and (cup.races_done() == cup.race_count() - 1 or (cup_done and cup.finished()))
 
 
-## Your finish in a cup race is behind you: Enter or Esc. The results go into the cup (once); then the
-## standings, or after the last race the trophy moment (and from there the menu).
+## On from a cup race you have finished: its results go into the cup (once); then the standings, or after
+## the last race the trophy moment (and from there the cups).
 func cup_continue() -> void:
 	if trophy_on:
 		app.end_cup()
@@ -450,11 +449,11 @@ func _cup_record() -> void:
 
 
 ## The trophy moment after the last race: the cup's top three on the podium with their trophies, the
-## final standings and the cup's pay on the finish panel.
+## final standings, and the pay of the race and the cup together.
 func _trophy_on() -> void:
-	_cup_record()
 	if trophy_on:
 		return
+	_cup_record()
 	_podium_on(true)
 	trophy_on = true
 	var table: Array = cup_end.get("table", cup.table())
@@ -464,21 +463,34 @@ func _trophy_on() -> void:
 		if i < 0:
 			continue
 		var m: CarModel = model if i == field.player_index else ai_models[i]
-		podium.put(k + 1, m, "%s · %d" % [field.name_of(i), int(table[k].points)], field.color_of(i))
+		podium.put(k + 1, m, "%s · %d" % [field.name_of(i), int(table[k].points)])
 		podium.put_trophy(k + 1)
 		m.celebrate()
 	var place := int(cup_end.get("place", cup.place()))
 	var rows: Array = []
 	for r: Dictionary in table:
 		rows.append(_cup_row(r))
-	var s := {"title": Cups.name_of(cup.cup), "cup_final": {"place": place, "of": table.size(), "level": Opponents.level_name(field_level),
-		"trophy": Cups.trophy(place), "rows": rows, "races": _race_names()}, "dock": "right", "pad": app.input.pad_connected,
-		"keys": [["Enter", "B", "menu"]]}
-	if cup_end.has("payout"):
-		s.payout = cup_end.payout
+	var s := {"number": str(Cups.index_of(cup.cup) + 1), "text": "%s · %s drivers · %s" % [Cups.name_of(cup.cup), Opponents.level_name(field_level), car_def.name],
+		"cup_final": {"name": Cups.name_of(cup.cup), "place": place, "of": table.size(), "level": Opponents.level_name(field_level),
+			"trophy": Cups.trophy(place), "rows": rows, "races": _race_names()},
+		"podium": true, "field": finish_state.get("field", {}), "payout": _both_payouts(finish_state.get("payout", {}), cup_end.get("payout", {})),
+		"buttons": [{"id": "cups", "text": "Cups", "codes": ["Enter", "PadA"]}, {"id": "menu", "text": "Menu", "codes": ["Escape", "PadB"], "also": ["PadStart"]}]}
 	finish_state = s
-	app.ui.hud.show_panel(s)
+	app.ui.race.open_results(s)
 	app.audio.play_after("medal" if place <= 3 else "best", 0.3)
+
+
+## (v7.1) The last race's pay and the cup's as one: {items, money, points, money_total, points_total, repeat}.
+static func _both_payouts(race_pay: Dictionary, cup_pay: Dictionary) -> Dictionary:
+	if cup_pay.is_empty():
+		return race_pay
+	var out := cup_pay.duplicate()
+	if race_pay.is_empty():
+		return out
+	out.items = (race_pay.get("items", []) as Array) + (cup_pay.get("items", []) as Array)
+	out.money = int(race_pay.get("money", 0)) + int(cup_pay.get("money", 0))
+	out.points = int(race_pay.get("points", 0)) + int(cup_pay.get("points", 0))
+	return out
 
 
 ## The racer index of driver `id` in this race (-1 none).
@@ -505,7 +517,7 @@ func _race_names() -> Array:
 	return out
 
 
-## The standings on the finish panel as the AI finish (the panel is rebuilt only when a time comes in).
+## The order on the results as the AI finish (written again only when a time comes in).
 func _refresh_results() -> void:
 	if trophy_on:
 		return
@@ -522,7 +534,7 @@ func _refresh_results() -> void:
 			had += 1
 	if done != had:
 		finish_state.field = _field_state(int(f.place))
-		app.ui.hud.show_panel(finish_state)
+		app.ui.race.update_results(finish_state)
 
 
 ## The podium on the start straight (the grid's stretch); the race's cars out of sight, the top three
@@ -560,7 +572,7 @@ func _fill_podium() -> void:
 		if podium.has(k + 1):
 			continue
 		var m: CarModel = model if r.player else ai_models[i]
-		podium.put(k + 1, m, field.name_of(i), field.color_of(i))
+		podium.put(k + 1, m, field.name_of(i))
 		m.celebrate()
 
 

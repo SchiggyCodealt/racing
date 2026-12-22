@@ -27,7 +27,7 @@ extends RefCounted
 ##   var events := f.step(dt, player_controls)    # the player's race events of this step
 ##   f.standings() -> racer indices, leader first;  f.position(i) -> 1-based
 ##   f.gap(ahead, behind) -> s;  f.board(i) -> the HUD's {pos, of, rows, ahead, behind}
-##   f.results() -> the finish panel's rows;  f.respawned(i) after the mode put car i back (the player)
+##   f.results() -> the results' rows;  f.respawned(i) after the mode put car i back (the player)
 ## v6.33.0, an endurance race (`endurance` true; Field.ENDURANCE_AI drivers, the player's race made for
 ## 10 to 40 laps, the AI's races as long): when the leader finishes, the chequered flag is out for the
 ## others (RaceState.flag): each finishes the next time it crosses the line, a lapped car a lap or more
@@ -433,23 +433,20 @@ func gap(ahead: int, behind: int) -> float:
 	return maxf(0.0, (a.car.prog - b.car.prog) * track.seg_len / maxf(b.car.speed, 10.0))
 
 
-## The HUD's field block for racer `me`: {pos, of, rows: [{i, code, name, color, gap (s against
-## `me`: - ahead, + behind; null for `me`), me, finished, dnf}] in race order, ahead / behind: {code,
-## gap} of the cars next to `me` ({} none)}.
+## The standings for the race display of racer `me`: {pos, of, rows: [{i, code, name, color, gap (s behind
+## the leader, 0 for the leader; it only grows down the rows), down (laps behind the leader when it has
+## finished, else 0), me, finished, dnf}] in race order, ahead / behind: {code, gap (s to `me`)} of the
+## cars next to `me` ({} none)}.
 func board(me: int) -> Dictionary:
 	var order := standings()
 	var at: int = order.find(me)
+	var top: int = racers[order[0]].race.lap_times.size()
 	var rows: Array = []
 	for k in order.size():
 		var i: int = order[k]
 		var r := racers[i]
-		var g: Variant = null
-		if k < at:
-			g = -gap(i, me)
-		elif k > at:
-			g = gap(me, i)
-		rows.append({i = i, code = code_of(i), name = name_of(i), color = color_of(i), gap = g, me = i == me,
-			finished = r.race.finished, dnf = r.dnf})
+		rows.append({i = i, code = code_of(i), name = name_of(i), color = color_of(i), gap = gap(order[0], i) if k > 0 else 0.0,
+			down = maxi(0, top - r.race.lap_times.size()) if r.race.finished else 0, me = i == me, finished = r.race.finished, dnf = r.dnf})
 	var out: Dictionary = {pos = at + 1, of = order.size(), rows = rows, ahead = {}, behind = {}}
 	if at > 0:
 		out.ahead = {code = code_of(order[at - 1]), gap = gap(order[at - 1], me)}
@@ -458,7 +455,7 @@ func board(me: int) -> Dictionary:
 	return out
 
 
-## The finish panel's rows in race order: {place, i, id (the driver's, sim/field.gd; the player's
+## The results' rows in race order: {place, i, id (the driver's, sim/field.gd; the player's
 ## info id), name, code, car (name), color, time (s, INF not finished), gap (s behind the winner; INF:
 ## not finished), me, dnf, (v6.33) laps (done), down (laps behind the winner, finished cars; else 0)}.
 func results() -> Array[Dictionary]:

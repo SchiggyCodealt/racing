@@ -1,4 +1,4 @@
-Track Rush 7.0.0 for Windows (64-bit)
+Track Rush 7.1.0 for Windows (64-bit)
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
@@ -10,16 +10,22 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 7.0.0: a new menu, built again from the ground up. Every page has the
-same frame: the tabs Race, Garage, Cups, Records and AI lab on top, photos of
-the tracks and cars to pick from, one yellow button for the next step, and
-the keys that work right now along the bottom. A race takes three steps: the
-track, the kind of race (time trial, duel, grid race, watch the AI), the car.
-Everything works with the arrows, the mouse or a gamepad. The race screen and
-the AI training screen are still the old ones; their new look comes next.
-Also fixed: a best run that knocked over a cone never showed its ghost.
+New in 7.1.0: the race itself in the same look as the menu. The race display
+keeps to the edges of the screen, so the road stays free. Esc opens a pause
+menu: go on, restart, last checkpoint, settings, or leave. The results say in
+big letters how it went, in a sentence or two what comes next, and in tables
+what it paid. The gaps in a grid race are measured to the leader now. The AI
+training screen is still the old one; its new look comes next.
 
 Earlier versions, newest first:
+7.0.0   a new menu, built again from the ground up. Every page has the same
+        frame: the tabs Race, Garage, Cups, Records and AI lab on top, photos
+        of the tracks and cars to pick from, one yellow button for the next
+        step, and the keys that work right now along the bottom. A race takes
+        three steps: the track, the kind of race (time trial, duel, grid
+        race, watch the AI), the car. Everything works with the arrows, the
+        mouse or a gamepad. Also fixed: a best run that knocked over a cone
+        never showed its ghost.
 6.43.0  the garage, a page of its own for the picked car's upgrades and
         looks, with the car turning on a stand as it is now.
 6.42.0  a race page: click the selected track again (or Enter, or RACE)
@@ -145,7 +151,7 @@ Controls
 --------
 Driving: arrows or W A S D, Space is the handbrake, Shift is nitro, R
 restarts, Enter goes back to the last checkpoint, G shows or hides your ghost,
-Esc goes back to the menu.
+Esc pauses (go on, restart, settings, leave).
 In the menu: arrows move, Enter is the yellow button, Esc goes back, Q and E
 change the tab, C the car. U opens the garage, T the cups, R the records, O
 the settings, H the list of every key and gamepad button, ` the terminal (not

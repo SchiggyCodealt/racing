@@ -78,7 +78,8 @@ const S5 := 24
 const S6 := 32
 ## tan(12°): the slant of buttons, tags and plates (CSS skewX(-12deg); the top leans right).
 const SKEW := 0.2126
-const HUD_X := 24     # the HUD's distance from the window's edges
+const HUD_X := 32.0   # the race display's distance from the sides of the screen
+const HUD_Y := 28.0   # and from its top and bottom
 
 ## Font faces: "text" Barlow 400, "text_semi" Barlow 600, "display" Barlow Condensed 600,
 ## "display_bold" Barlow Condensed 700.

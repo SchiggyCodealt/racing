@@ -14,7 +14,7 @@ extends Node
 ## made by audio/car_audio.gd with loop_stream(name).
 ##
 ## Music: music(name) cross-fades to a loop (SoundBank.MUSIC; "" stops it); duck(db) lowers it
-## (the finish panel), music_level(db) sets the context's level (races play it a little lower).
+## (the pause menu and the results), music_level(db) sets the context's level (races play it a little lower).
 ##
 ## Headless (tests, tools, CI) it runs on Godot's dummy audio driver: everything plays and
 ## nothing is heard; nothing here prints. `history` keeps the last LOG_SIZE sounds played (tests).

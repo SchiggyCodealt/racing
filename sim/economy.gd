@@ -286,7 +286,7 @@ static func _group(n: int) -> String:
 	return ("-" if n < 0 else "") + s + out
 
 
-## A reward's name for the finish panel: "Gold medal", "Beat the Pro AI", "Pro field: 2nd",
+## A reward's name for the results: "Gold medal", "Beat the Pro AI", "Pro grid: 2nd",
 ## (v6.14) "Rookie Cup (Pro): 1st".
 static func label(id: String) -> String:
 	if id.begins_with(CUP_PREFIX):
@@ -296,7 +296,7 @@ static func label(id: String) -> String:
 	if id.begins_with(FIELD_PREFIX):
 		var f: Dictionary = _field_reward(id)
 		if not f.is_empty():
-			return "%s field: %s" % [Opponents.level_name(String(f.level)), Field.place_name(int(f.place))]
+			return "%s grid: %s" % [Opponents.level_name(String(f.level)), Field.place_name(int(f.place))]
 	if id.begins_with(ENDU_PREFIX):
 		var e: Dictionary = _endu_reward(id)
 		if not e.is_empty():

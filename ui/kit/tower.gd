@@ -2,10 +2,11 @@ class_name UiTower
 extends Control
 ## tower.gd (v7.0.0): the table every page and the race display use, like a race's timing tower: rows of a
 ## name on the left and a number on the right over a dark panel.
-##   rows   [{text, value, dot (a medal), off (that medal isn't won: a ring), tag (a number in a white block
-##          at the left; `quiet`: grey, without the block), bar (a Color: the driver's), on (yellow), head (a
-##          small heading row), tone (the value's Color), tick, dim, tip,
-##          cols (short texts in columns COL_W wide before the value: a cup's places)}]
+##   rows   [{text, aside (more about it in grey behind it), value, dot (a medal), off (that medal isn't won:
+##          a ring), tag (a number in a white block at the left; `quiet`: grey, without the block), bar (a
+##          Color: the driver's), on (yellow), head (a small heading row), tone (the value's Color), tick, dim,
+##          strike (the value struck through), chip ({text, back, ink}: a small block before the value), tip,
+##          cols (short texts in columns COL_W, or `col_w`, wide before the value: a cup's places)}]
 ## The rows are for reading; a table you pick from is ui/kit/pick_list.gd.
 
 const W := preload("res://ui/widgets.gd")
@@ -75,7 +76,7 @@ static func draw_row(ci: CanvasItem, box: Rect2, r: Dictionary, line: bool, pad:
 		var hx := box.end.x - pad
 		if String(r.get("value", "")) != "":
 			W.mid(ci, UiStyle.font("display", UiStyle.T_SMALL, 0.02, true), UiStyle.T_SMALL, hx, cy, String(r.value), UiStyle.TEXT_2, HORIZONTAL_ALIGNMENT_RIGHT)
-		_cols(ci, r, hx - float(r.get("value_w", 0.0)), cy, UiStyle.T_SMALL, UiStyle.TEXT_3)
+		_cols(ci, r, hx - float(r.get("value_w", 0.0)) - 10.0, cy, UiStyle.T_SMALL, UiStyle.TEXT_3)
 		return
 	if on:
 		ci.draw_rect(box, UiStyle.ACCENT)
@@ -96,6 +97,8 @@ static func draw_row(ci: CanvasItem, box: Rect2, r: Dictionary, line: bool, pad:
 		x += 13.0
 	if String(r.get("dot", "")) != "":
 		var d := 14.0
+		if on: # (a dark rim, or gold is lost on the yellow)
+			ci.draw_circle(Vector2(x + d * 0.5, cy), d * 0.5 + 1.5, UiStyle.ACCENT_INK, true, -1.0, true)
 		UiStyle.draw_medal(ci, Vector2(x + d * 0.5, cy), d, String(r.dot), bool(r.get("off", false)))
 		x += d + 10.0
 	var right := box.end.x - pad
@@ -108,16 +111,30 @@ static func draw_row(ci: CanvasItem, box: Rect2, r: Dictionary, line: bool, pad:
 	if vs != "":
 		var vf := UiStyle.font("display_bold", fs + 1, 0.0, true)
 		var vw := W.mid(ci, vf, fs + 1, right, cy, vs, vink, HORIZONTAL_ALIGNMENT_RIGHT)
+		if bool(r.get("strike", false)):
+			ci.draw_line(Vector2(right - vw - 3.0, cy + 1.0), Vector2(right + 3.0, cy + 1.0), vink, 1.5)
 		right -= maxf(vw, float(r.get("value_w", 0.0))) + 10.0
+	elif r.has("value_w"): # (nothing there: the columns before it still line up)
+		right -= float(r.value_w) + 10.0
+	if r.has("chip"):
+		var cf := UiStyle.font("display_bold", fs - 2, 0.0, true)
+		var ct := String(r.chip.text)
+		var cw := cf.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2).x + 12.0
+		ci.draw_rect(Rect2(right - cw, cy - 10.0, cw, 20), r.chip.back)
+		W.mid(ci, cf, fs - 2, right - cw * 0.5, cy, ct, r.chip.ink, HORIZONTAL_ALIGNMENT_CENTER)
+		right -= cw + 8.0
 	right = _cols(ci, r, right, cy, fs, UiStyle.ACCENT_INK if on else UiStyle.TEXT_2)
-	W.mid(ci, UiStyle.font("display", fs), fs, x, cy, String(r.get("text", "")),
+	x += 10.0 + W.mid(ci, UiStyle.font("display", fs), fs, x, cy, String(r.get("text", "")),
 		UiStyle.ACCENT_INK if on else (UiStyle.TEXT_3 if dim else (UiStyle.TEXT if bool(r.get("me", false)) else UiStyle.TEXT_2)), HORIZONTAL_ALIGNMENT_LEFT, maxf(10.0, right - x))
+	if String(r.get("aside", "")) != "" and right - x > 24.0:
+		W.mid(ci, UiStyle.font("display", fs - 2), fs - 2, x, cy, String(r.aside), Color(UiStyle.ACCENT_INK, 0.7) if on else UiStyle.TEXT_3, HORIZONTAL_ALIGNMENT_LEFT, right - x)
 
 
 ## The row's short columns, the last one ending at `right`; returns where they start.
 static func _cols(ci: CanvasItem, r: Dictionary, right: float, cy: float, fs: int, ink: Color) -> float:
 	var cs: Array = r.get("cols", [])
+	var cw := float(r.get("col_w", COL_W))
 	for k in range(cs.size() - 1, -1, -1):
-		W.mid(ci, UiStyle.font("display", fs, 0.0, true), fs, right - COL_W * 0.5, cy, String(cs[k]), ink, HORIZONTAL_ALIGNMENT_CENTER, COL_W - 4.0)
-		right -= COL_W
+		W.mid(ci, UiStyle.font("display", fs, 0.0, true), fs, right - cw * 0.5, cy, String(cs[k]), ink, HORIZONTAL_ALIGNMENT_CENTER, cw - 4.0)
+		right -= cw
 	return right

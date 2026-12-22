@@ -4352,7 +4352,7 @@ func _field() -> void:
 		gaps_ok = gaps_ok and absf(g1 - Field.SLOT_GAP / 40.0) < 0.05
 	var bd := f.board(f.player_index)
 	t.check(order == PackedInt32Array([0, 1, 2, 3, 4, 5]) and f.position(f.player_index) == 6 and gaps_ok and int(bd.pos) == 6 and int(bd.of) == 6 and
-		String(bd.ahead.code) == "C4" and bd.behind.is_empty() and is_equal_approx(float(bd.ahead.gap), f.gap(4, 5)) and float(bd.rows[0].gap) < 0.0 and bd.rows[5].gap == null and
+		String(bd.ahead.code) == "C4" and bd.behind.is_empty() and is_equal_approx(float(bd.ahead.gap), f.gap(4, 5)) and float(bd.rows[0].gap) == 0.0 and is_equal_approx(float(bd.rows[5].gap), f.gap(0, 5)) and _rising(bd.rows) and
 		f.ai_contacts == 0,
 		"five identical autopilots for 25 s: in grid order, each %.2f s behind the one ahead (10 m at 40 m/s; %.3f, %.3f ...), you standing on the grid are P6/6, %s ahead by %.1f s; no contacts" % [
 		Field.SLOT_GAP / 40.0, f.gap(0, 1), f.gap(1, 2), String(bd.ahead.code), float(bd.ahead.gap)])
@@ -4365,7 +4365,7 @@ func _field() -> void:
 	var rs := f.results()
 	t.check(f.standings() == PackedInt32Array([3, 1, 2, 4, 5, 0]) and int(rs[0].i) == 3 and is_equal_approx(float(rs[1].gap), 1.0) and is_equal_approx(f.gap(3, 1), 1.0) and
 		not is_finite(float(rs[2].time)) and bool(rs[5].dnf) and bool(rs[4].me),
-		"standings: the finished by their times (1.0 s apart), then by progress, an out car last; the finish panel's rows say so")
+		"standings: the finished by their times (1.0 s apart), then by progress, an out car last; the results' rows say so")
 	# the traffic layer: a fast car closing on a slow one in its lane eases off and steers round it
 	var f2 := FieldRace.new(oval, fake, drivers, Car.new(oval, oval.start_idx), RaceState.new(oval))
 	var slow: Car = f2.racers[0].car
@@ -4406,11 +4406,11 @@ func _field() -> void:
 	var lv: PackedStringArray = Opponents.ids()
 	for k in range(1, lv.size()):
 		more = more and int(Economy.payout(tid, "", "", PackedStringArray(), lv[k], 1).money) > int(Economy.payout(tid, "", "", PackedStringArray(), lv[k - 1], 1).money)
-	t.check(other.items.size() == 7 and String(other.items[0].kind) == "medal" and String(other.items[6].kind) == "field" and Economy.label("field-expert-2") == "Expert field: 2nd" and
+	t.check(other.items.size() == 7 and String(other.items[0].kind) == "medal" and String(other.items[6].kind) == "field" and Economy.label("field-expert-2") == "Expert grid: 2nd" and
 		Economy.payout(tid, "", "", PackedStringArray(), "pro", 6).items.is_empty() and Economy.field_ids("nope", 1).is_empty() and Economy.reward(tid, "field-pro-9").is_empty() and
 		Economy.reward(tid, "field-x-1").is_empty() and more and Economy.payout(Tracks.ids()[14], "", "", PackedStringArray(), "pro", 1).money > full.money and
 		SaveData.paid_rewards(tid, "kestrel").is_empty(),
-		"another level pays on its own (gold + Expert 2nd: the medal's 3 rewards and 4 places, labelled \"Expert field: 2nd\"); last place pays nothing; harder fields and later tracks pay more; another car has its own list")
+		"another level pays on its own (gold + Expert 2nd: the medal's 3 rewards and 4 places, labelled \"Expert grid: 2nd\"); last place pays nothing; harder fields and later tracks pay more; another car has its own list")
 
 
 
@@ -4498,8 +4498,10 @@ func _endurance() -> void:
 	g.racers[3].race.lap_times = PackedFloat64Array([70.0])
 	g.racers[3].dnf = true
 	var order := g.standings()
-	t.check(order[0] == 0 and order[1] == 2 and order[2] == 1 and order[order.size() - 1] == 3,
-		"the standings by laps: the winner (3 laps), a car still on its 3rd lap, then one that finished on 2 laps earlier on the clock; an out car last")
+	var gb: Array = g.board(g.player_index).rows
+	t.check(order[0] == 0 and order[1] == 2 and order[2] == 1 and order[order.size() - 1] == 3 and
+		int(gb[0].down) == 0 and int(gb[1].down) == 0 and int(gb[2].down) == 1 and bool(gb[order.size() - 1].dnf),
+		"the standings by laps: the winner (3 laps), a car still on its 3rd lap, then one that finished on 2 laps earlier on the clock (1 lap down on the display); an out car last")
 	# the pay: Rookie Oval (3 laps) 10 laps at Pro: x 1.5 x 10 / 3 = x 5 on the places 9th to 1st
 	var path := "user://test_sim_endurance.json"
 	if FileAccess.file_exists(path):
@@ -4526,6 +4528,18 @@ func _endurance() -> void:
 	SaveData.use_file(SaveData.DEFAULT_PATH)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## A board's gaps to the leader only grow down its rows (cars still racing).
+static func _rising(rows: Array) -> bool:
+	var g := 0.0
+	for r: Dictionary in rows:
+		if bool(r.finished) or bool(r.dnf):
+			continue
+		if float(r.gap) < g - 1e-6:
+			return false
+		g = float(r.gap)
+	return true
 
 
 ## v6.14.0: championships (sim/cups.gd, sim/cup_run.gd, sim/field.gd's grid by the standings,
