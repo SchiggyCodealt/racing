@@ -760,7 +760,7 @@ func _save_run(time: float) -> String:
 	var cid: String = car_def.id
 	if rec == null or rec.full:
 		return "Run too long to keep as a ghost"
-	var data := Replay.pack_ghost(rec, {"track": track, "laps": race.laps, "time": time, "car": cid, "up": levels})
+	var data := Replay.pack_ghost(rec, {"track": track, "laps": race.laps, "time": time, "car": cid, "up": levels, "penalty": race.penalty})
 	if not SaveData.save_ghost(track.id, cid, data):
 		return "Ghost not saved: the save file can't be written"
 	var g := Replay.unpack_ghost(data, track, race.laps, cid)

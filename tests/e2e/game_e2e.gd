@@ -55,7 +55,7 @@ extends SceneTree
 ##             rumble), gone again soon after the dirt ends; Hairpin Valley with the Racer: snow
 ##             spray, grey-blue marks and snow and frost on the screen.
 ##             v6.23: the four rally stages with the Racer (stages=0 leaves them out, stages=only
-##             runs only them): on gravel, sand, ice and mud what the tyres throw up, the tyre
+##             runs only them, stages=<id> only that one): on gravel, sand, ice and mud what the tyres throw up, the tyre
 ##             marks' colour (the stage's own two slots) and the screen (mud messes it up, gravel,
 ##             sand and ice only lightly).
 ##             Shots: surfaces_menu, surfaces_transition, surfaces_dirt, surfaces_snow, surfaces_after,
@@ -110,7 +110,7 @@ extends SceneTree
 ##             the settings' sliders with the arrow keys (the bus volumes follow, Music off is
 ##             silent), the window in the background mutes the output (its peak meter) and in front
 ##             plays again (shot: audio_settings). race1=seaside-stunts car1=drifter and
-##             race2=mountain-pass car2=dune with the medal autopilot: the race's theme music, a free
+##             race2=mountain-pass car2=dune (none: left out) with the medal autopilot: the race's theme music, a free
 ##             rev on the grid, the countdown's beeps 60 frames apart, a chime in the frame of every
 ##             checkpoint, lap and the finish, each cue raising the SFX bus at once, the finish's
 ##             stinger 0.9 s later and the music ducked; not silent, no clipping (the limiter's
@@ -1105,7 +1105,7 @@ func train_shot(tag: String) -> void:
 func surfaces() -> void:
 	var stamp: UiStamp = app.ui.menu.track_page.stamp
 	var stages := str(opts.get("stages", "1"))
-	if stages != "only":
+	if stages in ["0", "1"]:
 		for want: Array in [["rookie-oval", "Asphalt"], ["mountain-pass", "Asphalt, dirt, packed snow"], ["ramp-rally", "Asphalt, dirt"]]:
 			await pick(want[0], "dune")
 			await frames(4)
@@ -1122,10 +1122,9 @@ func surfaces() -> void:
 			await pick(want[0], "dune")
 			await frames(4)
 			check(stamp.text.ends_with(" · " + want[1]), "the tracks page names the surfaces of %s: \"%s\"" % [want[0], stamp.text])
-		await _surface_drive("pine-ridge", "racer", "gravel", false, 60, true)
-		await _surface_drive("dune-sea", "racer", "sand", false, 300, true) # (it slides by itself 550 m into the sand)
-		await _surface_drive("frozen-lake", "racer", "ice", false, 100, true)
-		await _surface_drive("monsoon-trail", "racer", "mud", false, 100, true)
+		for d: Array in [["pine-ridge", "gravel", 60], ["dune-sea", "sand", 300], ["frozen-lake", "ice", 100], ["monsoon-trail", "mud", 100]]: # (it slides by itself 550 m into the sand)
+			if stages in ["1", "only", d[0]]:
+				await _surface_drive(d[0], "racer", d[1], false, d[2], true)
 
 
 ## Drive (medal autopilot) to the first stretch of `sid` on track `tid` with car `cid`: the tyres
@@ -1174,6 +1173,9 @@ func _surface_drive(tid: String, cid: String, sid: String, transition: bool, rea
 	await wait_until(func() -> bool: return c.idx >= first + 30 and c.idx < last - 10, 60.0)
 	# (reach: how far into the stretch to wait for a slide, in samples of 2 m)
 	await wait_until(func() -> bool: return c.slip > 0.35 or c.idx >= mini(last - 10, first + reach), 40.0 if reach <= 160 else 240.0)
+	# (slower from here: at 40 m/s a software-rendered frame can cover more than the 3 m a tyre mark's piece may
+	# be long, so none would be laid)
+	Engine.time_scale = 0.25
 	var flicked: bool = flick and c.slip <= 0.35
 	if flicked:
 		# (v6.23) the medal autopilot does not slide early on the stages (it plans inside the grip):
@@ -1195,6 +1197,7 @@ func _surface_drive(tid: String, cid: String, sid: String, transition: bool, rea
 		await frames(1)
 		pool = model.dust if puffs else model.spray
 		most = maxi(most, pool.alive if pool != null else 0)
+	Engine.time_scale = 1.0
 	var need: int = maxi(3, ceili(8.0 * CarEffects.spark_share))
 	var slot := model.skids.newest_tint.x if Surfaces.slots(track)[0] == si else model.skids.newest_tint.y
 	check(pool != null and most >= need and pool.node.visible, "%s: on the %s (sample %d, %.0f km/h, slip %.2f) the tyres throw up %s: up to %d puffs alive over 12 frames (at least %d at this quality's %d %% emission; pool %d)" % [
@@ -2682,9 +2685,11 @@ func audio_run() -> void:
 	await key(KEY_ESCAPE)
 	check(menu.page() == menu.track_page and _sounds_since(n0).has("ui_back"), "Esc, Esc closes the settings (ui_back)")
 	# ---- race 1: Seaside Stunts with the Drifter (turbo four): countdown, jumps, checkpoints, finish
-	await _audio_race(str(opts.get("race1", "seaside-stunts")), str(opts.get("car1", "drifter")), "race1", true)
+	if str(opts.get("race1", "")) != "none":
+		await _audio_race(str(opts.get("race1", "seaside-stunts")), str(opts.get("car1", "drifter")), "race1", true)
 	# ---- race 2: Mountain Pass with the Dune: gravel and snow
-	await _audio_race(str(opts.get("race2", "mountain-pass")), str(opts.get("car2", "dune")), "race2", true)
+	if str(opts.get("race2", "")) != "none":
+		await _audio_race(str(opts.get("race2", "mountain-pass")), str(opts.get("car2", "dune")), "race2", true)
 	# ---- a wall: Rookie Oval with the Thunder, full throttle and full lock into the barrier
 	await _audio_wall(str(opts.get("car3", "thunder")))
 	# ---- the AI opponent's car: positional

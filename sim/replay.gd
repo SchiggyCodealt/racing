@@ -280,7 +280,8 @@ static func decode_boost(bytes: PackedByteArray, end: int) -> Dictionary:
 
 
 ## The object to save for a finished run (JSON-safe).
-## info: {track: BuiltTrack, laps, time (finish time, s), car (id, default the racer)}.
+## info: {track: BuiltTrack, laps, time (finish time, s), car (id, default the racer), penalty (the seconds of
+## cone penalties in the time, default 0)}.
 static func pack_ghost(rec: GhostRecorder, info: Dictionary) -> Dictionary:
 	var track: BuiltTrack = info.track
 	var out: Dictionary = {
@@ -293,6 +294,9 @@ static func pack_ghost(rec: GhostRecorder, info: Dictionary) -> Dictionary:
 	}
 	if rec.boost_steps.size():
 		out.boost = Marshalls.raw_to_base64(encode_boost(rec))
+	# (v7.0) the seconds of cone penalties in its time: the run took that much less to drive
+	if float(info.get("penalty", 0.0)) > 0.0:
+		out.pen = float(info.penalty)
 	# (v6.11) the car's upgrade levels, when it had any (sim/upgrades.gd; none: the stock car). Poses
 	# replay the same whatever the car was, so this only says what drove the run.
 	var up: PackedInt32Array = Upgrades.clean(info.get("up"))
@@ -354,7 +358,7 @@ static func unpack_ghost(saved: Variant, track: BuiltTrack, laps: int, car_id: S
 	# the last sample is the finish; the samples must not run backwards
 	if steps[0] != 0 or steps[n - 1] != end:
 		return {}
-	if absf(end / 60.0 - float(s.time)) > 0.02:
+	if not _time_fits(s, end, track):
 		return {}
 	for i in range(1, n):
 		if steps[i] < steps[i - 1]:
@@ -369,6 +373,19 @@ static func unpack_ghost(saved: Variant, track: BuiltTrack, laps: int, car_id: S
 			return {}
 	return {time = float(s.time), date = str(s.get("date", "")), steps = steps, ch = d.ch, end = end, car = ghost_car_of(s), boost = boost,
 		up = Upgrades.clean(s.get("up"))}
+
+
+## Does saved ghost `s` of `end` steps say the time it took? Its cone penalties come on top; ghosts from before
+## v7.0 don't say how many: on a track with cones any whole number of them.
+static func _time_fits(s: Dictionary, end: int, track: BuiltTrack) -> bool:
+	var over: float = float(s.time) - end / 60.0
+	if s.has("pen"):
+		if not (s.pen is float or s.pen is int) or not (float(s.pen) > 0.0):
+			return false
+		over -= float(s.pen)
+	elif track.open_edges and over > 0.0:
+		over -= roundf(over / Cones.PENALTY) * Cones.PENALTY
+	return absf(over) <= 0.02
 
 
 ## Plays an unpacked ghost: pose(step) for any (fractional) step since GO.
