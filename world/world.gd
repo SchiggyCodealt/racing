@@ -55,6 +55,11 @@ var world_env: WorldEnvironment
 var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var sun_dir := Vector3(0.5, 0.8, 0.3).normalized()
+## The haze over the distance. (v7.2.0) Off for a whole track seen from above: from up there it hid the ground.
+var haze := true:
+	set(v):
+		haze = v
+		env.fog_enabled = v
 
 var _cloud_clock := 0.0
 var _frames := PackedFloat32Array()

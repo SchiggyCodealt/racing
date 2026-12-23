@@ -172,19 +172,26 @@ settings or leave. The [results](#the-results) say in big letters how it went, i
 tables what it paid. The gaps in a grid race's standings are now measured to the leader, so they always grow from row to
 row.
 
+Version 7.2.0 brings the last old screen into line, [training your AI](#training-the-ai). A page of its own asks how it
+trains next, with the tracks as photos to tick and the few settings that matter; the rest waits under **Advanced**. While it
+learns, the crowd drives in the middle, with the round, the best so far, the brain of one car and the score around it, and
+every key along the bottom. It also repairs what didn't work: in a grid race on a circuit the arrow keys and the gamepad
+couldn't reach the AI drivers' level, a click on a car in training missed it, and the view from above showed only haze on the
+big tracks. Loading an AI from a file now asks before it replaces the one the car has.
+
 ![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 
 | Driving at night | After a grid race |
 | --- | --- |
 | ![Night Highway with the headlights on and the nitro burning, at 196 km/h. At the edges of the screen: lap 1 of 3, the clock with a split of +0.450 in red, the author time to beat with the best time and a score of 10,000 at x5, the map with two sectors done in green, and gear, speed, revs and nitro](docs/screenshots/driving.png) | ![The results of a grid race on Rookie Oval, 1st of 6 on the Pro grid: 2:04.183, a gold medal and New best, the top three cars on the podium with you on the highest step, the result with the gaps on the right, and along the bottom the yellow button Next track beside Retry, Garage and Menu](docs/screenshots/field-podium.png) |
 
-![Training the AI with the Vortex: the population on Lighthouse Bay with the leader's sensor rays, its live network and the stats](docs/screenshots/training.png)
+![An AI learning to drive the Vortex on Lighthouse Bay: the crowd of cars in a bend, the one in the lead in a yellow ring with the rays it measures the road with. On the left generation 29, 80 of 80 still driving, the best score 1,667 and the best time 0:49.833; on the right that car's brain at work and the score from round to round; along the bottom the speed, the camera and the buttons Done, Race it and Watch it](docs/screenshots/training.png)
 
 ## Play it on Windows
 
 ### The ready-made game (no installation)
 
-1. Get `TrackRush-7.1.0-windows.zip`. It is made with the export steps in
+1. Get `TrackRush-7.2.0-windows.zip`. It is made with the export steps in
    [Making the game files](#making-the-game-files-export); it is not stored in the repository
    itself (it is about 40 MB), so it is shared separately, for example attached to a release on
    the repository's GitHub **Releases** page.
@@ -192,7 +199,7 @@ row.
    `libtrackrush.windows.template_release.x86_64.dll` and a short `README.txt`.
    **Keep the `.dll` file next to `TrackRush.exe`**: it is the fast AI training engine.
    Without it the game still runs, but AI training is about a hundred times slower
-   (the training screen says so).
+   (the game says so while it trains).
 3. Double-click `TrackRush.exe`.
 
 The game is not signed with a certificate, so the first time Windows may show a blue
@@ -351,7 +358,7 @@ gamepad's buttons, when that is what you used last). The mouse pointer hides whi
 - **Last checkpoint** puts the car back there, with the speed it had; the clock runs on.
 - **Settings** (**O**) opens the [settings](#settings). What you change counts at once, the graphics too.
 - **Quit to the menu** leaves the race. In a cup it is **Quit to the standings**, and the race waits for you there; in a
-  race from the training screen it is **Back to training**.
+  race you started while an AI trains it is **Back to training**.
 
 On the right are how the race stands and every key for driving, so you don't have to leave a race to look one up.
 
@@ -661,8 +668,8 @@ button goes on to it, and on the track page its photo says **NEW** until you pic
 - A **shut track** can still be picked. Its photo shows a padlock, the page says what opens it ("Win bronze or better on
   Rookie Oval to open it"), and the yellow button goes to the track where you win that medal. Only **Watch the AI** is on
   offer there.
-- **Watch the AI** and training work on every track, open or not (they pay nothing). Race best on the training screen
-  needs an open track, Watch best works anywhere.
+- **Watch the AI** and training work on every track, open or not (they pay nothing). **Race it** while an AI trains
+  needs an open track, **Watch it** works anywhere.
 - The terminal's `unlock tracks` (or `unlock all`) opens every track at once (see [The terminal](#the-terminal)).
 
 ![Pine Ridge picked while it is still shut: "Win bronze or better on Summit Rush to open it. Northern Lights comes first.", the yellow button Go to Northern Lights and beside it Watch the AI; below, the photos with the padlocks from track 15 on](docs/screenshots/locked.png)
@@ -954,8 +961,8 @@ table, the rest for [the supercharger](#the-supercharger), [the aero tune](#the-
   so an upgraded car makes medals easier. Since version 6.25.0 the AI opponents always drive their car with every
   part at level 3, whatever you have bought (before, they drove stock cars; they have no supercharger, aero tune or nitro tune), so beating
   the Elite takes upgrades of your own or a very good run. Each reward is still paid only once.
-- **Where they count:** every race you drive and, with your own network (My AI), its duels, Watch the AI and the
-  training screen all use the car with its upgrades. The AI opponents keep their own level 3 car.
+- **Where they count:** every race you drive and, with your own network (My AI), its duels, Watch the AI and
+  its training all use the car with its upgrades. The AI opponents keep their own level 3 car.
 - **Records and ghosts** remember the levels of the run (they are kept in the save file with it); a ghost replays the
   run exactly whatever the car has now, since it stores where the car was. Older records and ghosts count as stock.
 - **reset career** (in the terminal) makes every car stock again.
@@ -1143,7 +1150,7 @@ little wider there; its grip on the slow circle rises 4 %, and it is quicker wit
 levels you have bought the car uses there, and under it what that does to the grip in fast corners and the top speed. (With
 the keys: ↑ from the cars, then ← →.) It is free and kept for each car and track (in the save file); where you haven't turned it down a car
 uses all its wing, levels bought later included. Every race uses the setting (time trials, duels, grid races, the
-cups, and My AI's runs); the training screen uses the whole wing. Records and ghosts remember the levels the run used.
+cups, and My AI's runs); training uses the whole wing. Records and ghosts remember the levels the run used.
 On a lap (the medal autopilot, every car with the wing at 5 against none): 1.5-4.5 % quicker on Rookie Oval (the
 Apex 0.7 % slower: its steering is its limit there too), 1-3 % on Technical Trial, 1-2 % on Silverstone and 1-1.5 % in
 Monaco. On Banked Speedway, flat out round the banking, most cars are up to 3 % slower with it (the Thunder, which
@@ -1177,7 +1184,7 @@ Rally (dirt), 3.5-6 % on Pine Ridge (gravel), 1-8.5 % on Northern Lights (packed
 gain off it, so it depends on the car; on asphalt they are 2.5-5 % slower. The Dune, which already keeps almost all of
 its grip on dirt, gains least.
 
-The AI opponents race on Medium (in an endurance race theirs wear as yours do), the training screen uses Medium
+The AI opponents race on Medium (in an endurance race theirs wear as yours do), training uses Medium
 without wear, and the medal times stay stock. Records and ghosts note the car's levels but not its tyres.
 
 #### The nitro tune
@@ -1611,35 +1618,70 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
 
 ## Training the AI
 
-1. Open the menu's **AI lab** tab, pick a car and press **Train one** (or **Train more** when it has an AI already).
-2. Pick the settings, then **START TRAINING**:
-   - **Car**: the car the AI learns to drive. The one from the AI lab is preselected; click another tile to
-     train that one. The small "gen N" on a tile means that car already has a trained network.
-   - **Population size**: cars per generation (default 80). More cars learn faster per generation but each generation takes longer.
-   - **Mutation rate**: chance that each weight is nudged when breeding (default 0.1).
-   - **Hidden layer size(s)**: neurons in the hidden layer, e.g. `12`, or `16,8` for two hidden layers.
-   - **Laps per circuit**: laps driven per training run (1 is fastest; the network can still race 3 laps).
-   - **Walls**: **Ride them** (default) lets a car that hits a wall keep driving (it just loses the speed the
-     wall costs), so the AI can learn to use a wall where that is quicker than braking. **Crash out** takes a car
-     out of the run the moment it touches a wall, so it learns clean racing lines instead.
-   - **Train on**: one or more tracks (the track picked in the menu is ticked). With several, every car drives each track in
-     turn and its fitness is averaged, which gives a driver that generalises better.
-   - **Continue from saved network**: keep training the car's network instead of starting from random drivers.
-3. Use the speed buttons: **1×** (real time), **Fast ×6** (six physics steps per drawn frame), or **Max**, which
-   stops drawing the 3D view and simulates as fast as your computer allows. Max runs on a background thread with
-   the native trainer (FleetSim, a small C++ library in `bin/` that steps the whole population on several CPU
-   cores), so the screen stays smooth; the dashboard, the chart, the autosave and **Save best network** keep
-   working. With 80 cars Max ran about 120-150 times faster than real time in the game on a 4-core test PC
-   (Linux, nothing else running; the browser version managed 30-40×). If the native library is missing or
-   doesn't load, training runs in GDScript instead, at only about real time with 80 cars, and the screen says so.
-   **Pause**, another speed, **Watch best** or **Race best** take the session back from the thread exactly where it was.
+(New pages in version 7.2.0.)
+
+1. Open the menu's **AI lab** tab, pick a car (**C** takes the next one) and press **Train one**, or **Train more** when it
+   has an AI already.
+2. The next page says what will happen. The highlight is on **START TRAINING**, so **Enter** starts with everything as it is.
+   What you can change first:
+   - **The tracks**, along the bottom: click a photo to tick it (with the keys: ↓, then Enter). With several, every car
+     drives each of them in turn and its score is the average, which gives a driver that copes better with a road it doesn't
+     know. An AI comes with the tracks it trained on last ticked; leave one out, and the page warns you that it may forget it.
+   - **Start with**: **Its AI** goes on from what this car's AI knows, **Beginners** know nothing. Before beginners take the
+     place of an AI the car has, the game asks.
+   - **A car that hits a wall**: **Drives on** only loses the speed the wall costs, so the AI can learn to lean on a wall where
+     that is quicker than braking. **Is out** takes the car out of the round the moment it touches a wall, or a cone where
+     there are no walls, so it learns clean lines instead.
+   - **Advanced** (**Tab**, X on the gamepad) has the rest. **Cars at once**: 20 to 400, normally 80; more find the way in
+     fewer rounds, but each round takes longer. **Laps of a circuit**: 1 is quickest; an AI trained on one lap can still
+     race three. **How much changes** from round to round: the chance that each connection in a brain is nudged,
+     normally 10 %. **Brain cells**: how many sit between what it senses and what it does, 12 or for example two layers
+     of 16 and 8. An AI keeps the brain it has.
+3. The crowd sets off, and the page around it shows how it goes. What you can do:
+
+| Key | Gamepad | |
+| --- | --- | --- |
+| Space | Menu | Pause, and go on |
+| 1, 2, 3 | ← → on **Speed** | The speed: **1×** is real time, **6×** six times as fast, **Max** as fast as your PC can |
+| V | Y | The camera: behind the car, or the whole track from above with a dot for each car |
+| Tab, Shift + Tab | RB, LB | Look at the next car, or the one before. A click on a car works too |
+| F | View | Back to the car in the lead |
+| Enter | A | **Watch it**: the best one so far drives alone |
+| N | X | **Race it**: you race it, on a track that is open to you |
+| O | | The settings |
+| Esc | B | **Done**: back to the AI lab. The training waits, and **Train more** with the same settings goes on where it was |
+
+![The page before the training: "Train the Vortex", generation 28 so far, "80 cars start together, all with its AI, each a little different", on 3 tracks, and the yellow button Start training. On the right the basic settings: start with its AI or with beginners, and what happens to a car that hits a wall. Along the bottom the photos of all 23 tracks with a box each, Coastal GP, Lighthouse Bay and Seaside Stunts ticked](docs/screenshots/training-setup.png)
+
+| The advanced settings | From above |
+| --- | --- |
+| ![The same page with Advanced picked: how many cars at once, the laps of a circuit, how much changes from round to round, and the brain cells, greyed out with the note that its AI keeps the 12 it has](docs/screenshots/training-advanced.png) | ![An AI training on Silverstone seen from above: the whole circuit as a line, with white dots for the cars strung out along it and a yellow one for the car in the lead](docs/screenshots/training-above.png) |
+
+**Max** draws none of the 3D view: the track's photo stands there, with how many times faster than real time it goes. It runs on
+a background thread with the native trainer (FleetSim, a small C++ library in `bin/` that steps the whole crowd on
+several CPU cores), so the screen stays smooth, and the scores and the saving go on. With 80 cars it ran about 120-150 times
+faster than real time in the game on a 4-core test PC (Linux, nothing else running; the browser version managed 30-40×).
+If the native library is missing or doesn't load, training runs in GDScript instead, at only about real time with 80
+cars, and the page says so. Pause, another speed, Watch it or Race it go on exactly where it was.
+
+What the page shows while it learns:
+
+- **Generation**: the round being driven. The line under it says what happened last: a new best, saved at once, or which
+  round the best one is from. After 25 rounds without a new best it says what may help.
+- **This round**: how many cars still drive, have finished or are out, and why; and how many touched a wall or knocked over a
+  cone.
+- **Best so far**: the score and the best time on each track.
+- **The car you look at**: its speed, and its brain at work. On the left what it senses, on the right what it does; blue
+  connections are positive weights, red ones negative, thicker means stronger, and the cells light up as they fire. The rays
+  it measures the road with are drawn in the 3D view (green: the wall is far, red: it is close).
+- **Score**: the best and the average of every round. Point at it for the numbers of any round.
 
 **Nitro** (version 6.15.0). The AI has a nitro button and sees how full its tank is, and it learns when to fire it
 like everything else: a network that burns it where it gains time finishes faster and scores better. Its tank
 refills by the same rule as yours, from the points a clean run would bank: 500 × the combo (x1 to x5) for each
 clean checkpoint and 2,000 for a clean lap, 16,000 to a full tank (× the nitro upgrade's refill); a wall contact
 spoils the checkpoint and the lap as it does for you (drifts and jumps refill nothing for the AI, and it scores no
-points). Training, Watch the AI and the AI's best lap on the training screen all use nitro; the AI cars you race
+points). Training and Watch the AI use nitro; the AI cars you race
 don't (see [Nitro](#nitro)). New networks start with the nitro output switched off (its weights at zero) and evolve
 it from there, so a population of random drivers doesn't burn nitro into the walls.
 Measured with 80 cars, seed 1 and 150 generations at Max: on Rookie Oval the AI learned to fire nitro coming out of
@@ -1649,31 +1691,17 @@ using its whole tank and the 1.2 tanks its clean checkpoints refilled); its race
 nitro (`--no-nitro`) ended with a best lap of 43.150 against 42.383 with nitro (Night Highway 1:07.500 against
 1:05.550).
 
-**Cars.** Every car has its own AI network: training with the Thunder autosaves the Thunder's network and leaves the
-Racer's alone. A training session belongs to its car (the title says which, e.g. **AI TRAINING · THUNDER**, and so do
-the fitness chart and the AI best table). Clicking another car under **Car** while training ends the session and
-starts a new one with that car, continuing from that car's saved network when it has one. If the session holds a
-better network than the one saved (for example a car of the current run already beats the best so far), the screen
-asks first: **Save it, then switch**, **Switch without saving** or **Keep training**. Each car learns its own
-driving: a network trained with one car may get round with another (on Rookie Oval with Crash out, the six
+**Cars.** Every car has its own AI: training the Thunder's saves the Thunder's and leaves the Racer's alone. A training
+belongs to its car, with the upgrades it has, and to its settings; when you start another one, the one that waits ends
+(what it learned is saved). Each car learns its own
+driving: a network trained with one car may get round with another (on Rookie Oval with cars that hit a wall out, the six
 networks trained 20 generations each finished a lap with 14 of their 30 other cars, mostly slower than that car's
-own network) or crash out in the first corner, so train each car's network with that car.
+own network) or crash out in the first corner, so train each car's AI with that car.
 
-The dashboard shows:
-- a live diagram of the network: blue connections are positive weights, red are negative, thicker means stronger,
-  and nodes light up with their current activation. Input and output nodes are labelled.
-- the sensor rays of the car being shown, drawn in the 3D view (green = far wall, red = close wall)
-- a chart of best and average fitness per generation (of the session's car)
-- generation, cars alive, best fitness so far, why the cars in the current run stopped, and the AI's best lap and
-  finish times per track with the session's car
-
-Click any car in the 3D view to see its network instead of the leader's; **Follow leader** goes back.
-**Overview camera** shows the whole track from above, which makes clicking cars easier.
-
-With **Ride them** the AI learns to keep full throttle and turn many corners off the outside wall, because a wall
-works as a brake that is stronger than the tyres; with **Crash out** it learns to brake and keep off the walls,
+With **Drives on** the AI learns to keep full throttle and turn many corners off the outside wall, because a wall
+works as a brake that is stronger than the tyres; with **Is out** it learns to brake and keep off the walls,
 which looks like clean racing but takes longer to learn. In the browser version, with 80 cars on one track,
-Hairpin Valley's best lap after 100 generations was 1:12.9 with Ride them against 1:27.1 with Crash out (first
+Hairpin Valley's best lap after 100 generations was 1:12.9 when they drove on against 1:27.1 when they were out (first
 finish in generation 0 against 44); the simulation here is the same, so expect the same kind of progress.
 
 ### How the AI works
@@ -1693,20 +1721,19 @@ finish in generation 0 against 44); the simulation here is the same, so expect t
     drives left and right corners the same way.
 - **Evolution** (`ai/genetic.gd`): the top 5 % survive unchanged, parents are picked by tournament
   selection, children mix their parents neuron by neuron and are then mutated. A few random newcomers keep diversity up.
-- **Fitness** (`ai/trainer.gd`): 1000 × share of the race distance covered, + 200 × share of checkpoints reached,
-  + a bonus for finishing that grows the faster the car finishes. A car is out of the run when it touches a wall
-  (only with **Walls: Crash out**), stalls, drives backwards, is too slow to reach the next checkpoint, falls far
+- **Fitness** (`ai/trainer.gd`; the game calls it the **score**): 1000 × share of the race distance covered, + 200 × share of checkpoints reached,
+  + a bonus for finishing that grows the faster the car finishes. A car is out of the round when it touches a wall
+  (only when a car that hits one **is out**), stalls, drives backwards, is too slow to reach the next checkpoint, falls far
   behind the first car to finish, or runs out of time. Time limits scale with the length of the track.
 
 ### Saving and loading a network
 
-- The best network is **autosaved in the save file** as the session's car's network whenever it improves, so it
-  survives closing the game. Tick **Continue from saved network** on the training screen to keep training it.
-- **Save best network** (training screen) also writes a copy as a file, `ai-<car>-gen<N>.json` (for example
-  `ai-thunder-gen40.json`), in the `networks` folder next to the save file. **Save to a file** in the AI lab saves the
-  picked car's network wherever you choose.
-- **Load a file** in the AI lab loads such a file as the picked car's network; **Load network…** on the training screen
-  loads it as the session's car's, and training continues from it (the new population is made of the loaded network plus mutated
+- The best network is **saved by itself in the save file** as the car's AI whenever it improves, so it survives closing the
+  game. **Done** also saves a car of the round under way that is already better. **Train more** in the AI lab goes on with it.
+- **Save to a file** in the AI lab writes a copy of the picked car's AI wherever you choose, named for example
+  `ai-thunder-gen40.json`.
+- **Load a file** in the AI lab makes the AI in such a file the picked car's; when the car has one already, the game asks
+  first. Training then goes on from it (the new crowd is made of the loaded network plus mutated
   copies). A network trained with another car loads too, with a note saying which car it learned; it then drives
   the picked car, so expect it to brake too early or too late until it has been trained with that car.
 
@@ -1726,10 +1753,10 @@ The AI lab shows the picked car's AI: how many generations it has learned, on wh
 and **Race it** open the race page with **My AI** picked. The race page offers it too, next to the **AI opponents** (Rookie
 to Elite, shipped with the game, see [Money, points and cars](#money-points-and-cars)).
 
-- **Watch the AI** (race page) or **Watch best** (training screen): the AI drives a full race on the picked track
-  with its car (from the menu the car you pick next, on the training screen the session's car), with its network and
+- **Watch the AI** (race page) or **Watch it** (while it trains): the AI drives a full race on the picked track
+  with its car (from the menu the car you pick next, from the training the car it learns with), with its network and
   sensor rays shown live. If it gets stuck for 3 s it is put back at its last checkpoint.
-- **Duel** (race page) or **Race best (ghost)** (training screen): you race the
+- **Duel** (race page) or **Race it** (while it trains): you race the
   AI with the car you picked; the AI is a see-through copy of its car you can drive through. Under the race time you see all
   the way how far ahead or behind it is, and the results say who won and by how much. You race only on an
   open track ([Unlocking tracks](#unlocking-tracks)); watching works on every track.
@@ -1916,7 +1943,7 @@ In the Godot editor:
 2. **Project → Export…**, pick **Windows Desktop**, click **Export Project…**, untick **Export With Debug**,
    and save as `build/windows/TrackRush.exe`.
 3. For a zip to share: put `TrackRush.exe` and `libtrackrush.windows.template_release.x86_64.dll` (plus a short
-   README) in a zip, like `TrackRush-7.1.0-windows.zip`.
+   README) in a zip, like `TrackRush-7.2.0-windows.zip`.
 
 From the command line (the same presets; delete the `.godot` folder first for a clean build):
 
@@ -1926,8 +1953,8 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Track
 godot --headless --path . --export-release "Linux" build/linux/TrackRush.x86_64
 ```
 
-`tools/release.sh 7.1.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
-project and writes `build/TrackRush-7.1.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
+`tools/release.sh 7.2.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
+project and writes `build/TrackRush-7.2.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
 
 The Windows build can be made on Linux and the other way round. The Linux build's training library needs a
 recent Linux (glibc 2.38, as in Ubuntu 24.04 or newer); on an older one the game runs and trains in GDScript.
@@ -1941,8 +1968,8 @@ on Linux): a script error at start-up leaves Godot waiting instead of exiting.
 
 | Command | What it does |
 | --- | --- |
-| `godot --headless --path . --script res://tests/run_tests.gd` | The test suite, about 6 minutes: `sim` (tracks, physics, road surfaces, race, points, ghosts, medals, save file, money and points, unlocking tracks, the faster bronze, car upgrades, the cups: points, standings, grids, payouts; the numbers are compared with the browser version's on the browser's versions of the tracks: all asphalt, and the five reworked in 6.6.0 as they were before), `ui`, `menu` (every page of the menu with keys, mouse and gamepad, and that nothing overlaps in six window shapes), `race_ui` (the same for the race display, the pause menu and the results of every kind of race), `world` (3D building, no window; the engine sounds and a car's sounds from the physics), `game` (the game shell, input, modes, the car shop, races against the AI opponents, the terminal's commands, locked tracks, upgrades, sound: buses, volumes, the background mute and the sounds of a race and the shop, grid races, endurance races, championships) and `ai` (network, sensors, FleetSim against the GDScript simulation with every car, stock and upgraded, training with every car, the training screen, the AI opponents' levels, whole AI field races). Add `-- sim ai` to run only some. It also runs on GitHub Actions for every push (`.github/workflows/test.yml`). |
-| `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1280x720 --script res://tests/e2e/game_e2e.gd -- scenario=races save=/tmp/e2e.json gfx=low` | End-to-end tests of the real game in a window (Linux with a virtual display; on Windows leave out `xvfb-run ...`). Scenarios: `races`, `modes` (a duel, Watch the AI, restart and respawn, the ghost, the pause menu with keys, mouse and gamepad), `cars` (an AI network per car: train one, watch it, race it), `menu` (every page of the menu by keys, mouse and gamepad), `garage` (buying levels and picking looks, then a race that shows them), `cones`, `settings1` then `settings2` (same save file), `shots` (the README screenshots), `economy` (money, points, races against the AI opponents, buying a car), `surfaces` (dirt and snow: the track page's surface line, dust, snow spray, tyre-mark colours, mud and snow on the screen and gone again on asphalt; give `gfx=high`, for its screenshots and its snow-spray check, which `gfx=low` thins out to a coin flip; since 6.23.0 also the four rally stages with the Racer: gravel, sand, ice and mud, `stages=only` runs only them and `stages=0` leaves them out), `terminal` (the terminal: open it with `` ` `` and from Settings, type commands, add money, buy cars with it, close it; `` ` `` in a race does nothing), `unlock` (a new career: a shut track offers only Watch the AI, training works there, a bronze on Rookie Oval opens Hairpin Valley), `upgrades` (a new career: buying every level of every part of the Racer in the garage, a faster race with the same autopilot, the upgraded run's ghost), `audio` (sound and music: the menu music, the settings' sliders and the background mute, two races with the engine's pitch measured against the revs, the cues heard when they play, gravel and snow, a wall hit, the AI car's sound; it records the sound and logs every frame; run it with `--write-movie out.avi` (Movie Maker) so the sound is mixed in step with the frames, and with `--audio-driver Dummy` on a machine without a sound card), `field` (a grid race: the grid, the race, the podium), `endurance` (version 6.33.0: the race page's laps, a 10-lap race of ten cars fast-forwarded, the pause, the chequered flag, the results and the podium; `laps=20` for another length), `cup` (a championship: the Cups page, its races driven by the autopilot, the standings between them, the trophy moment and the trophies; `cup=rally` picks another cup, `races=1` drives only the first race), `perf`. Always give `save=` so your own save file is left alone. See the top of `tests/e2e/game_e2e.gd`. |
+| `godot --headless --path . --script res://tests/run_tests.gd` | The test suite, about 6 minutes: `sim` (tracks, physics, road surfaces, race, points, ghosts, medals, save file, money and points, unlocking tracks, the faster bronze, car upgrades, the cups: points, standings, grids, payouts; the numbers are compared with the browser version's on the browser's versions of the tracks: all asphalt, and the five reworked in 6.6.0 as they were before), `ui`, `menu` (every page of the menu with keys, mouse and gamepad, and that nothing overlaps in six window shapes), `race_ui` (the same for the race display, the pause menu and the results of every kind of race), `world` (3D building, no window; the engine sounds and a car's sounds from the physics), `game` (the game shell, input, modes, the car shop, races against the AI opponents, the terminal's commands, locked tracks, upgrades, sound: buses, volumes, the background mute and the sounds of a race and the shop, grid races, endurance races, championships) and `ai` (network, sensors, FleetSim against the GDScript simulation with every car, stock and upgraded, training with every car, the page while an AI trains, the AI opponents' levels, whole AI field races). Add `-- sim ai` to run only some. It also runs on GitHub Actions for every push (`.github/workflows/test.yml`). |
+| `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1280x720 --script res://tests/e2e/game_e2e.gd -- scenario=races save=/tmp/e2e.json gfx=low` | End-to-end tests of the real game in a window (Linux with a virtual display; on Windows leave out `xvfb-run ...`). Scenarios: `races`, `modes` (a duel, Watch the AI, restart and respawn, the ghost, the pause menu with keys, mouse and gamepad), `training` (an AI's training with the mouse, the keys and the gamepad: its settings, the speeds, the cameras, another car, watch it, race it and back, beginners in its place), `cars` (an AI network per car: train one, watch it, race it), `menu` (every page of the menu by keys, mouse and gamepad), `garage` (buying levels and picking looks, then a race that shows them), `cones`, `settings1` then `settings2` (same save file), `shots` (the README screenshots), `economy` (money, points, races against the AI opponents, buying a car), `surfaces` (dirt and snow: the track page's surface line, dust, snow spray, tyre-mark colours, mud and snow on the screen and gone again on asphalt; give `gfx=high`, for its screenshots and its snow-spray check, which `gfx=low` thins out to a coin flip; since 6.23.0 also the four rally stages with the Racer: gravel, sand, ice and mud, `stages=only` runs only them and `stages=0` leaves them out), `terminal` (the terminal: open it with `` ` `` and from Settings, type commands, add money, buy cars with it, close it; `` ` `` in a race does nothing), `unlock` (a new career: a shut track offers only Watch the AI, training works there, a bronze on Rookie Oval opens Hairpin Valley), `upgrades` (a new career: buying every level of every part of the Racer in the garage, a faster race with the same autopilot, the upgraded run's ghost), `audio` (sound and music: the menu music, the settings' sliders and the background mute, two races with the engine's pitch measured against the revs, the cues heard when they play, gravel and snow, a wall hit, the AI car's sound; it records the sound and logs every frame; run it with `--write-movie out.avi` (Movie Maker) so the sound is mixed in step with the frames, and with `--audio-driver Dummy` on a machine without a sound card), `field` (a grid race: the grid, the race, the podium), `endurance` (version 6.33.0: the race page's laps, a 10-lap race of ten cars fast-forwarded, the pause, the chequered flag, the results and the podium; `laps=20` for another length), `cup` (a championship: the Cups page, its races driven by the autopilot, the standings between them, the trophy moment and the trophies; `cup=rally` picks another cup, `races=1` drives only the first race), `perf`. Always give `save=` so your own save file is left alone. See the top of `tests/e2e/game_e2e.gd`. |
 | `godot --headless --path . --script res://tools/headless_train.gd -- ...` | Trains the AI without the game window (see above) |
 | `godot --headless --path . --script res://tools/gen_tracks.gd` | Regenerates `data/tracks.json` from the track designs in the same file and checks the design rules (`-- --check` only compares) |
 | `godot --headless --path . --script res://tools/medals.gd` | Works out the medal times of every track and car and writes `data/medals.json`: about 45 minutes on 3 cores for eight cars (one car on all 22 tracks: 11 minutes on 4 threads; `-- --check` only compares, `-- --jobs=N` threads, `-- --update --tracks=a,b` sweeps only those tracks and keeps the others' times: 17 minutes for four tracks; `-- --factors` works gold, silver and bronze out again from the author times already in the file after a factor in `sim/medals.gd` changes, in a second, as version 6.9.0 did for bronze; `-- --js=<file>` compares with the browser version's times, author, gold and silver only since 6.9.0) |
@@ -2009,7 +2036,7 @@ game/                   the game shell: modes, threaded track loading, quality, 
                         keyboard and gamepad (input.gd), the AI link (ai_link.gd), messages, the terminal's
                         commands (terminal.gd: one table of commands)
 modes/                  menu (menu_drive.gd: the car that drives behind the track page), play (time trials, duels), field (grid
-                        races, cups), watch (Watch the AI) and train (the training screen)
+                        races, cups), watch (Watch the AI) and train (an AI while it trains)
 sim/                    game logic without any graphics: tracks, road surfaces, car physics and nitro, the nine cars,
                         collisions, race timing, points, ghosts, medals, the save file, the autopilot, money and
                         points (economy.gd: the reward table and the shop), the AI opponents' levels (opponents.gd),
@@ -2027,11 +2054,12 @@ world/                  3D: track mesh, terrain and scenery, sky and themes, car
                         and snow roads)
 ui/                     the interface, built in code: the menu's frame (main_menu.gd), all it knows about the game (ui_data.gd),
                         colours, type and sizes (ui_style.gd), the car on its stand (car_stand.gd), the trial of arrows, the
-                        terminal, the training screen (train_dashboard.gd) and its network and fitness drawings, ui_sound.gd (the
+                        terminal, the drawing of an AI's network (network_view.gd), ui_sound.gd (the
                         interface's sounds, without depending on audio/)
 ui/kit/                 the parts every page is made of (v7.0.0): the bar with the tabs, the bar with the keys, the leaning buttons,
-                        photo strips, cards, choices, sliders, tables, a car's bars, messages; page.gd: how a page moves
-ui/pages/               the menu's pages: track_page, race_page, car_page, garage_page, cup_page, records_page, ai_page, settings_page
+                        photo strips, cards, choices, sliders, tables, a chart, a car's bars, messages; page.gd: how a page moves
+ui/pages/               the menu's pages: track_page, race_page, car_page, garage_page, cup_page, records_page, ai_page, train_page (how an
+                        AI trains next), settings_page; and train_run_page, over the 3D view while it trains
 ui/race/                the race (v7.1.0): the race display (race_hud.gd) and its six blocks (timing_tower, race_clock, race_goals,
                         race_minimap, race_speed, start_card), and the pages over it (race_menu.gd): pause_page, results_page
 audio/                  sound (v6.12.0): the buses, volumes, pooled players and music (game_audio.gd), every sound

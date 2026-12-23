@@ -758,9 +758,9 @@ func _train_screen() -> void:
 	var inside := true
 	for q in p.dots.line:
 		inside = inside and p.view_rect(true).grow(4.0).has_point(q)
-	t.check(inside, "the whole track fits between the table and the panels")
+	t.check(inside and not app.world.env.fog_enabled, "the whole track fits between the table and the panels, without the haze that would hide it from up there")
 	_press(app, m, "KeyV")
-	t.check(s.cam == "chase" and not p.dots.visible, "V again: behind the car")
+	t.check(s.cam == "chase" and not p.dots.visible and app.world.env.fog_enabled, "V again: behind the car, the haze is back")
 	_press(app, m, "Space")
 	t.check(not s.paused and s.speed == "6" and p.speed_c.value == "6", "Space again goes on at the speed it had")
 	# Max
@@ -858,6 +858,7 @@ func _train_kept(app: FakeApp, tr: Trainer) -> void:
 	var picked: int = s.selected
 	_press(app, m, "PadBack")
 	t.check(stopped and not s.paused and above and s.cam == "chase" and picked >= 0 and s.selected == -1, "gamepad: Menu pauses, Y turns the camera, RB takes the next car, View the best one")
+	_press(app, m, "PadY") # (left with the view from above: see the haze below)
 	_press(app, m, "PadA")
 	t.check(heard.size() == 1 and heard[0][0] == "watch", "gamepad: A watches it")
 	# a car of this round that is already better than the best so far is saved on leaving
@@ -875,6 +876,8 @@ func _train_kept(app: FakeApp, tr: Trainer) -> void:
 	m.update(0.0)
 	t.check(heard.size() == 2 and heard[0][0] == "saved" and heard[1] == ["done"] and lead > 1.0 and is_equal_approx(float(SaveData.load_network().fitness), lead), "gamepad: B is done; the best of the round that isn't over is saved first (%.0f)" % lead)
 	m.exit()
+	t.check(s.cam == "overview" and app.world.env.fog_enabled, "left while it was seen from above: the next race has its haze")
+	s.cam = "chase"
 	m.queue_free()
 	# nowhere to save to
 	var path := SaveData.path
@@ -1288,6 +1291,15 @@ func _train_screen_cars() -> void:
 	while s.trainer.generation < 1:
 		s.trainer.step_many(600)
 	t.check(not TrainModeScript.goes_on(_form()) and TrainModeScript.goes_on(_form({"fresh": false})), "once they have learned something it is the other way round")
+	# its best times come along when its score does, and only those on the track as it is now
+	var file: Dictionary = s.trainer.export_best()
+	var sig := Tracks.build("rookie-oval").signature()
+	file.bestTimes = {"rookie-oval": {"lap": 41.5, "finish": 43.25, "sig": sig}, "monaco": {"lap": 80.0, "finish": 82.0, "sig": Tracks.build("monaco").signature()}}
+	var kept: Dictionary = TrainModeScript.begin(_form({"fresh": false}), Trainer.parse_network_file(file)).trainer.best_times
+	var walls: Dictionary = TrainModeScript.begin(_form({"fresh": false, "walls": "crash"}), Trainer.parse_network_file(file)).trainer.best_times
+	file.bestTimes["rookie-oval"].sig = "1:2"
+	var older: Dictionary = TrainModeScript.begin(_form({"fresh": false}), Trainer.parse_network_file(file)).trainer.best_times
+	t.check(kept == {"rookie-oval": {"lap": 41.5, "finish": 43.25, "sig": sig}} and walls.is_empty() and older.is_empty(), "its best times come along when its score counts, unless the track has changed since: %s" % kept)
 	app.queue_free()
 	TrainModeScript.session = null
 	t.check(not TrainModeScript.goes_on(_form({"fresh": false})), "no session: nothing goes on")

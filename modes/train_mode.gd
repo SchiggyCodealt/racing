@@ -295,6 +295,7 @@ func exit() -> void:
 	if page != null:
 		(app.get("ui") as UiRoot).race.drop_page(page)
 		page = null
+	(app.get("world") as World).haze = true
 	for n: Node in [camera, rays, fleet]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
@@ -463,6 +464,7 @@ func update(dt: float) -> void:
 		fleet.update(tr.agents, tr.track, shown.index, Time.get_ticks_msec() / 1000.0, alpha)
 		var view: Variant = fleet.selected_view if fleet.has_selected_view else shown.car # (the shown car between two steps)
 		rays.visible = s.cam == "chase"
+		(app.get("world") as World).haze = s.cam == "chase"
 		rays.update(view, shown.rays, Sensors.SENSOR_RANGE)
 		# the view is one copy reused for whichever car is shown: when that changes (a new
 		# leader, a click), the new car's earlier wall contacts are no news (no shake)
@@ -623,6 +625,7 @@ func _overview_pose(t: BuiltTrack) -> void:
 	var mid := (lo + hi) / 2.0
 	var high := maxf((hi.x - lo.x) * v.size.y / v.size.x, hi.y - lo.y) / 2.0 / tan(deg_to_rad(camera.fov) / 2.0) * OVERVIEW_ROOM + 20.0
 	var p := Vector3(mid.x, high, mid.y + high * 0.25)
+	camera.far = maxf(6000.0, high * 2.0)
 	camera.global_transform = Transform3D(Basis.looking_at(Vector3(mid.x, 0.0, mid.y) - p, Vector3.UP), p)
 	camera.shake = 0.0
 

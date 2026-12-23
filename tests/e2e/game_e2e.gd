@@ -1018,7 +1018,7 @@ func menu_nav() -> void:
 	# a held arrow key goes on, and stops when it is let go
 	await key(KEY_1)
 	_key_event(KEY_RIGHT, true, false)
-	var went := await wait_until(func() -> bool: return menu.selected_track >= 4, 8.0)
+	var went := await wait_until(func() -> bool: return menu.selected_track >= 4, 40.0) # (a slow frame counts as a short one)
 	_key_event(KEY_RIGHT, false, false)
 	await frames(3)
 	var held_at := menu.selected_track

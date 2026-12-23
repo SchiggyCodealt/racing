@@ -1,4 +1,4 @@
-Track Rush 7.1.0 for Windows (64-bit)
+Track Rush 7.2.0 for Windows (64-bit)
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
@@ -10,14 +10,23 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 7.1.0: the race itself in the same look as the menu. The race display
-keeps to the edges of the screen, so the road stays free. Esc opens a pause
-menu: go on, restart, last checkpoint, settings, or leave. The results say in
-big letters how it went, in a sentence or two what comes next, and in tables
-what it paid. The gaps in a grid race are measured to the leader now. The AI
-training screen is still the old one; its new look comes next.
+New in 7.2.0: training your AI in the same look as everything else. A page of
+its own asks how it trains next: tick the tracks on their photos, choose
+whether it starts with its AI or with beginners, press Enter. The rest waits
+under Advanced. While it learns you see the round, the best so far, one car's
+brain at work and the score from round to round. Also fixed: in a grid race on
+a circuit the arrow keys and the gamepad couldn't reach the AI drivers' level;
+a click on a car in training missed it; big tracks were hidden in haze in the
+view from above; an AI's best times were forgotten when its training went on.
+Loading an AI from a file asks before it replaces the one the car has.
 
 Earlier versions, newest first:
+7.1.0   the race itself in the same look as the menu. The race display keeps
+        to the edges of the screen, so the road stays free. Esc opens a
+        pause menu: go on, restart, last checkpoint, settings, or leave. The
+        results say in big letters how it went, in a sentence or two what
+        comes next, and in tables what it paid. The gaps in a grid race are
+        measured to the leader now.
 7.0.0   a new menu, built again from the ground up. Every page has the same
         frame: the tabs Race, Garage, Cups, Records and AI lab on top, photos
         of the tracks and cars to pick from, one yellow button for the next
