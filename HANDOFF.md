@@ -1795,13 +1795,15 @@ Faults found and repaired on the way:
 
 ### How v7.2.0 was checked
 
-- Headless: `tests/run_tests.gd`, every file (1,360 checks). New: `_train` and `_reach` in `test_menu.gd`, the run page in the
-  layout test of `test_race_ui.gd` (nothing overlaps or is cut off in six window shapes), the click on a car, the haze and the
-  best times in `test_ai.gd`, the question before a file in `test_game.gd`.
+- Headless: `tests/run_tests.gd`, every file (1,364 checks). New: `_train`, `_reach` and `_held` in `test_menu.gd`, the run page in
+  the layout test of `test_race_ui.gd` (nothing overlaps or is cut off in six window shapes) and keys held since the race
+  (`_held_keys`), the click on a car, the haze and the best times in `test_ai.gd`, the question before a file in `test_game.gd`.
 - The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 20 scenarios, `training` new (18 checks with mouse, keys and pad), also
   at 1829 x 1029. `races` ran on Rookie Oval and Seaside Stunts with the Racer only, `cup` its first two races, `surfaces`
-  without the rally stages. After the last three repairs (haze, best times, the question before a file) the unit tests
-  except `sim` ran again, and of the scenarios `training`, `cars`, `modes` and `unlock`.
+  without the rally stages. After the last repairs (haze, best times, held keys) all of them ran again but `perf`, and the
+  unit tests but `sim`. `upgrades` and the second half of `audio` (`race1=none`) need the computer to themselves: `upgrades`
+  runs out of time beside other games, the sound check listens in real time.
+- The exported game (the zip's own files, on Linux), played with keys alone: menu, AI lab, a training at every speed, a race, the pause.
 - Not checked: Windows, a real graphics card, a real gamepad (as before).
 
 ## Round 10: the race page and the garage (v6.42.0 on)
