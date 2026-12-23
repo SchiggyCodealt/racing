@@ -15,6 +15,7 @@ func run(t) -> bool:
 	_kit(t)
 	_fit(t)
 	_tabs(t)
+	_held(t)
 	_pad(t)
 	_mouse(t)
 	_tracks(t)
@@ -511,6 +512,40 @@ func _mouse(t) -> void:
 
 
 # ================================================================= the tracks
+
+## (v7.2.0) A real arrow key held down goes on moving, but not in the page that opens meanwhile.
+func _held(t) -> void:
+	t.section("an arrow key held down")
+	Fx.save_data_v5()
+	var hm := _menu(t, 0)
+	var menu: MainMenu = hm[1]
+	menu.input = Fx.FakeInput.new()
+	var hold := func(down: bool, frames: int) -> void:
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_RIGHT
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		if down:
+			_keys(menu, ["ArrowRight"])
+		for i in frames:
+			menu._process(0.05)
+	hold.call(true, 14)
+	var far := menu.selected_track
+	_keys(menu, ["Enter"])
+	_settle(menu.page())
+	var cards := menu.race_page.cards
+	var first := cards.at
+	for i in 30:
+		menu._process(0.05)
+	var rests: bool = menu.page() == menu.race_page and cards.at == first
+	hold.call(false, 1)
+	hold.call(true, 9)
+	var on := cards.at
+	hold.call(false, 1)
+	t.check(far >= 4 and rests and on > first + 1, "right held goes on along the tracks (to %d), rests in the page Enter opens, and pressed again there it goes on (card %d to %d)" % [far + 1, first + 1, on + 1])
+	(hm[0] as Control).free()
+
 
 func _tracks(t) -> void:
 	t.section("the tracks page")

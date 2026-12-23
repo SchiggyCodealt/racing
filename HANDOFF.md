@@ -1686,7 +1686,9 @@ Esc in every race and the results (v7.1.0, done); an AI's training, its settings
   are, shown only while keys or a pad are used.
 - **The same moves everywhere** (`UiPage`): `stops` are what the arrows go to; a stop gets the direction first (`nav`),
   then the nearest stop that way is next (`PadNav`). Enter: `accept()` of the stop or the page's `go_on()`. Esc: `go_back()`.
-  Tabs Q / E or LB / RB; C or Y the car; U, T, R, O, H and `` ` `` jump straight to a page.
+  Tabs Q / E or LB / RB; C or Y the car; U, T, R, O, H and `` ` `` jump straight to a page. A held arrow goes on moving, to
+  the end of a list and no further; one that was down before the page opened means nothing until it was let go
+  (`ui/held_arrows.gd`; stick and d-pad: `MenuInput.hold_back`).
 - **Words**: say what a button does with its object ("Go to Hairpin Valley", "Buy $10,550", "Need $1,200 more"); numbers
   with their unit; no text under 14 px (`UiStyle.T_TINY`). Questions that can't be undone light Cancel first.
 - **Layout** for 1280 x 720 interface pixels and up; `UiRoot` scales it with the window ("Interface size" only makes it
@@ -1780,6 +1782,8 @@ Esc in every race and the results (v7.1.0, done); an AI's training, its settings
 
 Faults found and repaired on the way:
 
+- Pausing with ↑ still down, which was the accelerator, ran the highlight round the pause list, and after the finish off the
+  next step (since v7.1.0). Found by playing the exported game with a key really held; the tests had only pressed keys.
 - The AI drivers' level on the race page couldn't be reached with arrows or pad in a grid race on a circuit (since v7.0.0):
   the laps row kept the arrows. `tests/test_menu.gd` `_reach` now walks every page with the arrows alone and wants to have been
   on every stop.

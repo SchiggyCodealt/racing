@@ -175,9 +175,10 @@ row.
 Version 7.2.0 brings the last old screen into line, [training your AI](#training-the-ai). A page of its own asks how it
 trains next, with the tracks as photos to tick and the few settings that matter; the rest waits under **Advanced**. While it
 learns, the crowd drives in the middle, with the round, the best so far, the brain of one car and the score around it, and
-every key along the bottom. It also repairs what didn't work: in a grid race on a circuit the arrow keys and the gamepad
-couldn't reach the AI drivers' level, a click on a car in training missed it, and the view from above showed only haze on the
-big tracks. Loading an AI from a file now asks before it replaces the one the car has.
+every key along the bottom. It also repairs what didn't work: pausing with ↑ still down (you were accelerating) sent the
+highlight running through the pause menu, in a grid race on a circuit the arrow keys and the gamepad couldn't reach the AI
+drivers' level, a click on a car in training missed it, and the view from above showed only haze on the big tracks.
+Loading an AI from a file now asks before it replaces the one the car has.
 
 ![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 

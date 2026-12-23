@@ -153,6 +153,8 @@ func move(dir: String, held := false) -> void:
 	if not list.has(at):
 		set_at(list[0])
 		return
+	if held and at.has_method("at_end") and bool(at.call("at_end", dir)):
+		return # (a held key stops at the end of a list that goes round)
 	if at.has_method("nav") and bool(at.call("nav", dir)):
 		return
 	if held and at.get("leads_on") == true and dir in ["left", "right"]:

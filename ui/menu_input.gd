@@ -21,6 +21,8 @@ extends Node
 ##   pad_active: bool                the gamepad was the last input used
 ##   repeating: bool                 (v7.2.0; may be missing) this frame's direction comes from a held d-pad or
 ##                                   stick, not from a new press
+##   hold_back()                     (v7.2.0; may be missing) a page opens: a d-pad or stick held already means
+##                                   nothing until it was let go (you may have been steering with it)
 ## Gamepads are polled every frame (like the web's Gamepad API loop); keys come in through
 ## _input. Pad connect / disconnect notices go to `notice` (a Callable taking the text).
 
@@ -72,6 +74,12 @@ func nav_dir() -> String:
 
 func clear_pressed() -> void:
 	pressed.clear()
+
+
+func hold_back() -> void:
+	for c in _nav_held:
+		_nav_held[c] = INF
+		pressed.erase(c)
 
 
 ## Count a press of `code` (tests, or a host feeding its own events).
@@ -154,6 +162,11 @@ func poll(t: float) -> void:
 		var limit: float = PAD.navOff if _nav_held.has(NAV[dir]) else PAD.navOn
 		if held.has(DPAD[dir]) or (v > limit and along):
 			held[NAV[dir]] = true
+	_take(held, t)
+
+
+## What the pads hold down now (codes): what is new was pressed, a direction goes on while it is held.
+func _take(held: Dictionary, t: float) -> void:
 	var used := false
 	repeating = false
 	for c in held:

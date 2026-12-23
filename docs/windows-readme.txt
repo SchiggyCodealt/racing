@@ -14,8 +14,9 @@ New in 7.2.0: training your AI in the same look as everything else. A page of
 its own asks how it trains next: tick the tracks on their photos, choose
 whether it starts with its AI or with beginners, press Enter. The rest waits
 under Advanced. While it learns you see the round, the best so far, one car's
-brain at work and the score from round to round. Also fixed: in a grid race on
-a circuit the arrow keys and the gamepad couldn't reach the AI drivers' level;
+brain at work and the score from round to round. Also fixed: pausing with the
+up arrow still down sent the highlight running through the pause menu; in a
+grid race on a circuit the arrows and the gamepad couldn't reach the AI level;
 a click on a car in training missed it; big tracks were hidden in haze in the
 view from above; an AI's best times were forgotten when its training went on.
 Loading an AI from a file asks before it replaces the one the car has.

@@ -20,6 +20,7 @@ func run(t) -> bool:
 	_minimap(t)
 	_start_card(t)
 	_pause(t)
+	_held_keys(t)
 	_words(t)
 	_tables(t)
 	_money(t)
@@ -379,6 +380,78 @@ func _pause(t) -> void:
 	st.pick = "restart"
 	race.open_pause(st)
 	t.check(p.picked == "restart", "a long race's R opens it with Restart lit")
+	(rr[0] as Control).free()
+
+
+## (v7.2.0) Real key `k` goes down or up.
+func _hold(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## `n` frames of 0.05 s without a new press.
+func _wait_frames(race: RaceMenu, n: int) -> void:
+	var inp := Fx.FakeInput.new()
+	for i in n:
+		race.advance(0.05)
+		race.handle_keys(inp, 0.05)
+
+
+func _held_keys(t) -> void:
+	t.section("a key held since the race (v7.2.0)")
+	var rr := _race(t)
+	var race: RaceMenu = rr[1]
+	var p := race.pause
+	var rests := true
+	for k: Key in [KEY_UP, KEY_S]: # (accelerating, braking)
+		_hold(k, true)
+		race.open_pause(Fx.pause())
+		_settle(p)
+		_wait_frames(race, 30)
+		rests = rests and p.picked == "resume"
+		_hold(k, false)
+		race.close()
+	race.open_pause(Fx.pause())
+	_settle(p)
+	_wait_frames(race, 1)
+	_hold(KEY_DOWN, true)
+	_keys(race, ["ArrowDown"])
+	var once := p.picked
+	_wait_frames(race, 40)
+	var last := p.picked
+	_keys(race, ["ArrowDown"])
+	t.check(rests and once == "restart" and last == "menu" and p.picked == "resume",
+		"the accelerator or the brake still down moves nothing in the pause; an arrow pressed there and held goes to the last row and stays, only a new press starts at the top again")
+	_hold(KEY_DOWN, false)
+	race.close()
+	# the finish: ↑ and → are still down when the results come
+	_hold(KEY_UP, true)
+	_hold(KEY_RIGHT, true)
+	race.open_results(Fx.results(), 1.0)
+	_wait_frames(race, 24)
+	_settle(race.results)
+	var lit: Control = race.results.at
+	_wait_frames(race, 30)
+	_hold(KEY_RIGHT, false)
+	_wait_frames(race, 30)
+	t.check(race.page() == race.results and lit is UiSlab and (lit as UiSlab).kind == "main" and race.results.at == lit, "nor in the results: the next step stays lit")
+	_hold(KEY_UP, false)
+	race.close()
+	# the stick you steer with
+	var pads := MenuInput.new()
+	race.input = pads
+	var seen := []
+	for step: Array in [[true, 0.0], [true, 0.5], [true, 0.7], [true, 9.0], [false, 9.1], [true, 9.2], [true, 9.7]]:
+		if step[1] == 0.7:
+			race.open_pause(Fx.pause())
+		pads._take({"NavLeft": true} if step[0] else {}, step[1])
+		seen.append(pads.nav_dir())
+	t.check(seen == ["left", "left", "", "", "", "left", "left"], "a stick held while the pause opens rests until it was let go: %s" % [seen])
+	pads.free()
 	(rr[0] as Control).free()
 
 

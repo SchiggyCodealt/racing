@@ -24,8 +24,6 @@ signal action(id: String)
 signal covered(on: bool)
 
 const HIDE_POINTER_AFTER := 1.5   # s without the mouse moving
-const REPEAT_AFTER := 0.36
-const REPEAT_EVERY := 0.085
 
 var input: Object = null
 var bar: UiPromptBar
@@ -47,8 +45,7 @@ var _under: UiPage = null        # where the settings go back to
 var _wait := -1.0                # s until the results show (-1: not waiting)
 var _pad := false
 var _prompts_in := 0.0
-var _held_dir := ""
-var _held_for := 0.0
+var _held := HeldArrows.new()
 var _still := 0.0
 
 
@@ -163,6 +160,10 @@ func _show(p: UiPage) -> void:
 	_page = p
 	bar.visible = p != null
 	if p != null:
+		# (what is held now was the race's: the accelerator, the stick you steer with)
+		_held.wait_for_release()
+		if input != null and input.has_method("hold_back"):
+			input.hold_back()
 		_pad = bool(input.get("pad_active")) if input != null else _pad
 		if is_inside_tree():
 			get_tree().call_group("ui_keys", "show_pad", _pad)
@@ -231,26 +232,10 @@ func handle_keys(inp: Object, dt: float = 0.0) -> void:
 		open_settings("controls")
 	else:
 		_page.handle_keys(inp)
-		if _page != null:
-			_repeat(dt)
-	inp.clear_pressed()
-
-
-## An arrow key held down goes on moving.
-func _repeat(dt: float) -> void:
-	var dir := ""
-	for d: String in MainMenu.HELD:
-		for k: Key in MainMenu.HELD[d]:
-			if Input.is_physical_key_pressed(k):
-				dir = d
-	if dir != _held_dir:
-		_held_dir = dir
-		_held_for = 0.0
-	elif dir != "":
-		_held_for += minf(dt, 0.05)
-		if _held_for >= REPEAT_AFTER:
-			_held_for -= REPEAT_EVERY
+		var dir := _held.step(dt)
+		if dir != "" and _page != null:
 			_page.move(dir, true)
+	inp.clear_pressed()
 
 
 # ================================================================= the mouse

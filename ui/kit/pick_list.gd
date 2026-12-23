@@ -84,6 +84,11 @@ func nav(dir: String) -> bool:
 	return true
 
 
+## A list that goes round is at its end in direction `dir`: only a new press goes on from there.
+func at_end(dir: String) -> bool:
+	return commands and (dir == "up" and at == 0 or dir == "down" and at == rows.size() - 1)
+
+
 func accept() -> bool:
 	chosen.emit(at)
 	return true

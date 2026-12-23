@@ -848,11 +848,17 @@ func _pauses(m: Node) -> void:
 	var page: PausePage = pages.pause
 	await wait_until(func() -> bool: return m.get("phase") == "race", 30.0)
 	await frames(10)
+	_key_event(KEY_UP, true, false) # (the accelerator stays down)
+	await frames(5)
 	await key(KEY_ESCAPE)
 	var step := int(m.get("race_step"))
+	await wait_until(func() -> bool: return false, 1.5)
 	await frames(20)
 	check(m.get("paused") == true and pages.page() == page and int(m.get("race_step")) == step and page.stamp.text == race_name() and
-		on_screen([page.stamp, page.list, page.hint_l, page.facts, pages.bar]), "Esc: the race stands still under the pause, all of it on the screen")
+		on_screen([page.stamp, page.list, page.hint_l, page.facts, pages.bar]) and page.picked == "resume",
+		"Esc with ↑ still down: the race stands still under the pause, all of it on the screen, and Resume stays lit")
+	_key_event(KEY_UP, false, false)
+	await frames(2)
 	await shot("pause")
 	# the mouse: Settings, a part of them, Esc back; then Resume
 	await click(page.list, page.list.row_rect(page.index_of("settings")).get_center())
