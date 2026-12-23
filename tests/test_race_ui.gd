@@ -1,6 +1,7 @@
 extends RefCounted
 ## test_race_ui.gd (v7.1.0): headless checks of what shows during and after a race (ui/race/): the race display,
-## the pause and the results, with the keys, the gamepad and the mouse, and how they fit windows of every shape.
+## the pause and the results, with the keys, the gamepad and the mouse, and how they and the page of an AI's
+## training (its keys: tests/test_ai.gd) fit windows of every shape.
 ## The states are made up (tests/visual/ui_fixture.gd); that the race modes hand over the right ones is
 ## tests/test_game.gd's. The look is checked by eye with tests/visual/ui_preview.gd.
 ## No frames pass here, so the containers are laid out by hand (_settle).
@@ -19,6 +20,7 @@ func run(t) -> bool:
 	_minimap(t)
 	_start_card(t)
 	_pause(t)
+	_held_keys(t)
 	_words(t)
 	_tables(t)
 	_money(t)
@@ -381,6 +383,78 @@ func _pause(t) -> void:
 	(rr[0] as Control).free()
 
 
+## (v7.2.0) Real key `k` goes down or up.
+func _hold(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## `n` frames of 0.05 s without a new press.
+func _wait_frames(race: RaceMenu, n: int) -> void:
+	var inp := Fx.FakeInput.new()
+	for i in n:
+		race.advance(0.05)
+		race.handle_keys(inp, 0.05)
+
+
+func _held_keys(t) -> void:
+	t.section("a key held since the race (v7.2.0)")
+	var rr := _race(t)
+	var race: RaceMenu = rr[1]
+	var p := race.pause
+	var rests := true
+	for k: Key in [KEY_UP, KEY_S]: # (accelerating, braking)
+		_hold(k, true)
+		race.open_pause(Fx.pause())
+		_settle(p)
+		_wait_frames(race, 30)
+		rests = rests and p.picked == "resume"
+		_hold(k, false)
+		race.close()
+	race.open_pause(Fx.pause())
+	_settle(p)
+	_wait_frames(race, 1)
+	_hold(KEY_DOWN, true)
+	_keys(race, ["ArrowDown"])
+	var once := p.picked
+	_wait_frames(race, 40)
+	var last := p.picked
+	_keys(race, ["ArrowDown"])
+	t.check(rests and once == "restart" and last == "menu" and p.picked == "resume",
+		"the accelerator or the brake still down moves nothing in the pause; an arrow pressed there and held goes to the last row and stays, only a new press starts at the top again")
+	_hold(KEY_DOWN, false)
+	race.close()
+	# the finish: ↑ and → are still down when the results come
+	_hold(KEY_UP, true)
+	_hold(KEY_RIGHT, true)
+	race.open_results(Fx.results(), 1.0)
+	_wait_frames(race, 24)
+	_settle(race.results)
+	var lit: Control = race.results.at
+	_wait_frames(race, 30)
+	_hold(KEY_RIGHT, false)
+	_wait_frames(race, 30)
+	t.check(race.page() == race.results and lit is UiSlab and (lit as UiSlab).kind == "main" and race.results.at == lit, "nor in the results: the next step stays lit")
+	_hold(KEY_UP, false)
+	race.close()
+	# the stick you steer with
+	var pads := MenuInput.new()
+	race.input = pads
+	var seen := []
+	for step: Array in [[true, 0.0], [true, 0.5], [true, 0.7], [true, 9.0], [false, 9.1], [true, 9.2], [true, 9.7]]:
+		if step[1] == 0.7:
+			race.open_pause(Fx.pause())
+		pads._take({"NavLeft": true} if step[0] else {}, step[1])
+		seen.append(pads.nav_dir())
+	t.check(seen == ["left", "left", "", "", "", "left", "left"], "a stick held while the pause opens rests until it was let go: %s" % [seen])
+	pads.free()
+	(rr[0] as Control).free()
+
+
 # ================================================================= the results: the words
 
 func _words(t) -> void:
@@ -588,7 +662,7 @@ func _results(t) -> void:
 # ================================================================= in windows of every shape
 
 func _fit(t) -> void:
-	t.section("the race display, the pause and the results in windows of every shape")
+	t.section("the race display, the pause, the results and the training in windows of every shape")
 	var oval := Tracks.build("rookie-oval")
 	for case: Array in SHAPES:
 		var bad: PackedStringArray = []
@@ -643,5 +717,13 @@ func _fit(t) -> void:
 				var w := Fx.results_fit(res, room)
 				if w != "":
 					bad.append("%s, %s: %s" % [name, d.id, w])
+		var training := TrainRunPage.new()
+		race.open_page(training)
+		for state: String in ["first", "usual", "above", "most", "max"]:
+			Fx.training(training, state)
+			_settle(rr[0])
+			var w := Fx.training_fits(training, room)
+			if w != "":
+				bad.append("training, %s: %s" % [state, w])
 		t.check(bad.is_empty(), "%dx%d (%s): every part inside and apart%s" % [case[0].x, case[0].y, case[1], "" if bad.is_empty() else ": " + "; ".join(bad)])
 		(rr[0] as Control).free()

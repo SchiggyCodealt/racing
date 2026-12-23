@@ -315,52 +315,7 @@ func _app(t) -> void:
 		app.show_menu()
 		var saved: Variant = SaveData.load_network()
 		t.check(saved is Dictionary and AiLink.parse_network_file(saved).has("net"), "the loaded network is kept in the save file")
-	app.train()
-	if not AiLink.ready() or not ResourceLoader.exists(app.TRAIN_MODE_PATH):
-		t.check(app.message.visible, "Train the AI without the AI: a note")
-	else:
-		# modes/train_mode.gd's interface: setup(app, opts), enter/update/exit and its signals
-		var tm := app.train_mode
-		t.check(app.mode == tm and tm != null and tm.get_parent() == app, "Train the AI opens the training screen")
-		t.check(not app.ui.menu.visible and not app.ui.hud.visible, "the menu and the HUD are hidden there")
-		tm.update(1.0 / 60.0)
-		if not app.network.is_empty():
-			tm.emit_signal("watch_requested", app.tracks[1], app.network.net, "racer")
-			t.check(app.mode != tm and app.mode.get("driver") == "ai" and app.mode.get("track") == app.tracks[1],
-				"Watch best: the AI drives the training track")
-			t.check(tm.is_queued_for_deletion(), "the training screen is freed (its session is static)")
-			(app.mode.get("return_to") as Callable).call()
-			t.check(app.mode == app.train_mode and app.train_mode != tm, "Esc after Watch best: back to (a new) training screen")
-			app.train_mode.emit_signal("race_requested", app.tracks[1], app.network.net, "racer")
-			t.check(app.mode.get("driver") == "human" and app.mode.get("with_ghost") == true, "Race best: the player races the AI ghost")
-			(app.mode.get("return_to") as Callable).call()
-			t.check(app.mode == app.train_mode, "and back to training")
-			var gen0: Variant = UiData.ai_status().get("generation")
-			var kept := {"net": app.network.net, "meta": {"generation": 42, "fitness": 2000.0}}
-			app.train_mode.emit_signal("network_saved", kept, "racer")
-			t.check(app.network == kept and UiData.ai_status().get("generation") == 42,
-				"a network saved by training becomes the menu's (generation %s -> 42)" % str(gen0))
-			var kept_t := {"net": app.network.net, "meta": {"generation": 5, "fitness": 900.0, "car": "thunder"}}
-			app.train_mode.emit_signal("network_saved", kept_t, "thunder")
-			t.check(app.network == kept and UiData.ai_status().get("generation") == 42 and app.network_for("thunder") == kept_t,
-				"a network trained with another car (the Thunder) is that car's: the menu's Racer AI stays")
-		# Max speed: the screen's overlay shows and the app stops drawing the 3D view
-		var ov: CanvasItem = app.train_mode.get("dash").get("overlay")
-		ov.visible = true
-		app._sync_3d()
-		t.check(app.get_viewport().disable_3d, "training at Max (its overlay shown): no 3D drawing")
-		ov.visible = false
-		app._sync_3d()
-		t.check(not app.get_viewport().disable_3d, "1x / Fast: the 3D view draws again")
-		ov.visible = true
-		app._sync_3d()
-		app.train_mode.emit_signal("exit_requested")
-		t.check(app.mode == app.menu_mode and app.ui.menu.visible and app.ui.menu.page() == app.ui.menu.ai, "Menu / Esc on the training screen: back to the menu, at the AI lab")
-		app._sync_3d()
-		var covered := app.get_viewport().disable_3d
-		app.ui.menu.go_tab("race")
-		app._sync_3d()
-		t.check(covered and not app.get_viewport().disable_3d, "the AI lab covers the 3D view (not drawn); on the tracks page it draws again")
+	_app_training(t, app)
 	if app.mode != app.menu_mode:
 		app.show_menu()
 	if AiLink.ready() and FileAccess.file_exists(fixture):
@@ -405,6 +360,103 @@ func _app(t) -> void:
 	UiData.reset()
 
 
+## Training an AI (v7.2.0: from the AI lab by its page to modes/train_mode.gd and back; the training itself:
+## tests/test_ai.gd).
+func _app_training(t, app: GameApp) -> void:
+	t.section("training an AI from the AI lab")
+	var menu := app.ui.menu
+	var msg: MessageScreen = app.message
+	if not AiLink.ready() or not ResourceLoader.exists(app.TRAIN_MODE_PATH):
+		app.start_training({})
+		t.check(msg.visible, "without the AI's scripts: a message")
+		msg.close()
+		return
+	var Train: GDScript = load(app.TRAIN_MODE_PATH)
+	Train.session = null
+	app.train()
+	t.check(app.mode == app.menu_mode and menu.page() == menu.train, "with no training to go back to: the page where one begins")
+	var own := app.network
+	t.check(menu.train.form().fresh == own.is_empty() and menu.train.form().car == UiData.picked_car(), "it starts with the car's own AI when there is one")
+	menu.train.strip.tick([0])
+	TrainPage.picks.population = 20
+	menu.train.refresh()
+	menu.train.go_on()
+	var tm := app.train_mode
+	var s: Object = Train.session
+	t.check(app.mode == tm and tm.get_parent() == app and app.ui.race.page() == tm.page and not menu.visible and not app.ui.hud.visible and not app.ui.race.driving, "START TRAINING: the AI trains, its page instead of the menu and the race display")
+	t.check(s.trainer.population.size() == 20 and s.trainer.tracks.size() == 1 and app.world.track == app.tracks[0] and (own.is_empty() or s.trainer.generation == int(own.meta.get("generation", 0))), "as picked there")
+	tm.update(1.0 / 60.0)
+	if not own.is_empty():
+		tm.emit_signal("watch_requested", app.tracks[1], own.net, "racer")
+		t.check(app.mode != tm and app.mode.get("driver") == "ai" and app.mode.get("track") == app.tracks[1], "Watch it: the AI drives alone")
+		t.check(tm.is_queued_for_deletion() and app.ui.race.page() == null, "the training's view is gone (the session is kept)")
+		(app.mode.get("return_to") as Callable).call()
+		t.check(app.mode == app.train_mode and app.train_mode != tm and Train.session == s, "and back to the same training")
+		app.train_mode.emit_signal("race_requested", app.tracks[1], own.net, "racer")
+		t.check(app.mode.get("driver") == "human" and app.mode.get("with_ghost") == true, "Race it: the player against the AI")
+		(app.mode.get("return_to") as Callable).call()
+		t.check(app.mode == app.train_mode, "and back")
+		var gen0: Variant = UiData.ai_status().get("generation")
+		var kept := {"net": own.net, "meta": {"generation": 42, "fitness": 2000.0}}
+		app.train_mode.emit_signal("network_saved", kept, "racer")
+		t.check(app.network == kept and UiData.ai_status().get("generation") == 42, "what it saves is the menu's AI (generation %s -> 42)" % str(gen0))
+		var kept_t := {"net": own.net, "meta": {"generation": 5, "fitness": 900.0, "car": "thunder"}}
+		app.train_mode.emit_signal("network_saved", kept_t, "thunder")
+		t.check(app.network == kept and UiData.ai_status().get("generation") == 42 and app.network_for("thunder") == kept_t, "another car's (the Thunder's) is that car's: the menu's Racer AI stays")
+	# Max: nothing of the 3D view shows, so it isn't drawn
+	app.train_mode.page.rest(true, 100)
+	app._sync_3d()
+	t.check(app.get_viewport().disable_3d, "training at Max: no 3D drawing")
+	app.train_mode.page.rest(false)
+	app._sync_3d()
+	t.check(not app.get_viewport().disable_3d, "at 1× and 6× the 3D view draws again")
+	app.train_mode.page.rest(true, 100)
+	app._sync_3d()
+	app.train_mode.emit_signal("exit_requested")
+	t.check(app.mode == app.menu_mode and menu.visible and menu.page() == menu.ai and not msg.visible, "Done: back at the AI lab")
+	app._sync_3d()
+	var covered := app.get_viewport().disable_3d
+	menu.go_tab("race")
+	app._sync_3d()
+	t.check(covered and not app.get_viewport().disable_3d, "the AI lab covers the 3D view (not drawn); on the tracks page it draws again")
+	# started again with the same settings the same crowd goes on; paused before, it runs again
+	var form: Dictionary = s.form.duplicate()
+	form.fresh = false
+	s.paused = true
+	if s.trainer.best_net == null: # (it has learned a round)
+		s.form.fresh = false
+	app.start_training(form)
+	t.check(app.mode == app.train_mode and Train.session == s and not s.paused, "the same training again: the crowd from before goes on")
+	app.train_mode.emit_signal("exit_requested")
+	form.walls = "crash"
+	app.start_training(form)
+	t.check(Train.session != s and Train.session.trainer.cfg.walls == "crash", "with another setting: a new one")
+	# it can't be saved: said once on leaving
+	Train.session.save_failed = true
+	app.train_mode.emit_signal("exit_requested")
+	t.check(msg.visible and msg.title_l.text == "The AI isn't saved", "leaving it when it couldn't be saved: a message")
+	msg.close()
+	# beginners in place of an AI: asked first
+	if not app.network_for("racer").is_empty():
+		s = Train.session
+		form.fresh = true
+		app.start_training(form)
+		t.check(msg.visible and app.mode == app.menu_mode and Train.session == s and msg.title_l.text == "Start over with beginners?" and msg.text().contains("the Racer's AI (generation 42)"), "beginners where there is an AI: it asks first (%s)" % msg.text())
+		app.input.press("Enter")
+		msg.handle_keys(app.input)
+		t.check(not msg.visible and app.mode == app.menu_mode and Train.session == s, "Enter is Cancel: nothing changed")
+		app.start_training(form)
+		msg.confirm()
+		t.check(app.mode == app.train_mode and Train.session != s and Train.session.trainer.generation == 0, "Start over: beginners")
+		app.train_mode.emit_signal("exit_requested")
+		# another AI loaded for the car: the kept training would go on with the old one
+		var file := ProjectSettings.globalize_path("res://tests/fixtures/game_net.json")
+		app.load_network_file(file)
+		t.check(Train.session == null and app.network.meta.get("generation") != 42, "an AI loaded from a file: the training from before is dropped")
+		msg.close()
+	Train.session = null
+
+
 ## The AI networks per car: the AI lab, Watch the AI, Race the AI ghost and Load
 ## network… use the picked car's network, which drives that car.
 func _app_cars(t, app: GameApp, fixture: String) -> void:
@@ -435,6 +487,20 @@ func _app_cars(t, app: GameApp, fixture: String) -> void:
 	t.check(not app.network.is_empty() and app.network != racer_net and st.ready and st.get("car") == "dune" and st.get("trained_car") == "racer" and
 		learned.call().size() == 1 and learned.call()[0].value == "the Racer" and dune_saved is Dictionary and SaveData.load_network("racer") is Dictionary and
 		lab.watch_btn.visible and lab.race_btn.visible and lab.save_btn.visible, "it is the Dune's network now (in the save file); the AI lab says it learned with the Racer")
+	# another file for it: the AI it has would be gone, so that is asked first (v7.2.0), with Cancel lit
+	var had: Object = app.network.net
+	app.replace_network(ProjectSettings.globalize_path(fixture))
+	var asked: bool = app.message.asking and app.message.title_l.text == "Replace the Dune's AI?" and app.network.net == had
+	app.input.press("Enter")
+	app.message.handle_keys(app.input)
+	asked = asked and not app.message.visible and app.network.net == had
+	app.replace_network("res://project.godot")
+	var said: bool = not app.message.asking and app.message.title_l.text == "Not loaded" and app.network.net == had
+	app.message.close()
+	app.replace_network(ProjectSettings.globalize_path(fixture))
+	app.message.confirm()
+	t.check(asked and said and app.network.net != had and app.message.title_l.text == "AI loaded", "a file over the Dune's AI: asked first (Enter cancels), a broken one is refused at once; Replace loads it")
+	app.message.close()
 	app.play("ai", false)
 	var car: Car = app.mode.get("car")
 	t.check(app.mode != app.menu_mode and app.mode.get("driver") == "ai" and car.spec == Cars.get_car("dune").spec and
@@ -1101,12 +1167,9 @@ func _app_unlock(t, app: GameApp) -> void:
 		t.check(app.mode != app.menu_mode and app.mode.get("driver") == "ai" and app.mode.get("track") == app.tracks[1],
 			"Watch the Rookie AI on Hairpin Valley: it works (the AI lab works on every track)")
 		app.show_menu()
-		app.train()
-		var tm := app.train_mode
-		t.check(tm != null and app.mode == tm and int(tm.get("_track_index")) == 1, "Train the AI opens there too (on Hairpin Valley; its Race best is checked in test_ai.gd)")
-		if tm != null and app.mode == tm:
-			tm.emit_signal("exit_requested")
-		t.check(app.mode == app.menu_mode and menu.page() == menu.ai, "back on the menu, at the AI lab")
+		menu.go_tab("ai")
+		menu.link("train")
+		t.check(menu.page() == menu.train and menu.train.tracks() == ["hairpin-valley"] and not menu.train.start_btn.disabled, "an AI can train there too: the page where it begins has Hairpin Valley ticked")
 		menu.go_tab("race")
 	# a bronze on Rookie Oval opens Hairpin Valley
 	menu.select(0)

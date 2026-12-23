@@ -8,7 +8,7 @@ extends Control
 ##   GARAGE     the picked car's upgrades and looks (garage)
 ##   CUPS       the cups, or the standings of the one you are in (cups; its races ask for the car too)
 ##   RECORDS    the ten best laps and sectors of every track (records)
-##   AI LAB     each car's own AI: train, watch, race, save, load (ai)
+##   AI LAB     each car's own AI: watch, race, save, load (ai), and how it trains next (train)
 ##   the gear   the settings and every control (settings)
 ##
 ## Everywhere: the arrows (or WASD, the d-pad, the stick) move, Enter / Space / A does the page's next step
@@ -25,7 +25,8 @@ signal drive
 signal race_ghost
 signal watch_ai
 signal race_field
-signal train_ai
+## Train the picked car's AI: ui/pages/train_page.gd's form().
+signal train_start(form: Dictionary)
 signal load_network
 signal save_network
 signal track_selected(index: int)
@@ -43,10 +44,6 @@ signal quit_requested
 
 ## The steps to a race, first to last.
 const FLOW := ["race", "kinds", "car"]
-## Held arrow keys repeat in the menu (s).
-const REPEAT_AFTER := 0.36
-const REPEAT_EVERY := 0.085
-const HELD := {"left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D], "up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S]}
 
 var input: Object = null
 var selected_track := 0
@@ -64,6 +61,7 @@ var garage: GaragePage
 var cups: CupPage
 var records: RecordsPage
 var ai: AiPage
+var train: TrainPage
 var settings: SettingsPage
 var trial: TrialScreen
 var terminal: TerminalScreen
@@ -76,8 +74,7 @@ var _shade: TextureRect
 var _world := ""             # the track the 3D world shows (the game says: world_shows)
 var _pad := false
 var _terminal_was_open := false
-var _held_for := 0.0
-var _held_dir := ""
+var _held := HeldArrows.new()
 var _prompts_in := 0.0
 
 
@@ -108,8 +105,9 @@ func _init() -> void:
 	cups = CupPage.new()
 	records = RecordsPage.new()
 	ai = AiPage.new()
+	train = TrainPage.new()
 	settings = SettingsPage.new()
-	pages = {"race": track_page, "kinds": race_page, "car": car_page, "garage": garage, "cups": cups, "records": records, "ai": ai, "settings": settings}
+	pages = {"race": track_page, "kinds": race_page, "car": car_page, "garage": garage, "cups": cups, "records": records, "ai": ai, "train": train, "settings": settings}
 	for id: String in pages:
 		var p: UiPage = pages[id]
 		p.menu = self
@@ -158,6 +156,9 @@ func page() -> UiPage:
 ## Open the pages named in `to`: the last one shows, the others are the way back.
 func _go(to: Array) -> void:
 	stack = to.duplicate()
+	_held.wait_for_release()
+	if input != null and input.has_method("hold_back"):
+		input.hold_back()
 	var now := page()
 	for p: UiPage in pages.values():
 		if p != now and p.visible:
@@ -438,7 +439,12 @@ func _process(dt: float) -> void:
 		return
 	if input != null:
 		handle_keys(input)
-		_repeat(dt)
+	if input == null or terminal.visible or trial.visible:
+		_held.wait_for_release() # (the keys are for a question, the terminal or the trial)
+	else:
+		var dir := _held.step(dt)
+		if dir != "":
+			page().move(dir, true)
 	_prompts_in -= dt
 	if _prompts_in <= 0.0: # (a page changes what its keys do as you go along)
 		_prompts_in = 0.1
@@ -450,24 +456,6 @@ func _input(e: InputEvent) -> void:
 		return
 	if (e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 1.5) or e is InputEventMouseButton:
 		page().show_focus(false)
-
-
-## An arrow key held down goes on moving.
-func _repeat(dt: float) -> void:
-	var dir := ""
-	if not (terminal.visible or trial.visible):
-		for d: String in HELD:
-			for k: Key in HELD[d]:
-				if Input.is_physical_key_pressed(k):
-					dir = d
-	if dir != _held_dir:
-		_held_dir = dir
-		_held_for = 0.0
-	elif dir != "":
-		_held_for += minf(dt, 0.05) # (a frame that hangs is no long press)
-		if _held_for >= REPEAT_AFTER:
-			_held_for -= REPEAT_EVERY
-			page().move(dir)
 
 
 ## This frame's keys and pad presses.

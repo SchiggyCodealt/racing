@@ -4,10 +4,13 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-22 (v7.1.0: the UI redesign, step 2 of 3: the race display, a pause menu on Esc in every race and
+_Last updated: 2026-12-23 (v7.2.0: the UI redesign, step 3 of 3, the last: an AI's training, `ui/pages/train_page.gd` and
+`ui/pages/train_run_page.gd`; see [An AI's training](#an-ais-training-v720). It replaced `train_dashboard`, `car_chip`,
+`check_toggle`, `pad_ring` and `train_fitness_chart`, which the older sections below still name. Older versions, newest first:
+v7.1.0: the UI redesign, step 2 of 3: the race display, a pause menu on Esc in every race and
 the results, all in `ui/race/`; see [The UI redesign](#the-ui-redesign-v700-on). It replaced `finish_panel`, `result_row`,
 `cup_table`, `rev_bar`, `nitro_gauge` and `medal_dot` and moved `race_hud`, `race_minimap` and `timing_tower` there; the
-older sections below still name them where they were. Older versions, newest first:
+older sections below still name them where they were;
 v7.0.0: the UI redesign, step 1 of 3: the whole menu built again on one set of parts, `ui/kit/`
 and `ui/pages/`. It replaced `race_screen`, `car_screen`, `garage_screen`,
 `cup_screen`, `cup_cabinet`, `records_screen`, `settings_screen`, `controls_screen`, `dialog_screen`, `track_tile`, `car_card`,
@@ -112,10 +115,10 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v7.1.0, the UI redesign, steps 1 and 2 of 3 done (the menus; the race display, a pause menu and the results; next the AI training screen) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.2.0, the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
 The UI redesign (asked on 2026-12-21): the menus (v7.0.0, done), the race display with a pause menu and the results
-(v7.1.0, done), the AI training screen (v7.2.0, next): see [The UI redesign](#the-ui-redesign-v700-on).
+(v7.1.0, done), an AI's training (v7.2.0, done): see [The UI redesign](#the-ui-redesign-v700-on).
 
 Round 10 (asked on 2026-12-01): the race page (v6.42.0, done) and a garage window for the upgrades and looks with a turning car (v6.43.0, done): see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on).
 
@@ -198,7 +201,7 @@ time on (current or archived, any car) and the track after every bronze or bette
 bronze). The terminal's `unlock tracks` flag opens everything; `reset career` turns it off but keeps the tracks medals
 opened. Locked tiles are darker with a padlock and "Bronze on 02"; a locked track can still be picked (keys, pad,
 mouse), its panel says what opens it, and Drive reads LOCKED; Drive and Race the AI there are refused with a message
-(`GameApp.play`), as is Race best on the training screen; Watch the AI and Train the AI work on every track. The
+(`GameApp.play`), as is Race it while an AI trains; Watch the AI and Train the AI work on every track. The
 finish panel says "Ramp Rally unlocked" and the new tile is NEW until it is picked or the menu is left. The terminal's
 `status` counts the open tracks and names what opens the next one.
 v6.9.0 adds feature 9, the last of the nine: a faster bronze medal. Bronze is 1.3 × the author time, rounded up to a
@@ -301,7 +304,7 @@ three levels each, so money is still useful once all six cars are bought." What 
   only when not stock) for information: ghosts store poses, so they replay exactly whatever the car has now.
   `Economy.upgrade_price` / `buy_upgrade`; `UiData` has the same for the menu (and an in-memory version for the tests).
 - **Where they apply**: `modes/play_mode.gd` builds the player's car with its upgrades (`levels`, `car_spec`), and the
-  player's own network's car too (My AI: Watch the AI, Race my AI, the training screen's Watch / Race best); an AI
+  player's own network's car too (My AI: Watch the AI, Race my AI, Watch it / Race it from the training); an AI
   opponent (`level` set) always drives the stock car, so its stored race is the one `tools/opponents.gd` measured.
   `modes/train_mode.gd` gives the trainer `opts.spec` (the upgraded car; `Trainer` takes it only for its own car id), so
   FleetSim gets the upgraded spec as data (v6.15.0: `nitroRefill` included, the AI's tank refills with it). No
@@ -392,10 +395,10 @@ that follows the revs, tyre squeal, gravel and snow crunch, wall hits, nitro, mu
 | 3D world: track mesh, terrain and scenery for 10 themes (3 new in v6.4.0), sky (v6.4.0: northern lights), lighting, glow, car models, smoke, skid marks, sparks, nitro flames, chase camera, AI fleet, sensor rays, quality levels (high / medium / low) | done, compared with v5 screenshots at 14 moments | `world/` |
 | Car models (v6.1.0): one skinned mesh per car (17 bones) with spinning / steering wheels, suspension, head and brake lights, panel lines, a driver who moves; headlights at night and dusk; a cheaper level of detail on low and for the AI fleet | done, checked by tests and screenshots (software rendering only) | `world/car_shapes.gd`, `world/car_build.gd`, `world/car_kit.gd`, `world/car_model.gd`, `world/shaders/car*.gdshader` |
 | Interface: menu (1 Track / 2 Car / 3 Drive; track tiles in full rows of up to six, 15 tracks as three rows of five; six car cards, three a row from a 780 px wide picker), Controls and Settings screens, HUD, finish panel, pad navigation, Barlow fonts | done, layout checked at 6 window sizes | `ui/`, `assets/fonts/` |
-| AI: network, evolution, sensors and driver, trainer (walls ride / crash, multi-track), training screen with 1× / Fast ×6 / Max on a background thread | done, lockstep-identical to the browser version (the Racer) | `ai/`, `modes/train_mode.gd`, `ui/train_*.gd` |
+| AI: network, evolution, sensors and driver, trainer (walls ride / crash, multi-track), the training at 1× / 6× / Max on a background thread | done, lockstep-identical to the browser version (the Racer) | `ai/`, `modes/train_mode.gd`, `ui/pages/train_page.gd`, `ui/pages/train_run_page.gd` |
 | Road surfaces (v6.3.0): the surface table, per-sample surfaces and blend weights on `BuiltTrack`, per-axle physics (GDScript and FleetSim), track signatures on records / scores / ghosts with an archive, dirt and snow road shader, dust and snow spray, tinted tyre marks, camera rumble, the menu's surface line | done, FleetSim bit-identical on the surface tracks for all six cars, asphalt tracks bit-identical to v6.2; new medal times for the four changed tracks | `sim/surfaces.gd`, `sim/car.gd`, `sim/track_builder.gd`, `sim/save.gd`, `sim/tracks.gd`, `native/src/`, `world/track_mesh.gd`, `world/shaders/road_surface.gdshader`, `world/car_effects.gd` |
 | Tracks 13-15 (v6.4.0): Forest Rally, Northern Lights, Summit Rush in `tools/gen_tracks.gd`; themes autumn, arctic, highland (`woods`, `sky.aurora`, `ground.roadSnow`, scenery species `build` / `leaf` / `onSnow`); medal times; the menu's grid as full rows | done; design rules, signatures, medal entries, menu fit and the AI's first finish are tests; the 12 old tracks bit-identical | `tools/gen_tracks.gd`, `data/tracks.json`, `data/medals.json`, `world/themes.gd`, `world/track_scenery.gd`, `world/track_terrain.gd`, `world/shaders/sky.gdshader`, `ui/main_menu.gd` |
-| AI with every car (v6.2.0): the training screen's car tiles, a session per car, one network per car in the save file, network files that name their car, Watch / Race the AI with the picked car's network | done, every car checked in lockstep (FleetSim against GDScript) and by a short training run | `ui/car_chip.gd`, `modes/train_mode.gd`, `sim/save.gd`, `game/app.gd` |
+| AI with every car (v6.2.0): the training screen's car tiles, a session per car, one network per car in the save file, network files that name their car, Watch / Race the AI with the picked car's network | done, every car checked in lockstep (FleetSim against GDScript) and by a short training run; since v7.2.0 the car is picked in the AI lab | `modes/train_mode.gd`, `sim/save.gd`, `game/app.gd` |
 | FleetSim: the C++ GDExtension that steps the whole population (sensors, network, physics, rules) on several threads | done, bit-identical to the GDScript simulation for all six cars; Linux and Windows libraries built | `native/`, `bin/`, `trackrush.gdextension` |
 | Game shell: modes (menu, Drive, Race the AI ghost, Watch the AI, training), keyboard and gamepad, threaded track loading, quality governor, fullscreen / vsync, network files, messages | done | `main.tscn`, `game/`, `modes/` |
 | New in the Godot version: Settings screen (quality, fullscreen, vsync, interface size, ghost), native file dialogs for networks, the save file instead of browser storage | done | `ui/settings_screen.gd`, `game/app.gd`, `sim/save.gd` |
@@ -1672,7 +1675,7 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
 Asked on 2026-12-21: "I want you to redesign the entire ui from the ground up to male it more intuitive and usable. Feel
 free to take inspiration from other racing games. Keep the design language consistent". Five drawings went to the owner
 first (the project folder's `ui-redesign/`). Three releases: the menus (v7.0.0, done); the race display, a pause menu on
-Esc in every race and the results (v7.1.0, done); the AI training screen, its form split into basic and advanced (v7.2.0).
+Esc in every race and the results (v7.1.0, done); an AI's training, its settings split into basic and advanced (v7.2.0, done).
 
 ### The rules every screen follows
 
@@ -1683,7 +1686,9 @@ Esc in every race and the results (v7.1.0, done); the AI training screen, its fo
   are, shown only while keys or a pad are used.
 - **The same moves everywhere** (`UiPage`): `stops` are what the arrows go to; a stop gets the direction first (`nav`),
   then the nearest stop that way is next (`PadNav`). Enter: `accept()` of the stop or the page's `go_on()`. Esc: `go_back()`.
-  Tabs Q / E or LB / RB; C or Y the car; U, T, R, O, H and `` ` `` jump straight to a page.
+  Tabs Q / E or LB / RB; C or Y the car; U, T, R, O, H and `` ` `` jump straight to a page. A held arrow goes on moving, to
+  the end of a list and no further; one that was down before the page opened means nothing until it was let go
+  (`ui/held_arrows.gd`; stick and d-pad: `MenuInput.hold_back`).
 - **Words**: say what a button does with its object ("Go to Hairpin Valley", "Buy $10,550", "Need $1,200 more"); numbers
   with their unit; no text under 14 px (`UiStyle.T_TINY`). Questions that can't be undone light Cancel first.
 - **Layout** for 1280 x 720 interface pixels and up; `UiRoot` scales it with the window ("Interface size" only makes it
@@ -1700,8 +1705,7 @@ Esc in every race and the results (v7.1.0, done); the AI training screen, its fo
   `track_strip` and `car_strip` are shared; `car_photos` takes the picture of a painted or upgraded car on the fly.
 - `modes/menu_drive.gd`: the picked car driven round the picked track by the shipped AI behind the track page.
 - `game/message_screen.gd`, `ui/trial_screen.gd`, `ui/terminal_screen.gd`: on the same parts.
-- Still in the old look until 7.2.0, with the old sizes (`UiStyle.FS_*`): `train_dashboard` with its `car_chip`,
-  `check_toggle`, `pad_ring` and `train_fitness_chart`.
+- The old look and its sizes (`UiStyle.FS_*`) are gone since v7.2.0: nothing uses them any more.
 
 ### Also in v7.0.0
 
@@ -1751,6 +1755,55 @@ Esc in every race and the results (v7.1.0, done); the AI training screen, its fo
   its six tracks (54 races). `leave_race()`, `results_up()`, `results_text()` and `_pauses()` there are the ways in.
 - `tests/visual/ui_preview.gd` takes every state of the display, the pause and the results (`--screens=drive,pause,results`)
   and counts what doesn't fit ("LAYOUT PROBLEMS: 0").
+- Not checked: Windows, a real graphics card, a real gamepad (as before).
+
+### An AI's training (v7.2.0)
+
+- **The way**: the AI lab (which car) -> `ui/pages/train_page.gd` (how it trains next) -> `modes/train_mode.gd` with
+  `ui/pages/train_run_page.gd` over the 3D view. Esc goes back the same way. The old `ui/train_dashboard.gd` did all three
+  at once; it and its parts (`car_chip`, `check_toggle`, `pad_ring`, `train_fitness_chart`) are deleted.
+- **`TrainPage`**: every setting starts as this car's AI trained last (`AiLink.status_of` hands on `laps`, `population`,
+  `mutation` from the file), or as `USUAL` for a car without one. `picks` is static and keeps what was changed until that AI has
+  learned more. Basics: start with, a car that hits a wall. Advanced (Tab): cars, laps, how much changes, brain cells
+  (only for beginners: an AI keeps the brain it has, which is what the greyed-out row shows). `form()` is what the app gets.
+- **`GameApp.start_training(form)`**: goes on with the session from before when `TrainMode.goes_on(form)` (same car, tracks and
+  settings), else asks before beginners replace an AI, then `TrainMode.begin(form, network)`. The session is static in
+  `train_mode.gd`, so it waits while you watch, race or are in the menu; its car is fixed. `_on_train_done` leads back to
+  the AI lab.
+- **`TrainRunPage`** stands in the frame of the pages over a race (`RaceMenu.open_page` / `drop_page`), so the key bar, the
+  settings and the pad work the same. It is fed plain data by the mode and answers with `chosen(id)`. At Max
+  (`TrainMode.resting`) nothing of the 3D view is drawn: the track's photo stands there with "127× faster than real time".
+  Enter is deaf for 0.6 s (`GUARD`): it was the key that started the training.
+- **New in the kit**: `chart.gd` (lines over rounds, the mouse reads any round), `tick_tiles.gd` (photos to tick);
+  `UiChoice.leads_on` (at a row's end one more press goes on to what stands beside it), `UiSlab.key_rests` and
+  `UiPage.enter_goes_on()` / `enter_prompt()` (the yellow button's Enter fades while Enter would press another button).
+- **A file asks**: `GameApp.replace_network(path)` (the file dialog) asks before a file takes the place of an AI the car has;
+  `load_network_file(path)` does it without asking (its "Replace" button, a car without an AI, the tests).
+
+Faults found and repaired on the way:
+
+- Pausing with ↑ still down, which was the accelerator, ran the highlight round the pause list, and after the finish off the
+  next step (since v7.1.0). Found by playing the exported game with a key really held; the tests had only pressed keys.
+- The AI drivers' level on the race page couldn't be reached with arrows or pad in a grid race on a circuit (since v7.0.0):
+  the laps row kept the arrows. `tests/test_menu.gd` `_reach` now walks every page with the arrows alone and wants to have been
+  on every stop.
+- A click on a car in training missed it: the camera's frustum is off-axis there and `Camera3D.project_ray_normal`
+  ignores that. `AIFleet.pick()` makes its ray from `get_camera_projection()`.
+- From above, big tracks lay in the haze: `World.haze` is off while the camera looks from there, and it sees further.
+- A training that goes on takes the AI's best times along (`Trainer._take_times`), not only its score: only when the score
+  counts too (same car, tracks, laps and wall rule), and only for tracks that haven't changed since.
+
+### How v7.2.0 was checked
+
+- Headless: `tests/run_tests.gd`, every file (1,364 checks). New: `_train`, `_reach` and `_held` in `test_menu.gd`, the run page in
+  the layout test of `test_race_ui.gd` (nothing overlaps or is cut off in six window shapes) and keys held since the race
+  (`_held_keys`), the click on a car, the haze and the best times in `test_ai.gd`, the question before a file in `test_game.gd`.
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 20 scenarios, `training` new (18 checks with mouse, keys and pad), also
+  at 1829 x 1029. `races` ran on Rookie Oval and Seaside Stunts with the Racer only, `cup` its first two races, `surfaces`
+  without the rally stages. After the last repairs (haze, best times, held keys) all of them ran again but `perf`, and the
+  unit tests but `sim`. `upgrades` and the second half of `audio` (`race1=none`) need the computer to themselves: `upgrades`
+  runs out of time beside other games, the sound check listens in real time.
+- The exported game (the zip's own files, on Linux), played with keys alone: menu, AI lab, a training at every speed, a race, the pause.
 - Not checked: Windows, a real graphics card, a real gamepad (as before).
 
 ## Round 10: the race page and the garage (v6.42.0 on)
@@ -2650,8 +2703,8 @@ each on a road surface of its own, with a generated texture, a scenery and no st
   (`tools/car_stats.gd` printed them). The rows that had been capped were measured again: the Vortex's tyres 4-10
   (2.02 -> 2.08 ... 2.29 g) and the Thunder's tyres 8-10 (1.90 -> 1.94 g). The Apex's 2.42 g there does not rise
   with tyres: it is engine-limited at 192 km/h (the test's throttle control allows 80 %).
-- UI: seven cards sit four to a row on the car page (it already did that above six) and on the training form
-  (`ui/train_dashboard.gd` `_car_grid`). With seven cars, down from the Drifter (top right) picks the Apex.
+- UI: seven cards sit four to a row on the car page (it already did that above six) and on the training form of
+  that time. With seven cars, down from the Drifter (top right) picks the Apex.
 - Money: the five cars up to the Vortex still cost $94,000 against $102,000 for a gold + Expert career; the Apex
   is $40,000 on top (cups and Race the field pay it). The rally stages (item 6) will lengthen the career.
 - Tests: `test_sim.gd` (seven cars, the Apex has the least grip on dirt and snow, its nitro and weight thresholds,
@@ -2948,7 +3001,7 @@ medal times.
    items: buying cars and **starting with only the Racer** (item 5), the AI driving other cars (item 2, done in
    v6.2.0), dirt reading `dirtGrip` (item 3, done in v6.3.0).
 2. **AI training with different vehicles.** **Done in v6.2.0.** The training screen's form and run view have a Car
-   row of six tiles (`ui/car_chip.gd`; "gen N" marks a car with a saved network); the session trains that car on
+   row of six tiles ("gen N" marks a car with a saved network; since v7.2.0 the AI lab picks the car); the session trains that car on
    both paths (FleetSim gets the spec as data), and picking another car while training starts a new session, asking
    first when the best network is not saved yet. The sensors scale speed by the car's own top speed (Racer
    unchanged, `SENSOR_VERSION` 2). Every car has its own network in the save file (`SaveData.VERSION` 2) and network

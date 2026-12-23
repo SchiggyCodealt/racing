@@ -9,6 +9,8 @@ extends BaseButton
 ##   locked             dark, grey, with a padlock (`buyable`: a car you can buy: less dark, a small one in the
 ##                      corner)
 ##   picked             the yellow outline and name
+##   box                (v7.2.0) one of several that can be ticked (ui/kit/tick_tiles.gd): a box in its corner,
+##                      with the tick while it is picked;  lit: the keys are on it (the white outline)
 
 const W := preload("res://ui/widgets.gd")
 
@@ -48,7 +50,16 @@ var buyable := false
 var picked := false:
 	set(v):
 		picked = v
-		z_index = 1 if v else 0 # (its outline over the tiles beside it)
+		_raise() # (its outline over the tiles beside it)
+		queue_redraw()
+var box := false:
+	set(v):
+		box = v
+		queue_redraw()
+var lit := false:
+	set(v):
+		lit = v
+		_raise()
 		queue_redraw()
 var photo_h := 52.0
 var name_h := 22.0
@@ -59,6 +70,10 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # (a big photo drawn small)
+
+
+func _raise() -> void:
+	z_index = 2 if lit else (1 if picked else 0)
 
 
 func _get_minimum_size() -> Vector2:
@@ -101,7 +116,14 @@ func _draw() -> void:
 		var nw := maxf(22.0, nf.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.T_TINY).x + 10.0)
 		draw_rect(Rect2(0, 0, nw, 18), UiStyle.ACCENT if picked else UiStyle.BG_0)
 		W.mid(self, nf, UiStyle.T_TINY, nw * 0.5, 9, number, UiStyle.ACCENT_INK if picked else UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	if tag != "":
+	if box:
+		var br := Rect2(size.x - 24.0, 5, 19, 19)
+		draw_rect(br, UiStyle.ACCENT if picked else Color(UiStyle.BG_0, 0.8))
+		if picked:
+			W.tick(self, br.get_center(), 13.0, UiStyle.ACCENT_INK)
+		else:
+			draw_rect(br.grow(-0.75), UiStyle.TEXT if hot else UiStyle.TEXT_2, false, 1.5)
+	elif tag != "":
 		var tf := UiStyle.font("display_bold", 13)
 		var tw := tf.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
 		draw_rect(Rect2(size.x - tw, 0, tw, 17), UiStyle.ACCENT)
@@ -112,3 +134,5 @@ func _draw() -> void:
 		UiStyle.draw_medal(self, Vector2(size.x - 6.0 - d * 0.5, 5.0 + d * 0.5), d, medal)
 	if picked:
 		W.ring(self, Rect2(Vector2.ZERO, size), UiStyle.ACCENT, false, -1.0)
+	if lit:
+		W.ring(self, Rect2(Vector2.ZERO, size), UiStyle.TEXT, false, 2.0, 2.0)

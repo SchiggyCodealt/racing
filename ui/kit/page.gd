@@ -108,6 +108,7 @@ func set_at(c: Control, sound := true) -> void:
 	at = c
 	if at != null and "focused" in at:
 		at.set("focused", _show_focus)
+	_show_go_key()
 
 
 ## The keys or the pad are in use (true) or the mouse is (false: no outline).
@@ -117,21 +118,47 @@ func show_focus(on: bool) -> void:
 	_show_focus = on
 	if at != null and is_instance_valid(at) and "focused" in at:
 		at.set("focused", on)
+	_show_go_key()
+
+
+## True when Enter (A) does the page's next step from where the highlight is, false when it presses what is
+## lit there.
+func enter_goes_on() -> bool:
+	return not (_show_focus and at is UiSlab and (at as UiSlab).kind != "main")
+
+
+## The yellow button's key fades while it would press something else.
+func _show_go_key() -> void:
+	var on := enter_goes_on()
+	for c: Variant in stops:
+		if is_instance_valid(c) and c is UiSlab and (c as UiSlab).kind == "main":
+			(c as UiSlab).key_rests = not on
+
+
+## The prompt for Enter (A): the lit button's words, else those of the page's next step.
+func enter_prompt(text: String) -> Dictionary:
+	return {"keys": ["Enter"], "pad": ["PadA"], "text": text if enter_goes_on() else (at as UiSlab).text}
 
 
 static func rect_of(c: Control) -> Rect2:
 	return c.call("focus_rect") if c.has_method("focus_rect") else c.get_global_rect()
 
 
-func move(dir: String) -> void:
+## Go on in direction `dir`: in the stop the highlight is on, else to the nearest one there. `held`: the key
+## or the stick is held down.
+func move(dir: String, held := false) -> void:
 	var list := live()
 	if list.is_empty():
 		return
 	if not list.has(at):
 		set_at(list[0])
 		return
+	if held and at.has_method("at_end") and bool(at.call("at_end", dir)):
+		return # (a held key stops at the end of a list that goes round)
 	if at.has_method("nav") and bool(at.call("nav", dir)):
 		return
+	if held and at.get("leads_on") == true and dir in ["left", "right"]:
+		return # (holding it to the last option never runs on into the next row of them)
 	# (from the picked photo or option to the nearest stop, each as wide as it is: straight down from the last
 	# paint is the liveries, whichever of them is picked)
 	var rects := list.map(func(c: Control) -> Rect2: return c.get_global_rect())
@@ -177,7 +204,7 @@ func handle_keys(inp: Object) -> void:
 		var seen: bool = _show_focus or at == null or (at.has_method("wants_ring") and not at.call("wants_ring"))
 		show_focus(true)
 		if seen:
-			move(d)
+			move(d, inp.get("repeating") == true)
 	if inp.consume(GO):
 		press_at()
 

@@ -214,7 +214,7 @@ func keys(inp: Object) -> bool:
 
 func prompts() -> Array:
 	var open := UiData.track_open(menu.selected_track)
-	return [{"keys": ["Enter"], "pad": ["PadA"], "text": "Race" if open else "Go there"},
+	return [enter_prompt("Race" if open else "Go there"),
 		{"keys": ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "pad": ["PadNav"], "text": "Pick a track"},
 		{"keys": ["KeyC"], "pad": ["PadY"], "text": "Other car's times"},
 		{"keys": ["Escape"], "pad": ["PadB"], "text": "Quit"}]

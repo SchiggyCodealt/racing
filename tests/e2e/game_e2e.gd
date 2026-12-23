@@ -27,17 +27,18 @@ extends SceneTree
 ##             with the keys, the mouse and the pad (shots pause, pause_settings). v6.31:
 ##             your nitro in the duel (your tank shows, the AI's is empty; shot
 ##             race_ai_nitro), the watched AI's tank shows; with net=<file> (a network that
-##             fires nitro) a shot of its first burn off the line (watch_ai_nitro). Then the training
-##             screen from the AI lab: start, Max, Watch best and back.
+##             fires nitro) a shot of its first burn off the line (watch_ai_nitro).
+##   training  (v7.2.0) an AI's training from the AI lab with the mouse, the keys and the pad: the settings,
+##             the speeds, the cameras, another car, the settings over it, Watch it, Race it and back, Done,
+##             going on later, and beginners in its place (asked first). net=<file> loads that network first
+##             (default the test fixture). Shots: train_form, train, train_above, train_max, train_settings,
+##             train_start_over.
 ##   cars      the AI network of each car (start from an empty save file): car=<id> (default dune)
-##             has none yet (the AI lab says so), the training
-##             screen starts with it (the form's car tiles), trains it at Max until it autosaves,
-##             Watch best drives it, another car in the run view ends the session (asking first
-##             when its best is unsaved); back in the AI lab its network is there, Watch it and
-##             Race it drive it, the Racer still has none. net=<file>: then loads that
-##             network for the car before watching it (screenshots
-##             of a trained AI). Shots: cars_lab_none, cars_train_form, cars_train, cars_train_cars
-##             (the run view scrolled to its Car tiles), cars_lab_ready, cars_watch.
+##             has none yet (the AI lab says so); it is trained at Max until it autosaves, Watch it
+##             drives it, another car's training is a session of its own; back in the AI lab its network is
+##             there, Watch it and Race it drive it, the Racer still has none. net=<file>: then loads that
+##             network for the car before watching it (screenshots of a trained AI). Shots:
+##             cars_lab_none, cars_train_form, cars_train, cars_lab_ready, cars_watch.
 ##   menu      the menu by keyboard, mouse and gamepad: every track with the arrows, a held arrow key, the
 ##             3D track that follows, the cars, the tabs, the steps to a race and back; shots of the
 ##             pages (menu_tracks, menu_races, menu_cars ...).
@@ -45,7 +46,7 @@ extends SceneTree
 ##             the music's volume and the background mute); the second
 ##             run (a new process on the same save file) checks they persisted and were applied.
 ##   shots     out=<dir>: the tracks, driving with nitro, the results, the tracks after it, the records and
-##             (train=0 skips it) the AI training screen after train_seconds=40 of Max training with
+##             (train=0 skips it) the AI's training: its settings, and the cars after train_seconds=40 at Max with
 ##             train_car=<id> (default racer) on train_track=<id> (default lighthouse-bay) (PNGs);
 ##             net=<file> loads that network first (training continues it).
 ##   perf      script time per frame of a race (a time trial with the autopilot, real time); v6.12: and the
@@ -198,6 +199,8 @@ func _main() -> void:
 			await races()
 		"modes":
 			await modes()
+		"training":
+			await training()
 		"cars":
 			await cars()
 		"menu":
@@ -398,8 +401,8 @@ func pad_axis(axis: JoyAxis, v: float) -> void:
 ## player would).
 func click(c: Control, at: Vector2 = Vector2.INF) -> void:
 	await scroll_to(c)
-	# (the interface layer is scaled: the screen transform maps the control to window pixels)
-	var p := c.get_screen_transform() * (c.size * 0.5 if at == Vector2.INF else at)
+	# (the interface layer is scaled, and so is the whole picture in a window that isn't 1280 x 720)
+	var p := root.get_final_transform() * c.get_global_transform_with_canvas() * (c.size * 0.5 if at == Vector2.INF else at)
 	for down: bool in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
@@ -676,48 +679,166 @@ func modes() -> void:
 	await key(KEY_R)
 	check(m.get("phase") == "countdown", "R restarts")
 	await _pauses(m)
-	# the AI lab's Train more: the training screen when it is in the build, else the note
+
+
+## (v7.2.0) An AI's training from the AI lab: its settings, then the crowd, with the mouse, the keys and the pad.
+func training() -> void:
+	var menu: MainMenu = app.ui.menu
+	await pick("rookie-oval", "racer")
+	var err := app.load_network_file(str(opts.get("net", "res://tests/fixtures/game_net.json")))
+	if app.message.visible: # (what it was trained with)
+		await key(KEY_ENTER)
+	check(err == "" and UiData.ai_status().ready, "the Racer has an AI (generation %s)" % str(UiData.ai_status().get("generation")))
 	await click(menu.top.tab_button("ai"))
 	await click(menu.ai.train_btn)
+	await frames(20)
+	var form := menu.train
+	var before := form.tracks()
+	check(app.mode == app.menu_mode and menu.page() == form and form.at == form.start_btn and form.from_c.value == false and on_screen([form.start_btn, form.panel, form.band, form.strip.tiles[-1]]),
+		"AI lab, Train more (clicked): how it trains next, all of it on the screen: %s" % form.tracks_l.text)
+	await click(form.strip.tiles[6])
+	await click(form.strip.tiles[0])
+	var ticked := form.tracks()
+	await click_option(form.part_c, "advanced")
 	await frames(3)
-	if app.train_mode != null:
-		var tm := app.train_mode
-		var dash: Control = tm.get("dash")
-		check(app.mode == tm and dash != null and dash.is_visible_in_tree() and not app.ui.menu.visible,
-			"AI lab, Train more (clicked): the training screen")
-		# START TRAINING (seeded from the loaded network), then Watch best and back
-		await click(dash.get("start_btn"))
-		await frames(30)
-		var tr: Variant = tm.get("session").get("trainer") if tm.get("session") != null else null
-		check(tr != null and app.mode == tm, "START TRAINING runs a training session")
-		await shot("train")
-		# Max: the training screen's overlay, no 3D drawing (the last frame stays under it)
-		await click((dash.get("speed_segs") as Dictionary)["max"])
-		await frames(10)
-		check(app.get_viewport().disable_3d and app.get("_freeze").texture != null and (dash.get("overlay") as CanvasItem).visible,
-			"Max speed: the overlay shows and the 3D view is not drawn")
-		await shot("train_max")
-		await click((dash.get("speed_segs") as Dictionary)["1"])
-		await frames(5)
-		check(not app.get_viewport().disable_3d and not (dash.get("overlay") as CanvasItem).visible, "1x: the 3D view draws again")
-		await click(dash.get("watch_btn"))
+	await click_option(form.crowd_c, 40)
+	await shot("train_form")
+	await key(KEY_TAB)
+	check(ticked != before and (ticked.has("coastal-gp") or before.has("coastal-gp")) and form.text_l.text.begins_with("40 cars start together") and form.basics.is_visible_in_tree(),
+		"clicks tick tracks (%s) and pick a crowd of 40; Tab: the basics again" % [ticked])
+	# with the keys: down to the tracks, Enter ticks there; up again, Enter starts
+	for i in 4:
+		if form.at == form.strip:
+			break
+		await key(KEY_DOWN)
+	var n := form.strip.ticked.size()
+	await key(KEY_ENTER)
+	var one_off: bool = form.strip.ticked.size() != n and app.mode == app.menu_mode
+	await key(KEY_ENTER)
+	for i in 4:
+		if form.at == form.start_btn:
+			break
+		await key(KEY_UP)
+	await key(KEY_ENTER)
+	await frames(30)
+	var tm := app.train_mode
+	if not check(one_off and form.strip.ticked.size() == n and tm != null and app.mode == tm and not menu.visible, "arrows down to the tracks: Enter ticks; up to START TRAINING: Enter starts it"):
+		return
+	var page: TrainRunPage = tm.get("page")
+	var s: Object = tm.get("session")
+	var tr: Trainer = s.get("trainer")
+	var parts: Array = [page.stamp, page.note_box, page.table, page.car_box, page.chart_box, page.bar, app.ui.race.bar]
+	check(app.ui.race.page() == page and tr.agents.size() == 40 and tr.tracks.map(func(t: BuiltTrack) -> String: return t.id) == form.tracks() and on_screen(parts) and page.gen_l.text == "Generation %d" % (tr.generation + 1),
+		"40 cars drive %s: %s" % [page.stamp.text, page.gen_l.text])
+	await frames(60)
+	await shot("train")
+	# another car: Tab, F the leader again, a click on one in the 3D view (they stand still for it: Space)
+	await key(KEY_TAB)
+	var by_tab := int(s.get("selected"))
+	await key(KEY_F)
+	var lead := int(s.get("selected"))
+	await key(KEY_SPACE)
+	await frames(3)
+	var cam: Camera3D = tm.get("camera")
+	var tried := 0
+	for a: Trainer.Agent in tr.agents:
+		var spot := Vector3(a.car.x, a.car.y + 0.5, a.car.z)
+		var at := cam.unproject_position(spot) / app.ui.ui_scale
+		if int(s.get("selected")) < 0 and a.alive and not cam.is_position_behind(spot) and page.view_rect().grow(-40.0).has_point(at):
+			tried += 1
+			await click(page, at)
+	await frames(20)
+	check(by_tab >= 0 and lead == -1 and int(s.get("selected")) >= 0 and page.car_l.text == "Car %d" % (int(s.get("selected")) + 1) and page.car_note_l.text == "your pick",
+		"Tab looks at the next car, F at the leader again, a click on a car at that one (%s: %s, click %d)" % [page.car_l.text, page.car_note_l.text, tried])
+	await key(KEY_SPACE)
+	# from above, with the key and the mouse
+	await key(KEY_V)
+	await frames(20)
+	var dots: bool = page.dots.is_visible_in_tree() and page.dots.at.size() == 40 and page.dots.line.size() > 20
+	var inside := page.dots.line.size() > 0
+	for p: Vector2 in page.dots.line:
+		inside = inside and page.view_rect(true).grow(4.0).has_point(p)
+	await shot("train_above")
+	await click_option(page.cam_c, "chase")
+	await frames(5)
+	check(dots and inside and not page.dots.visible, "V: from above, a dot for each car on the track's line, clear of the panels; Behind it (clicked)")
+	# Max with its key, 1× with the mouse
+	await key(KEY_3)
+	var told := await wait_until(func() -> bool: return page.rest_box.rate > 0, 20.0)
+	check(told and app.get_viewport().disable_3d and page.rest_box.is_visible_in_tree() and page.cam_c.disabled, "3: Max, %d times as fast as real time, nothing of the 3D view is drawn" % page.rest_box.rate)
+	await shot("train_max")
+	await click_option(page.speed_c, "1")
+	await frames(5)
+	check(not app.get_viewport().disable_3d and not page.rest_box.visible, "1× (clicked): the 3D view draws again")
+	# the pad: Menu stands it still, again goes on; RB the next car
+	await pad_menu("PadStart")
+	var stood: bool = s.get("paused") == true and page.speed_c.value == "pause"
+	var clock := tr.sim_time
+	await frames(20)
+	stood = stood and tr.sim_time == clock
+	await pad_menu("PadStart")
+	await frames(20)
+	check(stood and s.get("paused") == false and tr.sim_time != clock, "pad Menu: it stands still; again: it goes on")
+	app.input.pad_active = false
+	# the settings over it, and back
+	await key(KEY_O)
+	await frames(10)
+	var over: bool = app.ui.race.page() == app.ui.race.settings and app.mode == tm
+	await shot("train_settings")
+	await key(KEY_ESCAPE)
+	await frames(5)
+	check(over and app.ui.race.page() == page and app.mode == tm, "O: the settings over it; Esc: back at the training")
+	# watch it, race it, and back to the same training
+	await click(page.watch_btn)
+	await frames(3)
+	check(app.mode != tm and app.mode.get("driver") == "ai", "Watch it (clicked): the AI drives alone")
+	await leave_race()
+	await frames(5)
+	var tm2 := app.train_mode
+	check(app.mode == tm2 and tm2 != tm and (tm2.get("session").get("trainer") as Trainer) == tr, "the pause's last row: back at the same training")
+	page = tm2.get("page")
+	if page.race_off == "":
+		await key(KEY_N)
 		await frames(3)
-		check(app.mode != tm and app.mode.get("driver") == "ai", "Watch best: the AI drives")
+		check(app.mode != tm2 and app.mode.get("driver") == "human" and app.mode.get("with_ghost") == true, "N: you race it")
 		await leave_race()
-		await frames(3)
-		check(app.mode == app.train_mode and app.train_mode != tm, "the pause's last row goes back to the training screen")
-		var tr2: Variant = app.train_mode.get("session").get("trainer")
-		check(tr2 != null and tr2 == tr, "the training session carried on (the same trainer)")
-		await click(app.train_mode.get("dash").get("stop_btn"))
-		await frames(3)
-		await key(KEY_ESCAPE)
-		await frames(3)
-		check(app.mode == app.menu_mode and menu.visible and menu.page() == menu.ai, "Esc leaves the training screen: back in the AI lab")
-		await key(KEY_ESCAPE)
-		check(menu.page() == menu.track_page and app.mode == app.menu_mode, "Esc: the tracks")
+		await frames(5)
 	else:
-		check(app.message.visible, "Train the AI says the training screen isn't there")
-		await key(KEY_ESCAPE)
+		await key(KEY_N)
+		await frames(3)
+		check(app.mode == tm2 and page.note_l.text == page.race_off and page.race_btn.disabled, "N on a locked track: %s" % page.note_l.text)
+	await key(KEY_ESCAPE)
+	await frames(5)
+	check(app.mode == app.menu_mode and menu.visible and menu.page() == menu.ai, "Esc: done, back in the AI lab")
+	# (the settings as they were: the same training goes on)
+	await click(menu.ai.train_btn)
+	await click(menu.train.start_btn)
+	await frames(5)
+	var kept: bool = app.mode == app.train_mode and (app.train_mode.get("session").get("trainer") as Trainer) == tr
+	await click((app.train_mode.get("page") as TrainRunPage).done_btn)
+	await frames(5)
+	check(kept and app.mode == app.menu_mode and menu.page() == menu.ai, "Train more, START with the same settings: it goes on where it was; Done (clicked)")
+	# beginners in its place: that is asked first, with Cancel lit
+	await click(menu.ai.train_btn)
+	await frames(5)
+	await click_option(form.from_c, true)
+	await click(form.start_btn)
+	await frames(5)
+	var asked: bool = app.message.asking and app.message.title_l.text == "Start over with beginners?" and app.mode == app.menu_mode
+	await shot("train_start_over")
+	await key(KEY_ENTER)
+	await frames(3)
+	var stayed: bool = not app.message.visible and app.mode == app.menu_mode and menu.page() == form
+	await click(form.start_btn)
+	await frames(3)
+	await key(KEY_LEFT)
+	await key(KEY_ENTER)
+	await frames(10)
+	var fresh: Trainer = app.train_mode.get("session").get("trainer")
+	check(asked and stayed and app.mode == app.train_mode and fresh != tr and fresh.generation == 0, "Beginners: asked first (Enter: cancelled); left, Enter: they start from scratch")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	check(menu.page() == menu.track_page and app.mode == app.menu_mode and UiData.ai_status().ready, "Esc before their first round is over: the AI from before is still there; Esc: the tracks")
 
 
 ## (v7.1) The pause of the time trial `m`, which is in its countdown, with the keys, the mouse and the pad; the
@@ -727,11 +848,17 @@ func _pauses(m: Node) -> void:
 	var page: PausePage = pages.pause
 	await wait_until(func() -> bool: return m.get("phase") == "race", 30.0)
 	await frames(10)
+	_key_event(KEY_UP, true, false) # (the accelerator stays down)
+	await frames(5)
 	await key(KEY_ESCAPE)
 	var step := int(m.get("race_step"))
+	await wait_until(func() -> bool: return false, 1.5)
 	await frames(20)
 	check(m.get("paused") == true and pages.page() == page and int(m.get("race_step")) == step and page.stamp.text == race_name() and
-		on_screen([page.stamp, page.list, page.hint_l, page.facts, pages.bar]), "Esc: the race stands still under the pause, all of it on the screen")
+		on_screen([page.stamp, page.list, page.hint_l, page.facts, pages.bar]) and page.picked == "resume",
+		"Esc with ↑ still down: the race stands still under the pause, all of it on the screen, and Resume stays lit")
+	_key_event(KEY_UP, false, false)
+	await frames(2)
 	await shot("pause")
 	# the mouse: Settings, a part of them, Esc back; then Resume
 	await click(page.list, page.list.row_rect(page.index_of("settings")).get_center())
@@ -775,65 +902,59 @@ func cars() -> void:
 	await shot("cars_lab_none")
 	await click(lab.train_btn)
 	await frames(3)
-	var tm := app.train_mode
-	if not check(tm != null and app.mode == tm, "Train one (clicked): the training screen"):
+	await frames(20)
+	var form := menu.train
+	if not check(menu.page() == form and form.name_l.text == "Train the %s" % cname and form.stamp.text == "Its first AI" and form.from_c.value == true and form.from_c.options[0].off and form.tracks() == [tid],
+			"Train one (clicked): beginners for the %s, on the menu's track" % cname):
 		return
-	var dash: Control = tm.get("dash")
-	var s: Object = tm.get("session")
-	var chips: Array = dash.get("car_chips")
-	var k := Cars.ids().find(car)
-	check(str(dash.get("car")) == car and chips.size() == Cars.ids().size() and chips[k].selected and (dash.get("title") as Label).text.ends_with(cname),
-		"the training screen starts with the lab's car (%s): its tile is picked" % cname)
-	await click(chips[Cars.ids().find(other)])
-	check(str(dash.get("car")) == other and str(s.get("car")) == other, "a click on the %s's tile picks it" % Cars.get_car(other).name)
-	await click(chips[k])
-	check(str(dash.get("car")) == car, "and back to the %s" % cname)
-	await frames(3)
 	await shot("cars_train_form")
-	await click(dash.get("start_btn"))
+	await click(form.start_btn)
 	await frames(10)
-	var tr: Variant = s.get("trainer")
-	var fleet: Node = tm.get("fleet")
-	if not check(tr != null and str(tr.get("cfg").get("car_id")) == car and fleet != null, "START TRAINING trains the %s" % cname):
+	var tm := app.train_mode
+	if not check(tm != null and app.mode == tm and tm.get("session") != null, "START TRAINING (clicked): it trains"):
 		return
-	check(str(fleet.get("car_id")) == car, "the training fleet on the track is drawn as the %s" % cname)
-	await click((dash.get("speed_segs") as Dictionary)["max"])
+	var s: Object = tm.get("session")
+	var tr: Variant = s.get("trainer")
+	var page: TrainRunPage = tm.get("page")
+	var fleet: Node = tm.get("fleet")
+	check(str(s.get("car")) == car and str(tr.get("cfg").get("car_id")) == car and str(fleet.get("car_id")) == car and page.stamp.text.contains(cname), "the crowd drives the %s, drawn as it" % cname)
+	await click_option(page.speed_c, "max")
 	await wait_until(func() -> bool: return float(s.get("last_saved")) > -INF and int(s.get("trainer").get("generation")) >= int(opts.get("gens", "3")), 300.0)
-	await click((dash.get("speed_segs") as Dictionary)["1"])
+	await click_option(page.speed_c, "1")
 	await frames(int(opts.get("train_frames", "150")))
-	tr = s.get("trainer")
 	var saved: Variant = SaveData.load_network(car)
 	check(saved is Dictionary and str((saved as Dictionary).get("car")) == car and SaveData.load_network("racer") == null,
 		"training autosaved the %s's network (generation %s), with its car; the Racer has none" % [cname, str((saved as Dictionary).get("generation")) if saved is Dictionary else "-"])
 	await shot("cars_train")
-	await click(dash.get("watch_btn"))
+	await click(page.watch_btn)
 	await frames(3)
 	var m: Node = app.mode
 	check(m != tm and m.get("driver") == "ai" and (m.get("car") as Car).spec == Cars.get_car(car).spec and (m.get("model") as CarModel).car_id == car,
-		"Watch best: the AI drives the %s" % cname)
+		"Watch it: the AI drives the %s" % cname)
 	await leave_race()
 	await frames(3)
 	tm = app.train_mode
-	dash = tm.get("dash")
-	check(app.mode == tm and tm.get("session").get("trainer") == tr and str(dash.get("car")) == car, "out of the race: back to the %s's session" % cname)
-	# another car ends the session: asked first when the best is not saved yet
-	await scroll_to(dash.get("run_chips")[-1])
-	await frames(int(opts.get("train_frames", "150")))
-	await shot("cars_train_cars")
-	await click(dash.get("run_chips")[Cars.ids().find(other)])
-	await frames(3)
-	var asked: bool = dash.call("asking")
-	if asked:
-		await click(dash.get("ask_buttons")[0]) # Save it, then switch
-		await frames(3)
-	var s2: Object = tm.get("session")
-	check(str(s2.get("car")) == other and s2.get("trainer") != null and s2.get("trainer") != tr and str(s2.get("trainer").get("cfg").get("car_id")) == other,
-		"the %s's tile in the run view: a new session with it (%s)" % [Cars.get_car(other).name, "asked first, saved" if asked else "nothing unsaved"])
-	await click(dash.get("stop_btn"))
-	await frames(3)
-	await key(KEY_ESCAPE)
+	check(app.mode == tm and tm.get("session").get("trainer") == tr, "out of the race: back to the %s's session" % cname)
+	await click((tm.get("page") as TrainRunPage).done_btn)
 	await frames(10)
-	check(app.mode == app.menu_mode and UiData.picked_car() == car and not app.network.is_empty() and menu.page() == lab and lab.train_btn.text == "Train more" and
+	# another car's training is a session of its own; the first one's AI stays as it is
+	var gen := int((SaveData.load_network(car) as Dictionary).get("generation", 0))
+	while UiData.picked_car() != other:
+		await key(KEY_C)
+	await frames(5)
+	await click(lab.train_btn)
+	await click(form.start_btn)
+	await frames(10)
+	tm = app.train_mode
+	var s2: Object = tm.get("session")
+	check(app.mode == tm and s2 != s and str(s2.get("car")) == other and s2.get("trainer") != tr and str(s2.get("trainer").get("cfg").get("car_id")) == other,
+		"C to the %s, Train one, START: a training of its own" % Cars.get_car(other).name)
+	await key(KEY_ESCAPE)
+	await frames(5)
+	while UiData.picked_car() != car:
+		await key(KEY_C)
+	await frames(10)
+	check(app.mode == app.menu_mode and int((SaveData.load_network(car) as Dictionary).get("generation", 0)) == gen and not app.network.is_empty() and menu.page() == lab and lab.train_btn.text == "Train more" and
 		str(lab.facts.rows[0].text) == "Generation" and on_screen([lab.train_btn, lab.watch_btn, lab.race_btn, lab.save_btn, lab.facts, lab.net_view]),
 		"back in the AI lab: the %s's AI (generation %s), to watch or race" % [cname, lab.facts.rows[0].get("value")])
 	if opts.has("net"):
@@ -903,7 +1024,7 @@ func menu_nav() -> void:
 	# a held arrow key goes on, and stops when it is let go
 	await key(KEY_1)
 	_key_event(KEY_RIGHT, true, false)
-	var went := await wait_until(func() -> bool: return menu.selected_track >= 4, 8.0)
+	var went := await wait_until(func() -> bool: return menu.selected_track >= 4, 40.0) # (a slow frame counts as a short one)
 	_key_event(KEY_RIGHT, false, false)
 	await frames(3)
 	var held_at := menu.selected_track
@@ -1150,23 +1271,26 @@ func shots() -> void:
 		await train_shot(tag)
 
 
-## The training screen for the screenshot: a new session on the menu's track, trained at Max
-## for train_seconds (no 3D drawing meanwhile), then 1x for a moment so the cars are drawn.
+## An AI's training for the screenshots: its settings, then a new session on the menu's track, trained at Max
+## for train_seconds (nothing of the 3D view is drawn meanwhile), then 1× for a moment so the cars are drawn.
 func train_shot(tag: String) -> void:
 	await pick(str(opts.get("train_track", "lighthouse-bay")), str(opts.get("train_car", "racer")))
 	await click(app.ui.menu.top.tab_button("ai"))
 	await click(app.ui.menu.ai.train_btn)
-	await frames(3)
-	var tm := app.train_mode
-	if not check(tm != null and app.mode == tm, "the AI lab opens the training screen"):
-		return
-	var dash: Control = tm.get("dash")
-	await click(dash.get("start_btn"))
+	await frames(20)
+	var form: TrainPage = app.ui.menu.train
+	check(app.ui.menu.page() == form and on_screen([form.start_btn, form.panel, form.band]), "the AI lab opens how it trains")
+	await shot("train_form_" + tag)
+	await click(form.start_btn)
 	await frames(10)
-	await click((dash.get("speed_segs") as Dictionary)["max"])
+	var tm := app.train_mode
+	if not check(tm != null and app.mode == tm, "START TRAINING: it trains"):
+		return
+	var page: TrainRunPage = tm.get("page")
+	await click_option(page.speed_c, "max")
 	var t_end := Time.get_ticks_msec() + int(float(opts.get("train_seconds", "40")) * 1000.0)
 	await wait_until(func() -> bool: return Time.get_ticks_msec() > t_end, 600.0)
-	await click((dash.get("speed_segs") as Dictionary)["1"])
+	await click_option(page.speed_c, "1")
 	await frames(int(opts.get("train_frames", "90")))
 	var tr: Variant = tm.get("session").get("trainer")
 	check(tr != null and int(tr.get("generation")) > 0 and not app.get_viewport().disable_3d,
@@ -2257,8 +2381,16 @@ func unlock() -> void:
 	check(app.mode == app.menu_mode, "out of it: back on the menu")
 	await click(menu.top.tab_button("ai"))
 	await click(menu.ai.train_btn)
-	await frames(5)
-	check(app.train_mode != null and app.mode == app.train_mode, "the AI lab's Train one (clicked): the training screen opens on Hairpin Valley")
+	var there: bool = menu.page() == menu.train and menu.train.tracks() == ["hairpin-valley"]
+	await click(menu.train.start_btn)
+	await frames(20)
+	var tm := app.train_mode
+	if check(there and tm != null and app.mode == tm and (tm.get("shown_track") as BuiltTrack).id == "hairpin-valley", "the AI lab's Train one, START: it trains on locked Hairpin Valley"):
+		var run: TrainRunPage = tm.get("page")
+		var off := run.race_btn.disabled
+		await key(KEY_N)
+		await frames(3)
+		check(off and app.mode == tm and run.note_l.text == "Hairpin Valley is still locked: win bronze or better on Rookie Oval to race there.", "racing it there is off, N says why: %s" % run.note_l.text)
 	await key(KEY_ESCAPE)
 	await frames(10)
 	var in_lab: bool = app.mode == app.menu_mode and menu.page() == menu.ai

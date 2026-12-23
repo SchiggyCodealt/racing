@@ -651,15 +651,15 @@ func _training() -> void:
 		"GDScript: 10 drivers, 4 generations: best %.0f -> %.0f (%.1f s)" % [gd.history[0].best, gd.best_fitness, (Time.get_ticks_msec() - t1) / 1000.0])
 
 
-# ================================================================= the training screen
+# ================================================================= the training while it runs (v7.2.0)
 
-## The parts of the game the training screen uses (game/app.gd provides the real ones).
+## The parts of the game the training uses (game/app.gd provides the real ones).
 class FakeApp:
 	extends Node
 	var world: World
 	var ui: UiRoot
 	var input: MenuInput
-	var tracks_shown := 0
+	var tracks_shown: Array = []
 
 	func _init() -> void:
 		world = World.new()
@@ -669,126 +669,242 @@ class FakeApp:
 		input = ui.input
 
 	func show_track(tr: BuiltTrack) -> void:
-		tracks_shown += 1
+		tracks_shown.append(tr.id)
 		world.show_track(tr)
 
 
+## What ui/pages/train_page.gd hands over, with `over` changed.
+static func _form(over: Dictionary = {}) -> Dictionary:
+	var f := {"car": "racer", "tracks": ["rookie-oval"], "fresh": true, "walls": "ride", "population_size": 12, "laps": 1, "mutation_rate": 0.1, "hidden": [12]}
+	f.merge(over, true)
+	return f
+
+
+## Begin a session and show it, as game/app.gd does. `heard`: what the mode tells the game.
+func _train(app: FakeApp, heard: Array, form: Dictionary, from: Dictionary = {}) -> Node:
+	if not form.is_empty():
+		TrainModeScript.begin(form, from)
+	var m: Node = TrainModeScript.new()
+	m.setup(app)
+	m.network_saved.connect(func(n: Dictionary, car: String) -> void: heard.append(["saved", car, n]))
+	m.watch_requested.connect(func(tr: BuiltTrack, net: NeuralNetwork, car: String) -> void: heard.append(["watch", tr.id, car, net]))
+	m.race_requested.connect(func(tr: BuiltTrack, net: NeuralNetwork, car: String) -> void: heard.append(["race", tr.id, car, net]))
+	m.exit_requested.connect(func() -> void: heard.append(["done"]))
+	app.add_child(m)
+	m.enter()
+	(m.page as TrainRunPage)._process(1.0) # (a moment later: Enter counts from then on)
+	return m
+
+
+## A key (ui/menu_input.gd's code) pressed, and the frame that sees it.
+func _press(app: FakeApp, m: Node, code: String) -> void:
+	app.input.press(code)
+	m.update(1.0 / 60.0)
+
+
+## The page's table: the value of the row called `text`, null none.
+func _row(p: TrainRunPage, text: String, key: String = "value") -> Variant:
+	for r: Dictionary in p.table.rows:
+		if r.text == text:
+			return r.get(key)
+	return null
+
+
 func _train_screen() -> void:
-	t.section("training screen (modes/train_mode.gd) with a stand-in game")
+	t.section("an AI while it trains (modes/train_mode.gd) with a stand-in game")
 	var prev_save := SaveData.path
 	SaveData.use_file("user://test_ai_save.json")
 	var app := FakeApp.new()
 	t.tree.root.add_child(app)
-	var saved: Array = []
-	var cars_saved: Array = []
-	var asked: Array = []
-	var make := func() -> Node:
-		var m: Node = TrainModeScript.new()
-		m.setup(app, {track_index = 0, network = {}})
-		m.file_dir = "user://test_ai_networks"
-		m.network_saved.connect(func(n: Dictionary, car: String) -> void: saved.append(n); cars_saved.append(car))
-		m.watch_requested.connect(func(tr: BuiltTrack, net: NeuralNetwork, car: String) -> void: asked.append(["watch", tr.id, net.sizes, car]))
-		app.add_child(m)
-		m.enter()
-		return m
+	var heard: Array = []
 	TrainModeScript.session = null
-	var mode: Node = make.call()
-	var d: Control = mode.get("dash")
-	t.check(d.setup_box.visible and d.ticked_tracks() == [0], "it opens on the setup form with the menu's track ticked")
-	d.pop.value = 12
-	d.press(d.start_btn)
+	var m: Node = _train(app, heard, _form())
+	var p: TrainRunPage = m.page
 	var s: Object = TrainModeScript.session
-	var tr: Trainer = s.get("trainer")
-	t.check(tr != null and tr.population.size() == 12 and d.run_box.visible, "Start training: a population of 12 and the run's dashboard")
-	t.check(String(s.get("note")).begins_with("New population of 12 random drivers in the Racer") and (tr.is_native() or String(s.get("note")).contains("GDScript")),
-		"the note says what started, with which car (and that it runs in GDScript when the extension is missing)")
-	t.check(tr.cfg.car_id == "racer" and d.car == "racer" and d.title.text == "AI training · Racer", "the menu's car (the Racer) is the session's car, named in the title")
+	var tr: Trainer = s.trainer
+	t.check(tr.population.size() == 12 and tr.cfg.car_id == "racer" and tr.cfg.walls == "ride" and tr.generation == 0 and app.ui.race.page() == p and p.is_visible_in_tree(),
+		"twelve beginners in the Racer, the page shows over the race")
+	t.check(p.stamp.number == "01" and p.stamp.text == "Rookie Oval · Racer" and p.gen_l.text == "Generation 1" and app.tracks_shown == ["rookie-oval"], "it says which track, which car and generation 1")
+	t.check(p.note_l.text == ("Most get stuck at first. Max gets them through the first rounds quickly." if tr.is_native() else "The fast trainer didn't load, so this goes slowly."),
+		"and what to do at first (without the native trainer: that it is slow)")
+	t.check(_row(p, "Still driving") == "12 of 12" and _row(p, "Finished") == "0" and _row(p, "Score") == "—" and _row(p, "Rookie Oval") == "not finished yet" and p.chart.rows.is_empty(), "nothing is out or finished yet, no score, no time")
 	for k in 30:
-		mode.update(1.0 / 60.0)
+		m.update(1.0 / 60.0)
 	t.check(tr.steps_done() == 30, "1×: one physics step per 1/60 s frame")
-	d.press(d.speed_segs["6"])
-	for k in 10:
-		mode.update(1.0 / 60.0)
-	t.check(tr.steps_done() == 90 or not tr.is_native(), "Fast: six steps per frame (%d steps)" % tr.steps_done())
-	d.press(d.speed_segs["max"])
-	mode.update(1.0 / 60.0)
-	t.check(mode.get("_max") != null, "Max: the session trains on a background thread")
+	_press(app, m, "Digit2")
+	for k in 9:
+		m.update(1.0 / 60.0)
+	t.check((tr.steps_done() == 90 or not tr.is_native()) and p.speed_c.value == "6" and p.speed_c.note == "six times as fast", "2, 6×: six steps per frame (%d steps)" % tr.steps_done())
+	# the car it shows: the leader, the next one, the leader again
+	tr.step_many(240)
+	m.update(1.0 / 60.0)
+	var lead := tr.leader_index()
+	m.call("_show_numbers")
+	t.check(p.car_l.text == "Car %d" % (lead + 1) and p.car_note_l.text == "in the lead" and p.speed_l.text.ends_with(" km/h") and not _keys_of(p).has("Best car"), "it shows the car in the lead (%s, %s)" % [p.car_l.text, p.speed_l.text])
+	_press(app, m, "Space")
+	var at := tr.steps_done()
+	_press(app, m, "Tab")
+	var order := tr.agents.filter(func(a: Trainer.Agent) -> bool: return a.alive)
+	order.sort_custom(func(a: Trainer.Agent, b: Trainer.Agent) -> bool: return a.fitness > b.fitness if a.fitness != b.fitness else a.index < b.index)
+	var next: int = order[1 % order.size()].index
+	t.check(s.paused and tr.steps_done() == at and s.selected == next and p.car_l.text == "Car %d" % (next + 1) and p.car_note_l.text == "your pick" and _keys_of(p).has("Best car") and _keys_of(p).has("Go on"),
+		"Space stops it; Tab takes the car behind the leader, the bar then names the way back to the best one")
+	_press(app, m, "Shift+Tab")
+	t.check(s.selected == lead, "Shift and Tab: the car before it")
+	_press(app, m, "KeyF")
+	t.check(s.selected == -1 and p.car_note_l.text == "in the lead", "F: the one in the lead again")
+	_press(app, m, "KeyV")
+	t.check(s.cam == "overview" and p.dots.visible and p.dots.at.size() == tr.agents.size() - int(tr.deaths.get("finished", 0)) and p.dots.line.size() > 100 and p.cam_c.value == "overview", "V: from above, with a dot for each car on the track's line")
+	var inside := true
+	for q in p.dots.line:
+		inside = inside and p.view_rect(true).grow(4.0).has_point(q)
+	t.check(inside and not app.world.env.fog_enabled, "the whole track fits between the table and the panels, without the haze that would hide it from up there")
+	_press(app, m, "KeyV")
+	t.check(s.cam == "chase" and not p.dots.visible and app.world.env.fog_enabled, "V again: behind the car, the haze is back")
+	_press(app, m, "Space")
+	t.check(not s.paused and s.speed == "6" and p.speed_c.value == "6", "Space again goes on at the speed it had")
+	# Max
+	_press(app, m, "Digit3")
+	t.check(m.get("_max") != null and m.resting and p.rest_box.visible and p.cam_c.disabled and p.speed_c.value == "max", "3, Max: it trains on a background thread, the cars aren't drawn")
+	t.check(not _keys_of(p).has("Next car") and not _keys_of(p).has("Camera"), "no keys for the cars and the camera meanwhile")
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 1500:
+	while Time.get_ticks_msec() - t0 < 1500 or tr.generation == 0:
 		OS.delay_msec(50)
-		mode.update(0.05)
-	d.press(d.pause_btn)
-	t.check(mode.get("_max") == null and bool(s.get("paused")), "Pause takes the session back from the thread")
-	var hist: Array = s.get("history")
+		m.update(0.05)
+	var rate := p.rest_box.rate
+	_press(app, m, "Space")
+	t.check(m.get("_max") == null and s.paused and not m.resting and p.speed_c.value == "pause", "Space takes the session back from the thread")
 	var gen := tr.generation
 	var steps := tr.steps_done()
-	t.check(steps > 400 and hist.size() == tr.history.size(), "it trained meanwhile (%d steps, generation %d) and the chart has every generation" % [steps, gen])
-	# (the thread is stopped and the session paused: nothing moves from here on, so the
-	# dashboard must show exactly this generation, at once and after the next frame; while
-	# the thread ran it showed snapshots published a few times a second, which may lag)
-	var shown_now: String = d.stat_values.generation.text
-	mode.update(1.0 / 60.0)
-	t.check(shown_now == str(gen) and d.stat_values.generation.text == str(gen) and tr.generation == gen and tr.steps_done() == steps
-		and d.run_line.text.begins_with("This run:"),
-		"the stats show the session (generation %s at the pause, %s after a frame, the session's %d)" % [shown_now, d.stat_values.generation.text, tr.generation])
-	d.press(d.save_btn)
-	t.check(SaveData.load_network() is Dictionary and saved.size() >= 1 and not Trainer.parse_network_file(SaveData.load_network()).has("error")
-		and cars_saved[cars_saved.size() - 1] == "racer" and String(SaveData.load_network().get("car")) == "racer",
-		"Save best network: in the save file as the Racer's network (the file says car: racer), and the game is told (network_saved)")
-	d.press(d.watch_btn)
-	t.check(asked.size() == 1 and asked[0][0] == "watch" and asked[0][3] == "racer", "Watch best asks the game to show the best network driving (in the Racer)")
-	# v6.8.0: Race best only on an open track (this save is a new career: only Rookie Oval is open)
-	var raced: Array = []
-	mode.race_requested.connect(func(rt: BuiltTrack, _net: NeuralNetwork, _car: String) -> void: raced.append(rt.id))
-	mode.call("_play_best", true)
-	var keep := tr.track
-	tr.track = Tracks.build("hairpin-valley") # (as if the session had moved on to Hairpin Valley)
-	mode.call("_play_best", true)
-	var locked_note := String(s.get("note"))
-	mode.call("_play_best", false)
-	tr.track = keep
-	t.check(raced == ["rookie-oval"] and locked_note.begins_with("Hairpin Valley is locked, so Race best can't start: win bronze or better on Rookie Oval") and
-		asked.size() == 2 and asked[1][1] == "hairpin-valley", "Race best races on Rookie Oval; on locked Hairpin Valley it says so (Watch best still works there)")
-	mode.exit()
-	mode.queue_free()
-	# a new screen resumes the session
-	var mode2: Node = make.call()
-	var d2: Control = mode2.get("dash")
-	t.check(TrainModeScript.session.trainer == tr and d2.run_box.visible, "a new training screen resumes the session (after Watch / Race / the menu)")
-	d2.press(d2.stop_btn)
-	t.check(TrainModeScript.session.trainer == null and d2.setup_box.visible, "Stop ends the session: back to the setup form")
-	mode2.load_network_text("{not a network")
-	t.check(String(TrainModeScript.session.note).begins_with("Could not load") and TrainModeScript.session.trainer == null, "loading a bad file: a note, nothing else changes")
-	var before := saved.size()
-	mode2.load_network_text(fixture_text)
-	var tr2: Trainer = TrainModeScript.session.trainer
-	t.check(tr2 != null and Array(tr2.sizes) == [19, 12, 3] and saved.size() == before + 1
-		and String(TrainModeScript.session.note).begins_with("Loaded network (19-12-3)"), "loading a network file (18-12-2, widened): kept as the saved network, training continues from it")
-	t.check(tr2 != null and tr2.cfg.car_id == "racer" and tr2.generation == 6 and not String(TrainModeScript.session.note).contains("trained with"),
-		"a Racer file on a Racer session: its generation (6) and history carry on, no car note")
-	d2.press(d2.stop_btn)
-	# the gamepad: the highlight starts on Start training, A presses it
-	app.input.pad_active = true
-	app.input.press("PadA")
-	mode2.update(1.0 / 60.0)
-	t.check(TrainModeScript.session.trainer != null and d2.run_box.visible, "gamepad: A on the highlighted Start training starts a session")
-	app.input.press("PadB")
-	var left: Array = []
-	mode2.exit_requested.connect(func() -> void: left.append(true))
-	mode2.update(1.0 / 60.0)
-	t.check(left.size() == 1, "gamepad: B asks to go back to the menu")
-	mode2.exit()
-	mode2.queue_free()
+	t.check(steps > 400 and s.history.size() == tr.history.size() and rate > 1, "it trained meanwhile (%d steps, %d rounds, %d×) and the chart has every round" % [steps, gen, rate])
+	# (the thread has stopped and the session is paused, so nothing moves from here on: the page must show exactly
+	# this round, at once and after the next frame; while the thread ran it showed snapshots a few tenths old)
+	var now := [p.gen_l.text, _row(p, "Score"), p.chart.rows.size()]
+	m.update(1.0 / 60.0)
+	t.check(now == ["Generation %d" % (gen + 1), UiFormat.points(tr.best_fitness), gen] and p.gen_l.text == now[0] and tr.generation == gen and tr.steps_done() == steps and int(p.chart.rows[-1][0]) == gen,
+		"the page shows the round it stopped in (%s)" % [now])
+	t.check(p.note_l.text.begins_with("New best: ") or p.note_l.text.begins_with("The best so far is from generation "), "and when the best one came (%s)" % p.note_l.text)
+	var kept: Variant = SaveData.load_network()
+	var told: Array = heard.filter(func(h: Array) -> bool: return h[0] == "saved")
+	t.check(kept is Dictionary and String(kept.get("car")) == "racer" and is_equal_approx(float(kept.fitness), tr.best_fitness) and not Trainer.parse_network_file(kept).has("error") and not told.is_empty() and told[-1][1] == "racer",
+		"what it learned saved itself as the Racer's AI, and the game was told")
+	# watch it, race it
+	heard.clear()
+	_press(app, m, "Enter")
+	t.check(heard.size() == 1 and heard[0].slice(0, 3) == ["watch", "rookie-oval", "racer"] and heard[0][3].to_json() == tr.best_net.to_json(), "Enter: watch the best one drive, in the Racer")
+	_press(app, m, "KeyN")
+	t.check(heard.size() == 2 and heard[1].slice(0, 3) == ["race", "rookie-oval", "racer"] and p.race_off == "", "N: race it")
+	# v6.8.0: racing it only on an open track (this save is a new career: only Rookie Oval is open)
+	m.call("_name_track", Tracks.build("hairpin-valley"))
+	_press(app, m, "KeyN")
+	t.check(heard.size() == 2 and p.race_btn.disabled and p.note_l.text == "Hairpin Valley is still locked: win bronze or better on Rookie Oval to race there.", "on a locked track it says what opens it (%s)" % p.note_l.text)
+	_press(app, m, "Enter")
+	t.check(heard.size() == 3 and heard[2][1] == "hairpin-valley", "watching works there")
+	m.call("_name_track", tr.track)
+	# the settings over it: it goes on training meanwhile
+	_press(app, m, "Digit1")
+	_press(app, m, "KeyO")
+	at = tr.steps_done()
+	m.update(1.0 / 60.0)
+	t.check(app.ui.race.page() == app.ui.race.settings and not p.visible and tr.steps_done() == at + 1, "O opens the settings, it trains on meanwhile")
+	_press(app, m, "Escape")
+	t.check(app.ui.race.page() == p and p.visible, "Esc: back to it")
+	# done
+	heard.clear()
+	_press(app, m, "Escape")
+	t.check(heard[-1] == ["done"], "Esc again: done")
+	m.exit()
+	m.queue_free()
+	t.check(app.ui.race.page() == null and TrainModeScript.session.trainer == tr, "the page is gone, the session is kept")
+	_train_kept(app, tr)
 	app.queue_free()
 	TrainModeScript.session = null
-	# clean up the test files
 	SaveData.use_file(prev_save)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ai_save.json"))
-	var dir := DirAccess.open("user://test_ai_networks")
-	if dir != null:
-		for f in dir.get_files():
-			dir.remove(f)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ai_networks"))
+
+
+## The words of the keys at the bottom.
+func _keys_of(p: TrainRunPage) -> Array:
+	return p.prompts().map(func(d: Dictionary) -> String: return d.text)
+
+
+## A session kept from before: when it goes on, what is saved on leaving, the pad, a file that can't be written.
+func _train_kept(app: FakeApp, tr: Trainer) -> void:
+	var s: Object = TrainModeScript.session
+	var on := _form({"fresh": false})
+	t.check(TrainModeScript.goes_on(on), "the same settings, going on with its AI: the kept session goes on")
+	var others: Array = [{"car": "kestrel"}, {"tracks": ["rookie-oval", "ramp-rally"]}, {"walls": "crash"}, {"population_size": 80}, {"laps": 2}, {"mutation_rate": 0.2}, {"fresh": true}]
+	t.check(others.all(func(o: Dictionary) -> bool:
+		var f := on.duplicate()
+		f.merge(o, true)
+		return not TrainModeScript.goes_on(f)), "another car, track, rule, crowd, number of laps, size of change or beginners: a new one")
+	SaveData.set_upgrades("racer", PackedInt32Array([1]))
+	t.check(not TrainModeScript.goes_on(on), "an upgrade bought since: a new one, with it")
+	SaveData.set_upgrades("racer", PackedInt32Array([0]))
+	t.check(TrainModeScript.goes_on(on), "(without it again: the kept one)")
+	# back in it, with the pad
+	var heard: Array = []
+	var m: Node = _train(app, heard, {})
+	var p: TrainRunPage = m.page
+	t.check(TrainModeScript.session == s and s.trainer == tr and p.gen_l.text == "Generation %d" % (tr.generation + 1) and p.chart.rows.size() == tr.history.size(), "shown again, it is where it was, with its scores")
+	app.input.pad_active = true
+	_press(app, m, "PadStart")
+	var stopped: bool = s.paused
+	_press(app, m, "PadStart")
+	_press(app, m, "PadY")
+	var above: bool = s.cam == "overview"
+	_press(app, m, "PadY")
+	_press(app, m, "PadRB")
+	var picked: int = s.selected
+	_press(app, m, "PadBack")
+	t.check(stopped and not s.paused and above and s.cam == "chase" and picked >= 0 and s.selected == -1, "gamepad: Menu pauses, Y turns the camera, RB takes the next car, View the best one")
+	_press(app, m, "PadY") # (left with the view from above: see the haze below)
+	_press(app, m, "PadA")
+	t.check(heard.size() == 1 and heard[0][0] == "watch", "gamepad: A watches it")
+	# a car of this round that is already better than the best so far is saved on leaving
+	var round := tr.generation
+	while tr.generation == round:
+		tr.step_many(1)
+	tr.step_many(120)
+	m.call("_drain_events")
+	heard.clear()
+	tr.population.best_ever.fitness = 1.0
+	s.last_saved = 1.0
+	tr.sync_agents()
+	var lead: float = tr.agents[tr.leader_index()].fitness
+	app.input.press("PadB")
+	m.update(0.0)
+	t.check(heard.size() == 2 and heard[0][0] == "saved" and heard[1] == ["done"] and lead > 1.0 and is_equal_approx(float(SaveData.load_network().fitness), lead), "gamepad: B is done; the best of the round that isn't over is saved first (%.0f)" % lead)
+	m.exit()
+	t.check(s.cam == "overview" and app.world.env.fog_enabled, "left while it was seen from above: the next race has its haze")
+	s.cam = "chase"
+	m.queue_free()
+	# nowhere to save to
+	var path := SaveData.path
+	heard.clear()
+	m = _train(app, heard, _form({"tracks": ["rookie-oval", "ramp-rally"], "population_size": 6}))
+	p = m.page
+	s = TrainModeScript.session
+	tr = s.trainer
+	t.check(p.stamp.text == "Rookie Oval · Racer · track 1 of 2" and _row(p, "Ramp Rally") == "not finished yet", "two tracks: which one of them it is (%s)" % p.stamp.text)
+	_press(app, m, "Digit3")
+	t.check(p.stamp.text == "Rookie Oval · Racer · 2 tracks in turn", "at Max they pass too quickly to say which (%s)" % p.stamp.text)
+	_press(app, m, "Space")
+	SaveData.use_file("user://no_such_folder/save.json")
+	if tr.best_net != null: # (so that the next round brings a new best)
+		tr.population.best_ever.fitness = 1.0
+	s.last_saved = 1.0
+	var g := tr.generation
+	while tr.generation == g:
+		tr.step_many(600)
+	m.call("_drain_events")
+	m.call("_show_numbers")
+	t.check(s.save_failed and p.note_l.text == "It can't be saved: the save file can't be written." and heard[-1][0] == "saved", "it can't be saved: the page says so, and the game keeps it until it closes")
+	SaveData.use_file(path)
+	_press(app, m, "Escape")
+	t.check(not s.save_failed and is_equal_approx(float(SaveData.load_network().fitness), tr.best_fitness), "leaving tries once more, now it works")
+	m.exit()
+	m.queue_free()
 
 
 # ================================================================= other cars (v6.2)
@@ -1111,137 +1227,87 @@ func _training_cars() -> void:
 				(Time.get_ticks_msec() - t0) / 1000.0])
 
 
-## The training screen's car choice: the session's car, its own saved network, switching car
-## (asking first when a better network is not saved), another car's network loaded.
+## A new session (TrainModeScript.begin): the car and its upgrades, going on with a network of the same car, of
+## another car, on other tracks.
 func _train_screen_cars() -> void:
-	t.section("training screen: cars")
+	t.section("a new training session: cars and networks")
 	var prev_save := SaveData.path
 	SaveData.use_file("user://test_ai_cars_save.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ai_cars_save.json"))
 	SaveData.use_file("user://test_ai_cars_save.json")
 	var app := FakeApp.new()
 	t.tree.root.add_child(app)
-	var saved: Array = []
-	var asked: Array = []
-	TrainModeScript.session = null
-	var mode: Node = TrainModeScript.new()
-	mode.setup(app, {track_index = 0, car = "kestrel"})
-	mode.file_dir = "user://test_ai_networks"
-	mode.network_saved.connect(func(n: Dictionary, car: String) -> void: saved.append([car, n]))
-	mode.watch_requested.connect(func(tr: BuiltTrack, _net: NeuralNetwork, car: String) -> void: asked.append(["watch", tr.id, car]))
-	mode.race_requested.connect(func(tr: BuiltTrack, _net: NeuralNetwork, car: String) -> void: asked.append(["race", tr.id, car]))
-	app.add_child(mode)
-	mode.enter()
-	var d: Control = mode.get("dash")
-	var s: Object = TrainModeScript.session
-	t.check(d.car_chips.size() == 9 and d.run_chips.size() == 9 and d.car == "kestrel" and d.car_chips[1].selected and not d.car_chips[0].selected,
-		"the form has nine car tiles, the menu's car (the Kestrel) picked")
-	t.check(String(d.seed_info.text).contains("none yet for the Kestrel") and d.seed_check.disabled,
-		"no saved Kestrel network: Continue from saved network is off (%s)" % d.seed_info.text)
-	d.press(d.car_chips[2]) # Thunder
-	t.check(d.car == "thunder" and String(s.get("car")) == "thunder" and d.title.text == "AI training · Thunder" and d.car_chips[2].selected,
-		"a tile picks the car to train (no session yet): the Thunder")
-	t.check(d.pad_controls().has(d.car_chips[0]), "the gamepad reaches the car tiles")
-	d.pop.value = 10
-	d.press(d.start_btn)
-	var tr: Trainer = s.get("trainer")
-	t.check(tr != null and tr.cfg.car_id == "thunder" and tr.spec == Cars.spec("thunder") and String(s.get("note")).contains("in the Thunder"),
-		"Start training: the session trains the Thunder (%s)" % s.get("note"))
-	var fleet: Node = mode.get("fleet")
-	t.check(fleet != null and d.chart.caption == "Thunder", "the fleet and the chart are the Thunder's")
+	var heard: Array = []
+	var racer := Trainer.parse_network_file(fixture_text)
+	# a Racer network for the Racer, on the track it learned on
+	var s: Object = TrainModeScript.begin(_form({"fresh": false, "tracks": racer.meta.trainedOn}), racer)
+	var tr: Trainer = s.trainer
+	t.check(Array(tr.sizes) == [19, 12, 3] and tr.generation == 6 and s.history.size() == (racer.meta.history as Array).size() and s.before == s.history.size() and s.best_round == 6,
+		"its own AI (18-12-2, widened) goes on from generation 6, with its scores")
+	t.check(is_equal_approx(s.last_saved, float(racer.meta.fitness)) and tr.best_net != null, "on the same tracks with the same settings its score counts")
+	var m: Node = _train(app, heard, {})
+	t.check(m.page.gen_l.text == "Generation 7" and (m.page.note_l.text == "It goes on from generation 6." or not tr.is_native()) and m.page.chart.rows.size() == s.history.size() and int(m.page.chart.rows[-1][0]) == 6,
+		"the page: generation 7 is driving, the chart ends with 6")
+	m.exit()
+	m.queue_free()
+	s = TrainModeScript.begin(_form({"fresh": false, "tracks": ["ramp-rally"]}), racer)
+	t.check(s.trainer.generation == 6 and s.last_saved == -INF and s.trainer.best_net == null, "on another track it goes on too, but has to show how well it does there")
+	# the same network for the Thunder: a new history
+	s = TrainModeScript.begin(_form({"car": "thunder", "fresh": false, "population_size": 10}), racer)
+	tr = s.trainer
+	t.check(tr.cfg.car_id == "thunder" and s.car == "thunder" and tr.generation == 0 and s.history.is_empty() and tr.spec == Cars.spec("thunder"), "a Racer network in the Thunder: the Thunder's own generations start from it")
+	m = _train(app, heard, {})
+	t.check(m.page.stamp.text == "Rookie Oval · Thunder" and (m.fleet as Node) != null, "the page names the Thunder")
+	# a click on a car finds it, or one that stands in front of it, through a camera that looks past the page's panels
+	tr.step_many(200)
+	m.update(1.0 / 60.0)
+	var cam: Camera3D = m.camera
+	var seen := 0
+	var right := 0
+	var missed: Array = []
+	for a in tr.agents:
+		var spot := Vector3(a.car.x, a.car.y + 0.5, a.car.z)
+		if not m.fleet.is_drawn(a.index) or cam.is_position_behind(spot):
+			continue
+		seen += 1
+		var k: int = m.fleet.pick(cam, cam.unproject_position(spot))
+		if k == a.index:
+			right += 1
+		elif k < 0 or cam.global_position.distance_to(Vector3(tr.agents[k].car.x, tr.agents[k].car.y + 0.5, tr.agents[k].car.z)) > cam.global_position.distance_to(spot) + 2.5:
+			missed.append(a.index)
+	t.check(cam.frustum_offset != Vector2.ZERO and seen > 0 and right > 0 and missed.is_empty() and m.fleet.pick(cam, Vector2(640, 4)) == -1,
+		"a click on a car finds it, or the one before it (%d in sight, %d of them free), the sky none%s" % [seen, right, "" if missed.is_empty() else ", not %s" % [missed]])
 	while tr.generation < 1:
 		tr.step_many(600)
-	mode.update(1.0 / 60.0)
+	m.update(1.0 / 60.0)
 	var th: Variant = SaveData.load_network("thunder")
-	t.check(th is Dictionary and String(th.get("car")) == "thunder" and SaveData.load_network("racer") == null and saved.size() >= 1 and saved[saved.size() - 1][0] == "thunder",
-		"the autosave keeps it as the Thunder's network (the Racer's is untouched) and tells the game")
-	mode.update(1.0 / 60.0)
-	t.check(d.run_chips[2].badge.begins_with("gen") and d.run_chips[0].badge == "", "the Thunder's tile notes its saved network's generation (%s)" % d.run_chips[2].badge)
-	d.press(d.watch_btn)
-	d.press(d.race_btn)
-	t.check(asked.size() == 2 and asked[0][2] == "thunder" and asked[1][2] == "thunder", "Watch best and Race best ask for the AI in the Thunder")
-	# switching car: nothing unsaved -> at once
-	var leader_beats: bool = mode.call("unsaved_reason") != ""
-	if leader_beats:
-		# (a car of the run already beats the best: let the generation end, which saves it)
-		var g := tr.generation
-		while tr.generation == g:
-			tr.step_many(600)
-		mode.update(1.0 / 60.0)
-	var reason: String = mode.call("unsaved_reason")
-	d.press(d.run_chips[4]) # Dune
-	var tr2: Trainer = s.get("trainer")
-	t.check(reason == "" and tr2 != tr and tr2.cfg.car_id == "dune" and String(s.get("car")) == "dune" and d.run_box.visible
-		and String(s.get("note")).begins_with("The Thunder session ended.") and not d.asking(),
-		"picking the Dune while nothing is unsaved: a new session with the Dune at once (%s)" % s.get("note"))
-	t.check(d.title.text == "AI training · Dune" and d.run_chips[4].selected and tr2.generation == 0 and (s.get("history") as Array).is_empty(),
-		"the new session is the Dune's: title, tile, generation 0 and an empty chart")
-	# a better network not saved (as after a failed autosave): it asks
-	while tr2.generation < 1:
-		tr2.step_many(600)
-	mode.update(1.0 / 60.0)
-	s.set("last_saved", -INF)
-	var dune_before: Variant = SaveData.load_network("dune")
-	d.press(d.run_chips[5]) # Vortex
-	t.check(d.asking() and s.get("trainer") == tr2 and String(s.get("pending_car")) == "vortex" and d.ask_label.text.contains("not saved")
-		and d.pad_controls().has(d.ask_buttons[0]) and not d.pad_controls().has(d.pause_btn),
-		"a better Dune network not saved: picking the Vortex asks first (%s)" % d.ask_label.text)
-	d.press(d.ask_buttons[2]) # Keep training
-	t.check(not d.asking() and s.get("trainer") == tr2 and String(s.get("car")) == "dune", "Keep training: still the Dune session")
-	d.press(d.run_chips[5])
-	d.press(d.ask_buttons[1]) # Switch without saving
-	var tr3: Trainer = s.get("trainer")
-	t.check(tr3 != tr2 and tr3.cfg.car_id == "vortex" and var_to_bytes(SaveData.load_network("dune")) == var_to_bytes(dune_before),
-		"Switch without saving: the Vortex session starts, the saved Dune network is left as it was")
-	while tr3.generation < 1:
-		tr3.step_many(600)
-	mode.update(1.0 / 60.0)
-	s.set("last_saved", -INF)
-	d.press(d.run_chips[2]) # back to the Thunder
-	d.press(d.ask_buttons[0]) # Save it, then switch
-	var vx: Variant = SaveData.load_network("vortex")
-	var tr4: Trainer = s.get("trainer")
-	t.check(vx is Dictionary and String(vx.get("car")) == "vortex" and absf(float(vx.get("fitness")) - tr3.best_fitness) < 1e-6 and tr4.cfg.car_id == "thunder",
-		"Save it, then switch: the Vortex network is saved, then the Thunder session starts")
-	t.check(tr4.generation >= 1 and String(s.get("note")).contains("Continuing from a saved network"),
-		"the Thunder has a saved network: its new session continues it (generation %d)" % tr4.generation)
-	# a Racer network loaded into the Thunder session: allowed, with a note, a new history
-	mode.load_network_text(fixture_text)
-	var tr5: Trainer = s.get("trainer")
-	var kept: Variant = SaveData.load_network("thunder")
-	t.check(tr5 != null and tr5.cfg.car_id == "thunder" and tr5.generation == 0 and String(s.get("note")).contains("trained with the Racer")
-		and kept is Dictionary and Trainer.network_car(kept) == "racer",
-		"loading a Racer network while training the Thunder: kept as the Thunder's network (its file still says Racer), trained on from generation 0, with a note")
-	mode.exit()
-	mode.queue_free()
-	# a new screen (from the menu) with another menu car resumes the session and says whose it is
-	var mode2: Node = TrainModeScript.new()
-	mode2.setup(app, {track_index = 0, car = "racer"})
-	app.add_child(mode2)
-	mode2.enter()
-	var d2: Control = mode2.get("dash")
-	t.check(TrainModeScript.session.trainer == tr5 and d2.car == "thunder" and String(TrainModeScript.session.note).contains("This session trains the Thunder"),
-		"back from the menu with the Racer picked: the Thunder session goes on, and the note says how to train the Racer")
-	d2.press(d2.stop_btn)
-	t.check(d2.setup_box.visible and d2.car == "thunder" and d2.seed_check.checked, "Stop: the form keeps the Thunder, with its saved network to continue")
-	mode2.exit()
-	mode2.queue_free()
-	var mode3: Node = TrainModeScript.new()
-	mode3.setup(app, {track_index = 0, car = "drifter"})
-	app.add_child(mode3)
-	mode3.enter()
-	t.check(mode3.get("dash").car == "drifter", "a car picked on the menu since then is the form's car (the Drifter)")
-	mode3.exit()
-	mode3.queue_free()
+	t.check(th is Dictionary and String(th.car) == "thunder" and SaveData.load_network("racer") == null and heard[-1][1] == "thunder", "what it learns is the Thunder's AI (the Racer's is untouched)")
+	m.exit()
+	m.queue_free()
+	# with the upgrades bought for it, for the whole session
+	SaveData.set_upgrades("racer", PackedInt32Array([3, 2]))
+	s = TrainModeScript.begin(_form())
+	var levels := SaveData.get_upgrades("racer")
+	t.check(s.levels == levels and s.trainer.spec.id == "racer" and s.trainer.spec != Cars.spec("racer") and s.trainer.spec == Upgrades.spec("racer", levels), "the crowd drives the car with its upgrades")
+	t.check(TrainModeScript.goes_on(_form()) and not TrainModeScript.goes_on(_form({"hidden": [16]})) and not TrainModeScript.goes_on(_form({"fresh": false})),
+		"beginners that haven't finished a round go on when beginners are asked for again, not as its AI")
+	while s.trainer.generation < 1:
+		s.trainer.step_many(600)
+	t.check(not TrainModeScript.goes_on(_form()) and TrainModeScript.goes_on(_form({"fresh": false})), "once they have learned something it is the other way round")
+	# its best times come along when its score does, and only those on the track as it is now
+	var file: Dictionary = s.trainer.export_best()
+	var sig := Tracks.build("rookie-oval").signature()
+	file.bestTimes = {"rookie-oval": {"lap": 41.5, "finish": 43.25, "sig": sig}, "monaco": {"lap": 80.0, "finish": 82.0, "sig": Tracks.build("monaco").signature()}}
+	var kept: Dictionary = TrainModeScript.begin(_form({"fresh": false}), Trainer.parse_network_file(file)).trainer.best_times
+	var walls: Dictionary = TrainModeScript.begin(_form({"fresh": false, "walls": "crash"}), Trainer.parse_network_file(file)).trainer.best_times
+	file.bestTimes["rookie-oval"].sig = "1:2"
+	var older: Dictionary = TrainModeScript.begin(_form({"fresh": false}), Trainer.parse_network_file(file)).trainer.best_times
+	t.check(kept == {"rookie-oval": {"lap": 41.5, "finish": 43.25, "sig": sig}} and walls.is_empty() and older.is_empty(), "its best times come along when its score counts, unless the track has changed since: %s" % kept)
 	app.queue_free()
 	TrainModeScript.session = null
+	t.check(not TrainModeScript.goes_on(_form({"fresh": false})), "no session: nothing goes on")
 	SaveData.use_file(prev_save)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ai_cars_save.json"))
-	var dir := DirAccess.open("user://test_ai_networks")
-	if dir != null:
-		for fl in dir.get_files():
-			dir.remove(fl)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ai_networks"))
 
 
 # ================================================================= the AI opponents (v6.5.0)

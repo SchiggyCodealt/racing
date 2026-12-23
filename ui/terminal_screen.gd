@@ -83,7 +83,7 @@ func _init() -> void:
 	log_view.add_theme_font_size_override("bold_font_size", UiStyle.T_BODY)
 	log_view.add_theme_color_override("default_color", UiStyle.TEXT)
 	log_view.add_theme_constant_override("line_separation", 3)
-	log_view.add_theme_constant_override("table_h_separation", UiStyle.S5)
+	log_view.add_theme_constant_override("table_h_separation", 24)
 	log_view.add_theme_constant_override("table_v_separation", 3)
 	col.add_child(log_view)
 	# the input: a ">" and the line

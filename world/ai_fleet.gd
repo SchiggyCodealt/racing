@@ -238,10 +238,15 @@ func is_drawn(k: int) -> bool:
 	return k >= 0 and k < count and _show[k] != 0
 
 
-## The agent index under the screen point (e.g. the mouse), or -1.
+## The agent index under the screen point (e.g. the mouse), or -1. (v7.2.0: the ray comes from the camera's own
+## projection. Camera3D.project_ray_normal leaves out the frustum's offset, and the training's camera looks
+## past the panels with one: clicks missed the cars.)
 func pick(cam: Camera3D, screen_pos: Vector2) -> int:
-	var o := cam.project_ray_origin(screen_pos)
-	var d := cam.project_ray_normal(screen_pos)
+	var rel := screen_pos / cam.get_viewport().get_visible_rect().size
+	var p := cam.get_camera_projection().inverse() * Vector4(rel.x * 2.0 - 1.0, 1.0 - rel.y * 2.0, 0.0, 1.0)
+	var eye := cam.get_camera_transform()
+	var o := eye.origin
+	var d := (eye.basis * (Vector3(p.x, p.y, p.z) / p.w)).normalized()
 	var best := -1
 	var best_t := INF
 	var box := AABB(Vector3(-1.05, 0.0, -2.35), Vector3(2.1, 1.25, 4.7))

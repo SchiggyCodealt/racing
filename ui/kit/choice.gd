@@ -42,6 +42,8 @@ var least_w := 0.0
 var stretch := false
 ## the picked one is white, not yellow (a page's own tabs, where another yellow says what is next)
 var quiet := false
+## (v7.2.0) at the row's end one more press goes on to what stands beside it (a held arrow stops there)
+var leads_on := false
 var disabled := false:
 	set(v):
 		disabled = v
@@ -193,7 +195,7 @@ func nav(dir: String) -> bool:
 	while to >= 0 and to < options.size() and not _can(to):
 		to += step
 	if to < 0 or to >= options.size():
-		return true # (the end: stay)
+		return not leads_on # (the end: stay)
 	pick(to)
 	return true
 

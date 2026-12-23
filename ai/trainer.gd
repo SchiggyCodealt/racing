@@ -226,6 +226,7 @@ func _init(opts: Dictionary) -> void:
 	var seed_fitness: Variant = null
 	if same_task and _is_num(meta.get("fitness")):
 		seed_fitness = float(meta.fitness)
+		_take_times(meta.get("bestTimes"))
 	if opts.get("population") is Population:
 		# continue with this population (tests: the same networks on both simulation paths)
 		population = opts.population
@@ -244,6 +245,14 @@ func _init(opts: Dictionary) -> void:
 		_start_native(int(opts.get("threads", 1)), String(opts.get("native_class", "FleetSim")))
 	_prepare_tracks()
 	begin_generation()
+
+
+## (v7.2.0) A network whose score counts brings its best times along: those on these tracks as they are now.
+func _take_times(saved: Variant) -> void:
+	for t in tracks:
+		var e: Variant = (saved as Dictionary).get(t.id) if saved is Dictionary else null
+		if e is Dictionary and JsMath.same(e.get("sig", Tracks.legacy_signature(t.id)), t.signature()):
+			best_times[t.id] = {lap = float(e.lap) if _is_num(e.get("lap")) else null, finish = float(e.finish) if _is_num(e.get("finish")) else null, sig = t.signature()}
 
 
 static func _is_num(v: Variant) -> bool:

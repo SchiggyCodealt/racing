@@ -6,7 +6,8 @@ extends BaseButton
 ##   plain  dark: everything else you can press.
 ##   danger dark with red words: what can't be undone.
 ## It can show the key that presses it (`codes`: the keyboard's and the pad's; the pad's while the pad is
-## what you used last: the group "ui_keys").
+## what you used last: the group "ui_keys"), faded while that key does something else (`key_rests`: Enter
+## while the highlight is on another button).
 ##
 ##   var b := UiSlab.make("Race", "main", ["Enter", "PadA"])
 ##   b.pressed.connect(...)
@@ -34,6 +35,11 @@ var focused := false:
 	set(v):
 		focused = v
 		queue_redraw()
+var key_rests := false:
+	set(v):
+		if v != key_rests:
+			key_rests = v
+			queue_redraw()
 var _pad_mode := false
 
 
@@ -129,7 +135,8 @@ func _draw() -> void:
 	var x := (size.x - tw - (cw + 14.0 if cw > 0.0 else 0.0)) * 0.5
 	W.mid(self, _font(), fs, x, size.y * 0.5, text.to_upper(), ink)
 	if cw > 0.0:
-		KeyCap.draw_cap(self, x + tw + 14.0, size.y * 0.5, _cap(), ink, Color(UiStyle.ACCENT_INK, 0.17) if main else Color(1, 1, 1, 0.10))
+		var a := 0.35 if key_rests else 1.0
+		KeyCap.draw_cap(self, x + tw + 14.0, size.y * 0.5, _cap(), Color(ink, ink.a * a), Color(UiStyle.ACCENT_INK, 0.17 * a) if main else Color(1, 1, 1, 0.10 * a))
 
 
 ## Enter / A on it.

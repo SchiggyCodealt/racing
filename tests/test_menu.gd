@@ -15,6 +15,7 @@ func run(t) -> bool:
 	_kit(t)
 	_fit(t)
 	_tabs(t)
+	_held(t)
 	_pad(t)
 	_mouse(t)
 	_tracks(t)
@@ -28,6 +29,8 @@ func run(t) -> bool:
 	_cups(t)
 	_records(t)
 	_ai(t)
+	_train(t)
+	_reach(t)
 	_settings(t)
 	_sound(t)
 	_terminal(t)
@@ -162,6 +165,24 @@ func _kit(t) -> void:
 	tl.tiles[4].pressed.emit()
 	t.check(tl.at == 4 and picks.back() == 4 and choices == [4] and tl.tiles[4].picked and not tl.tiles[10].picked, "a click picks a photo, a click on the picked one chooses it")
 	tl.free()
+	# the same with boxes to tick
+	var tk := UiTickTiles.new()
+	tk.columns = 12
+	tk.make(23, 50, 20, 14)
+	var toggles := _count(tk.toggled, 1)
+	tk.tick([30, 5, 2])
+	var began: bool = tk.ticked == [2, 5] and tk.at == 2 and tk.tiles[2].picked and tk.tiles[5].picked and not tk.tiles[3].picked
+	tk.focused = true
+	tk.nav("right")
+	var moved: bool = tk.at == 3 and tk.tiles[3].lit and not tk.tiles[2].lit and not tk.tiles[3].picked and tk.ticked == [2, 5] and toggles.is_empty()
+	tk.accept()
+	tk.tiles[2].pressed.emit()
+	t.check(began and moved and tk.ticked == [3, 5] and toggles == [3, 2] and tk.at == 2, "tick boxes: the arrows only move the frame, Enter and a click tick and untick")
+	UiSound.clear()
+	tk.toggle(3)
+	tk.toggle(5)
+	t.check(tk.ticked == [5] and UiSound.count("ui_error") == 1 and toggles.size() == 3 and not tk.nav("up") and tk.nav("left"), "the last tick stays (a buzz); up from the first row is the page's")
+	tk.free()
 	# a button
 	var b := UiSlab.make("Buy $1,000", "main", ["Enter", "PadA"])
 	var presses := _count(b.pressed)
@@ -207,6 +228,7 @@ func _blocks(menu: MainMenu, id: String) -> Array:
 		"cups": return [menu.cups.stamp, menu.cups.name_l, menu.cups.text_l, menu.cups.level_c, menu.cups.pay_l, menu.cups.go_btn, menu.cups.quit_btn, menu.cups.cards, menu.cups.cabinet,
 			menu.cups.rules_l, menu.cups.table, menu.cups.strip]
 		"records": return [menu.records.stamp, menu.records.name_l, menu.records.ideal] + menu.records.towers + [menu.records.strip]
+		"train": return [menu.train.stamp, menu.train.name_l, menu.train.text_l, menu.train.tracks_l, menu.train.notes_l, menu.train.start_btn, menu.train.panel, menu.train.band]
 		"ai": return [menu.ai.stamp, menu.ai.name_l, menu.ai.text_l, menu.ai.facts, menu.ai.train_btn, menu.ai.watch_btn, menu.ai.race_btn, menu.ai.net_box, menu.ai.strip]
 	return [menu.settings.list, menu.settings.panel]
 
@@ -294,10 +316,23 @@ func _fit(t) -> void:
 		look.call("records")
 		menu.go_tab("ai")
 		look.call("AI lab")
+		# (the longest there is to say: its AI from another car and other tracks, on all the tracks)
+		UiData.store.network.car = "thunder"
+		menu.link("train")
+		for part: String in ["basics", "advanced"]:
+			menu.train.part_c.pick(menu.train.part_c.index_of(part))
+			for ticks: Array in [[7], [21, 22], range(UiData.track_count())]:
+				menu.train.strip.tick(ticks)
+				menu.train.refresh()
+				look.call("training, %s, %d tracks" % [part, ticks.size()])
+		menu.back()
 		UiData.store.network = null
 		menu.ai.net_of = Callable()
 		menu.refresh()
 		look.call("AI lab, none yet")
+		menu.link("train")
+		look.call("training its first AI")
+		menu.back()
 		menu.show_settings(true)
 		for id: String in ["display", "sound", "controls", "game"]:
 			menu.settings.show_part(id)
@@ -477,6 +512,40 @@ func _mouse(t) -> void:
 
 
 # ================================================================= the tracks
+
+## (v7.2.0) A real arrow key held down goes on moving, but not in the page that opens meanwhile.
+func _held(t) -> void:
+	t.section("an arrow key held down")
+	Fx.save_data_v5()
+	var hm := _menu(t, 0)
+	var menu: MainMenu = hm[1]
+	menu.input = Fx.FakeInput.new()
+	var hold := func(down: bool, frames: int) -> void:
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_RIGHT
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		if down:
+			_keys(menu, ["ArrowRight"])
+		for i in frames:
+			menu._process(0.05)
+	hold.call(true, 14)
+	var far := menu.selected_track
+	_keys(menu, ["Enter"])
+	_settle(menu.page())
+	var cards := menu.race_page.cards
+	var first := cards.at
+	for i in 30:
+		menu._process(0.05)
+	var rests: bool = menu.page() == menu.race_page and cards.at == first
+	hold.call(false, 1)
+	hold.call(true, 9)
+	var on := cards.at
+	hold.call(false, 1)
+	t.check(far >= 4 and rests and on > first + 1, "right held goes on along the tracks (to %d), rests in the page Enter opens, and pressed again there it goes on (card %d to %d)" % [far + 1, first + 1, on + 1])
+	(hm[0] as Control).free()
+
 
 func _tracks(t) -> void:
 	t.section("the tracks page")
@@ -1041,13 +1110,14 @@ func _ai(t) -> void:
 	t.check(ai.name_l.text == "Racer AI" and ai.train_btn.text == "Train more" and _row(ai.facts.rows, "Generation").value == "60" and _row(ai.facts.rows, "Trained on").value == "Rookie Oval and 2 more" and
 		_row(ai.facts.rows, "Score").value == "1,417" and ai.net_view.visible and ai.watch_btn.visible and ai.save_btn.visible, "a car with an AI: its generation, where it learned, its score, its network")
 	t.check(ai.strip.tiles[0].side == "Gen 60" and ai.strip.tiles[1].side == "" and not ai.strip.tiles[8].locked, "the cars: Gen 60 on the Racer; every car can have an AI, yours or not")
-	var trains := _count(menu.train_ai)
 	var saves := _count(menu.save_network)
 	var loads := _count(menu.load_network)
 	_keys(menu, ["Enter"])
+	var on: bool = menu.stack == ["race", "ai", "train"] and menu.page() == menu.train and menu.top.tab == "ai"
+	_keys(menu, ["Escape"])
 	ai.save_btn.pressed.emit()
 	ai.load_btn.pressed.emit()
-	t.check(trains.size() == 1 and saves.size() == 1 and loads.size() == 1, "Enter trains it; save and load")
+	t.check(on and menu.page() == ai and saves.size() == 1 and loads.size() == 1, "Enter goes on to how it trains, Esc comes back; save and load")
 	ai.watch_btn.pressed.emit()
 	var watch: bool = menu.stack == ["race", "kinds"] and RacePage.kind == "watch" and UiData.opponent() == UiData.MY_AI
 	menu.go_tab("ai")
@@ -1060,6 +1130,176 @@ func _ai(t) -> void:
 	t.check(ai.train_btn.text == "Train one" and not ai.facts.visible and not ai.watch_btn.visible and not ai.save_btn.visible and ai.load_btn.visible and not ai.net_view.visible, "a car without one: TRAIN ONE, or load a file")
 	RacePage.kind = "trial"
 	hm[0].free()
+	UiData.reset()
+
+
+# ================================================================= how it trains next (v7.2.0)
+
+func _train(t) -> void:
+	t.section("how an AI trains next")
+	Fx.save_data_v5()
+	TrainPage._for = ""
+	RacePage.kind = "trial"
+	var hm := _menu(t)
+	var menu: MainMenu = hm[1]
+	var p := menu.train
+	var starts := _count(menu.train_start, 1)
+	menu.go_tab("ai")
+	menu.link("train")
+	_settle(hm[0])
+	var st := UiData.ai_status()
+	t.check(p.visible and menu.top.tab == "ai" and p.at == p.start_btn and p.basics.visible and not p.advanced.visible and p.name_l.text == "Train the Racer" and p.stamp.text == "Generation 60 so far",
+		"it opens on START TRAINING, with the basics beside it")
+	t.check(p.tracks() == st.trained_on and p.from_c.value == false and p.walls_c.value == st.walls and p.count_l.text == "3 tracks ticked" and p.tracks_l.text.begins_with("On 3 tracks, one after the other: Rookie Oval, "),
+		"as this AI trained last: %s" % p.tracks_l.text)
+	_keys(menu, ["Enter"])
+	var f: Dictionary = starts[0]
+	t.check(starts.size() == 1 and f.car == "racer" and f.tracks == st.trained_on and f.fresh == false and f.walls == st.walls and f.keys() == ["car", "tracks", "fresh", "walls", "population_size", "laps", "mutation_rate", "hidden"],
+		"Enter starts at once: %s" % [f])
+	# the tracks: the frame moves, Enter ticks, and starts no training there
+	_keys(menu, ["ArrowDown"])
+	_keys(menu, ["ArrowDown"])
+	_settle(hm[0])
+	var on_strip: bool = p.at == p.strip and p.strip.focused
+	menu.show_prompts()
+	var words: bool = menu.bar.prompt("Untick") != null and menu.bar.prompt("Start training") == null and p.start_btn.key_rests
+	p.strip.at = 6
+	_keys(menu, ["Enter"])
+	t.check(on_strip and words and starts.size() == 1 and p.strip.ticked.has(6) and p.count_l.text == "4 tracks ticked" and p.photo.texture == UiPhotos.track(UiData.track_id(6)),
+		"down to the tracks: Enter ticks Coastal GP there (the yellow button's key rests), its photo comes up")
+	for i: int in p.strip.ticked.duplicate():
+		if st.trained_on.has(UiData.track_id(i)):
+			p.strip.toggle(i)
+	t.check(p.tracks() == ["coastal-gp"] and p.tracks_l.text == "On Coastal GP." and p.notes_l.text.begins_with("It learned on Rookie Oval, ") and p.notes_l.text.ends_with(" too and may forget them: tick them to keep them."), "off the tracks it knows: a warning (%s)" % p.notes_l.text)
+	p.show_focus(false)
+	t.check(not p.start_btn.key_rests and p.enter_goes_on(), "with the mouse Enter is the yellow button's again")
+	# basics and advanced
+	_keys(menu, ["Tab"])
+	t.check(p.advanced.visible and not p.basics.visible and p.part_c.value == "advanced" and p.brain_c.disabled and p.brain_c.note == "its AI keeps the 16 + 8 it has" and p.brain_c.value == [16, 8] and p.laps_c.disabled == not UiData.track_info(6).closed,
+		"Tab: the advanced settings; an AI keeps the brain it has")
+	p.crowd_c.pick(p.crowd_c.index_of(160))
+	p.change_c.pick(p.change_c.index_of(0.2))
+	t.check(p.text_l.text.begins_with("160 cars start together, all with its AI") and p.form().population_size == 160 and p.form().mutation_rate == 0.2, "a crowd of 160, bigger changes")
+	p.strip.tick([7]) # (a sprint)
+	p.refresh()
+	var sprint: bool = p.laps_c.disabled and p.laps_c.note.contains("no laps")
+	p.strip.tick([0])
+	p.refresh()
+	t.check(sprint and not p.laps_c.disabled, "laps only with a circuit")
+	# beginners in its place
+	_keys(menu, ["Tab"])
+	p.from_c.pick(1)
+	t.check(p.form().fresh and p.notes_l.text.begins_with("The beginners take the place of its AI of generation 60.") and p.text_l.text.begins_with("160 beginners start together"), "beginners: they take its place (%s)" % p.notes_l.text)
+	_keys(menu, ["PadX"], true)
+	t.check(not p.brain_c.disabled and p.part_c.value == "advanced", "they can have another brain (X on the pad: the advanced settings)")
+	p.brain_c.pick(3)
+	t.check(p.form().hidden == [16, 8], "two layers: %s" % [p.form().hidden])
+	# left and opened again: as it was, until the AI has learned more
+	_keys(menu, ["Escape"])
+	menu.link("train")
+	t.check(p.form().fresh and p.form().population_size == 160 and p.basics.visible and p.at == p.start_btn, "opened again: what you picked is still there")
+	_keys(menu, ["Escape"])
+	UiData.store.network.generation = 75
+	UiData.store.network.trained_on = ["monaco"]
+	UiData.store.network.walls = "crash"
+	UiData.store.network.laps = 2
+	UiData.store.network.population = 45
+	UiData.store.network.mutation = 0.06
+	menu.link("train")
+	f = p.form()
+	t.check(p.stamp.text == "Generation 75 so far" and f.tracks == ["monaco"] and not f.fresh and f.walls == "crash" and f.laps == 2 and f.population_size == 40 and is_equal_approx(f.mutation_rate, 0.05), "after more training: how it trained last (a crowd of 45 is 40 here, 6 %% is 5 %%): %s" % [f])
+	# the next car has none: the menu's track, the usual settings, beginners
+	UiData.store.network = null
+	_keys(menu, ["KeyC"])
+	f = p.form()
+	t.check(p.name_l.text == "Train the Kestrel" and p.stamp.text == "Its first AI" and f == {"car": "kestrel", "tracks": [UiData.track_id(9)], "fresh": true, "walls": "ride", "population_size": 80, "laps": 1, "mutation_rate": 0.1, "hidden": [12]}
+		and p.from_c.options[0].off, "C: the next car, its first AI: beginners on the menu's track with the usual settings")
+	hm[0].free()
+	TrainPage._for = ""
+	UiData.reset()
+
+
+## From where a page opens, the arrow keys get to everything that can be pressed there: 1500 presses in all
+## directions meet every stop. And a held arrow never leaves a row for the one beside it.
+func _reach(t) -> void:
+	t.section("everything can be reached with the arrows")
+	Fx.save_data_v5()
+	UiData.store.career.upgrades = {"racer": [10, 3, 5, 0, 5, 2, 0, 1, 1, 5, 0]}
+	UiData.store.career.money = 3500000
+	var hm := _menu(t, 0)
+	var menu: MainMenu = hm[1]
+	var lost: PackedStringArray = []
+	var found := [0, 0]
+	# (`keep` brings back what the page showed, should a press have changed it: another kind of race, the other settings)
+	var walk := func(what: String, keep := Callable()) -> void:
+		_settle(hm[0])
+		var p := menu.page()
+		p.show_focus(true)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var seen := {}
+		var all := {}
+		for i in 1500:
+			if keep.is_valid():
+				keep.call()
+			for c: Control in p.live():
+				all[c] = true
+			seen[p.at] = true
+			if seen.size() == p.live().size() and i > 200:
+				break
+			p.move(["left", "right", "up", "down"][rng.randi() % 4])
+		found[0] += 1
+		found[1] += all.size()
+		for c: Control in all:
+			if not seen.has(c):
+				lost.append("%s: %s" % [what, c.get("caption") if c is UiChoice else (c.get("text") if c is UiSlab else str(c))])
+	walk.call("tracks")
+	for k: String in RacePage.KINDS:
+		menu.go_tab("race")
+		menu.select(0)
+		menu.open_races(k)
+		walk.call("race, " + k, func() -> void:
+			if RacePage.kind != k:
+				menu.race_page.pick(k))
+	# (the settings of one kind of race, never leaving it: a grid race on a circuit has the AI drivers and the laps side by side)
+	menu.race_page.pick("grid")
+	_settle(hm[0])
+	var rp := menu.race_page
+	rp.set_at(rp.field_c, false)
+	var beside: bool = rp.field_c.leads_on and rp.laps_c.leads_on
+	for i in 12:
+		rp.move("right", true)
+	var held: bool = rp.at == rp.field_c
+	rp.move("right")
+	t.check(beside and held and rp.at == rp.laps_c, "a grid race: right held stops at the last AI driver, one more press goes on to the laps")
+	for i in 12:
+		rp.move("left", true)
+	held = rp.at == rp.laps_c
+	rp.move("left")
+	t.check(held and rp.at == rp.field_c, "and back")
+	RacePage.kind = "trial"
+	menu.go_tab("race")
+	menu.ask_car("drive")
+	walk.call("car")
+	menu.go_tab("garage")
+	walk.call("garage")
+	menu.garage.show_view("looks")
+	walk.call("looks")
+	for id: String in ["cups", "records", "ai"]:
+		menu.go_tab(id)
+		walk.call(id)
+	menu.link("train")
+	for i in 2:
+		var part := menu.train.part_c
+		part.pick(i)
+		walk.call("training, " + String(part.value), func() -> void:
+			if part.index_of(part.value) != i:
+				part.pick(i))
+	t.check(lost.is_empty() and found[0] == 13 and found[1] >= 50, "%d stops on %d pages%s" % [found[1], found[0], "" if lost.is_empty() else ", not reached: " + "; ".join(lost)])
+	hm[0].free()
+	RacePage.kind = "trial"
+	RacePage.laps = 0
+	TrainPage._for = ""
 	UiData.reset()
 
 

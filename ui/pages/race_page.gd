@@ -80,19 +80,23 @@ func _init() -> void:
 		UiData.set_setting("ghost", v)
 		refresh())
 	set_row.add_child(ghost_c)
+	ghost_c.leads_on = true
 	ai_c = UiChoice.make("Opponent", [], null)
+	ai_c.leads_on = true
 	ai_c.changed.connect(func(v: Variant) -> void:
 		set_at(ai_c, false)
 		menu.select_opponent(String(v)))
 	set_row.add_child(ai_c)
 	field_c = UiChoice.make("AI drivers", [], null)
 	field_c.pad_x = 10.0
+	field_c.leads_on = true
 	field_c.changed.connect(func(v: Variant) -> void:
 		set_at(field_c, false)
 		menu.select_opponent(String(v)))
 	set_row.add_child(field_c)
 	laps_c = UiChoice.make("Laps", [], 0)
 	laps_c.pad_x = 10.0
+	laps_c.leads_on = true
 	laps_c.changed.connect(func(v: Variant) -> void:
 		set_at(laps_c, false)
 		laps = int(v)
