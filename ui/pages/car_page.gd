@@ -229,7 +229,7 @@ func go_on() -> void:
 
 
 func prompts() -> Array:
-	var out: Array = [{"keys": ["Enter"], "pad": ["PadA"], "text": go_text() if can_start() else "Buy"},
+	var out: Array = [enter_prompt(go_text() if can_start() else "Buy"),
 		{"keys": ["ArrowLeft", "ArrowRight"], "pad": ["PadNav"], "text": "Pick a car"}]
 	if setup.visible:
 		out.append({"keys": ["ArrowUp"], "pad": [], "text": "Tyres and wing"})

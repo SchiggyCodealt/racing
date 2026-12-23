@@ -19,6 +19,8 @@ extends Node
 ##   nav_dir() -> String             "up" / "down" / "left" / "right" pressed this frame, or ""
 ##   clear_pressed()                 forget this frame's other presses
 ##   pad_active: bool                the gamepad was the last input used
+##   repeating: bool                 (v7.2.0; may be missing) this frame's direction comes from a held d-pad or
+##                                   stick, not from a new press
 ## Gamepads are polled every frame (like the web's Gamepad API loop); keys come in through
 ## _input. Pad connect / disconnect notices go to `notice` (a Callable taking the text).
 
@@ -35,6 +37,7 @@ const DPAD := {"up": "PadUp", "down": "PadDown", "left": "PadLeft", "right": "Pa
 
 var pressed := {}            # code -> true, since the last clear_pressed
 var pad_active := false
+var repeating := false
 var notice: Callable = Callable()
 var _pad_down := {}          # pad codes held last frame
 var _nav_held := {}          # nav code -> time of its next repeat
@@ -152,6 +155,7 @@ func poll(t: float) -> void:
 		if held.has(DPAD[dir]) or (v > limit and along):
 			held[NAV[dir]] = true
 	var used := false
+	repeating = false
 	for c in held:
 		if _pad_down.has(c):
 			continue
@@ -164,6 +168,7 @@ func poll(t: float) -> void:
 			_nav_held.erase(c)
 		elif t >= _nav_held[c]:
 			pressed[c] = true
+			repeating = true
 			_nav_held[c] = maxf(_nav_held[c] + PAD.repeatEvery, t)
 	_pad_down = held
 	if used:

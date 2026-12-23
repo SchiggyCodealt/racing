@@ -301,14 +301,14 @@ func _first() -> Control:
 
 
 ## Right from the list goes into its rows, up from the first of them back to the list.
-func move(dir: String) -> void:
+func move(dir: String, held := false) -> void:
 	if at == list and dir == "right":
 		if _first() != null:
 			set_at(_first())
 	elif dir == "up" and at != null and at == _first():
 		set_at(list)
 	else:
-		super(dir)
+		super(dir, held)
 
 
 ## Back, with the keys or the pad in the rows: to the list first.

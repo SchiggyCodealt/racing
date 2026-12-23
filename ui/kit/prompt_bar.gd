@@ -3,7 +3,7 @@ extends Control
 ## prompt_bar.gd (v7.0.0): the bar under every page: the keys that do something now and what they do, for
 ## the keyboard or the gamepad, whichever was used last. Every prompt can be clicked: that counts as its key.
 ##   prompts   [{keys: [codes: ui/menu_input.gd's names], pad: [codes], text}]; a prompt of arrow keys only
-##             says what they move
+##             says what they move, and so does one with `press` "" (several keys that each do their own)
 ##   signal pressed_code(code)
 
 const KeyCap := preload("res://ui/key_cap.gd")
@@ -25,14 +25,14 @@ class Prompt extends BaseButton:
 	var text := ""
 	var caps: HBoxContainer
 
-	func _init(p_codes: Array, p_text: String) -> void:
+	func _init(p_codes: Array, p_text: String, press: bool = true) -> void:
 		focus_mode = Control.FOCUS_NONE
 		text = p_text
 		caps = UiStyle.hbox(5)
 		caps.set_anchors_preset(Control.PRESET_FULL_RECT)
 		for c: String in p_codes:
 			caps.add_child(KeyCap.of(c))
-			if code == "" and not KeyCap.ARROW_CODES.has(c) and c != "PadNav":
+			if press and code == "" and not KeyCap.ARROW_CODES.has(c) and c != "PadNav":
 				code = c
 		add_child(caps)
 		if code != "":
@@ -95,7 +95,7 @@ func _fill() -> void:
 		var codes: Array = d.get("pad", []) if _pad else d.get("keys", [])
 		if codes.is_empty():
 			continue
-		var p := Prompt.new(codes, String(d.text))
+		var p := Prompt.new(codes, String(d.text), String(d.get("press", "-")) != "")
 		if p.code != "":
 			p.pressed.connect(func() -> void: pressed_code.emit(p.code))
 		items.append(p)

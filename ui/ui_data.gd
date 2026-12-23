@@ -34,7 +34,8 @@ extends RefCounted
 ##   record(t, c)    {time, splits} or null;  best_score(t, c) int or -1;  has_ghost(t, c) bool
 ##   medal_times(t, c) {author, gold, silver, bronze} (s) or {} (none for this track and car)
 ##   ai_status()     {ready, generation, fitness, sizes, trained_on [track ids], walls, best_times {id: {lap, finish}},
-##                   car (whose network it is: the picked car), trained_car (the car it was trained with)}
+##                   car (whose network it is: the picked car), trained_car (the car it was trained with),
+##                   laps, population, mutation (how it trained last; 0 unknown)}
 ##   the career (v6.5.0): money() and points() (int), owns_car(id), car_price(id), buy_car(id) ->
 ##                   {ok, error, price, short}: sim/ Economy and SaveData in the game; in tests the
 ##                   in-memory store's "career" {money, points, cars, paid}
@@ -416,7 +417,8 @@ static func ai_best(track_index: int) -> float:
 
 
 ## The game's AI network summary of the picked car for the menu ({generation, fitness, sizes,
-## trained_on, walls, best_times, car, trained_car}), or null when that car has no network.
+## trained_on, walls, best_times, car, trained_car, laps, population, mutation}), or null when that car
+## has no network.
 static func set_ai_status(info: Variant) -> void:
 	store.network = info
 

@@ -10,7 +10,7 @@ extends Node
 ##   play       a time trial or a duel with one AI (modes/play_mode.gd)
 ##   watch      Watch the AI (modes/watch_mode.gd)
 ##   field      a grid race (modes/field_mode.gd, v6.13.0), and each race of a cup (v6.14.0)
-##   train      the AI training screen (modes/train_mode.gd, ai/; its session is kept between visits)
+##   train      an AI while it trains (modes/train_mode.gd, ai/; its session is kept between visits)
 ## Every frame: the input polls the pads first (GameInput, process_priority -100), then
 ## _process hands the frame time (at most 0.1 s) to the active mode, which steps its physics
 ## at a fixed 60 Hz and draws in between.
@@ -96,11 +96,6 @@ var _build_node: Node3D = null
 var _want_track: BuiltTrack = null
 var _dialog: FileDialog = null
 var _dialog_open := false
-## Training at Max: the 3D view isn't drawn (the root viewport's 3D is off) and its last
-## frame stays under the training screen's Max overlay, as the web game's canvas does.
-var _3d_paused := false
-var _freeze_layer: CanvasLayer = null
-var _freeze: TextureRect = null
 
 
 func _ready() -> void:
@@ -159,7 +154,7 @@ func _ready() -> void:
 	ui.menu.drive.connect(func() -> void: play("human", false))
 	ui.menu.race_ghost.connect(func() -> void: play("human", true))
 	ui.menu.watch_ai.connect(func() -> void: play("ai", false))
-	ui.menu.train_ai.connect(train)
+	ui.menu.train_start.connect(start_training)
 	ui.menu.race_field.connect(func() -> void: play_field("", RacePage.laps))
 	# (v6.14) championships: the cups page asks, the app races
 	cup = CupRun.from_dict(SaveData.get_cup_run())
@@ -248,43 +243,11 @@ func set_mode(m: Node) -> void:
 
 
 ## Stop rendering the 3D view while nothing of it is seen: under the menu's pages that cover it all, and
-## at Max on the training screen (train_mode.gd: dash.overlay), which keeps its last frame under the overlay.
+## while an AI trains at Max (modes/train_mode.gd: resting).
 func _sync_3d() -> void:
-	var training := false
-	if mode != null and mode == train_mode:
-		var dash: Variant = mode.get("dash")
-		var ov: Variant = (dash as Object).get("overlay") if dash is Object and is_instance_valid(dash) else null
-		training = ov is CanvasItem and (ov as CanvasItem).is_visible_in_tree()
-	if training != _3d_paused:
-		_3d_paused = training
-		_keep_frame(training)
-	var off: bool = training or (mode != null and mode == menu_mode and ui.menu.covers_world)
+	var off: bool = mode != null and (ui.menu.covers_world if mode == menu_mode else mode.get("resting") == true)
 	if get_viewport().disable_3d != off:
 		get_viewport().disable_3d = off
-
-
-## Keep the last frame drawn on the screen, under the interface (true), or drop it.
-func _keep_frame(on: bool) -> void:
-	if not on:
-		if _freeze_layer != null:
-			_freeze_layer.visible = false
-			_freeze.texture = null
-		return
-	if _freeze == null:
-		_freeze_layer = CanvasLayer.new()
-		_freeze_layer.layer = -1 # (under the interface)
-		add_child(_freeze_layer)
-		_freeze = TextureRect.new()
-		_freeze.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_freeze.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_freeze.stretch_mode = TextureRect.STRETCH_SCALE
-		_freeze.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_freeze_layer.add_child(_freeze)
-	var img: Image = null
-	if DisplayServer.get_name() != "headless":
-		img = get_viewport().get_texture().get_image() # (the last frame drawn, once)
-	_freeze.texture = ImageTexture.create_from_image(img) if img != null and not img.is_empty() else null
-	_freeze_layer.visible = true
 
 
 func show_menu() -> void:
@@ -671,22 +634,53 @@ func start_play(opts: Dictionary) -> Node:
 	return m
 
 
-## The AI training screen (modes/train_mode.gd). A new screen each visit: the training
-## session itself (trainer, chart, speed, form) lives in train_mode.gd's static `session`, so
-## it survives the menu, Watch best and Race best and resumes here.
+## The training's script (modes/train_mode.gd), null when the AI's scripts don't load.
+func _training() -> GDScript:
+	var s: Variant = load(TRAIN_MODE_PATH) if AiLink.ready() and ResourceLoader.exists(TRAIN_MODE_PATH) else null
+	return s if s is GDScript and (s as GDScript).can_instantiate() else null
+
+
+## (v7.2) START TRAINING (`form`: ui/pages/train_page.gd): the training from before goes on when it is the
+## same one, else a new one begins with the car's AI, or with beginners. Those would replace an AI the car
+## has already, so that is asked first.
+func start_training(form: Dictionary) -> void:
+	var s := _training()
+	if s == null:
+		refuse("AI not ready", AiLink.not_ready_text())
+		return
+	if s.call("goes_on", form):
+		s.get("session").paused = false
+		train()
+		return
+	var car := String(form.car)
+	var own := network_for(car)
+	if bool(form.fresh) and not own.is_empty():
+		var cname: String = Cars.get_car(car).name
+		ui.menu.input = null
+		UiSound.play("ui_confirm")
+		message.ask("Start over with beginners?", "They take the place of the %s's AI (generation %s) as soon as their first round is over. To keep it, save it to a file in the AI Lab first." % [
+			cname, str(network_info(car).get("generation", "?"))], "Start over", _begin_training.bind(form, {}), true)
+		return
+	_begin_training(form, {} if bool(form.fresh) else own)
+
+
+func _begin_training(form: Dictionary, from: Dictionary) -> void:
+	_training().call("begin", form, from)
+	train()
+
+
+## An AI while it trains (modes/train_mode.gd): the session begun last, also when Watch it or Race it comes
+## back to it. Without one: the page where it begins.
 func train() -> void:
-	if not AiLink.ready() or not ResourceLoader.exists(TRAIN_MODE_PATH):
-		refuse("AI not ready", AiLink.not_ready_text() if not AiLink.ready()
-			else "The training screen (modes/train_mode.gd) is not part of this build yet.")
+	var s := _training()
+	if s == null or s.get("session") == null:
+		show_ai_lab()
+		ui.menu.link("train")
 		return
-	var s: Variant = load(TRAIN_MODE_PATH)
-	if not (s is GDScript) or not (s as GDScript).can_instantiate():
-		show_message("AI not ready", "The training screen failed to load.")
-		return
-	var m: Node = (s as GDScript).new()
+	var m: Node = s.new()
 	UiSound.play("ui_confirm")
-	m.call("setup", self, {"track_index": selected_track, "car": UiData.picked_car()})
-	m.connect("exit_requested", show_ai_lab)
+	m.call("setup", self)
+	m.connect("exit_requested", _on_train_done)
 	m.connect("watch_requested", _on_train_play.bind("ai", false))
 	m.connect("race_requested", _on_train_play.bind("human", true))
 	m.connect("network_saved", _set_network)
@@ -694,13 +688,21 @@ func train() -> void:
 	set_mode(m)
 
 
-## The menu at the AI lab (leaving the training screen).
+## The menu at the AI lab.
 func show_ai_lab() -> void:
 	show_menu()
 	ui.menu.go_tab("ai")
 
 
-## Watch best / Race best on the training screen: the race goes back to training. The AI drives
+## Done with training for now: the AI lab. The session waits in case it goes on.
+func _on_train_done() -> void:
+	show_ai_lab()
+	var s: Object = _training().get("session")
+	if bool(s.get("save_failed")):
+		refuse("The AI isn't saved", "The save file can't be written, so what the %s's AI learned is lost when you close the game. Save it to a file here in the AI Lab." % Cars.get_car(String(s.get("car"))).name)
+
+
+## Watch it / Race it while an AI trains: the race goes back to the training. The AI drives
 ## the session's car (car_id); racing it, the player drives the menu's car.
 func _on_train_play(t: BuiltTrack, net: Object, car_id: String, driver: String, ghost: bool) -> void:
 	start_play({"track": t, "driver": driver, "ghost": ghost, "net": AiLink.clone_net(net), "ai_car": car_id,
@@ -828,7 +830,7 @@ func network_info(car_id: String) -> Dictionary:
 
 
 ## v6.17.0: the terminal's `reset everything` emptied the save file: drop the networks read from it,
-## the cup in progress and the training session, go back to the first track, redraw the menu.
+## the cup in progress and the training, go back to the first track, redraw the menu.
 ## (v6.18.0) Settings' "Reset all progress" button: the terminal's `reset everything` without typing.
 ## It asks twice (the second answer does it), so a stray Enter never wipes a career; then
 ## SaveData.reset_everything (a backup first), the app drops what it held (_after_wipe), the menu
@@ -859,12 +861,20 @@ func reset_everything() -> Dictionary:
 func _after_wipe() -> void:
 	_networks.clear()
 	cup = null
-	if ResourceLoader.has_cached(TRAIN_MODE_PATH): # (the training screen's session, kept between visits)
-		(load(TRAIN_MODE_PATH) as Script).set("session", null)
+	_drop_training()
 	selected_track = 0
 	if ui != null:
 		ui.menu.select(0)
 	_sync_network()
+
+
+## Forget the training kept from before (`car_id`: only when it trains that car).
+func _drop_training(car_id: String = "") -> void:
+	if not ResourceLoader.has_cached(TRAIN_MODE_PATH):
+		return
+	var s := load(TRAIN_MODE_PATH) as GDScript
+	if car_id == "" or (s.get("session") != null and s.get("session").car == car_id):
+		s.set("session", null)
 
 
 ## `network` and the menu's AI status follow the picked car.
@@ -915,6 +925,7 @@ func load_network_file(path: String) -> String:
 			err = str(parsed.error)
 		else:
 			var car := UiData.picked_car()
+			_drop_training(car) # (it would go on with the AI this one replaces)
 			adopt_network(parsed, json.data if json.data is Dictionary else {}, car)
 			var trained := AiLink.network_car(parsed.get("meta", {}))
 			if trained != car:

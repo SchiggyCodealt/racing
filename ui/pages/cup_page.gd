@@ -341,9 +341,9 @@ func go_on() -> void:
 
 func prompts() -> Array:
 	if not _view.is_empty():
-		return [{"keys": ["Enter"], "pad": ["PadA"], "text": go_btn.text}, {"keys": ["ArrowRight"], "pad": ["PadNav"], "text": "Quit cup"},
+		return [enter_prompt(go_btn.text), {"keys": ["ArrowRight"], "pad": ["PadNav"], "text": "Quit cup"},
 			{"keys": ["Escape"], "pad": ["PadB"], "text": "Back"}]
-	return [{"keys": ["Enter"], "pad": ["PadA"], "text": go_btn.text}, {"keys": ["ArrowLeft", "ArrowRight"], "pad": ["PadNav"], "text": "Pick a cup"},
+	return [enter_prompt(go_btn.text), {"keys": ["ArrowLeft", "ArrowRight"], "pad": ["PadNav"], "text": "Pick a cup"},
 		{"keys": ["ArrowUp"], "pad": [], "text": "AI drivers"}, {"keys": ["Escape"], "pad": ["PadB"], "text": "Back"}]
 
 

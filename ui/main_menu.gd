@@ -8,7 +8,7 @@ extends Control
 ##   GARAGE     the picked car's upgrades and looks (garage)
 ##   CUPS       the cups, or the standings of the one you are in (cups; its races ask for the car too)
 ##   RECORDS    the ten best laps and sectors of every track (records)
-##   AI LAB     each car's own AI: train, watch, race, save, load (ai)
+##   AI LAB     each car's own AI: watch, race, save, load (ai), and how it trains next (train)
 ##   the gear   the settings and every control (settings)
 ##
 ## Everywhere: the arrows (or WASD, the d-pad, the stick) move, Enter / Space / A does the page's next step
@@ -25,7 +25,8 @@ signal drive
 signal race_ghost
 signal watch_ai
 signal race_field
-signal train_ai
+## Train the picked car's AI: ui/pages/train_page.gd's form().
+signal train_start(form: Dictionary)
 signal load_network
 signal save_network
 signal track_selected(index: int)
@@ -64,6 +65,7 @@ var garage: GaragePage
 var cups: CupPage
 var records: RecordsPage
 var ai: AiPage
+var train: TrainPage
 var settings: SettingsPage
 var trial: TrialScreen
 var terminal: TerminalScreen
@@ -108,8 +110,9 @@ func _init() -> void:
 	cups = CupPage.new()
 	records = RecordsPage.new()
 	ai = AiPage.new()
+	train = TrainPage.new()
 	settings = SettingsPage.new()
-	pages = {"race": track_page, "kinds": race_page, "car": car_page, "garage": garage, "cups": cups, "records": records, "ai": ai, "settings": settings}
+	pages = {"race": track_page, "kinds": race_page, "car": car_page, "garage": garage, "cups": cups, "records": records, "ai": ai, "train": train, "settings": settings}
 	for id: String in pages:
 		var p: UiPage = pages[id]
 		p.menu = self
@@ -467,7 +470,7 @@ func _repeat(dt: float) -> void:
 		_held_for += minf(dt, 0.05) # (a frame that hangs is no long press)
 		if _held_for >= REPEAT_AFTER:
 			_held_for -= REPEAT_EVERY
-			page().move(dir)
+			page().move(dir, true)
 
 
 ## This frame's keys and pad presses.

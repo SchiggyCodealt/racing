@@ -9,6 +9,7 @@ extends Control
 
 const NOTE_TIME := 4.5
 const FADE := 0.3
+const PAD_X := 24
 
 var bottom := 72.0
 var _plate: PanelContainer
@@ -22,7 +23,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 20
 	theme = UiStyle.theme()
-	_plate = UiStyle.panel(UiStyle.box(UiStyle.PANEL, true, [UiStyle.S5, UiStyle.S2, UiStyle.S5, UiStyle.S2]))
+	_plate = UiStyle.panel(UiStyle.box(UiStyle.PANEL, true, [PAD_X, 8, PAD_X, 8]))
 	_label = UiStyle.label("", "text", 16, UiStyle.TEXT, 0.0, false, false, false, 22)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_plate.add_child(_label)
@@ -55,7 +56,7 @@ func _place() -> void:
 	if size.x <= 0:
 		return
 	var max_w := size.x - 32.0
-	var inner := max_w - 2 * UiStyle.S5 - 2
+	var inner := max_w - 2 * PAD_X - 2
 	var font := _label.get_theme_font("font")
 	_label.text = UiStyle.wrap_text(_text, font, 16, inner)
 	_plate.reset_size()

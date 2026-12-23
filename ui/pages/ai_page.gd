@@ -1,9 +1,9 @@
 class_name AiPage
 extends UiPage
 ## ai_page.gd (v7.0.0): the AI Lab: every car can have an AI driver of its own, taught by you.
-## - Left: the picked car's AI: whether it has one, how far it is, and the yellow TRAIN, which opens the
-##   training screen (modes/train_mode.gd) with that car and the picked track. With an AI: watch it drive
-##   or race it (both go on to the usual race pages), and Save. Load takes a network file.
+## - Left: the picked car's AI: whether it has one, how far it is, and the yellow TRAIN, which goes on to
+##   how it trains next (ui/pages/train_page.gd). With an AI: watch it drive or race it (both go on to the
+##   usual race pages), and Save. Load takes a network file.
 ## - Right: its network as it was saved, drawn (ui/network_view.gd).
 ## - Bottom: the cars, each with how many generations its AI has learned.
 
@@ -174,7 +174,7 @@ static func track_name(id: Variant) -> String:
 
 
 func go_on() -> void:
-	menu.train_ai.emit()
+	menu.link("train")
 
 
 ## Watch it drive or race it: the race pages with your own AI as the driver.
@@ -185,5 +185,5 @@ func _race(kind: String) -> void:
 
 
 func prompts() -> Array:
-	return [{"keys": ["Enter"], "pad": ["PadA"], "text": train_btn.text}, {"keys": ["ArrowLeft", "ArrowRight"], "pad": ["PadNav"], "text": "Pick a car"},
+	return [enter_prompt(train_btn.text), {"keys": ["ArrowLeft", "ArrowRight"], "pad": ["PadNav"], "text": "Pick a car"},
 		{"keys": ["ArrowUp"], "pad": [], "text": "Its buttons"}, {"keys": ["Escape"], "pad": ["PadB"], "text": "Back"}]

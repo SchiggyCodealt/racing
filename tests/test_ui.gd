@@ -7,7 +7,6 @@ extends RefCounted
 const Fx := preload("res://tests/visual/ui_fixture.gd")
 const PadNav := preload("res://ui/pad_nav.gd")
 const TrackMapView := preload("res://ui/track_map_view.gd")
-const CheckToggle := preload("res://ui/check_toggle.gd")
 
 
 func run(t) -> bool:
@@ -16,7 +15,8 @@ func run(t) -> bool:
 	_maps(t)
 	_keys(t)
 	_pad_nav(t)
-	_old_parts(t)
+	_wrap(t)
+	_chart(t)
 	UiData.reset()
 	return true
 
@@ -133,26 +133,44 @@ func _pad_nav(t) -> void:
 	t.check(PadNav.same_row(r[0], r[2]) and not PadNav.same_row(r[0], r[3]), "same row")
 
 
-## What the training screen still uses: the check box and wrapped lines.
-func _old_parts(t) -> void:
-	t.section("the check box and wrapped lines")
-	var c := CheckToggle.new()
-	t.tree.root.add_child(c) # (minimum sizes update only in the tree)
-	var on := []
-	c.toggled.connect(func(v: bool) -> void: on.append(v))
-	c.text = "Race my best-run ghost"
-	var one := c.get_combined_minimum_size()
-	c.wrap_width = 100.0
-	var two := c.get_combined_minimum_size()
-	t.check(two.y > one.y and two.x < one.x, "the check box label wraps when told to")
-	c.press()
-	c.disabled = true
-	c.press()
-	t.check(on == [true], "the check box toggles, not while disabled")
-	c.free()
-	var f := UiStyle.font("text", UiStyle.FS_S)
-	var wrapped := UiStyle.wrap_text("Gamepad connected: Xbox Wireless Controller · RT accelerate · LT brake", f, UiStyle.FS_S, 150.0)
+func _wrap(t) -> void:
+	t.section("wrapped lines")
+	var f := UiStyle.font("text", UiStyle.T_TINY)
+	var wrapped := UiStyle.wrap_text("Gamepad connected: Xbox Wireless Controller · RT accelerate · LT brake", f, UiStyle.T_TINY, 150.0)
 	var ok := wrapped.split("\n").size() > 1
 	for line in wrapped.split("\n"):
-		ok = ok and (f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.FS_S).x <= 150.0 or not line.contains(" "))
+		ok = ok and (f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.T_TINY).x <= 150.0 or not line.contains(" "))
 	t.check(ok, "wrap_text keeps lines within the width")
+
+
+## The chart of the scores (ui/kit/chart.gd): its clean scale, the points of its lines, the round under the mouse.
+func _chart(t) -> void:
+	t.section("the chart")
+	t.check([0.0, 0.4, 1.0, 1.1, 2.1, 3.0, 7.0, 34.0, 260.0].map(UiChart.clean_step) == [1.0, 0.5, 1.0, 2.0, 2.5, 5.0, 10.0, 50.0, 500.0], "a scale steps by 1, 2, 2.5 or 5 times a power of ten")
+	var c := UiChart.new()
+	c.size = Vector2(352, 174)
+	c.step = "Generation"
+	c.lines = [{"name": "best", "color": UiStyle.TEXT}, {"name": "average", "color": UiStyle.TEXT_3}]
+	t.check(c.row_at(100.0) == -1 and c.most() == 0.0, "nothing before the first round")
+	c.rows = [[1, 400.0, 100.0]]
+	t.check(c.row_at(0.0) == 0 and c.row_at(352.0) == 0, "one round: the mouse finds it from everywhere")
+	c.rows = [[61, 900.0, 300.0], [62, 1200.0, 500.0], [63, 1200.0, 450.0], [64, 1710.0, 800.0], [65, 1650.0, 900.0]]
+	var g := c.grid()
+	t.check(g == [1000.0, 2] and c.most() == 1710.0, "the scale goes on to the first clean number over the best (%s)" % [g])
+	var r: Rect2 = c.call("_plot", g[0], g[1])
+	var best := c.points_of(0, r, 2000.0)
+	var avg := c.points_of(1, r, 2000.0)
+	t.check(best.size() == 5 and is_equal_approx(best[0].x, r.position.x) and is_equal_approx(best[4].x, r.end.x) and is_equal_approx(best[3].y, r.end.y - r.size.y * 0.855)
+		and avg[4].y > best[4].y and Rect2(Vector2.ZERO, c.size).encloses(r), "both lines go from the first round to the last one, inside the chart")
+	t.check(c.row_at(r.position.x) == 0 and c.row_at(r.end.x) == 4 and c.row_at(r.position.x + r.size.x * 0.52) == 2 and c.row_at(9999.0) == 4, "the mouse finds the round nearest to it")
+	# a long night: thousands of rounds stay a line of at most one point per pixel, its best values kept
+	var many: Array = []
+	for k in 5000:
+		many.append([k + 1, 1900.0 if k == 3210 else 1000.0, 500.0])
+	c.rows = many
+	best = c.points_of(0, r, 2000.0)
+	var top := INF
+	for p in best:
+		top = minf(top, p.y)
+	t.check(best.size() <= ceili(r.size.x) and best.size() > 100 and is_equal_approx(top, r.end.y - r.size.y * 0.95) and is_equal_approx(best[-1].x, r.end.x), "5000 rounds: %d points, the best round among them" % best.size())
+	c.free()

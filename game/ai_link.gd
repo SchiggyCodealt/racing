@@ -145,7 +145,8 @@ static func _current_times(best: Variant) -> Dictionary:
 
 ## The menu's summary of car `car_id`'s network {net, meta} (UiData.ai_status's fields), or null.
 ## trained_car is the car the network was trained with (another one than car_id for a file
-## trained with another car).
+## trained with another car). (v7.2.0) laps, population and mutation: the settings it trained with
+## last (0: the file doesn't say), which "Train more" starts from.
 static func status_of(network: Dictionary, car_id: String = Cars.DEFAULT_CAR) -> Variant:
 	if network.is_empty() or not ready():
 		return null
@@ -155,6 +156,8 @@ static func status_of(network: Dictionary, car_id: String = Cars.DEFAULT_CAR) ->
 		sizes.append(n)
 	var on: Variant = meta.get("trainedOn")
 	var best: Variant = _current_times(meta.get("bestTimes"))
+	var how: Dictionary = meta.settings if meta.get("settings") is Dictionary else {}
+	var num := func(k: String) -> float: return float(how[k]) if how.get(k) is float or how.get(k) is int else 0.0
 	return {
 		"generation": int(meta.generation) if (meta.get("generation") is float or meta.get("generation") is int) else "?",
 		"fitness": float(meta.fitness) if (meta.get("fitness") is float or meta.get("fitness") is int) else 0.0,
@@ -164,4 +167,7 @@ static func status_of(network: Dictionary, car_id: String = Cars.DEFAULT_CAR) ->
 		"best_times": best if best is Dictionary else {},
 		"car": car_id,
 		"trained_car": network_car(meta),
+		"laps": int(num.call("laps")),
+		"population": int(num.call("populationSize")),
+		"mutation": num.call("mutationRate"),
 	}

@@ -2,13 +2,16 @@ class_name RaceMenu
 extends Control
 ## race_menu.gd (v7.1.0): the pages over a race: the pause (Esc), the settings from there, and the results
 ## when you have finished, in the menu's frame: the page, and the keys that work now along the bottom
-## (ui/kit/prompt_bar.gd). The race display (ui/race/race_hud.gd) fades out under them.
+## (ui/kit/prompt_bar.gd). The race display (ui/race/race_hud.gd) fades out under them. (v7.2.0) The training
+## (modes/train_mode.gd) shows its page in the same frame.
 ##
 ##   race.open_pause(state)           ui/race/pause_page.gd's state
 ##   race.open_results(state, wait)   ui/race/results_page.gd's state; the page comes `wait` s later (the race
 ##                                    display still shows the end of the run), or at once on Enter or Esc
 ##   race.update_results(state)       the same run's results again (the times of the others coming in): the
 ##                                    tab and the button that are lit stay
+##   race.open_page(page)             another mode's own page (ui/pages/train_run_page.gd): it shows until
+##   race.drop_page(page)             this takes it away again; O and H open the settings over it too
 ##   race.close()                     back to driving
 ##   race.advance(dt)                 the race mode calls it every frame (the wait, the prompts)
 ##   race.handle_keys(input)          and this one while busy
@@ -38,6 +41,8 @@ var driving := false:
 			_pointer(true)
 var _pages: Array[UiPage] = []
 var _page: UiPage = null
+var _guest: UiPage = null        # another mode's page (open_page)
+var _room: Control
 var _under: UiPage = null        # where the settings go back to
 var _wait := -1.0                # s until the results show (-1: not waiting)
 var _pad := false
@@ -51,12 +56,12 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UiStyle.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var room := Control.new()
-	room.name = "Pages"
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.clip_contents = true
-	UiStyle.place(room, [0, 0, 1, 1], [0, 0, 0, -UiStyle.BOTTOM_H])
-	add_child(room)
+	_room = Control.new()
+	_room.name = "Pages"
+	_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_room.clip_contents = true
+	UiStyle.place(_room, [0, 0, 1, 1], [0, 0, 0, -UiStyle.BOTTOM_H])
+	add_child(_room)
 	pause = PausePage.new()
 	results = ResultsPage.new()
 	settings = SettingsPage.new()
@@ -64,7 +69,7 @@ func _init() -> void:
 	_pages = [pause, results, settings]
 	for p: UiPage in _pages:
 		p.menu = self
-		room.add_child(p)
+		_room.add_child(p)
 	pause.chosen.connect(func(id: String) -> void:
 		if id == "settings":
 			open_settings()
@@ -113,6 +118,24 @@ func open_results(state: Dictionary, wait: float = 0.0) -> void:
 
 func update_results(state: Dictionary) -> void:
 	results.show_state(state, false)
+
+
+func open_page(p: UiPage) -> void:
+	_guest = p
+	p.menu = self
+	_room.add_child(p)
+	_room.move_child(p, 0) # (the settings open over it)
+	_show(p)
+
+
+func drop_page(p: UiPage) -> void:
+	if p != _guest:
+		return
+	_under = null
+	_show(null)
+	_guest = null
+	_room.remove_child(p)
+	p.queue_free()
 
 
 func open_settings(part: String = "") -> void:
@@ -204,7 +227,7 @@ func handle_keys(inp: Object, dt: float = 0.0) -> void:
 			back()
 		else:
 			open_settings()
-	elif _page == pause and inp.consume(["KeyH", "Slash"]):
+	elif (_page == pause or _page == _guest) and inp.consume(["KeyH", "Slash"]):
 		open_settings("controls")
 	else:
 		_page.handle_keys(inp)
@@ -227,7 +250,7 @@ func _repeat(dt: float) -> void:
 		_held_for += minf(dt, 0.05)
 		if _held_for >= REPEAT_AFTER:
 			_held_for -= REPEAT_EVERY
-			_page.move(dir)
+			_page.move(dir, true)
 
 
 # ================================================================= the mouse

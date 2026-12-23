@@ -82,8 +82,8 @@ func _notification(what: int) -> void:
 		fit_child_in_rect(tiles[i], Rect2((i % columns) * (w + gap), (i / columns) * (h + gap), w, h))
 
 
-## An arrow key: move the pick. False when there is nothing that way (the page moves on then).
-func nav(dir: String) -> bool:
+## The tile an arrow key leads to (the same one when there is nothing that way).
+func next(dir: String) -> int:
 	var to := at
 	match dir:
 		"left": to = at - 1
@@ -93,7 +93,13 @@ func nav(dir: String) -> bool:
 			to = at + columns
 			if to >= tiles.size() and at / columns < rows() - 1:
 				to = tiles.size() - 1
-	if to < 0 or to >= tiles.size() or to == at:
+	return to if to >= 0 and to < tiles.size() else at
+
+
+## An arrow key: move the pick. False when there is nothing that way (the page moves on then).
+func nav(dir: String) -> bool:
+	var to := next(dir)
+	if to == at:
 		return dir == "left" or dir == "right" # (the ends of the strip: stay)
 	UiSound.play("ui_move")
 	at = to
