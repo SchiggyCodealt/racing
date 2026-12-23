@@ -59,7 +59,6 @@ var race_off := ""
 var _picked := false          # the car shown is one you picked
 var _age := 0.0
 var _speed := "1"             # the speed to go on with after a pause
-var _shade: TextureRect
 var _rows := {}               # what the table shows (set_round)
 
 
@@ -117,12 +116,12 @@ class Dots extends Control:
 func _init() -> void:
 	super()
 	name = "TrainRunPage"
-	rest_box = Resting.new()
+	var shade := UiStyle.shade(0.9, 0.66, 0.5)
+	UiStyle.place(shade, [0, 0, 0, 1], [0, 0, 620, 0])
+	add_child(shade)
+	rest_box = Resting.new() # (over the shade: its picture is dark enough, and the shade would grey half the number)
 	rest_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(rest_box)
-	_shade = UiStyle.shade(0.9, 0.66, 0.5)
-	UiStyle.place(_shade, [0, 0, 0, 1], [0, 0, 620, 0])
-	add_child(_shade)
 	dots = Dots.new()
 	dots.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dots)

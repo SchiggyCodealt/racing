@@ -1,6 +1,7 @@
 extends RefCounted
 ## test_race_ui.gd (v7.1.0): headless checks of what shows during and after a race (ui/race/): the race display,
-## the pause and the results, with the keys, the gamepad and the mouse, and how they fit windows of every shape.
+## the pause and the results, with the keys, the gamepad and the mouse, and how they and the page of an AI's
+## training (its keys: tests/test_ai.gd) fit windows of every shape.
 ## The states are made up (tests/visual/ui_fixture.gd); that the race modes hand over the right ones is
 ## tests/test_game.gd's. The look is checked by eye with tests/visual/ui_preview.gd.
 ## No frames pass here, so the containers are laid out by hand (_settle).
@@ -588,7 +589,7 @@ func _results(t) -> void:
 # ================================================================= in windows of every shape
 
 func _fit(t) -> void:
-	t.section("the race display, the pause and the results in windows of every shape")
+	t.section("the race display, the pause, the results and the training in windows of every shape")
 	var oval := Tracks.build("rookie-oval")
 	for case: Array in SHAPES:
 		var bad: PackedStringArray = []
@@ -643,5 +644,13 @@ func _fit(t) -> void:
 				var w := Fx.results_fit(res, room)
 				if w != "":
 					bad.append("%s, %s: %s" % [name, d.id, w])
+		var training := TrainRunPage.new()
+		race.open_page(training)
+		for state: String in ["first", "usual", "above", "most", "max"]:
+			Fx.training(training, state)
+			_settle(rr[0])
+			var w := Fx.training_fits(training, room)
+			if w != "":
+				bad.append("training, %s: %s" % [state, w])
 		t.check(bad.is_empty(), "%dx%d (%s): every part inside and apart%s" % [case[0].x, case[0].y, case[1], "" if bad.is_empty() else ": " + "; ".join(bad)])
 		(rr[0] as Control).free()

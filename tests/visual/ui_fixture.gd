@@ -244,6 +244,70 @@ static func results_watch() -> Dictionary:
 	return s
 
 
+## An AI in training on its page: "first" (its first rounds on one track), "usual" (three tracks), "above" (the
+## same from above), "most" (a five-digit generation on every track, with the longest names, words and numbers)
+## and "max" (that at Max: no cars are drawn).
+static func training(p: TrainRunPage, state: String) -> void:
+	var first := state == "first"
+	var most := state == "most" or state == "max"
+	var ids := Tracks.ids()
+	var on: Array = ids if most else (["monaco"] if first else ["night-highway", "lighthouse-bay", "seaside-stunts"])
+	var at := ids.find(on[0])
+	var locked := ""
+	for id: String in ids:
+		if most and Unlocks.previous(id) != "":
+			var s := "%s is still locked: win %s or better on %s to race there." % [Tracks.def(id).name, Unlocks.MEDAL, Tracks.def(Unlocks.previous(id)).name]
+			if s.length() > locked.length():
+				locked = s
+				at = ids.find(id)
+	var words := PackedStringArray([UiData.track_info(at).name, "Le Mans Prototype" if most else "Racer"])
+	if on.size() > 1:
+		words.append("track %d of %d" % [on.find(ids[at]) + 1, on.size()])
+	p.set_track(ids[at], UiFormat.track_number(at), " · ".join(words))
+	var times: Array = []
+	for i in on.size():
+		times.append({"name": Tracks.def(on[i]).name, "time": null if first else (754.321 if most else 178.123) + i, "lap": 612.345 if most else null})
+	var cars := 400 if most else 80
+	p.set_round({"generation": 0 if first else (12344 if most else 60), "size": cars, "alive": 71 if first else (12 if most else 34), "sim_time": 12.4 if first else (754.321 if most else 48.2),
+		"deaths": {"stalled": 9} if first else ({"finished": 101, "backwards": 143, "cut off": 144} if most else {"finished": 3, "stalled": 20, "backwards": 9, "wall": 14}),
+		"wall_cars": 399 if most else 21, "best_fitness": null if first else (98765.4 if most else 1417.0)}, most, false, times)
+	p.set_shown({"index": 399 if most else 11, "clicked": most, "alive": not most, "death_reason": "cut off", "speed": 412.0 / 3.6 if most else 154.2 / 3.6})
+	p.draw_net(network())
+	var history: Array = []
+	for k in 0 if first else (300 if most else 60):
+		var best := (98765.4 if most else 1417.0) * (1.0 - exp(-k / 14.0)) * (0.94 + 0.06 * sin(k * 1.7))
+		history.append({"gen": k + (12044 if most else 0), "best": best, "avg": best * (0.42 + 0.1 * sin(k * 0.6))})
+	p.set_history(history)
+	p.sync("max" if state == "max" else "1", false, "overview" if state == "above" else "chase")
+	p.rest(state == "max", 1234, true)
+	p.set_race(locked)
+	p.set_note(locked if most else ("Most get stuck at first. Max gets them through the first rounds quickly." if first else "New best: 1,417. Saved."),
+		UiStyle.BAD if most else (UiStyle.TEXT_2 if first else UiStyle.GOOD))
+	p.set_dots(PackedVector2Array())
+	if state == "above":
+		_from_above(p, Tracks.build(ids[at]))
+
+
+## The crowd on `tr` seen from above, as modes/train_mode.gd hands it over.
+static func _from_above(p: TrainRunPage, tr: BuiltTrack) -> void:
+	var view := p.view_rect(true)
+	var box := Rect2(Vector2(tr.px[0], tr.pz[0]), Vector2.ZERO)
+	for i in tr.count:
+		box = box.expand(Vector2(tr.px[i], tr.pz[i]))
+	var k := minf(view.size.x / box.size.x, view.size.y / box.size.y) * 0.85
+	var spot := func(i: int) -> Vector2: return view.get_center() + (Vector2(tr.px[i], tr.pz[i]) - box.get_center()) * k
+	var line := PackedVector2Array()
+	for i in range(0, tr.count, 4):
+		line.append(spot.call(i))
+	p.dots.line = line
+	var at := PackedVector2Array()
+	var out := PackedByteArray()
+	for i in 80:
+		at.append(spot.call(int(tr.count * (0.03 + 0.4 * fposmod(i * 0.618, 1.0)))))
+		out.append(1 if i % 80 >= 34 else 0)
+	p.set_dots(at, out, 11)
+
+
 ## A network to draw in the Watch-AI panel: 18-16-8-2 with seeded weights and activations.
 static func network() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -336,6 +400,19 @@ static func results_fit(p: ResultsPage, room: Rect2) -> String:
 		w = "the headline is %d wide, its room %d" % [roundi(big_width(p.big)), roundi(p.big.size.x)]
 	if w == "" and p.text_l.get_content_height() + p.text_l.global_position.y > (p.buttons.values()[0] as Control).global_position.y:
 		w = "the words reach the buttons"
+	return w
+
+
+static func training_fits(p: TrainRunPage, room: Rect2) -> String:
+	var w := apart(room, [p.stamp, p.note_box, p.table, p.car_box, p.chart_box, p.bar])
+	if w == "" and p.gen_l.global_position.x + UiStyle.text_width(p.gen_l.text.to_upper(), "display_bold", 72, 0.0, true) > p.car_box.global_position.x - 10.0:
+		w = "the generation reaches the car's panel"
+	if w == "" and p.car_box.size.x > TrainRunPage.RIGHT_W + 0.5:
+		w = "the car's panel is %d wide: its line is too long" % roundi(p.car_box.size.x)
+	if w == "" and p.bar.get_combined_minimum_size().x > room.size.x - 2.0 * UiStyle.EDGE:
+		w = "the bar needs %d" % roundi(p.bar.get_combined_minimum_size().x)
+	if w == "" and p.view_rect().size.x < 440.0:
+		w = "only %d are left for the cars" % roundi(p.view_rect().size.x)
 	return w
 
 

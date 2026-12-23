@@ -3,10 +3,10 @@ extends SceneTree
 ## ------------------------------------------------------------------
 ## Renders every screen of the interface with fixture data (tests/visual/ui_fixture.gd) at the
 ## window size Godot was started with, saves PNGs and checks the layout: nothing outside the
-## window, no parts of the race display, the pause or the results on top of each other, no button or
-## label squeezed below its size.
+## window, no parts of the race display, the pause, the results or an AI's training on top of each other, no
+## button or label squeezed below its size.
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path <copy> --resolution 1280x720 \
-##     --script res://tests/visual/ui_preview.gd -- --out=/tmp/shots [--bg=/dir] [--screens=menu,drive,pause,results]
+##     --script res://tests/visual/ui_preview.gd -- --out=/tmp/shots [--bg=/dir] [--screens=menu,drive,pause,results,training]
 ## --bg: a folder with backdrops bg-menu-WxH.png / bg-drive-WxH.png (the web game's 3D view
 ## without its interface; the 1280x720 ones are scaled to other sizes), else a dark gradient.
 ## Prints one line per screen and "LAYOUT PROBLEMS: n"; quits with 1 when there are any.
@@ -146,6 +146,12 @@ func _menu_pages(menu: MainMenu, prefix: String) -> void:
 			["cups", func() -> void: menu.go_tab("cups")],
 			["records", func() -> void: menu.go_tab("records")],
 			["ai", func() -> void: menu.go_tab("ai")],
+			["train", func() -> void:
+				menu.go_tab("ai")
+				menu.link("train")
+				menu.train.strip.tick([7, 9, 10, 11] if prefix == "menu" else range(UiData.track_count()))
+				menu.train.refresh()],
+			["train-advanced", func() -> void: menu.train.part_c.pick(1)],
 			["settings", func() -> void: menu.show_settings(true)],
 			["controls", func() -> void: menu.show_controls(true)]]:
 		var name := "%s-%s" % [prefix, s[0]]
@@ -257,6 +263,14 @@ func _race_screens() -> void:
 			race.results.show_table(d.id)
 			await _shot("%s-%s" % [name, d.id])
 			_check_page(race, "%s-%s" % [name, d.id], Fx.results_fit(race.results, room))
+	var training := TrainRunPage.new()
+	race.open_page(training)
+	for state: String in ["first", "usual", "above", "most", "max"]:
+		if _want("training-" + state):
+			Fx.training(training, state)
+			race.show_prompts()
+			await _shot("training-" + state)
+			_check_page(race, "training-" + state, Fx.training_fits(training, room))
 	race.close()
 	if _want("notice"):
 		var n := ui.notice

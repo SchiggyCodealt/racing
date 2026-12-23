@@ -31,6 +31,7 @@ var text_l: Label
 var tracks_l: Label
 var notes_l: Label
 var start_btn: UiSlab
+var panel: PanelContainer
 var part_c: UiChoice
 var basics: VBoxContainer
 var advanced: VBoxContainer
@@ -40,6 +41,7 @@ var crowd_c: UiChoice
 var laps_c: UiChoice
 var change_c: UiChoice
 var brain_c: UiChoice
+var band: PanelContainer
 var strip: UiTickTiles
 var count_l: Label
 var count_note_l: Label
@@ -89,7 +91,7 @@ func _init() -> void:
 	row.add_child(start_btn)
 	col.add_child(row)
 	# the settings
-	var panel := UiStyle.panel(UiStyle.box(UiStyle.PANEL, false, [16, 14, 16, 16]))
+	panel = UiStyle.panel(UiStyle.box(UiStyle.PANEL, false, [16, 14, 16, 16]))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	UiStyle.place(panel, [1, 0, 1, 0], [-UiStyle.EDGE - PANEL_W, 14, -UiStyle.EDGE, 0])
 	add_child(panel)
@@ -99,7 +101,7 @@ func _init() -> void:
 	part_c.quiet = true
 	part_c.stretch = true
 	part_c.item_h = 38.0
-	part_c.changed.connect(func(_v: Variant) -> void: _show_part(panel))
+	part_c.changed.connect(func(_v: Variant) -> void: _show_part())
 	box.add_child(part_c)
 	basics = UiStyle.vbox(16)
 	box.add_child(basics)
@@ -112,9 +114,9 @@ func _init() -> void:
 	laps_c = _choice(advanced, "Laps of a circuit", _options(LAPS), "laps")
 	change_c = _choice(advanced, "How much changes", _options(CHANGES, func(v: Variant) -> String: return "%d %%" % roundi(float(v) * 100.0)), "mutation")
 	change_c.note = "from round to round; big jumps find new ways"
-	brain_c = _choice(advanced, "Brain cells", _options(BRAINS, func(v: Variant) -> String: return " + ".join(PackedStringArray((v as Array).map(func(n: int) -> String: return str(n))))), "hidden")
+	brain_c = _choice(advanced, "Brain cells", _options(BRAINS, cells_text), "hidden")
 	# the tracks
-	var band := UiStyle.panel(UiStyle.box(Color(UiStyle.BG_0, 0.93), false, [UiStyle.EDGE, 10, UiStyle.EDGE, 12]))
+	band = UiStyle.panel(UiStyle.box(Color(UiStyle.BG_0, 0.93), false, [UiStyle.EDGE, 10, UiStyle.EDGE, 12]))
 	band.mouse_filter = Control.MOUSE_FILTER_STOP
 	UiStyle.place(band, [0, 1, 1, 1], [0, 0, 0, 0])
 	band.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -142,7 +144,7 @@ func _init() -> void:
 	for c: Control in [start_btn, part_c, from_c, walls_c, crowd_c, laps_c, change_c, brain_c, strip]:
 		add_stop(c)
 	at = start_btn
-	_show_part(panel)
+	_show_part()
 
 
 ## A full-width row of options that sets `key` of `picks`.
@@ -163,7 +165,7 @@ static func _options(list: Array, text: Callable = Callable()) -> Array:
 		return {"id": o[0], "text": text.call(o[0]) if text.is_valid() else str(o[0]), "sub": o[1]})
 
 
-func _show_part(panel: Control) -> void:
+func _show_part() -> void:
 	basics.visible = part_c.value == "basics"
 	advanced.visible = not basics.visible
 	panel.offset_bottom = panel.offset_top # (as high as what is in it now)
@@ -254,8 +256,8 @@ func refresh() -> void:
 	laps_c.value = picks.laps
 	change_c.value = picks.mutation
 	brain_c.disabled = not fresh
-	brain_c.note = "more can learn more, but learn slower" if fresh else "its AI keeps the %s it has" % " + ".join(PackedStringArray(_inner(st)))
-	brain_c.value = picks.hidden
+	brain_c.note = "more can learn more, but learn slower" if fresh else "its AI keeps the %s it has" % cells_text(_inner(st))
+	brain_c.value = picks.hidden if fresh else _inner(st)
 	var one := strip.ticked.size() == 1
 	count_l.text = "%d track%s ticked" % [strip.ticked.size(), "" if one else "s"]
 	count_note_l.text = "Tick more, and every car drives them all, one after the other." if one else "Every car drives them all, one after the other."
@@ -264,7 +266,12 @@ func refresh() -> void:
 ## The sizes of the AI's hidden layers.
 static func _inner(st: Dictionary) -> Array:
 	var s: Array = st.get("sizes", [])
-	return s.slice(1, maxi(1, s.size() - 1)).map(func(v: Variant) -> String: return str(int(v)))
+	return s.slice(1, maxi(1, s.size() - 1)).map(func(v: Variant) -> int: return int(v))
+
+
+## "16 + 8"
+static func cells_text(cells: Array) -> String:
+	return " + ".join(PackedStringArray(cells.map(func(n: int) -> String: return str(n))))
 
 
 ## "On Monaco." / "On 3 tracks, one after the other: Monaco, Spa and the Sarthe."

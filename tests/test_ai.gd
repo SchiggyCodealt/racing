@@ -1255,6 +1255,22 @@ func _train_screen_cars() -> void:
 	t.check(tr.cfg.car_id == "thunder" and s.car == "thunder" and tr.generation == 0 and s.history.is_empty() and tr.spec == Cars.spec("thunder"), "a Racer network in the Thunder: the Thunder's own generations start from it")
 	m = _train(app, heard, {})
 	t.check(m.page.stamp.text == "Rookie Oval · Thunder" and (m.fleet as Node) != null, "the page names the Thunder")
+	# a click on a car finds it, through a camera that looks past the page's panels
+	tr.step_many(200)
+	m.update(1.0 / 60.0)
+	var cam: Camera3D = m.camera
+	var seen := 0
+	var missed: Array = []
+	for a in tr.agents:
+		var spot := Vector3(a.car.x, a.car.y + 0.5, a.car.z)
+		if m.fleet.is_drawn(a.index) and not cam.is_position_behind(spot):
+			seen += 1
+			if m.fleet.pick(cam, cam.unproject_position(spot)) < 0:
+				missed.append(a.index)
+	var lead: Trainer.Agent = tr.agents[tr.leader_index()]
+	var mid := cam.unproject_position(Vector3(lead.car.x, lead.car.y + 0.5, lead.car.z))
+	t.check(cam.frustum_offset != Vector2.ZERO and seen > 0 and missed.is_empty() and m.fleet.pick(cam, mid) == lead.index and m.fleet.pick(cam, mid - Vector2(0, 200)) == -1,
+		"a click on a car finds it (%d in sight, the leader at %s)%s" % [seen, mid, "" if missed.is_empty() else ", not %s" % [missed]])
 	while tr.generation < 1:
 		tr.step_many(600)
 	m.update(1.0 / 60.0)
