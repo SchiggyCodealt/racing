@@ -487,6 +487,20 @@ func _app_cars(t, app: GameApp, fixture: String) -> void:
 	t.check(not app.network.is_empty() and app.network != racer_net and st.ready and st.get("car") == "dune" and st.get("trained_car") == "racer" and
 		learned.call().size() == 1 and learned.call()[0].value == "the Racer" and dune_saved is Dictionary and SaveData.load_network("racer") is Dictionary and
 		lab.watch_btn.visible and lab.race_btn.visible and lab.save_btn.visible, "it is the Dune's network now (in the save file); the AI lab says it learned with the Racer")
+	# another file for it: the AI it has would be gone, so that is asked first (v7.2.0), with Cancel lit
+	var had: Object = app.network.net
+	app.replace_network(ProjectSettings.globalize_path(fixture))
+	var asked: bool = app.message.asking and app.message.title_l.text == "Replace the Dune's AI?" and app.network.net == had
+	app.input.press("Enter")
+	app.message.handle_keys(app.input)
+	asked = asked and not app.message.visible and app.network.net == had
+	app.replace_network("res://project.godot")
+	var said: bool = not app.message.asking and app.message.title_l.text == "Not loaded" and app.network.net == had
+	app.message.close()
+	app.replace_network(ProjectSettings.globalize_path(fixture))
+	app.message.confirm()
+	t.check(asked and said and app.network.net != had and app.message.title_l.text == "AI loaded", "a file over the Dune's AI: asked first (Enter cancels), a broken one is refused at once; Replace loads it")
+	app.message.close()
 	app.play("ai", false)
 	var car: Car = app.mode.get("car")
 	t.check(app.mode != app.menu_mode and app.mode.get("driver") == "ai" and car.spec == Cars.get_car("dune").spec and

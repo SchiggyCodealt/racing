@@ -907,32 +907,48 @@ func load_network_dialog() -> void:
 	if not AiLink.ready():
 		show_message("AI not ready", AiLink.not_ready_text())
 		return
-	_open_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Load an AI", "", load_network_file)
+	_open_dialog(FileDialog.FILE_MODE_OPEN_FILE, "Load an AI", "", replace_network)
+
+
+## The file picked in the dialog (v7.2.0). It takes the place of the AI the car has already: asked first.
+func replace_network(path: String) -> void:
+	if network.is_empty() or _read_network_file(path).has("error"):
+		load_network_file(path)
+		return
+	var car := UiData.picked_car()
+	ui.menu.input = null
+	UiSound.play("ui_confirm")
+	message.ask("Replace the %s's AI?" % Cars.get_car(car).name, "The AI in this file takes the place of the one it has (generation %s). To keep that one, save it to a file first." % str(network_info(car).get("generation", "?")),
+		"Replace", load_network_file.bind(path), true)
 
 
 ## Load the network file at `path` as the picked car's network. A network trained with another
 ## car is allowed: it drives the picked car from now on, and a message says so. Returns "" or
 ## the error shown to the player.
 func load_network_file(path: String) -> String:
+	var file := _read_network_file(path)
+	if file.has("error"):
+		show_message("Not loaded", "This file could not be loaded: %s" % file.error)
+		return file.error
+	var car := UiData.picked_car()
+	_drop_training(car) # (it would go on with the AI this one replaces)
+	adopt_network(file.parsed, file.data, car)
+	var trained := AiLink.network_car(file.parsed.get("meta", {}))
+	if trained != car:
+		show_message("AI loaded", other_car_note(trained, car))
+	return ""
+
+
+## What is in the network file at `path`: {parsed: {net, meta}, data}, or {error}.
+static func _read_network_file(path: String) -> Dictionary:
 	var text := FileAccess.get_file_as_string(path)
 	var json := JSON.new()
-	var err := ""
 	if text == "" or json.parse(text) != OK:
-		err = "Not a network file"
-	else:
-		var parsed := AiLink.parse_network_file(json.data)
-		if parsed.has("error"):
-			err = str(parsed.error)
-		else:
-			var car := UiData.picked_car()
-			_drop_training(car) # (it would go on with the AI this one replaces)
-			adopt_network(parsed, json.data if json.data is Dictionary else {}, car)
-			var trained := AiLink.network_car(parsed.get("meta", {}))
-			if trained != car:
-				show_message("AI loaded", other_car_note(trained, car))
-	if err != "":
-		show_message("Not loaded", "This file could not be loaded: %s" % err)
-	return err
+		return {"error": "Not a network file"}
+	var parsed := AiLink.parse_network_file(json.data)
+	if parsed.has("error"):
+		return {"error": str(parsed.error)}
+	return {"parsed": parsed, "data": json.data if json.data is Dictionary else {}}
 
 
 ## What to say about a network trained with car `trained` that now drives car `car`.
