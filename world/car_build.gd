@@ -17,7 +17,7 @@
 ##   var car := CarBuild.build("vortex", 1)  # {opaque: CarKit, glass: CarKit, rig: {...}} (cached)
 ##   CarBuild.profile("dune")                 # side view for small pictures
 ##   CarBuild.fleet_geometry("racer")         # {paint: Geo, dark: Geo} for the AI fleet's MultiMeshes
-##   CarBuild.upgrades("racer", [3, 1, 2, 0], 1)  # v6.11: the parts the upgrades show (CarKit, cached)
+##   CarBuild.upgrades("racer", [3, 1, 2, 0], 1)  # v6.11: the pieces its upgrades put on it (CarKit; car_parts.gd)
 ##   CarBuild.body_box("racer")               # v6.41: Vector4(rear z, front z, low y, high y) of the painted body
 ##
 ## Car frame: x = left, y = up, z = forward, the origin on the road between the axles.
@@ -26,6 +26,7 @@ extends RefCounted
 const Geo = preload("res://world/geo.gd")
 const Shapes = preload("res://world/car_shapes.gd")
 const Kit = preload("res://world/car_kit.gd")
+const Parts = preload("res://world/car_parts.gd")
 
 ## The driver's proportions (m).
 const UPPER_ARM := 0.29
@@ -65,75 +66,10 @@ static func build(id: String, detail := 1) -> Dictionary:
 	return out
 
 
-## v6.11.0: what the car's upgrades (sim/upgrades.gd: engine, tyres, nitro, loose grip and, since
-## v6.21, weight levels; 0..10 since v6.16) look like, as one more skinned kit drawn with the car's material (an empty kit
-## when all are 0; cached per car, levels and detail). Levels 1-3 look as in v6.11; levels 4-10
-## grow the same parts in smaller steps (a level-10 part is not much bigger than a level-3 one:
-## the tips stay on the car, the rings on the tyre):
-##   - engine: bigger polished exhaust tips, a size up and a little further out each level
-##   - tyres: a yellow ring on every tyre's sidewall, wider each level
-##   - nitro: blue anodised bands round the tail pipes, one per level up to 4, then thicker until
-##     they meet as one blue sleeve at level 10
-##   - loose grip: mud flaps behind the rear wheels with an accent strip (cars with wheel arches
-##     and without their own: not the Drifter, which has them, nor the open-wheeled Dune)
-##   - weight (v6.21): a carbon disc over every wheel's hub (a light wheel cover), bigger each level
+## What the car's upgrades (sim/upgrades.gd, their levels in its order) look like: a kit of the pieces they put
+## on the car, drawn with the car's material (an empty kit when all are 0). world/car_parts.gd has them.
 static func upgrades(id: String, levels: PackedInt32Array, detail := 1) -> Kit:
-	var key := "up:%s:%s:%d" % [id, ",".join(Array(levels).map(func(x: int) -> String: return str(x))), detail]
-	if _cache.has(key):
-		return _cache[key]
-	var kit := Kit.new()
-	var s := Shapes.shape_of(id)
-	var rg := rig(id)
-	var e: int = levels[0] if levels.size() > 0 else 0
-	var t: int = levels[1] if levels.size() > 1 else 0
-	var n: int = levels[2] if levels.size() > 2 else 0
-	var l: int = levels[3] if levels.size() > 3 else 0
-	var w: int = levels[4] if levels.size() > 4 else 0
-	var seg := 14 if detail else 8
-	var B := Kit.BODY
-	for nz: Array in Shapes.nozzles(s):
-		var ep: Vector3 = nz[0]
-		var r: float = nz[1]
-		var tip_r := r * (1.12 + 0.1 * mini(e, 3) + 0.03 * maxi(e - 3, 0)) if e > 0 else r
-		var back := 0.03 * mini(e, 3) + 0.005 * maxi(e - 3, 0) # (the tip sticks out further back)
-		if e > 0:
-			kit.add(Geo.cylinder(tip_r, tip_r * 1.04, 0.16, seg, 1, true).rotate_x(PI / 2.0).translate(ep.x, ep.y, ep.z + 0.08 - back), Kit.METAL, B, lin(0xd9dde4))
-			kit.add(Geo.cylinder(tip_r * 0.8, tip_r * 0.8, 0.15, seg, 1, false).rotate_x(PI / 2.0).translate(ep.x, ep.y, ep.z + 0.085 - back), Kit.CARBON, B, lin(0x050506))
-			kit.add(Geo.ring(tip_r * 0.8, tip_r, seg).rotate_y(PI).translate(ep.x, ep.y, ep.z - back), Kit.METAL, B, lin(0xeef1f5))
-		var band := 0.009 + 0.0013 * maxi(n - 4, 0) # (v6.16: thicker from level 5, a sleeve at 10)
-		for k in mini(n, 4):
-			kit.add(Geo.torus(tip_r + 0.006 + band - 0.009, band, 6 if detail else 4, seg).translate(ep.x, ep.y, ep.z - back + 0.025 + 0.035 * k), Kit.GLOSS, B, lin(0x2f8cff))
-	if t > 0:
-		for i in rg["wheels"].size():
-			var wd: Dictionary = rg["wheels"][i]
-			var c: Vector3 = wd["c"]
-			var R: float = wd["r"]
-			var W: float = wd["w"]
-			var xf := Transform3D(Basis(Vector3.UP, 0.0 if c.x > 0.0 else PI), c)
-			var r0 := R * 0.745
-			kit.add(Geo.ring(r0, r0 + 0.012 + 0.008 * mini(t, 3) + 0.003 * maxi(t - 3, 0), 28 if detail else 16).rotate_y(PI / 2.0).translate(W / 2.0 + 0.004, 0, 0).xform(xf), Kit.GLOSS, Kit.SPIN0 + i, lin(0xffc83d))
-	if w > 0:
-		for i in rg["wheels"].size():
-			var wd: Dictionary = rg["wheels"][i]
-			var c: Vector3 = wd["c"]
-			var R: float = wd["r"]
-			var W: float = wd["w"]
-			var xf := Transform3D(Basis(Vector3.UP, 0.0 if c.x > 0.0 else PI), c)
-			var r1 := R * (0.2 + 0.05 * mini(w, 3) + 0.012 * maxi(w - 3, 0))
-			kit.add(Geo.ring(0.012, r1, 20 if detail else 12).rotate_y(PI / 2.0).translate(W / 2.0 + 0.006, 0, 0).xform(xf), Kit.CARBON, Kit.SPIN0 + i, lin(0x0b0c0f))
-	if l > 0 and s["fenders"] and not s["mudflaps"]:
-		for wd: Dictionary in rg["wheels"]:
-			if wd["front"]:
-				continue
-			var c: Vector3 = wd["c"]
-			var R: float = wd["r"]
-			var W: float = wd["w"]
-			var h := R * 0.8
-			var z := c.z - R - 0.07
-			kit.add(Geo.box(W * 0.92, h, 0.02).translate(c.x, 0.07 + h / 2.0, z), Kit.MATTE, B, lin(0x17181b))
-			kit.add(Geo.box(W * 0.92, 0.045, 0.024).translate(c.x, 0.07 + 0.03, z), Kit.ACCENT, B)
-	_cache[key] = kit
-	return kit
+	return Parts.build(id, levels, rig(id), detail)
 
 
 ## Where the driver, the wheels and the moving parts of car `id` are (no geometry).
@@ -243,17 +179,6 @@ static func ik(s: Vector3, t: Vector3, a: float, b: float, pole: Vector3) -> Arr
 # =============================================================================
 # geometry helpers
 # =============================================================================
-
-## A round tube from a to b (radius ra at a, rb at b).
-static func tube(a: Vector3, b: Vector3, ra: float, rb := -1.0, seg := 8, caps := true) -> Geo:
-	var d := b - a
-	var len := d.length()
-	var g := Geo.cylinder(rb if rb > 0.0 else ra, ra, len, seg, 1, not caps) # top (+y) at b
-	var y := d / len
-	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	var z := x.cross(y)
-	return g.xform(Transform3D(Basis(x, y, z), (a + b) * 0.5))
-
 
 ## Nearest surface hit of the line through `o` along `dir` among some geometries (the hit
 ## point's coordinate along -dir is returned as the distance t), INF when none.
@@ -391,7 +316,7 @@ static func _body(kit: Kit, s: Dictionary, detail: int, rig: Dictionary) -> void
 		var b := Vector3(t[3], t[4], t[5])
 		var sym: bool = t.size() > 7 and t[7]
 		for sx in ([1.0, -1.0] if sym else [1.0]):
-			kit.add(tube(Vector3(a.x * sx, a.y, a.z), Vector3(b.x * sx, b.y, b.z), t[6], -1.0, 10 if detail else 6), Kit.GLOSS, B, lin(s["cage"]))
+			kit.add(Geo.tube(Vector3(a.x * sx, a.y, a.z), Vector3(b.x * sx, b.y, b.z), t[6], -1.0, 10 if detail else 6), Kit.GLOSS, B, lin(s["cage"]))
 	if s["lights"] == "buggy":
 		# light bar on the cage, small tail lamps on the rear frame
 		var top: Array = []
@@ -570,9 +495,9 @@ static func _cockpit(kit: Kit, s: Dictionary, detail: int, rig: Dictionary, warp
 		var h := hip + Vector3(sx * 0.1, 0.02, 0.02)
 		var knee := h + Vector3(sx * 0.02, 0.14, 0.4)
 		var ankle := knee + Vector3(0, -0.12, 0.38)
-		kit.add(tube(h, knee, 0.075, 0.06, ring), Kit.MATTE, Kit.BODY, suit)
+		kit.add(Geo.tube(h, knee, 0.075, 0.06, ring), Kit.MATTE, Kit.BODY, suit)
 		kit.add(Geo.sphere(0.06, ring, ring / 2).translate(knee.x, knee.y, knee.z), Kit.MATTE, Kit.BODY, suit)
-		kit.add(tube(knee, ankle, 0.058, 0.045, ring), Kit.MATTE, Kit.BODY, suit)
+		kit.add(Geo.tube(knee, ankle, 0.058, 0.045, ring), Kit.MATTE, Kit.BODY, suit)
 		kit.add(Shapes.box(0.09, 0.13, 0.2, ankle.x, ankle.y + 0.02, ankle.z + 0.06), Kit.MATTE, Kit.BODY, lin(0x111214))
 
 
@@ -635,28 +560,22 @@ static func _wheel(kit: Kit, s: Dictionary, detail: int, rig: Dictionary, i: int
 		var o := Vector3(sx * outer, y, c.z)
 		for dz in [-0.2, 0.2]:
 			var ib := Vector3(sx * inner, y + 0.02, c.z + dz)
-			kit.add_blend(tube(ib, o, a[1], -1.0, 6 if detail else 4), Kit.METAL if not s["fenders"] else Kit.CARBON, Kit.BODY, up, ib, o, arm_c if s["fenders"] else lin(s["cage"]))
+			kit.add_blend(Geo.tube(ib, o, a[1], -1.0, 6 if detail else 4), Kit.METAL if not s["fenders"] else Kit.CARBON, Kit.BODY, up, ib, o, arm_c if s["fenders"] else lin(s["cage"]))
 	if s["pushrod"]:
 		# a push rod from the hub carrier up to the body (the formula car: its springs are inside)
 		var top := Vector3(sx * (inner + 0.01), c.y + 0.2, c.z - 0.04)
 		var bot := Vector3(sx * (outer - 0.03), c.y - 0.07, c.z)
-		kit.add_blend(tube(top, bot, 0.016, -1.0, 6 if detail else 4), Kit.METAL, Kit.BODY, up, top, bot, lin(s["cage"]))
+		kit.add_blend(Geo.tube(top, bot, 0.016, -1.0, 6 if detail else 4), Kit.METAL, Kit.BODY, up, top, bot, lin(s["cage"]))
 	elif not s["fenders"]:
 		# coil-over: damper body and a spring of rings, squashed and stretched with the wheel
 		var top := Vector3(sx * (absf(c.x) - 0.5), c.y + 0.42, c.z - 0.06)
 		var bot := Vector3(sx * (outer - 0.04), c.y + 0.06, c.z)
-		kit.add_blend(tube(top, bot, 0.022, -1.0, 8), Kit.METAL, Kit.BODY, up, top, bot, lin(0xb0b4ba))
+		kit.add_blend(Geo.tube(top, bot, 0.022, -1.0, 8), Kit.METAL, Kit.BODY, up, top, bot, lin(0xb0b4ba))
 		var coils := 7 if detail else 4
 		for k in coils:
 			var p := top.lerp(bot, 0.12 + 0.6 * float(k) / (coils - 1))
-			var ring := Geo.torus(0.05, 0.009, 4, 12 if detail else 8).xform(Transform3D(_basis_y((bot - top).normalized()) * Basis(Vector3.RIGHT, PI / 2.0), p))
+			var ring := Geo.torus(0.05, 0.009, 4, 12 if detail else 8).xform(Transform3D(Geo.basis_y((bot - top).normalized()) * Basis(Vector3.RIGHT, PI / 2.0), p))
 			kit.add_blend(ring, Kit.GLOSS, Kit.BODY, up, top, bot, lin(s["caliper"]))
-
-
-## A basis whose y axis is `y`.
-static func _basis_y(y: Vector3) -> Basis:
-	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	return Basis(x, y, x.cross(y))
 
 
 # =============================================================================
@@ -673,7 +592,7 @@ static func _steering_wheel(kit: Kit, detail: int, rig: Dictionary) -> void:
 	var a0 := -0.3 * PI
 	var p0 := Vector3(WHEEL_R * cos(a0), WHEEL_R * sin(a0), 0)
 	var p1 := Vector3(-p0.x, p0.y, 0)
-	kit.add(tube(p0, p1, 0.016, -1.0, 6).xform(xf), Kit.MATTE, Kit.STEERING, dark)
+	kit.add(Geo.tube(p0, p1, 0.016, -1.0, 6).xform(xf), Kit.MATTE, Kit.STEERING, dark)
 	for k in 3:
 		var a := [0.0, PI, -PI / 2.0][k] as float
 		var end := Vector3(WHEEL_R * cos(a), WHEEL_R * sin(a), 0) * 0.92
@@ -682,7 +601,7 @@ static func _steering_wheel(kit: Kit, detail: int, rig: Dictionary) -> void:
 	kit.add(Geo.box(0.07, 0.03, 0.012).translate(0, 0.02, -0.006).xform(xf), Kit.HEAD, Kit.STEERING) # shift lights
 	kit.add(Geo.box(0.018, 0.03, 0.022).translate(0, WHEEL_R, 0).xform(xf), Kit.GLOSS, Kit.STEERING, lin(0xffc83d)) # top marker
 	# the column (does not turn) and the instrument panel at its end, facing the driver
-	kit.add(tube(wc + wb.z * 0.03, wc + wb.z * 0.2, 0.022, -1.0, 8), Kit.CARBON, Kit.BODY, dark)
+	kit.add(Geo.tube(wc + wb.z * 0.03, wc + wb.z * 0.2, 0.022, -1.0, 8), Kit.CARBON, Kit.BODY, dark)
 	kit.add(Geo.box(0.3, 0.09, 0.05).xform(Transform3D(wb, wc + wb.z * 0.21 + wb.y * 0.02)), Kit.CARBON, Kit.BODY, lin(0x16171a))
 	kit.add(Geo.box(0.12, 0.045, 0.006).xform(Transform3D(wb, wc + wb.z * 0.183 + wb.y * 0.025)), Kit.DARK_GLASS, Kit.BODY, lin(0x1d3a4a)) # display
 
@@ -703,9 +622,9 @@ static func _driver(kit: Kit, s: Dictionary, detail: int, rig: Dictionary) -> vo
 		for sx in [1.0, -1.0]:
 			var a: Vector3 = hip + u * 0.5 + Vector3(sx * 0.1, 0, 0) + f * 0.05
 			var b: Vector3 = hip + u * 0.12 + Vector3(sx * 0.06, 0, 0) + f * 0.12
-			kit.add(tube(a, b, 0.022, -1.0, 4).scale(1.0, 1.0, 1.0), Kit.MATTE, Kit.TORSO, lin(0x0e0f11))
+			kit.add(Geo.tube(a, b, 0.022, -1.0, 4).scale(1.0, 1.0, 1.0), Kit.MATTE, Kit.TORSO, lin(0x0e0f11))
 	# neck and the head-restraint collar
-	kit.add(tube(hip + u * 0.48, hip + u * 0.64, 0.05, -1.0, ring), Kit.MATTE, Kit.HEAD_BONE, suit)
+	kit.add(Geo.tube(hip + u * 0.48, hip + u * 0.64, 0.05, -1.0, ring), Kit.MATTE, Kit.HEAD_BONE, suit)
 	kit.add(Geo.torus(0.085, 0.03, 6 if detail else 4, 12 if detail else 8, PI * 1.3).rotate_z(-0.15 * PI).rotate_x(PI / 2.0).translate(0, 0, -0.01).xform(Transform3D(Basis.IDENTITY, hip + u * 0.5)),
 		Kit.CARBON, Kit.TORSO, lin(0x1a1b1f))
 	# helmet: shell, visor, stripe over the top, a small spoiler
@@ -729,13 +648,13 @@ static func _driver(kit: Kit, s: Dictionary, detail: int, rig: Dictionary) -> vo
 		var bu := Kit.ARM_UL if side == 0 else Kit.ARM_UR
 		var bf := Kit.ARM_FL if side == 0 else Kit.ARM_FR
 		kit.add(Geo.sphere(0.058, ring, ring / 2).translate(sh.x, sh.y, sh.z), Kit.MATTE, bu, suit)
-		kit.add(tube(sh, el, 0.052, 0.046, ring), Kit.MATTE, bu, suit)
+		kit.add(Geo.tube(sh, el, 0.052, 0.046, ring), Kit.MATTE, bu, suit)
 		kit.add(Geo.sphere(0.047, ring, ring / 2).translate(el.x, el.y, el.z), Kit.MATTE, bf, suit)
 		var d := (hd - el).normalized()
 		var wrist := hd - d * 0.06
-		kit.add(tube(el, wrist, 0.045, 0.037, ring), Kit.MATTE, bf, suit)
-		kit.add(tube(wrist - d * 0.035, wrist + d * 0.01, 0.044, 0.042, ring), Kit.MATTE, bf, gloves)
-		kit.add(Geo.sphere(0.042, ring, ring / 2).scale(1.0, 0.9, 1.25).xform(Transform3D(_basis_y(d) * Basis(Vector3.RIGHT, PI / 2.0), hd)), Kit.MATTE, bf, gloves)
+		kit.add(Geo.tube(el, wrist, 0.045, 0.037, ring), Kit.MATTE, bf, suit)
+		kit.add(Geo.tube(wrist - d * 0.035, wrist + d * 0.01, 0.044, 0.042, ring), Kit.MATTE, bf, gloves)
+		kit.add(Geo.sphere(0.042, ring, ring / 2).scale(1.0, 0.9, 1.25).xform(Transform3D(Geo.basis_y(d) * Basis(Vector3.RIGHT, PI / 2.0), hd)), Kit.MATTE, bf, gloves)
 
 
 # =============================================================================
@@ -859,7 +778,7 @@ static func fleet_geometry(id: String) -> Dictionary:
 	for t in s["tubes"]:
 		var sym: bool = t.size() > 7 and t[7]
 		for sx in ([1.0, -1.0] if sym else [1.0]):
-			parts.append(tube(Vector3(t[0] * sx, t[1], t[2]), Vector3(t[3] * sx, t[4], t[5]), t[6], -1.0, 4, false))
+			parts.append(Geo.tube(Vector3(t[0] * sx, t[1], t[2]), Vector3(t[3] * sx, t[4], t[5]), t[6], -1.0, 4, false))
 	for w in Shapes.wheel_layout(s):
 		var R: float = w[2]
 		parts.append(Geo.cylinder(R, R, w[3], 10).rotate_z(PI / 2.0).translate(w[0], R, w[1]))

@@ -2651,6 +2651,18 @@ func garage_run() -> void:
 		"the parts: the engine full, the supercharger at %s, the nitro tune needs Nitro 5, the tyres at 6 of 10" % rows[1].value)
 	check(on_screen([g.list, g.side, g.strip, st]), "the parts, the panel, the cars and the car on screen")
 	await shot("garage")
+	# (v7.4) a level bought shows on the car at once: the suspension's third brings its gas bottles
+	for i in GaragePage.ORDER.find("suspension"):
+		await key(KEY_DOWN)
+	await frames(3)
+	var tri0: int = m.triangles()
+	await key(KEY_ENTER)
+	await frames(4)
+	m = st.model
+	lv[8] = 3
+	check(g.part == "suspension" and SaveData.get_upgrades(car) == lv and m.levels == lv and m.triangles() > tri0,
+		"Enter buys the suspension's third level: the car on the stand shows it (%d triangles before, %d after)" % [tri0, m.triangles()])
+	await shot("garage_bought")
 	# the looks: with the keys (→ in the paints seven times, down to the liveries, → once), then the mouse
 	await key(KEY_TAB)
 	await frames(4)

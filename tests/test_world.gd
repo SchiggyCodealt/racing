@@ -9,7 +9,8 @@ extends RefCounted
 ## beside snowy road (and the trees that know it); (v6.12.0) the cars' sound (audio/): every car's
 ## engine character, the pitch following the rpm (and the gear changes), the levels, the limiter,
 ## crackle, turbo and nitro, the script time, and a car's events (wall hits, landings, nitro, the
-## turbo's blow-off) and ground loops from the sim's state.
+## turbo's blow-off) and ground loops from the sim's state; (v7.4.0) the pieces all eleven upgrade parts
+## put on every car.
 ## The pictures themselves are checked by eye with tests/visual/world_*.gd.
 
 const VNoise = preload("res://world/noise.gd")
@@ -19,6 +20,7 @@ const TrackCtx = preload("res://world/track_ctx.gd")
 const Shapes = preload("res://world/car_shapes.gd")
 const Kit = preload("res://world/car_kit.gd")
 const CarBuild = preload("res://world/car_build.gd")
+const CarParts = preload("res://world/car_parts.gd")
 const TrackScenery = preload("res://world/track_scenery.gd")
 
 
@@ -153,6 +155,7 @@ func _cars(t) -> void:
 	light.free()
 	full.free()
 	_car_upgrades(t)
+	_car_parts(t)
 	_car_looks(t)
 
 
@@ -202,6 +205,151 @@ func _car_upgrades(t) -> void:
 	low.free()
 	none.free()
 	t.check(ok, "the upgrades on the model (one skinned mesh with the car's material, triangles with everything at 3: %s): bigger exhaust tips, tyre rings, nitro bands (more at each level), mud flaps where the car has none and has wheel arches, carbon wheel covers for the weight part (v6.21); fewer on low detail; v6.16: everything at 10 is the sum of the parts at 10, at most %.1f cm bigger round than at 3" % [", ".join(lines), grow_max * 100.0])
+
+
+## v7.4.0: the pieces of the supercharger, the aero tune, the brakes, the suspension, the wing and the nitro tune
+## (world/car_parts.gd) on every car: some at every level and more surface with each; everything at its top is
+## the sum of the parts and stays within a budget; no triangle inside out; nothing in the road; every piece on the
+## body touches the car it is on (at level 1 and at the top), so a change to a car's shape can't leave one floating.
+func _car_parts(t) -> void:
+	var top := PackedInt32Array([10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5])
+	var grows := true
+	var least := INF
+	var sums := true
+	var inside_out := 0
+	var low := INF
+	var most := 0
+	var most_light := 0
+	var loose: PackedStringArray = []
+	var islands := 0
+	var boxed := true
+	for id: String in Cars.ids():
+		var rig := CarBuild.rig(id)
+		var body: Dictionary = _solid(CarBuild.build(id, 1)["opaque"])
+		var sum := 0
+		for p in top.size():
+			var lv := PackedInt32Array()
+			lv.resize(top.size())
+			var before := 0.0
+			for k in range(1, top[p] + 1):
+				if p < CarParts.BLOWER and k < top[p]:
+					continue # (the first five: _car_upgrades)
+				lv[p] = k
+				if p == CarParts.NITRO:
+					lv[CarParts.ENGINE] = top[CarParts.ENGINE] # (the bands sit on the engine's tips)
+				var kit: Kit = CarParts.piece(id, p, lv, rig, 1)
+				var area := 0.0
+				for i in range(0, kit.idx.size(), 3):
+					var a := kit.pos[kit.idx[i]]
+					var n := (kit.pos[kit.idx[i + 1]] - a).cross(kit.pos[kit.idx[i + 2]] - a)
+					area += n.length() * 0.5
+					if n.length() > 1e-9 and n.dot(kit.nor[kit.idx[i]] + kit.nor[kit.idx[i + 1]] + kit.nor[kit.idx[i + 2]]) <= 0.0:
+						inside_out += 1
+				if p >= CarParts.BLOWER:
+					grows = grows and area > 0.05 and area > before * 1.01
+					if k > 1:
+						least = minf(least, area / before - 1.0)
+					before = area
+				if kit.pos.is_empty() or p in [CarParts.TYRES, CarParts.WEIGHT, CarParts.BRAKES]:
+					continue # (on the wheels)
+				low = minf(low, _kit_box(kit).position.y)
+				if p >= CarParts.BLOWER and (k == 1 or k == top[p]):
+					for isle: PackedInt32Array in _islands(kit):
+						islands += 1
+						if not _touches(kit, isle, body):
+							loose.append("%s's %s %d at %s" % [id, Upgrades.PARTS[p].name, k, kit.pos[kit.idx[isle[0] * 3]]])
+			sum += CarParts.piece(id, p, lv, rig, 1).triangles()
+		var all := CarBuild.upgrades(id, top, 1).triangles()
+		sums = sums and all == sum
+		most = maxi(most, all)
+		most_light = maxi(most_light, CarBuild.upgrades(id, top, 0).triangles())
+		var car := CarModel.new(id, {"levels": top})
+		var in_car: AABB = car.upgrade_mesh.mesh.get_aabb()
+		boxed = boxed and car.upgrade_mesh.custom_aabb.encloses(in_car) and in_car.end.y < 2.0
+		car.free()
+	t.check(CarParts.PLACES.size() == Cars.ids().size() and grows, "the six newer parts have a piece on every car, at least %.0f %% more of it at each level" % (least * 100.0))
+	t.check(sums and most < 12500 and most_light < 5500, "everything at its top is the sum of the parts: at most %d triangles, %d on low detail" % [most, most_light])
+	t.check(inside_out == 0 and low > 0.045 and boxed, "no triangle inside out (%d), nothing in the road (lowest %.2f m), all of it inside the box that decides what is drawn" % [inside_out, low])
+	t.check(loose.is_empty(), "each of the %d separate pieces touches its car%s" % [islands, "" if loose.is_empty() else ": " + "; ".join(loose)])
+
+
+## The triangles of a kit with their boxes: {pos, idx, lo, hi} (_touches).
+static func _solid(kit: Kit) -> Dictionary:
+	var lo := PackedVector3Array()
+	var hi := PackedVector3Array()
+	for i in range(0, kit.idx.size(), 3):
+		var a := kit.pos[kit.idx[i]]
+		var b := kit.pos[kit.idx[i + 1]]
+		var c := kit.pos[kit.idx[i + 2]]
+		lo.append(a.min(b).min(c))
+		hi.append(a.max(b).max(c))
+	return {"pos": kit.pos, "idx": kit.idx, "lo": lo, "hi": hi}
+
+
+## The kit's triangles (their numbers) in groups that hang together: they share corners, or their boxes overlap.
+static func _islands(kit: Kit) -> Array:
+	var up := {} # corner (0.1 mm grid) -> the number of its group
+	var groups: Array = [] # [box, triangles] or null
+	for i in range(0, kit.idx.size(), 3):
+		var g := -1
+		var box := AABB(kit.pos[kit.idx[i]], Vector3.ZERO)
+		for j in 3:
+			var p := kit.pos[kit.idx[i + j]]
+			box = box.expand(p)
+			var q := Vector3i((p * 10000.0).round())
+			var o: int = up.get(q, -1)
+			while o >= 0 and groups[o] is int: # (merged into another one)
+				o = groups[o]
+			if o >= 0 and g >= 0 and o != g:
+				groups[g] = [groups[g][0].merge(groups[o][0]), groups[g][1] + groups[o][1]]
+				groups[o] = g
+			elif o >= 0:
+				g = o
+			if g < 0:
+				g = groups.size()
+				groups.append([box, []])
+			up[q] = g
+		groups[g][0] = groups[g][0].merge(box)
+		groups[g][1].append(i / 3)
+	var out: Array = groups.filter(func(x: Variant) -> bool: return x is Array)
+	var again := true
+	while again:
+		again = false
+		for i in out.size():
+			for j in range(out.size() - 1, i, -1):
+				if (out[i][0] as AABB).grow(0.001).intersects(out[j][0]):
+					out[i] = [out[i][0].merge(out[j][0]), out[i][1] + out[j][1]]
+					out.remove_at(j)
+					again = true
+	return out.map(func(x: Array) -> PackedInt32Array: return PackedInt32Array(x[1]))
+
+
+## Whether an edge of the kit's triangles `isle` goes through a triangle of `body` (_solid), or one of its edges
+## through one of theirs.
+static func _touches(kit: Kit, isle: PackedInt32Array, body: Dictionary) -> bool:
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for i in isle:
+		for j in 3:
+			lo = lo.min(kit.pos[kit.idx[i * 3 + j]])
+			hi = hi.max(kit.pos[kit.idx[i * 3 + j]])
+	var blo: PackedVector3Array = body["lo"]
+	var bhi: PackedVector3Array = body["hi"]
+	var bpos: PackedVector3Array = body["pos"]
+	var bidx: PackedInt32Array = body["idx"]
+	for n in blo.size():
+		var l := blo[n]
+		var h := bhi[n]
+		if l.x > hi.x or h.x < lo.x or l.y > hi.y or h.y < lo.y or l.z > hi.z or h.z < lo.z:
+			continue
+		var t0 := [bpos[bidx[n * 3]], bpos[bidx[n * 3 + 1]], bpos[bidx[n * 3 + 2]]]
+		for i in isle:
+			var t1 := [kit.pos[kit.idx[i * 3]], kit.pos[kit.idx[i * 3 + 1]], kit.pos[kit.idx[i * 3 + 2]]]
+			for e in 3:
+				if Geometry3D.segment_intersects_triangle(t1[e], t1[(e + 1) % 3], t0[0], t0[1], t0[2]) != null or \
+						Geometry3D.segment_intersects_triangle(t0[e], t0[(e + 1) % 3], t1[0], t1[1], t1[2]) != null:
+					return true
+	return false
 
 
 ## v6.41.0: the looks on the model: the paint, the livery and its box in the car shader, the trim that
