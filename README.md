@@ -187,6 +187,11 @@ Version 7.4.0 puts the newer upgrades **on the car**: the supercharger, the aero
 and the nitro tune each have a piece of their own now, on all nine cars, and it grows with every level. The car on its stand
 in the garage shows a level the moment you buy it (see [What you see on the car](#what-you-see-on-the-car)).
 
+Version 7.5.0 teaches the AI to **brake**. The AI drivers used to take many corners off the outside wall, because a wall
+slows a car faster than its brakes and cost them nothing. Now it costs them points while they learn, and they sense in time
+how fast they can still be to make every corner ahead. @@README_RESULT@@ An AI you train yourself learns to brake the same way
+(see [Training the AI](#training-the-ai)); one you have already drives as it did until you train it further.
+
 ![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 
 | Driving at night | After a grid race |
@@ -199,7 +204,7 @@ in the garage shows a level the moment you buy it (see [What you see on the car]
 
 ### The ready-made game (no installation)
 
-1. Get `TrackRush-7.4.0-windows.zip`. It is made with the export steps in
+1. Get `TrackRush-7.5.0-windows.zip`. It is made with the export steps in
    [Making the game files](#making-the-game-files-export); it is not stored in the repository
    itself (it is about 40 MB), so it is shared separately, for example attached to a release on
    the repository's GitHub **Releases** page.
@@ -2012,7 +2017,7 @@ In the Godot editor:
 2. **Project → Export…**, pick **Windows Desktop**, click **Export Project…**, untick **Export With Debug**,
    and save as `build/windows/TrackRush.exe`.
 3. For a zip to share: put `TrackRush.exe` and `libtrackrush.windows.template_release.x86_64.dll` (plus a short
-   README) in a zip, like `TrackRush-7.4.0-windows.zip`.
+   README) in a zip, like `TrackRush-7.5.0-windows.zip`.
 
 From the command line (the same presets; delete the `.godot` folder first for a clean build):
 
@@ -2022,8 +2027,8 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Track
 godot --headless --path . --export-release "Linux" build/linux/TrackRush.x86_64
 ```
 
-`tools/release.sh 7.4.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
-project and writes `build/TrackRush-7.4.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
+`tools/release.sh 7.5.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
+project and writes `build/TrackRush-7.5.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
 
 The Windows build can be made on Linux and the other way round. The Linux build's training library needs a
 recent Linux (glibc 2.38, as in Ubuntu 24.04 or newer); on an older one the game runs and trains in GDScript.

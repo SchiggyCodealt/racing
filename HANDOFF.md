@@ -1689,7 +1689,48 @@ project folder. One push to `main` for each, a check-in about the weekly usage l
    Windows zip; any other version can be built again from its commit with `tools/release.sh`.
 2. **Presets (v7.3.0, done)**: below.
 3. **The newer parts on the garage's car (v7.4.0, done)**: below.
-4. **An AI that brakes**: next.
+4. **An AI that brakes (v7.5.0, done)**: below.
+
+### An AI that brakes (v7.5.0)
+
+What was wrong: with "A car that hits a wall: Drives on" a wall cost the AI only the speed it took, and a wall slows a car
+faster than its tyres can. Measured over the 108 shipped drivers on the 12 tracks with walls, flat out: 2.05 s against a
+wall and 5.1 touches for every minute of racing, hardly any braking. Two changes, both needed:
+
+- **Walls cost points** (`ai/trainer.gd`): `DEFAULT_TRAINING.wall_second` 4.0 and `wall_hit` 0.2, in seconds of the finish
+  bonus: each second against a wall counts like 4 s, each m/s of speed a wall takes like 0.2 s (`Trainer.wall_seconds`,
+  `Agent.wall_speed` = the sum of `car.wall_impact`), never below a score of 0; nothing with walls "crash" or behind cones.
+  Counting touches worked less well: it punishes a brush like a crash. A saved network says what walls cost it
+  (`settings.wallSecond`, `wallHit`; `Trainer.saved_wall_cost`: 0 in files from before); its score only counts as one to beat
+  when that is the same (`same_task`), else the next round sets a new one.
+- **The braking margin** (`ai/sensors.gd`, input 19, `SENSOR_VERSION` 4): (plan - speed) / 10 m/s, -1..1. The penalty alone made
+  drivers slow or left them on the walls: the three corner margins see 200 m, and read -1 for every bend that is 20 m/s
+  too fast, a gentle one like a hairpin. `Sensors.speed_plan(track, spec)` is one speed a sample: every bend's from its
+  curvature with the car's grip, downforce, the banking, crests and dips (and the 2.2 g the physics loads a tyre with at
+  most), 130 m/s where nothing limits it, then lowered backwards from every bend with what the brakes, the air and the
+  slope give (90 % of the grip). `Autopilot.road_shares` gives the grip on dirt and snow to it and to the medal autopilot. It
+  costs 4-16 ms, once per track and car (kept in the spec's meta by the track's object id); `AiLink.driver(net, cap, track,
+  spec)` does it before a race starts. A car that steers at the middle of the road and works its pedals by this margin
+  alone laps Monaco, Spielberg and Silverstone at about the author time (`tests/test_ai.gd` `_braking_margin`).
+- **Older networks** are widened with zeros (`Sensors.OLDER`: 18-12-2 and 19-12-3), and drive bit for bit as before, so the 99
+  opponents on the 11 tracks without walls and the players' own networks are what they were. Training wakes the new input
+  up.
+- **FleetSim** ("trackrush-native 8") does both; `Trainer.track_data(track, laps, spec)` hands it the plan. The same as GDScript bit
+  for bit (the lockstep tests; they count the scores that walls reduced).
+
+**Training opponents since** (`tools/opponents.gd --tune`; do this for a new track or car after `--train`):
+- `crowd()`: a run starts from the networks of all nine cars on that track and mutated copies of them (its own twice). What one
+  car's network has learned about a corner helps the others; it beat starting from its own network and from nothing.
+- `RUN_LAPS` 2: on a circuit raced over several laps a run is two laps. With one, the first corner is only ever reached from
+  a standing start, and every flying lap ended in the wall there.
+- `cost_of()`: the race that is kept is the one with the best time plus what its walls cost.
+- `--share=k/n` with `--threads=1`: n processes side by side (a car's file is read again before each write, `store()`); `--pass=N`
+  goes on where a stopped pass was; `--from=<folder>`: a copy of `data/opponents` made before the pass, where the other cars'
+  networks are read from, so the order makes no difference.
+- The levels then keep off the walls too: a speed cap at which the car touches one is moved up to 2 % when it doesn't there,
+  and each level's seconds against a wall are stored (`walls`) and tested.
+
+@@RESULT@@
 
 ### The upgrades' pieces (v7.4.0)
 
