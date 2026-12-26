@@ -365,7 +365,7 @@ func restart() -> void:
 	if int(tops.get("points", 0)) > 0: # (v6.32) what the run left behind put in the top 10s
 		note = {"t": NOTE_TIME, "text": "Top 10: %s, +%d points" % [_tops_count(tops), int(tops.points)]}
 	if with_ghost:
-		ghost = {"car": Car.new(track, track.start_idx, ai_spec), "race": RaceState.new(track), "ai": AiLink.driver(net, cap)}
+		ghost = {"car": Car.new(track, track.start_idx, ai_spec), "race": RaceState.new(track), "ai": AiLink.driver(net, cap, track, ai_spec)}
 		ghost.watch = _new_watch(ghost.car, 0.0)
 		# (v6.27) its own cones, so its race is the one OpponentRace measures (the world shows its knocks)
 		ghost.cones = Cones.new(track) if track.open_edges else null

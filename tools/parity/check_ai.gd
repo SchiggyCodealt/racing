@@ -65,7 +65,7 @@ func _initialize() -> void:
 		var net: NeuralNetwork = (nets[si][k] as Population.Genome).net
 		Sensors.drive_network(net, inputs, mirrored, ctrl)
 		var io: int = o + 4 + keys.size()
-		for i in Sensors.INPUT_COUNT:
+		for i in Sensors.V2_INPUTS: # (the browser's; the later ones are the game's own)
 			var d: float = absf(inputs[i] - bin[io + i])
 			if d != 0.0:
 				in_bad += 1

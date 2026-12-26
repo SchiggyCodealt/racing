@@ -74,21 +74,15 @@ static func _wrap(a: float) -> float:
 	return atan2(sin(a), cos(a))
 
 
-## Speed targets: corner speed from the heading change over ±window samples, then
-## lowered backwards from every corner so the car can brake down to it.
-## (f32: kept in float32 like the test autopilot's Float32Array.)
-func _plan(window: int, span: float, cap: float, straight: float, grip: float, decel: float, f32: bool, spec: CarSpec = null) -> void:
-	var n: int = track.count
-	var closed: bool = track.closed
-	var seg: float = track.seg_len
-	var f := PackedFloat32Array()
-	f.resize(1)
-	vt.resize(n)
-	# the car's grip share on the road at every sample (only on tracks with dirt or snow), and
-	# its braking share (v6.10: the grip × the surface's brakes and ABS share, against asphalt's)
+## What a plan counts on at every sample of a track with dirt or snow: the car's grip share on the road
+## there in corners, and (v6.10) in braking (the grip × the surface's brakes and ABS share, against
+## asphalt's). Two empty arrays on an all-asphalt track (or without a spec): 1 everywhere. (v7.5.0: the
+## AI's braking margin plans with them too, ai/sensors.gd.)
+static func road_shares(track: BuiltTrack, spec: CarSpec) -> Array[PackedFloat64Array]:
 	var share := PackedFloat64Array()
 	var bshare := PackedFloat64Array()
 	if spec != null and track.has_surfaces():
+		var n: int = track.count
 		share.resize(n)
 		bshare.resize(n)
 		for i in n:
@@ -100,6 +94,22 @@ func _plan(window: int, span: float, cap: float, straight: float, grip: float, d
 				gb += w * spec.surface_grip[sf] * (_BRAKE[sf] * _ABS[sf] / _ABS[Surfaces.ASPHALT])
 			share[i] = g
 			bshare[i] = gb
+	return [share, bshare]
+
+
+## Speed targets: corner speed from the heading change over ±window samples, then
+## lowered backwards from every corner so the car can brake down to it.
+## (f32: kept in float32 like the test autopilot's Float32Array.)
+func _plan(window: int, span: float, cap: float, straight: float, grip: float, decel: float, f32: bool, spec: CarSpec = null) -> void:
+	var n: int = track.count
+	var closed: bool = track.closed
+	var seg: float = track.seg_len
+	var f := PackedFloat32Array()
+	f.resize(1)
+	vt.resize(n)
+	var shares: Array[PackedFloat64Array] = road_shares(track, spec)
+	var share: PackedFloat64Array = shares[0]
+	var bshare: PackedFloat64Array = shares[1]
 	for i in n:
 		var a: int = _at(i - window)
 		var b: int = _at(i + window)

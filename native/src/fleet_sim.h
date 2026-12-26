@@ -38,6 +38,9 @@ struct Rules {
 	double stall_time = 3.0, backwards = 20.0, min_pace = 8.0, gate_slack = 10.0, time_slack = 20.0;
 	double finish_cutoff = 1.25, finish_slack = 5.0, ref_speed = 50.0;
 	bool walls_crash = false;
+	// (v7.5.0) what walls cost with walls "ride", in seconds of the finish bonus: each second against one,
+	// each m/s of speed one takes (0 = nothing)
+	double wall_second = 0.0, wall_hit = 0.0;
 	int laps = 1;
 	bool nitro = true; // (v6.15) false: empty tanks, no refills (Trainer cfg.nitro)
 };
@@ -52,6 +55,7 @@ struct Agent {
 	bool race_finished = false;
 	// Trainer.Agent
 	bool alive = true, finished = false, touched_wall = false;
+	double wall_speed = 0.0; // (v7.5.0) the speed walls took off the car so far (m/s)
 	bool off = false; // (v6.27) Trainer.Agent.off: out over the cone line (a track without barriers)
 	int reason = 0; // Trainer.REASONS index (0 = still driving)
 	double fitness = 0.0, start_prog = 0.0, max_prog = 0.0, last_improve = 0.0, gate_deadline = 0.0;
@@ -59,8 +63,8 @@ struct Agent {
 	// (v6.15) the nitro tank's refills from clean gates (Sensors.NitroRefill)
 	int combo = 0;
 	bool section = true, lap = true;
-	float inputs[19] = {};
-	float mirrored[19] = {};
+	float inputs[20] = {};
+	float mirrored[20] = {};
 	float rays[9] = {};
 	std::vector<float> acts; // every layer's activations after the last forward
 };

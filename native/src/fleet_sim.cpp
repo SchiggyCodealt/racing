@@ -30,8 +30,9 @@ namespace {
 constexpr double PI = 3.14159265358979323846;
 // ai/sensors.gd constants
 constexpr int NR = 9;
-constexpr int INPUT_COUNT = 19; // (v6.15: 18 = the nitro tank)
+constexpr int INPUT_COUNT = 20; // (v6.15: 18 = the nitro tank, v7.5.0: 19 = the braking margin)
 constexpr int NITRO_INPUT = 18;
+constexpr int PLAN_INPUT = 19;
 constexpr int OUTPUT_COUNT = 3; // steer, throttle, nitro (v6.15)
 // ScoreState.SCORE (sim/score.gd): the points that refill an AI car's nitro tank (Sensors.NitroRefill)
 constexpr int CP_POINTS = 500, COMBO_MAX = 5;
@@ -44,7 +45,7 @@ constexpr double SENSOR_RANGE = 100.0;
 constexpr double AIM_BASE = 10.0, AIM_TIME = 0.6, AIM_FAR = 2.5;
 constexpr double TURN_FROM = 25.0, TURN_TO = 60.0, TURN_SCALE = 1.6;
 constexpr double CORNER_WINDOWS[3][2] = { { 0, 50 }, { 50, 110 }, { 110, 200 } };
-constexpr double CORNER_GRIP = 14.5, MARGIN_SCALE = 20.0;
+constexpr double CORNER_GRIP = 14.5, MARGIN_SCALE = 20.0, PLAN_SCALE = 10.0;
 constexpr int MIRROR_NEGATE[5] = { NR + 1, NR + 2, NR + 3, NR + 4, NR + 5 };
 // steps per thread chunk (must stay well under 5 s of steps, see the header)
 constexpr int CHUNK = 60;
@@ -94,6 +95,25 @@ double heading_at(const Track &h, double s) {
 	int i2 = (int)std::floor(s);
 	double t2 = s - i2;
 	return theta[i2] + (theta[i2 + 1] - theta[i2]) * t2;
+}
+
+// Sensors.plan_at: the plan's speed at a fractional sample position s within the lap.
+double plan_at(const Track &track, double s) {
+	const std::vector<double> &plan = track.speed_plan;
+	int n = (int)plan.size();
+	if (track.closed) {
+		s = std::fmod(std::fmod(s, n) + n, n); // Sensors.fposmod_js
+	} else if (s < 0.0) {
+		s = 0.0;
+	} else if (s > n - 1) {
+		s = n - 1;
+	}
+	int i = std::min(n - 1, (int)std::floor(s));
+	int j = i + 1;
+	if (j == n) {
+		j = track.closed ? 0 : i;
+	}
+	return plan[i] + (plan[j] - plan[i]) * (s - i);
 }
 
 // Sensors.sharpest: largest road curvature between samples l and r (range-maximum table).
@@ -344,6 +364,7 @@ void FleetSim::set_track(const Dictionary &d) {
 	for (int64_t k = 0; k < sparse.size(); k++) {
 		t.head_sparse.push_back(doubles(sparse[k]));
 	}
+	t.speed_plan = doubles(d.get("speed_plan", Variant()));
 	const size_t n = (size_t)t.count;
 	have_track = n >= 2 && t.px.size() == n && t.pz.size() == n && t.py.size() == n && t.nx.size() == n && t.nz.size() == n &&
 			t.hw.size() == n && t.bank.size() == n && t.tx.size() == n && t.tz.size() == n && t.phys_slope.size() == n &&
@@ -376,6 +397,8 @@ void FleetSim::set_rules(const Dictionary &d) {
 	r.finish_slack = num(d, "finish_slack", r.finish_slack);
 	r.ref_speed = num(d, "ref_speed", r.ref_speed);
 	r.walls_crash = (bool)d.get("walls_crash", false);
+	r.wall_second = num(d, "wall_second", 0.0);
+	r.wall_hit = num(d, "wall_hit", 0.0);
 	r.laps = (int)(int64_t)d.get("laps", 1);
 	r.nitro = (bool)d.get("nitro", true);
 }
@@ -475,10 +498,15 @@ double FleetSim::score(const Agent &a, double now) const {
 	} else if (now > 1.0) {
 		f += 50.0 * minf(1.0, metres / now / rules.ref_speed);
 	}
+	if (a.car.wall_hits > 0) {
+		// (v7.5.0) Trainer.wall_seconds(): walls cost points, never more than the run earned
+		double lost = rules.wall_second * a.car.wall_hits / 60.0 + rules.wall_hit * a.wall_speed;
+		f = maxf(0.0, f - 500.0 * lost / ref_time);
+	}
 	return f;
 }
 
-// Sensors.sense(): the 18 inputs (32-bit floats) and the ray distances.
+// Sensors.sense(): the 20 inputs (32-bit floats) and the ray distances.
 void FleetSim::sense(Agent &a) const {
 	const CarState &car = a.car;
 	float *inputs = a.inputs;
@@ -519,6 +547,7 @@ void FleetSim::sense(Agent &a) const {
 		inputs[NR + 6 + w] = (float)clamp1((vc - u) / MARGIN_SCALE);
 	}
 	inputs[NITRO_INPUT] = (float)car.nitro; // (v6.15: the tank, 0..1)
+	inputs[PLAN_INPUT] = track.speed_plan.empty() ? 0.0f : (float)clamp1((plan_at(track, s0) - u) / PLAN_SCALE); // (v7.5.0)
 }
 
 // NeuralNetwork.forward(): float32 weights and activations, double sums, tanh.
@@ -673,6 +702,7 @@ void FleetSim::step_agent(Agent &a, int k, double dt, double now, double cutoff,
 		a.max_prog = car.prog;
 		a.last_improve = now;
 	}
+	a.wall_speed += car.wall_impact;
 	a.fitness = score(a, now);
 	if (car.hit_wall && !a.touched_wall) {
 		a.touched_wall = true;
@@ -978,6 +1008,7 @@ Dictionary FleetSim::get_agent(int k) const {
 	d["gate_deadline"] = a.gate_deadline;
 	d["death_reason"] = REASON_NAMES[a.reason];
 	d["touched_wall"] = a.touched_wall;
+	d["wall_speed"] = a.wall_speed;
 	d["next_gate"] = a.next_gate;
 	d["race_time"] = a.race_time;
 	d["finish_time"] = a.finish_time;
@@ -1026,7 +1057,7 @@ PackedFloat64Array FleetSim::debug_drive(int start_idx, const PackedFloat64Array
 }
 
 String FleetSim::version() const {
-	return "trackrush-native 7";
+	return "trackrush-native 8";
 }
 
 void FleetSim::_bind_methods() {

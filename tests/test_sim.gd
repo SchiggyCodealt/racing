@@ -4153,7 +4153,7 @@ func _reset_everything() -> void:
 	SaveData.submit_record("rookie-oval", "racer", 125.0, [40.0, 82.0])
 	SaveData.submit_score("rookie-oval", "racer", 40000)
 	SaveData.save_ghost("rookie-oval", "racer", {format = 3, test = true})
-	SaveData.save_network({sizes = [19, 12, 3], test = true}, "vortex")
+	SaveData.save_network({sizes = [20, 12, 3], test = true}, "vortex")
 	SaveData.open_track("hairpin-valley")
 	SaveData.unlock_tracks(true)
 	SaveData.pay_rewards("rookie-oval", "racer", PackedStringArray(["gold"]), 0, 0)

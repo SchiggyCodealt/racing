@@ -12,7 +12,7 @@ extends RefCounted
 ##   AiLink.network_file(net, meta)     -> the web file format       (Trainer.network_file)
 ##   AiLink.saved_wall_rule(meta)       -> "ride" | "crash" | ""
 ##   AiLink.network_car(meta)           -> the car id a network file was trained with (none: "racer")
-##   AiLink.driver(net, cap = INF)      -> a Sensors.AIDriver: drive(track, car, race) -> Car.Controls, rays
+##   AiLink.driver(net, cap, track, spec) -> a Sensors.AIDriver: drive(track, car, race) -> Car.Controls, rays
 ##                                         (cap: an AI opponent level's speed cap, m/s; INF: none)
 ##   AiLink.opponent(track_id, car_id)  -> the shipped AI opponents' network of a track and car {net, meta}
 ##                                         (data/opponents, sim/opponents.gd), or {error}
@@ -83,10 +83,14 @@ static func network_car(meta: Variant) -> String:
 
 
 ## A driver for one AI car (Watch the AI, the AI ghost, the AI opponents): drive(track, car, race)
-## every step. `cap`: the top speed an AI opponent level keeps to (m/s; INF: none).
-static func driver(net: Object, cap: float = INF) -> Object:
+## every step. `cap`: the top speed an AI opponent level keeps to (m/s; INF: none). `track`, `spec`:
+## (v7.5.0) the road and the car it will drive, looked over now (Sensors.speed_plan: some 5 ms, 15 on
+## Le Mans) instead of in the race's first step.
+static func driver(net: Object, cap: float = INF, track: BuiltTrack = null, spec: CarSpec = null) -> Object:
 	if not ready():
 		return null
+	if track != null and spec != null:
+		_sensors().call("speed_plan", track, spec)
 	var cls: Variant = _sensors().get("AIDriver")
 	return (cls as Variant).new(net, cap) if cls != null else null
 

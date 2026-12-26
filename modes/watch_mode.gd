@@ -49,7 +49,7 @@ func _on_action(id: String) -> void:
 
 
 func _enter_view() -> void:
-	ai = AiLink.driver(net, cap) # (an AI opponent level drives with its speed cap)
+	ai = AiLink.driver(net, cap, track, car.spec) # (an AI opponent level drives with its speed cap)
 	rays = SensorRays.new()
 	app.world.add_child(rays)
 	app.ui.hud.show_watch(true, "What the AI thinks")

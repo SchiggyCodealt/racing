@@ -108,7 +108,7 @@ func _init() -> void:
 	advanced = UiStyle.vbox(13)
 	box.add_child(advanced)
 	from_c = _choice(basics, "Start with", [], "fresh")
-	walls_c = _choice(basics, "A car that hits a wall", [{"id": "ride", "text": "Drives on", "sub": "learns faster"}, {"id": "crash", "text": "Is out", "sub": "learns clean lines"}], "walls")
+	walls_c = _choice(basics, "A car that hits a wall", [{"id": "ride", "text": "Drives on", "sub": "but loses points"}, {"id": "crash", "text": "Is out", "sub": "learns clean lines"}], "walls")
 	crowd_c = _choice(advanced, "Cars at once", _options(CROWDS), "population")
 	crowd_c.note = "a bigger crowd finds the way sooner"
 	laps_c = _choice(advanced, "Laps of a circuit", _options(LAPS), "laps")

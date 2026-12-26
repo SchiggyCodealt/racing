@@ -97,6 +97,9 @@ struct Track {
 	double head_total = 0.0;
 	int head_n = 0, head_len = 0;
 	std::vector<std::vector<double>> head_sparse;
+	// (v7.5.0) Sensors.speed_plan(): the fastest the trained car could be at every sample and still slow
+	// down for every corner ahead (the braking margin's input; empty: the input is 0)
+	std::vector<double> speed_plan;
 };
 
 // collision.gd Collision.Loc: a point located on the track.

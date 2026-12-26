@@ -3,7 +3,7 @@ extends RefCounted
 ## sensors.gd: a port of web/src/ai/sensors.js.
 ## ------------------------------------------------------------------
 ## What the AI "sees", and the glue that turns network outputs into car
-## controls. v3 inputs (19, all within -1..1; v2 had the first 18):
+## controls. v4 inputs (20, all within -1..1; v3 had the first 19, v2 the first 18):
 ##
 ##   0-8   distance rays fanning out from the car's nose (-90°..+90°),
 ##         distance / SENSOR_RANGE (1 = no wall within 100 m)
@@ -22,6 +22,15 @@ extends RefCounted
 ##         hairpin), at most the car's top speed. Negative = faster than that
 ##         corner allows.
 ##   18    nitro tank (v6.15, SENSOR_VERSION 3): the car's tank, 0 (empty) .. 1 (full)
+##   19    braking margin (v7.5.0, SENSOR_VERSION 4): (the fastest the car could be here and still
+##         slow down for every corner ahead - car speed) / 10 m/s. Negative = brake now.
+##
+## The braking margin comes from a plan of the whole lap (speed_plan): what the car's tyres,
+## downforce and brakes can do on the road there, bends taken at their centre line, braking for each
+## of them as late as possible. The corner margins above look 200 m ahead at most, and read -1 for any
+## bend 20 m/s too fast, a mild one like a hairpin; at 300 km/h that was too little and too late, and
+## the AI either braked for everything or used the wall. A plan is not a racing line, and the network
+## still finds out for itself how far to trust it.
 ##
 ## Outputs (3): steer, throttle and (v6.15) nitro: the nitro output burns that much of the
 ## tank's flow when it is above 0 (Car.Controls.nitro 0..1), nothing at 0 or below.
@@ -32,10 +41,10 @@ extends RefCounted
 ## section and the lap; drifts, jumps and close calls are not counted for the AI). Races against
 ## the AI have no nitro for anyone: the play modes empty every tank and turn the refills off
 ## (AIDriver.refill = false), so the AI there sees an empty tank and its nitro output does nothing.
-## Networks of SENSOR_VERSION 2 (18 inputs, 2 outputs: older saves and files, the browser's, the
-## shipped AI opponents) are widened when they are loaded (Trainer.parse_network_file,
-## NeuralNetwork.grown): the new input's weights and the nitro output's weights and bias are 0, so
-## such a network steers and brakes bit for bit as before and its nitro output is always 0.
+## Networks of older sensor versions (OLDER: 18 inputs and 2 outputs, the browser's too, and 19 and 3)
+## are widened when they are loaded (Trainer.parse_network_file, NeuralNetwork.grown): the new inputs'
+## weights and the nitro output's weights and bias are 0, so such a network steers and brakes bit for
+## bit as before, and one without a nitro output never burns any. Training wakes the new inputs up.
 ##
 ## Other cars (v6.2): the speed input and the corner speed cap use the driven
 ## car's own top speed (CarSpec.max_speed), so a network sees the same range
@@ -51,9 +60,10 @@ extends RefCounted
 ## are bit for bit what they always were and SENSOR_VERSION stays 2: networks
 ## saved before (and by the browser version) drive exactly as before.
 ##
-## (The JS header explains why these inputs.) Everything except the rays is O(1)
+## (The JS header explains why the first 18.) Everything except the rays is O(1)
 ## per car: the per-track data (headings and a range-maximum table of the road
-## curvature) is computed once per track (track_headings).
+## curvature) is computed once per track (track_headings), the plan once per track and
+## car (speed_plan).
 ##
 ## The driver is left/right symmetric by construction (drive_network): the
 ## network also sees the mirrored situation and the answers are combined.
@@ -94,25 +104,35 @@ const CORNER_GRIP: float = 14.5
 const MARGIN_SCALE: float = 20.0
 ## samples either side used to measure the road curvature (±6 m)
 const CURV_HALF: int = 3
+## (v7.5.0) The braking margin: m/s it is measured in; the plan's speed where nothing ahead limits it
+## (m/s, more than any car does); the share of the tyres' grip it brakes with; the most weight (× the
+## car's own) a banked bend or a dip puts on the wheels (as in sim/car.gd).
+const PLAN_SCALE: float = 10.0
+const PLAN_TOP: float = 130.0
+const PLAN_BRAKE: float = 0.9
+const PLAN_LOAD: float = 2.2
 const NR: int = 9
 
 const INPUT_LABELS: PackedStringArray = [
 	"ray left 90°", "ray left 60°", "ray left 35°", "ray left 15°", "ray front",
 	"ray right 15°", "ray right 35°", "ray right 60°", "ray right 90°",
 	"speed", "side slip", "yaw rate", "aim near", "aim far", "road turn 25-60 m",
-	"corner margin 0-50 m", "corner margin 50-110 m", "corner margin 110-200 m", "nitro tank",
+	"corner margin 0-50 m", "corner margin 50-110 m", "corner margin 110-200 m", "nitro tank", "braking margin",
 ]
 const OUTPUT_LABELS: PackedStringArray = ["steer", "throttle", "nitro"]
-const INPUT_COUNT: int = 19
+const INPUT_COUNT: int = 20
 const OUTPUT_COUNT: int = 3
-## Bumped whenever the inputs change meaning, so old network files are rejected clearly (or, from
-## 2 to 3, widened: see the header).
-const SENSOR_VERSION: int = 3
-## The inputs and outputs of SENSOR_VERSION 2 networks (v6.14 and older), widened when loaded.
+## Bumped whenever the inputs change meaning, so old network files are rejected clearly (or, since
+## version 2, widened: see the header).
+const SENSOR_VERSION: int = 4
+## The inputs and outputs of SENSOR_VERSION 2 networks (v6.14 and older) ...
 const V2_INPUTS: int = 18
 const V2_OUTPUTS: int = 2
-## The nitro tank's input and the nitro output.
+## ... and of every older version whose networks are widened when loaded: [version, inputs, outputs].
+const OLDER: Array = [[2, V2_INPUTS, V2_OUTPUTS], [3, 19, 3]]
+## The nitro tank's input, the braking margin's, and the nitro output.
 const NITRO_INPUT: int = 18
+const PLAN_INPUT: int = 19
 const NITRO_OUTPUT: int = 2
 ## Inputs that change sign in a mirror image (left <-> right); the rays swap order.
 const MIRROR_NEGATE: PackedInt32Array = [NR + 1, NR + 2, NR + 3, NR + 4, NR + 5]
@@ -199,6 +219,76 @@ static func track_headings(track: BuiltTrack) -> Headings:
 	track.set_meta("ai_head", h)
 	_head_mutex.unlock()
 	return h
+
+
+## (v7.5.0) The fastest the car could be at every sample of the track (m/s) and still slow down for every
+## bend ahead: each bend's speed from its curvature, the car's grip and downforce there (banking, crests and
+## dips counted), then lowered backwards from every bend at what its brakes and the slope give. Computed
+## once per track and car, kept on the spec (meta "ai_plans", by the track's object id: the game builds a
+## track once, but makes a spec for every race on other tyres).
+static func speed_plan(track: BuiltTrack, spec: CarSpec) -> PackedFloat64Array:
+	var key: int = track.get_instance_id()
+	_head_mutex.lock()
+	var got: Variant = (spec.get_meta("ai_plans") as Dictionary).get(key) if spec.has_meta("ai_plans") else null
+	_head_mutex.unlock()
+	if got != null:
+		return got
+	var h: Headings = track_headings(track)
+	Car.track_phys(track)
+	var n: int = h.n
+	var closed: bool = h.closed
+	var seg: float = track.seg_len
+	var shares: Array[PackedFloat64Array] = Autopilot.road_shares(track, spec)
+	var g: float = spec.gravity
+	var aero: float = spec.downforce / spec.mass
+	var v := PackedFloat64Array()
+	v.resize(n)
+	for i in n:
+		var a: int = i - CURV_HALF if closed else maxi(0, i - CURV_HALF)
+		var b: int = i + CURV_HALF if closed else mini(n - 1, i + CURV_HALF)
+		var bend: float = (heading_at(h, b) - heading_at(h, a)) / ((b - a) * seg)
+		var bank: float = track.bank[i] if bend > 0.0 else -track.bank[i] # + = banked into the bend
+		var grip: float = spec.mu * (shares[0][i] if not shares[0].is_empty() else 1.0)
+		var lift: float = grip * (aero + track.phys_kv[i]) # grip gained with speed²
+		v[i] = minf(PLAN_TOP, minf(
+			_bend_speed(g * (grip * cos(bank) + sin(bank)), absf(bend) * (cos(bank) - grip * sin(bank)) - lift),
+			_bend_speed(g * (grip * PLAN_LOAD + sin(bank)), absf(bend) - grip * aero)))
+	for _pass in (2 if closed else 1):
+		for i in range(n - 1, -1, -1):
+			var j: int = (i + 1) % n if closed else i + 1
+			if j < n:
+				var v2: float = v[j] * v[j]
+				var grip: float = spec.mu * (shares[1][i] if not shares[1].is_empty() else 1.0)
+				var load: float = maxf(0.0, g + (aero + track.phys_kv[i]) * v2)
+				var dec: float = minf(spec.brake_force / spec.mass, PLAN_BRAKE * grip * load) + spec.drag / spec.mass * v2 + g * track.phys_slope[i]
+				v[i] = minf(v[i], sqrt(maxf(0.0, v2 + 2.0 * dec * seg)))
+	_head_mutex.lock()
+	if not spec.has_meta("ai_plans"):
+		spec.set_meta("ai_plans", {})
+	(spec.get_meta("ai_plans") as Dictionary)[key] = v
+	_head_mutex.unlock()
+	return v
+
+
+## The speed at which `need` × speed² reaches `side` (m/s²): how fast a bend can be taken.
+static func _bend_speed(side: float, need: float) -> float:
+	return sqrt(maxf(0.0, side) / need) if need > 1e-6 else PLAN_TOP
+
+
+## The plan's speed at a fractional sample position s within the lap.
+static func plan_at(plan: PackedFloat64Array, closed: bool, s: float) -> float:
+	var n: int = plan.size()
+	if closed:
+		s = fposmod_js(s, n)
+	elif s < 0.0:
+		s = 0.0
+	elif s > n - 1:
+		s = n - 1
+	var i: int = mini(n - 1, int(floor(s)))
+	var j: int = i + 1
+	if j == n:
+		j = 0 if closed else i
+	return plan[i] + (plan[j] - plan[i]) * (s - i)
 
 
 ## Unwrapped road heading at a fractional sample position s (may run past the lap end).
@@ -321,6 +411,7 @@ static func sense(track: BuiltTrack, car: Car, inputs: PackedFloat32Array, rays:
 			vc = top
 		inputs[NR + 6 + w] = clamp1((vc - u) / MARGIN_SCALE)
 	inputs[NITRO_INPUT] = car.nitro # (v6.15: the tank, 0..1)
+	inputs[PLAN_INPUT] = clamp1((plan_at(speed_plan(track, car.spec), track.closed, s0) - u) / PLAN_SCALE)
 	return inputs
 
 
