@@ -49,6 +49,11 @@ extends RefCounted
 ##                                                    applies it; (v6.39) its tyres, 0 soft, 1 medium (the
 ##                                                    default), 2 hard, 3 rally (Tyres.fit)
 ##   SaveData.set_setup(car_id, track_id, key, value) set it (free; false for a car not owned)
+##   SaveData.put_setup(car_id, track_id, {wing, compound})   (v7.3) set several keys in one write
+##   SaveData.get_presets(car_id) -> [{name, wing, compound} or {} × 3]   (v7.3) set-ups kept by name for the
+##                                                    car, to load on any track
+##   SaveData.set_preset(car_id, place, name, setup)  keep one at place 0..2 (free; false for a car not owned)
+##   SaveData.drop_preset(car_id, place)              empty that place
 ##   SaveData.get_looks(car_id) -> {paint, livery, glow}   (v6.41) the car's cosmetics (sim/looks.gd; 0 = factory)
 ##   SaveData.set_look(car_id, key, value)  set one (free; false for a car not owned)
 ## The terminal (v6.7.0, game/terminal.gd) also uses:
@@ -100,10 +105,12 @@ extends RefCounted
 ## career: {money, points, cars: [car ids owned], paid: {track: {car: [reward ids]}}, welcome?, tracks_unlocked?,
 ## tracks_open, upgrades: {car: [engine, tyres, nitro, loose, weight]}, cups?: {paid: [cup reward ids], trophies: {cup:
 ## {level: best place}}, run?: the cup in progress}, setups? (v6.38): {car: {track: {wing?, compound?}}},
-## looks? (v6.41): {car: {paint?, livery?, glow?}}}}.
+## presets? (v7.3): {car: [{name, wing?, compound?} or null, up to 3]}, looks? (v6.41): {car: {paint?, livery?, glow?}}}}.
 ## (setups, v6.38.0: how much of its wing a car uses on a track, only where it isn't all of it; v6.39.0:
 ## its tyre compound, only where it isn't Medium; absent = every car's whole wing and Medium tyres
 ## everywhere; version 5 stays. A reset career drops them.)
+## (presets, v7.3.0: set-ups a car keeps by name; the places keep their order, an empty one is null; absent =
+## none; version 5 stays. A reset career drops them.)
 ## (looks, v6.41.0: a car's paint, livery and underglow (sim/looks.gd indices), only what isn't factory;
 ## absent = every car as it comes; version 5 stays. A reset career drops them.)
 ## (cups, v6.14.0: absent in older files = no trophies, nothing paid, no cup in progress; version 5 stays.
@@ -404,6 +411,18 @@ static func _repair_career(d: Dictionary) -> void:
 			c.erase("setups")
 		else:
 			c.setups = sets
+	# (v7.3) presets: owned cars only, PRESETS places each, named, the values in range; cars without one dropped
+	if c.has("presets"):
+		var kept: Dictionary = {}
+		if c.presets is Dictionary:
+			for car: Variant in c.presets:
+				var list: Array = presets_json(clean_presets(c.presets[car]))
+				if cars.has(str(car)) and not list.is_empty():
+					kept[str(car)] = list
+		if kept.is_empty():
+			c.erase("presets")
+		else:
+			c.presets = kept
 	# (v6.41) looks: owned cars only, values in range; factory entries dropped
 	if c.has("looks"):
 		var lk: Dictionary = {}
@@ -1175,7 +1194,13 @@ static func get_setup(car_id: String, track_id: String) -> Dictionary:
 ## to its range; the default drops it). False for a car not owned or unknown, an unknown key or no
 ## track. Free.
 static func set_setup(car_id: String, track_id: String, key: String, value: int) -> bool:
-	if not Cars.has_car(car_id) or not SETUP_KEYS.has(key) or track_id == "":
+	return SETUP_KEYS.has(key) and put_setup(car_id, track_id, {key: value})
+
+
+## (v7.3.0) Set the keys of car `car_id`'s setup on track `track_id` that `setup` has (a preset: all of them), in
+## one write; what else it has is left out. False for a car not owned or unknown, or no track.
+static func put_setup(car_id: String, track_id: String, setup: Dictionary) -> bool:
+	if not Cars.has_car(car_id) or track_id == "":
 		return false
 	_mutex.lock()
 	var c: Dictionary = _career()
@@ -1185,7 +1210,9 @@ static func set_setup(car_id: String, track_id: String, key: String, value: int)
 			c.setups = {}
 		var per: Dictionary = c.setups[car_id] if (c.setups as Dictionary).get(car_id) is Dictionary else {}
 		var one: Dictionary = _clean_setup(per.get(track_id))
-		one[key] = clampi(value, int(SETUP_KEYS[key][0]), int(SETUP_KEYS[key][1]))
+		for key: String in SETUP_KEYS:
+			if setup.has(key):
+				one[key] = clampi(int(setup[key]), int(SETUP_KEYS[key][0]), int(SETUP_KEYS[key][1]))
 		one = _setup_set(one)
 		if one.is_empty():
 			per.erase(track_id)
@@ -1197,6 +1224,103 @@ static func set_setup(car_id: String, track_id: String, key: String, value: int)
 			c.setups[car_id] = per
 		if (c.setups as Dictionary).is_empty():
 			c.erase("setups")
+		_write()
+	_mutex.unlock()
+	return ok
+
+
+# ---- presets (v7.3.0: setups a car keeps by name, to load on any track) ------------------------------
+
+## How many a car can keep, and how many letters a name can have.
+const PRESETS: int = 3
+const PRESET_NAME: int = 16
+
+
+## A preset's name as it is kept: one line without spaces at its ends, at most PRESET_NAME letters; anything
+## else gets the number of its place `k`: "Preset 2".
+static func preset_name(v: Variant, k: int) -> String:
+	var out: String = ""
+	if v is String:
+		for ch: String in (v as String):
+			out += ch if ch.unicode_at(0) >= 32 and ch.unicode_at(0) != 127 else " "
+	out = out.strip_edges().left(PRESET_NAME).strip_edges()
+	return out if out != "" else "Preset %d" % (k + 1)
+
+
+## PRESETS places from `v` (a file's entry, [{name, wing?, compound?} or null]): {name, wing, compound} with the
+## values in range, {} for an empty place.
+static func clean_presets(v: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for k in PRESETS:
+		var one: Variant = (v as Array)[k] if v is Array and k < (v as Array).size() else null
+		if one is Dictionary and not (one as Dictionary).is_empty():
+			var p: Dictionary = _clean_setup(one)
+			p.name = preset_name((one as Dictionary).get("name"), k)
+			out.append(p)
+		else:
+			out.append({})
+	return out
+
+
+## Clean presets as the file keeps them: only what isn't at its default, null for an empty place, no empty
+## places at the end ([]: none at all).
+static func presets_json(list: Array) -> Array:
+	var out: Array = []
+	for p: Dictionary in list:
+		if p.is_empty():
+			out.append(null)
+		else:
+			var one: Dictionary = _setup_set(p)
+			one.name = String(p.name)
+			out.append(one)
+	while not out.is_empty() and out.back() == null:
+		out.pop_back()
+	return out
+
+
+## Car `car_id`'s presets, one for each of its PRESETS places: {name, wing, compound} (the same keys as
+## get_setup), {} for an empty place (all of them for a car not owned).
+static func get_presets(car_id: String) -> Array[Dictionary]:
+	_mutex.lock()
+	var c: Dictionary = _career()
+	var all: Variant = c.get("presets")
+	var out: Array[Dictionary] = clean_presets(all.get(car_id) if all is Dictionary and (c.cars as Array).has(car_id) else null)
+	_mutex.unlock()
+	return out
+
+
+## Keep `setup` ({wing, compound}, as get_setup gives it) as `name` at place `k` (0..PRESETS - 1) of car
+## `car_id`'s presets, in place of what is there. False for a car not owned or unknown, or no such place. Free.
+static func set_preset(car_id: String, k: int, name: String, setup: Dictionary) -> bool:
+	var p: Dictionary = _clean_setup(setup)
+	p.name = preset_name(name, k)
+	return _put_preset(car_id, k, p)
+
+
+## Empty place `k` of car `car_id`'s presets (false: as set_preset, or it is empty).
+static func drop_preset(car_id: String, k: int) -> bool:
+	return _put_preset(car_id, k, {})
+
+
+static func _put_preset(car_id: String, k: int, p: Dictionary) -> bool:
+	if not Cars.has_car(car_id) or k < 0 or k >= PRESETS:
+		return false
+	_mutex.lock()
+	var c: Dictionary = _career()
+	var all: Dictionary = c.presets if c.get("presets") is Dictionary else {}
+	var list: Array[Dictionary] = clean_presets(all.get(car_id))
+	var ok: bool = (c.cars as Array).has(car_id) and not (p.is_empty() and list[k].is_empty())
+	if ok:
+		list[k] = p
+		var kept: Array = presets_json(list)
+		if kept.is_empty():
+			all.erase(car_id)
+		else:
+			all[car_id] = kept
+		if all.is_empty():
+			c.erase("presets")
+		else:
+			c.presets = all
 		_write()
 	_mutex.unlock()
 	return ok

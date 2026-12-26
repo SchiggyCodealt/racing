@@ -95,23 +95,10 @@ func _init() -> void:
 	var prompt := UiStyle.label(">", "display_bold", 24, UiStyle.ACCENT)
 	prompt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(prompt)
-	line = LineEdit.new()
-	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line = UiStyle.line_edit(18)
 	line.custom_minimum_size.y = 46
 	line.placeholder_text = "Type a command (help lists them)"
-	line.caret_blink = true
-	line.caret_blink_interval = 0.5
-	line.context_menu_enabled = false
 	line.max_length = 200
-	line.add_theme_font_override("font", UiStyle.font("text_semi", 18, 0.0, true))
-	line.add_theme_font_size_override("font_size", 18)
-	line.add_theme_color_override("font_color", UiStyle.TEXT)
-	line.add_theme_color_override("font_placeholder_color", UiStyle.TEXT_3)
-	line.add_theme_color_override("caret_color", UiStyle.ACCENT)
-	line.add_theme_color_override("selection_color", Color(UiStyle.ACCENT, 0.3))
-	line.add_theme_constant_override("caret_width", 2)
-	for st in ["normal", "focus", "read_only"]:
-		line.add_theme_stylebox_override(st, UiStyle.empty_box())
 	line.gui_input.connect(_on_line_input)
 	row.add_child(line)
 	col.add_child(plate)

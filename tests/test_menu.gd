@@ -23,6 +23,7 @@ func run(t) -> bool:
 	_kinds(t)
 	_cars(t)
 	_setup(t)
+	_presets(t)
 	_garage(t)
 	_looks(t)
 	_trial(t)
@@ -348,6 +349,28 @@ func _fit(t) -> void:
 				bad.append("the trial's %s button" % d)
 		menu.trial.give_up()
 		menu.trial.close()
+		for k in SaveData.PRESETS:
+			UiData.set_preset("racer", k, "Qualifying", {"wing": 0, "compound": 1})
+		for change: bool in [false, true]:
+			if change:
+				menu.presets.edit("racer", 1)
+			else:
+				menu.presets.keep("racer", {"wing": 5, "compound": 1})
+			_settle(hm[0])
+			var room := menu.presets.band.get_global_rect()
+			if not Rect2(Vector2.ZERO, case[0]).encloses(room):
+				bad.append("the presets' band %s" % room)
+			var parts: Array = []
+			for row: Array in menu.presets.rows():
+				parts.append_array(row)
+			for i in parts.size():
+				var r: Rect2 = (parts[i] as Control).get_global_rect()
+				if not room.encloses(r) or r.size.x < (parts[i] as Control).get_combined_minimum_size().x:
+					bad.append("the presets' %s sticks out: %s of %s" % [parts[i], r, room])
+				for j in i:
+					if (parts[j] as Control).get_global_rect().grow(-0.6).intersects(r.grow(-0.6)):
+						bad.append("the presets' %s over %s" % [parts[i], parts[j]])
+			menu.presets.close()
 		t.check(bad.is_empty(), "%dx%d (%s): every page's parts inside it and apart%s" % [case[0].x, case[0].y, case[1], "" if bad.is_empty() else ": " + "; ".join(bad)])
 		hm[0].free()
 	CupPage.picked_cup = ""
@@ -803,6 +826,155 @@ func _setup(t) -> void:
 	menu.select_opponent(UiData.MY_AI)
 	t.check(none and cp.setup.visible, "an AI level drives without your set-up, your own AI with it")
 	hm[0].free()
+	UiData.reset()
+
+
+## (v7.3) Set-ups kept by name: the window that names them, and loading one on another track.
+func _presets(t) -> void:
+	t.section("presets: set-ups kept by name, for every track")
+	Fx.save_data_v5()
+	UiData.store.career.upgrades = {"racer": [0, 0, 0, 0, 0, 0, 0, 0, 0, 3]}
+	var hm := _menu(t, 9)
+	var menu: MainMenu = hm[1]
+	var cp := menu.car_page
+	var w := menu.presets
+	# the places as they show, the yellow one with a star
+	var show := func() -> String:
+		return ", ".join(cp.presets_c.items.map(func(o: Dictionary) -> String: return String(o.text) + ("*" if bool(o.get("on", false)) else "")))
+	# (the line says that its text changed at the end of a frame; none pass here)
+	var type := func(words: String) -> void:
+		for ch in words:
+			_type_key(t, KEY_SPACE if ch == " " else (ch.to_upper().unicode_at(0)) as Key, ch)
+			w.field.line.text_changed.emit(w.field.line.text)
+	menu.ask_car("drive")
+	_settle(hm[0])
+	t.check(show.call() == "Empty, Empty, Empty" and cp.save_btn.text == "Save preset" and menu.bar.prompt("Presets") != null, "none yet: three empty places")
+	cp.tyres_c.pick(0)
+	cp.pick_wing(2)
+	_keys(menu, ["KeyP"])
+	t.check(w.visible and w.title_l.text == "Save this set-up" and w.text_l.text == "Soft tyres, wing 2. The Racer can load it on every track." and w.field.text == "Sprint" and w.field.line.has_focus() and
+		w.field.line.get_selected_text() == "Sprint" and not w.place_c.visible and not w.del_b.visible, "P: \"%s\", a name that suits it is written in and marked" % w.text_l.text)
+	_keys(menu, ["Enter"])
+	t.check(not w.visible and menu.stack == ["race", "kinds", "car"] and show.call() == "Sprint*, Empty, Empty" and UiData.get_presets("racer")[0] == {"name": "Sprint", "wing": 2, "compound": 0} and
+		cp.save_btn.text == "Edit preset" and String(cp.presets_c.items[0].sub) == "Soft, wing 2", "Enter keeps it (and starts nothing): %s, %s" % [show.call(), cp.presets_c.items[0].sub])
+
+	# a name of your own, typed; the letters are the name's, whatever they do on the page
+	cp.tyres_c.pick(2)
+	cp.pick_wing(0)
+	_keys(menu, ["KeyP"])
+	var before := [w.field.text, w.place, w.place_c.visible]
+	type.call("le mans")
+	_keys(menu, ["KeyU", "KeyC", "KeyD", "KeyS", "KeyE", "Digit1", "Space", "Backspace"])
+	t.check(before == ["Long race", 1, true] and w.visible and w.field.text == "le mans" and w.names_c.index_of(w.names_c.value) == -1 and menu.stack.back() == "car" and UiData.picked_car() == "racer" and
+		String(w.place_c.options[0].text) == "Sprint" and String(w.place_c.options[1].text) == "Empty", "typing \"le mans\" writes over the name given; U, C, D, S, E, 1, Space and Backspace do nothing else")
+	type.call("wwwwwwwwwwwwww")
+	var long: String = w.field.text
+	t.check(UiSlots.fits(long) and not UiSlots.fits(long + "w") and long.begins_with("le mansww") and long.length() <= SaveData.PRESET_NAME, "a name only gets as long as its button shows (\"%s\")" % long)
+	w.field.text = "Le Mans"
+	_keys(menu, ["Enter"])
+	t.check(show.call() == "Sprint, Le Mans*, Empty" and UiData.get_presets("racer")[1] == {"name": "Le Mans", "wing": 0, "compound": 2} and String(cp.presets_c.items[1].sub) == "Hard, no wing", "kept in the first empty place")
+
+	# another track: one key, one click
+	menu.select(11)
+	menu.ask_car("drive")
+	_settle(hm[0])
+	var fresh: String = show.call()
+	_keys(menu, ["Digit1"])
+	t.check(fresh == "Sprint, Le Mans, Empty" and show.call() == "Sprint*, Le Mans, Empty" and UiData.get_setup("racer", "seaside-stunts") == {"wing": 2, "compound": 0} and int(cp.tyres_c.value) == 0 and
+		int(cp.wing_c.value) == 2 and UiData.get_setup("racer", "night-highway") == {"wing": 0, "compound": 2}, "1 loads the first on Seaside Stunts; Night Highway keeps its own")
+	_click(cp.presets_c, cp.presets_c.item_rect(1).get_center())
+	var second: bool = show.call() == "Sprint, Le Mans*, Empty" and int(cp.tyres_c.value) == 2 and not w.visible
+	_click(cp.presets_c, cp.presets_c.item_rect(1).get_center())
+	t.check(second and w.visible and w.editing and w.title_l.text == "Le Mans" and w.del_b.visible and w.yes_b.text == "Rename" and not w.place_c.visible, "a click loads the second; a click on the one in use opens it to rename or delete")
+	type.call("Night")
+	_keys(menu, ["Enter"])
+	var named: bool = show.call() == "Sprint, Night*, Empty" and UiData.get_presets("racer")[1] == {"name": "Night", "wing": 0, "compound": 2}
+	_keys(menu, ["KeyP"])
+	_keys(menu, ["ArrowDown"])
+	_keys(menu, ["ArrowDown"])
+	var at_yes: bool = w.yes_b.focused and not w.yes_b.key_rests
+	_keys(menu, ["ArrowRight"])
+	var at_del: bool = w.del_b.focused and w.yes_b.key_rests
+	_keys(menu, ["Enter"])
+	t.check(named and at_yes and at_del and not w.visible and show.call() == "Sprint, Empty, Empty" and UiData.get_setup("racer", "seaside-stunts") == {"wing": 0, "compound": 2},
+		"renamed; then down, down, right and Enter deletes it, and the car stays as it is set")
+
+	# the row of places: over one that is taken it brings its name along, unless you typed one
+	_keys(menu, ["KeyP"])
+	_keys(menu, ["ArrowDown"])
+	_keys(menu, ["ArrowDown"])
+	_keys(menu, ["ArrowLeft"])
+	t.check(w.place == 0 and w.field.text == "Sprint" and w.yes_b.text == "Replace Sprint" and w.names_c.index_of("Sprint") >= 0, "the place of Sprint: REPLACE SPRINT, under its name")
+	_keys(menu, ["ArrowRight"])
+	var back: bool = w.place == 1 and w.field.text == "Long race" and w.yes_b.text == "Save"
+	type.call("Mine")
+	_keys(menu, ["ArrowDown"])
+	_keys(menu, ["ArrowDown"])
+	_keys(menu, ["ArrowLeft"])
+	var stays: bool = w.place == 0 and w.field.text == "Mine"
+	_keys(menu, ["Escape"])
+	t.check(back and stays and not w.visible and menu.stack.back() == "car" and show.call() == "Sprint, Empty, Empty", "an empty place again: SAVE; a name of your own stays; Esc leaves everything as it was")
+	_click(cp.presets_c, cp.presets_c.item_rect(2).get_center())
+	_keys(menu, ["Enter"])
+	t.check(show.call() == "Sprint, Empty, Long race*", "a click on an empty place keeps it there")
+	cp.tyres_c.pick(3)
+	cp.pick_wing(1)
+	_keys(menu, ["KeyP"])
+	_keys(menu, ["Enter"])
+	cp.pick_wing(3)
+	_keys(menu, ["KeyP"])
+	t.check(show.call() == "Sprint, Rally, Long race" and w.place == 0 and w.yes_b.text == "Replace Sprint", "all three taken: it asks for one to replace")
+	_keys(menu, ["Escape"])
+
+	# a gamepad: X, a name to pick, A
+	UiData.drop_preset("racer", 0)
+	menu.refresh()
+	_keys(menu, ["PadX"], true)
+	var on_names: bool = w.visible and w.names_c.focused
+	_keys(menu, ["PadRight", "NavRight"], true)
+	var picked: String = w.field.text
+	_keys(menu, ["PadA"], true)
+	t.check(on_names and picked == "All-round" and show.call() == "All-round*, Rally, Long race", "a gamepad starts on the names: X, right, A keeps it as All-round (%s)" % show.call())
+	_keys(menu, ["PadX"], true)
+	_keys(menu, ["PadB"], true)
+	t.check(not w.visible and menu.stack.back() == "car", "B closes the window, not the page")
+
+	# the arrows on the page: along the places without loading any
+	cp.tyres_c.pick(1)
+	cp.set_at(cp.presets_c, false)
+	cp.show_focus(true)
+	cp.presets_c.at = 0
+	_keys(menu, ["ArrowRight"])
+	menu.show_prompts()
+	t.check(cp.presets_c.at == 1 and int(cp.tyres_c.value) == 1 and menu.bar.prompt("Load Rally") != null and cp.go_btn.key_rests, "right goes on to Rally without loading it; the bar says what Enter does")
+	_keys(menu, ["Enter"])
+	t.check(show.call() == "All-round, Rally*, Long race" and int(cp.tyres_c.value) == 3, "Enter loads it")
+	# with the mouse: a click loads one, and Enter after it is the yellow button's, as its key says
+	var started := _count(menu.drive)
+	cp.show_focus(false)
+	_click(cp.presets_c, cp.presets_c.item_rect(2).get_center())
+	var lit: bool = show.call() == "All-round, Rally, Long race*" and not cp.go_btn.key_rests
+	_keys(menu, ["Enter"])
+	t.check(lit and started.size() == 1 and not w.visible, "a click loads the third, Enter then starts the race")
+	# more wing bought: "all of it" stays all of it; no wing at all: only the tyres count
+	UiData.put_setup("racer", "seaside-stunts", UiData.get_presets("racer")[0])
+	UiData.store.career.upgrades = {"racer": [0, 0, 0, 0, 0, 0, 0, 0, 0, 4]}
+	menu.refresh()
+	var more: bool = show.call() == "All-round*, Rally, Long race" and String(cp.presets_c.items[0].sub) == "Rally, wing 4"
+	UiData.store.career.upgrades = {}
+	menu.refresh()
+	t.check(more and String(cp.presets_c.items[1].sub) == "Rally" and String(cp.presets_c.items[2].sub) == "Hard", "a preset with all of the wing gets the next level too; without a wing it says the tyres only")
+	menu.select_car("kestrel")
+	t.check(not cp.setup.visible or show.call() == "Empty, Empty, Empty", "another car has its own")
+	hm[0].free()
+
+	# every name on offer fits its button, and the best one comes first
+	var fit := true
+	for n: String in PresetScreen.NAMES:
+		fit = fit and UiSlots.fits(n) and n.length() <= SaveData.PRESET_NAME
+	var first := func(c: int, use: int) -> String: return PresetScreen.names({"compound": c, "wing": use}, 3)[0]
+	t.check(fit and first.call(0, 5) == "Sprint" and first.call(1, 5) == "All-round" and first.call(1, 0) == "Top speed" and first.call(2, 1) == "Long race" and first.call(3, 5) == "Rally" and
+		PresetScreen.names({"compound": 0, "wing": 5}, 3, ["Sprint"])[0] == "Corners", "the names on offer: one that suits the set-up first, none that is taken")
 	UiData.reset()
 
 

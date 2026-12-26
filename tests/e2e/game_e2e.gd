@@ -2695,6 +2695,37 @@ func garage_run() -> void:
 	await key(KEY_ESCAPE)
 	await frames(3)
 	check(over and menu.page() == page, "the car page's Garage button: the garage, Esc: back to the car page")
+	# (v7.3) the set-up kept as a preset under a name typed in, loaded on the next track with its key, and on
+	# this one again with a click
+	await click_option(page.tyres_c, 0)
+	await click_option(page.wing_c, 1)
+	await shot("garage_setup")
+	await key(KEY_P)
+	await wait_until(func() -> bool: return menu.presets.visible, 5.0)
+	await frames(10)
+	var given := menu.presets.field.text
+	await type_text("Jumps", false)
+	await shot("garage_preset")
+	await key(KEY_ENTER)
+	await frames(4)
+	var kept: Dictionary = SaveData.get_presets(car)[0]
+	check(given == "Sprint" and not menu.presets.visible and menu.page() == page and kept == {name = "Jumps", wing = 1, compound = 0}, "P: the set-up is kept as %s (%s was written in)" % [kept.get("name", "nothing"), given])
+	var here := page.track_id
+	for k: Key in [KEY_ESCAPE, KEY_ESCAPE, KEY_RIGHT, KEY_ENTER, KEY_1, KEY_ENTER]:
+		await key(k)
+	await frames(4)
+	var stock := SaveData.get_setup(car, page.track_id)
+	await key(KEY_1)
+	await frames(4)
+	check(menu.page() == page and page.track_id != here and stock == {wing = 5, compound = 1} and SaveData.get_setup(car, page.track_id) == {wing = 1, compound = 0} and bool(page.presets_c.items[0].on),
+		"1 loads it on %s (it was %s)" % [page.track_id, PresetScreen.words(stock, 3)])
+	for k: Key in [KEY_ESCAPE, KEY_ESCAPE, KEY_LEFT, KEY_ENTER, KEY_1, KEY_ENTER]:
+		await key(k)
+	await click_option(page.tyres_c, 2)
+	await click(page.presets_c, page.presets_c.item_rect(0).get_center())
+	await frames(4)
+	check(page.track_id == here and SaveData.get_setup(car, here) == {wing = 1, compound = 0} and int(page.tyres_c.value) == 0, "a click loads it on %s" % here)
+	await wait_until(func() -> bool: return not app.building_track(), 60.0)
 	await key(KEY_ENTER)
 	await frames(30)
 	var pm: Node = app.mode
@@ -2704,6 +2735,7 @@ func garage_run() -> void:
 	var mat := model.get("_mat") as ShaderMaterial
 	check(model.looks == lk and model.glow_light != null and model.glow_decal != null and mat != null and int(mat.get_shader_parameter("livery")) == int(lk.livery),
 		"the %s in the race wears them: the paint, the livery in its shader, the underglow under it" % cname)
+	check(int(pm.get("compound")) == 0 and model.levels[Upgrades.index_of("wing")] == 1, "and it drives on the preset: soft tyres, wing %d" % model.levels[Upgrades.index_of("wing")])
 	var md := Medals.medal_times(pm.get("track"), car)
 	autopilot(float(md.run.aLat), float(md.run.lookK), false)
 	await game_seconds(float(opts.get("drive_s", "5")))

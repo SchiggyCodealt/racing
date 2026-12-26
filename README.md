@@ -180,6 +180,9 @@ highlight running through the pause menu, in a grid race on a circuit the arrow 
 drivers' level, a click on a car in training missed it, and the view from above showed only haze on the big tracks.
 Loading an AI from a file now asks before it replaces the one the car has.
 
+Version 7.3.0 adds [presets](#presets): keep up to three set-ups for each car, its tyres and its wing, under a name, and
+load one on any track with one press.
+
 ![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 
 | Driving at night | After a grid race |
@@ -192,7 +195,7 @@ Loading an AI from a file now asks before it replaces the one the car has.
 
 ### The ready-made game (no installation)
 
-1. Get `TrackRush-7.2.0-windows.zip`. It is made with the export steps in
+1. Get `TrackRush-7.3.0-windows.zip`. It is made with the export steps in
    [Making the game files](#making-the-game-files-export); it is not stored in the repository
    itself (it is about 40 MB), so it is shared separately, for example attached to a release on
    the repository's GitHub **Releases** page.
@@ -278,6 +281,8 @@ the next step. Enter, Space or **A** does it.
 | `` ` `` (the key under Esc) | | [The terminal](#the-terminal) (with a gamepad: Settings, **Game**, Terminal) |
 | 1-9, 0, -, = | | On the track page: tracks 1 to 12 |
 | 1-4 | | On the race page: the four kinds of race |
+| 1-3 | | On the car page: your [presets](#presets) |
+| P | X | On the car page: save the set-up as a preset, or edit the one in use |
 | Tab | X | In the garage: upgrades or looks |
 | Mouse | | A click picks; a click on what is already picked goes on with it |
 
@@ -309,11 +314,11 @@ car, your best time, the four medal times (ticked when won, the next one to win 
 
 **3. The car.** The photos are the nine cars, each with its medal and best time on this track, or its price with a padlock.
 The picked one turns on its stand; drag it with the mouse to turn it yourself. The bars show what it can do with its
-upgrades, and on the right are the [tyres](#tyres) and the [wing](#the-wing) for this track. **Start** (or **Watch**, or a
-cup's **Race**) begins; for a car that isn't yours the button buys it. The **Garage** button (U) opens the garage, and Back
-returns here.
+upgrades, and on the right are the [tyres](#tyres) and the [wing](#the-wing) for this track, with the car's
+[presets](#presets) under them. **Start** (or **Watch**, or a cup's **Race**) begins; for a car that isn't yours the button
+buys it. The **Garage** button (U) opens the garage, and Back returns here.
 
-![The car page before a duel on Seaside Stunts: the yellow Vortex with its magenta underglow on the stand, its six bars from 368 km/h to 4.5 s of nitro, Start and Garage, on the right the set-up with the tyres (Medium) and the wing (2 of 5), below the nine cars with their times, medals and prices](docs/screenshots/car-page.png)
+![The car page before a duel on Seaside Stunts: the yellow Vortex with its magenta underglow on the stand, its six bars from 380 km/h to 3.9 s of nitro, Start and Garage, on the right the set-up with the tyres (Medium), the wing (2 of 5) and the presets All-round (in use), Sprint and an empty place, below the nine cars with their times, medals and prices](docs/screenshots/car-page.png)
 
 #### The garage
 
@@ -1188,6 +1193,25 @@ its grip on dirt, gains least.
 The AI opponents race on Medium (in an endurance race theirs wear as yours do), training uses Medium
 without wear, and the medal times stay stock. Records and ghosts note the car's levels but not its tyres.
 
+#### Presets
+
+(New in version 7.3.0.) A set-up you like, the tyres and the wing together, can be kept under a name and loaded on any
+other track. Every car has three places for that, at the bottom of the car page's set-up panel, each with its name and what
+is in it ("Sprint", "Soft, wing 3"). The yellow one is the set-up the car has on this track now.
+
+- **Save**: pick the tyres and the wing, then **Save preset** at the top of the panel (**P**, or **X** on a gamepad). A name
+  that suits the set-up is written in already: Enter takes it, typing replaces it, and a few more stand under it to pick
+  from. It goes to the first empty place; the row **Place** puts it somewhere else, also over a preset you no longer need.
+  A click on an empty place saves there.
+- **Load**: click a preset or press **1**, **2** or **3**. The car takes its tyres and its wing for this track, and the other
+  tracks keep theirs.
+- **Rename or delete**: with a preset in use the button reads **Edit preset**. A second click on the preset does the same.
+
+A preset saved with all the wing the car has goes on using all of it when you buy another level. Presets cost nothing. They
+are in the save file with the rest of the career, and starting over clears them.
+
+![The window over the car page that saves a set-up, "Hard tyres, no wing. The Vortex can load it on every track.": the name Long race written in and marked, the names Long race, Top speed, Rally and Corners to pick from, the places All-round, Sprint and an empty one, which is picked, and the buttons Save and Cancel](docs/screenshots/preset.png)
+
 #### The nitro tune
 
 Version 6.40.0 adds an eleventh part, the **nitro tune**: a stronger nitro push. The [Nitro](#nitro) part makes the
@@ -1944,7 +1968,7 @@ In the Godot editor:
 2. **Project → Export…**, pick **Windows Desktop**, click **Export Project…**, untick **Export With Debug**,
    and save as `build/windows/TrackRush.exe`.
 3. For a zip to share: put `TrackRush.exe` and `libtrackrush.windows.template_release.x86_64.dll` (plus a short
-   README) in a zip, like `TrackRush-7.2.0-windows.zip`.
+   README) in a zip, like `TrackRush-7.3.0-windows.zip`.
 
 From the command line (the same presets; delete the `.godot` folder first for a clean build):
 
@@ -1954,8 +1978,8 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Track
 godot --headless --path . --export-release "Linux" build/linux/TrackRush.x86_64
 ```
 
-`tools/release.sh 7.2.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
-project and writes `build/TrackRush-7.2.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
+`tools/release.sh 7.3.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
+project and writes `build/TrackRush-7.3.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
 
 The Windows build can be made on Linux and the other way round. The Linux build's training library needs a
 recent Linux (glibc 2.38, as in Ubuntu 24.04 or newer); on an older one the game runs and trains in GDScript.

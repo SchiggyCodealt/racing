@@ -124,7 +124,7 @@ func show_focus(on: bool) -> void:
 ## True when Enter (A) does the page's next step from where the highlight is, false when it presses what is
 ## lit there.
 func enter_goes_on() -> bool:
-	return not (_show_focus and at is UiSlab and (at as UiSlab).kind != "main")
+	return not (_show_focus and (at is UiSlots or (at is UiSlab and (at as UiSlab).kind != "main")))
 
 
 ## The yellow button's key fades while it would press something else.
@@ -137,7 +137,7 @@ func _show_go_key() -> void:
 
 ## The prompt for Enter (A): the lit button's words, else those of the page's next step.
 func enter_prompt(text: String) -> Dictionary:
-	return {"keys": ["Enter"], "pad": ["PadA"], "text": text if enter_goes_on() else (at as UiSlab).text}
+	return {"keys": ["Enter"], "pad": ["PadA"], "text": text if enter_goes_on() else (at as UiSlots).enter_text() if at is UiSlots else (at as UiSlab).text}
 
 
 static func rect_of(c: Control) -> Rect2:
@@ -168,7 +168,9 @@ func move(dir: String, held := false) -> void:
 
 
 func press_at() -> void:
-	if at != null and live().has(at) and at.has_method("accept") and bool(at.call("accept")):
+	# (a button the mouse was on isn't where the keys are: Enter is the yellow one's then, as its key says)
+	var clicked := (at is UiSlab or at is UiSlots) and enter_goes_on()
+	if not clicked and at != null and live().has(at) and at.has_method("accept") and bool(at.call("accept")):
 		return
 	go_on()
 
