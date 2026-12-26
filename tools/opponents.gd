@@ -22,8 +22,9 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/opponents.gd -- [options]
 ##       the levels: from Elite down to Rookie, a speed cap is searched so the race takes
 ##       Opponents.LEVELS pace × the car's author time, and at least Opponents.MIN_GAP × the level
-##       above (within TOLERANCE); a level the network flat out doesn't beat has no cap. Each
-##       level's cap and measured finish time are stored.
+##       above (within TOLERANCE); a level the network flat out doesn't beat has no cap. (v7.5.0)
+##       A cap at which the car touches a wall is moved a little when it doesn't there. Each
+##       level's cap, measured finish time and, on a track with walls, seconds against them are stored.
 ##   ... -- --check     re-run every stored level's race and compare the times (writes nothing;
 ##                      exits 1 on a difference)
 ## Options: --cars=a,b  --tracks=a,b (only these), --threads=N (FleetSim threads when training,
@@ -172,7 +173,11 @@ static func run_laps(t: BuiltTrack) -> int:
 
 ## (v7.5.0) What a race (OpponentRace.run's result) counts as: its time and what its walls cost, in seconds.
 static func cost_of(r: Dictionary) -> float:
-	return r.time + Trainer.wall_seconds(r.wall_steps, r.wall_speed) if r.finished else INF
+	return r.time + wall_cost(r) if r.finished else INF
+
+
+static func wall_cost(r: Dictionary) -> float:
+	return Trainer.wall_seconds(r.wall_steps, r.wall_speed)
 
 
 ## Put one entry into the car's file, read again just before: other processes may have stored theirs.
@@ -392,6 +397,9 @@ func _levels(cars: PackedStringArray, track_ids: PackedStringArray, check: bool)
 		for th in pool:
 			th.wait_to_finish()
 	var code: int = 0
+	var walled: int = 0
+	var clean: int = 0
+	var most: float = 0.0
 	for car_id: String in cars:
 		print("\n%s  %-16s %-9s %-9s %s" % [car_id, "track", "author", "gold", "  ".join(PackedStringArray(Array(Opponents.ids()).map(
 			func(l: String) -> String: return "%-22s" % Opponents.level_name(l))))])
@@ -406,8 +414,12 @@ func _levels(cars: PackedStringArray, track_ids: PackedStringArray, check: bool)
 			for l: String in Opponents.ids():
 				var lv: Variant = (r.levels as Dictionary).get(l)
 				if lv is Dictionary:
-					cells.append("%-22s" % ("%s %.3f%s" % [_fmt(float(lv.time)), float(lv.time) / float(m.author),
-						(" @%.1f" % float(lv.cap)) if lv.cap != null else ""]))
+					cells.append("%-22s" % ("%s %.3f%s%s" % [_fmt(float(lv.time)), float(lv.time) / float(m.author),
+						(" @%.1f" % float(lv.cap)) if lv.cap != null else "", (" w%.1f" % float(lv.walls)) if float(lv.get("walls", 0.0)) > 0.0 else ""]))
+					if (lv as Dictionary).has("walls"):
+						walled += 1
+						clean += 1 if float(lv.walls) == 0.0 else 0
+						most = maxf(most, float(lv.walls))
 				else:
 					cells.append("%-22s" % "none")
 			print("%s  %-16s %-9s %-9s %s%s" % ["        ", id, _fmt(float(m.author)), _fmt(float(m.gold)), "  ".join(cells),
@@ -419,6 +431,8 @@ func _levels(cars: PackedStringArray, track_ids: PackedStringArray, check: bool)
 		if not check:
 			write_file(files[car_id])
 	print("\n%s in %.0f s" % ["checked" if check else "levels written", (Time.get_ticks_msec() - t_all) / 1000.0])
+	if walled > 0:
+		print("%d of %d races between walls without touching one, at most %.1f s against them" % [clean, walled, most])
 	if check:
 		print("every stored time is reproduced" if code == 0 else "SOME STORED TIMES DIFFER: run tools/opponents.gd")
 	return code
@@ -440,7 +454,8 @@ func _work() -> void:
 		_mutex.unlock()
 
 
-## Each level's cap and time for a track and car: {ok, levels {id: {cap, time}}, note}. From the
+## Each level's cap, time and (v7.5.0, on tracks with walls) seconds against a wall for a track and car:
+## {ok, levels {id: {cap, time, walls}}, note}. From the
 ## fastest level down: the target is pace × author, at least MIN_GAP × the level above; a level
 ## the network flat out does not beat by more than TOLERANCE drives with no cap.
 static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Dictionary:
@@ -460,7 +475,7 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 		var best: Dictionary = {}
 		var runs: Array[Vector2] = [] # (v6.27) every finished capped race: (cap, time)
 		if top.time >= target * (1.0 - TOLERANCE):
-			best = {cap = null, time = top.time, err = absf(top.time - target)}
+			best = {cap = null, time = top.time, err = absf(top.time - target), race = top}
 		else:
 			var est_target: float = target
 			for it in 8:
@@ -472,7 +487,7 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 				runs.append(Vector2(cap, r.time))
 				var err: float = absf(r.time - target)
 				if _better(r.time, err, best, above):
-					best = {cap = cap, time = r.time, err = err}
+					best = {cap = cap, time = r.time, err = err, race = r}
 				if err <= TOLERANCE * target:
 					break
 				est_target *= target / r.time
@@ -490,7 +505,7 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 					runs.append(Vector2(cap2, r2.time))
 					var err2: float = absf(r2.time - target)
 					if _better(r2.time, err2, best, above):
-						best = {cap = cap2, time = r2.time, err = err2}
+						best = {cap = cap2, time = r2.time, err = err2, race = r2}
 					if best.err <= TOLERANCE * target:
 						break
 			# (v6.27) still off: halve the gap between the highest cap whose race was slower than the
@@ -519,8 +534,20 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 						continue
 					var err3: float = absf(r3.time - target)
 					if _better(r3.time, err3, best, above):
-						best = {cap = cap3, time = r3.time, err = err3}
+						best = {cap = cap3, time = r3.time, err = err3, race = r3}
 					if best.err <= TOLERANCE * target:
+						break
+			# (v7.5.0) it fits but touches a wall: the caps next to it, up to 2 % away, that fit too, for one
+			# that doesn't, or least
+			if not best.is_empty() and best.err <= TOLERANCE * target and best.race.wall_steps > 0:
+				var c1: float = float(best.cap)
+				for i in 12:
+					var cap4: float = _cap(c1 * (1.0 + 0.0033 * float(i / 2 + 1) * (1.0 if i % 2 == 0 else -1.0)))
+					var r4: Dictionary = OpponentRace.run(net, t, car_id, cap4)
+					var err4: float = absf(r4.time - target)
+					if r4.finished and err4 <= TOLERANCE * target and (above <= 0.0 or r4.time > above) and wall_cost(r4) < wall_cost(best.race):
+						best = {cap = cap4, time = r4.time, err = err4, race = r4}
+					if best.race.wall_steps == 0:
 						break
 		if best.is_empty():
 			notes.append("%s does not finish" % ids[k])
@@ -532,6 +559,8 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 			notes.append("%s NOT slower than the level above" % ids[k])
 			ok = false
 		levels[ids[k]] = {cap = best.cap, time = _ms(best.time)}
+		if not t.open_edges:
+			levels[ids[k]].walls = _ms(best.race.wall_steps / 60.0)
 		above = best.time
 	return {ok = ok, levels = levels, note = ", ".join(notes)}
 
@@ -578,4 +607,8 @@ static func check_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Dictio
 		levels[id] = {cap = lv.cap, time = now}
 		if not is_finite(now) or JsMath.roundi(now * 1000.0) != JsMath.roundi(float(lv.time) * 1000.0):
 			notes.append("%s %s, stored %s" % [id, _fmt(now), _fmt(float(lv.time))])
+		if not t.open_edges:
+			levels[id].walls = _ms(r.wall_steps / 60.0)
+			if not JsMath.same(lv.get("walls"), levels[id].walls):
+				notes.append("%s %.3f s against walls, stored %s" % [id, levels[id].walls, str(lv.get("walls"))])
 	return {ok = notes.is_empty(), levels = levels, note = ", ".join(notes)}

@@ -78,7 +78,7 @@ Built here with gcc 13.3 (Linux) and MinGW-w64 gcc 13 posix (Windows), godot-cpp
 var fs := ClassDB.instantiate("FleetSim")       # (by name: the game runs without the extension)
 fs.set_spec(Trainer.spec_data(Cars.spec("dune"))) # the car every agent drives (any car of sim/cars.gd)
 fs.set_rules(trainer.rules_data())               # RULES + walls_crash, laps
-fs.set_track(Trainer.track_data(track, laps))    # geometry, wall grid, gates, heading tables
+fs.set_track(Trainer.track_data(track, laps, spec)) # geometry, wall grid, gates, heading tables, that car's speed plan
 fs.set_networks(sizes, population.all_params(), population.size())
 fs.set_threads(4)
 fs.begin_run()
@@ -88,7 +88,7 @@ fs.get_fitness(); fs.get_reasons(); fs.get_deaths(); fs.get_best_lap(); fs.get_b
 fs.get_any_gate()                                # an agent passed a gate this run (the best-times entry)
 fs.get_view_states()                             # every car's pose and effect fields (view_stride() each)
 fs.get_inputs(k); fs.get_rays(k); fs.get_acts(k); fs.get_car_state(k)
-fs.get_spec(); fs.version()                      # the spec as set (tests), "trackrush-native 6"
+fs.get_spec(); fs.version()                      # the spec as set (tests), "trackrush-native 8"
 fs.debug_drive(start_idx, tape, 1.0 / 60.0)      # one car driven by a control tape (tests): its states
 ```
 
@@ -110,6 +110,11 @@ drives one car from a sample of the track with a tape of controls (4 numbers a s
 throttle, handbrake, nitro) and returns 10 numbers a step (x, y, z, yaw, vx, vz, speed, yaw
 rate, progress, slip); `tests/test_ai.gd` compares that with `sim/car.gd` for every car on the
 dirt and snow tracks, bit for bit.
+
+Version 8 (v7.5.0): walls cost points (`set_rules`' `wall_second` and `wall_hit`, see
+`Trainer.wall_seconds`; both 0 when walls end a run), so an agent keeps the speed walls took from it
+(`wall_speed`); and the network has a 20th input, the braking margin, from `set_track`'s `speed_plan`
+(`Sensors.speed_plan` of the trained car: one speed a sample; without one the input stays 0).
 
 `ai/trainer.gd` does all of this; the game never calls FleetSim directly. Threads: the steps
 of a call run in chunks of 60, each thread stepping every T-th car; the run's shared numbers

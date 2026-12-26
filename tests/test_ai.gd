@@ -5,7 +5,8 @@ extends RefCounted
 ##   format (round trips, a network saved by the browser version, refused old / wrong files)
 ## - the sensors and the driver: the browser version's numbers for the saved network driving
 ##   from the start of two tracks (inputs, controls, the car after 2 s), the mirror symmetry,
-##   every car's speed scale (its own top speed; the Racer's unchanged)
+##   every car's speed scale (its own top speed; the Racer's unchanged), the braking margin (v7.5.0:
+##   a car that brakes when it says so gets round the bends)
 ## - the rules: crash / ride walls, stalled, backwards, the score of a finished car
 ## - FleetSim (the native GDExtension) against the GDScript simulation, for all six cars: every
 ##   car's state, inputs, fitness and reason, the generation and the best times; every car's
@@ -71,6 +72,7 @@ func run(checker: Variant) -> bool:
 	_network_cars()
 	_sensors()
 	_sensors_cars()
+	_braking_margin()
 	_rules()
 	_fleet_parity()
 	_fleet_cars()
@@ -1047,6 +1049,104 @@ func _sensors_cars() -> void:
 	t.check(drives, "the saved (Racer) network drives every car off the line (2 s, over 36 km/h)")
 
 
+## (v7.5.0) The braking margin: the plan it comes from (Sensors.speed_plan) and how well a car does that has
+## nothing else to tell it when to brake.
+func _braking_margin() -> void:
+	t.section("sensors: the braking margin (v7.5.0)")
+	# the plan on every track with every car: one speed a sample, slow only where it has to be, and never
+	# falling faster than the brakes, the air and the hill can slow the car
+	var plans_ok := true
+	var bad := ""
+	for tid: String in Tracks.ids():
+		var tr := Tracks.build(tid)
+		for id: String in Cars.ids():
+			var sp := Opponents.spec(id)
+			var plan := Sensors.speed_plan(tr, sp)
+			var ok := plan.size() == Sensors.track_headings(tr).n
+			var hardest := 0.0
+			for i in plan.size() - 1:
+				ok = ok and plan[i] > 8.0 and plan[i] <= Sensors.PLAN_TOP
+				if plan[i + 1] < plan[i]:
+					var v2: float = plan[i + 1] * plan[i + 1]
+					var dec: float = (plan[i] * plan[i] - v2) / (2.0 * tr.seg_len)
+					hardest = maxf(hardest, dec - sp.drag / sp.mass * v2 - sp.gravity * tr.phys_slope[i])
+			ok = ok and hardest <= sp.brake_force / sp.mass + 1e-6
+			if not ok:
+				plans_ok = false
+				bad += " %s/%s (%.1f m/s²)" % [tid, id, hardest]
+	t.check(plans_ok, "every car on every track has a plan: a speed for every 2 m, never dropping faster than its brakes manage%s" % bad)
+	# a flat bend: mu × (g + downforce at that speed) holds the car on its radius
+	var gp := Tracks.build("coastal-gp")
+	var racer := Cars.spec("racer")
+	var h := Sensors.track_headings(gp)
+	var v := Sensors.speed_plan(gp, racer)
+	var held := 0
+	var off := 0.0
+	for i in range(10, h.n - 10):
+		var bend: float = absf(Sensors.heading_at(h, i + 3) - Sensors.heading_at(h, i - 3)) / (6.0 * gp.seg_len)
+		if absf(gp.bank[i]) < 0.01 and absf(gp.phys_kv[i]) < 1e-4 and bend > 0.01 and v[i] <= v[i + 1] and v[i] <= v[i - 1]: # (the slowest point of a bend)
+			held += 1
+			off = maxf(off, absf(v[i] * v[i] * bend / (racer.mu * (racer.gravity + racer.downforce / racer.mass * v[i] * v[i])) - 1.0))
+	t.check(held > 0 and off < 0.02, "in a flat bend it is the speed the tyres hold, downforce counted (%d bends of the Coastal Grand Prix, at most %.1f %% off)" % [held, off * 100.0])
+	# better brakes brake later, softer tyres corner faster; the same track and car: the same plan
+	var brakes := PackedInt32Array(Opponents.UPGRADES)
+	brakes[7] = 5
+	var stock := Sensors.speed_plan(gp, Opponents.spec("racer"))
+	var late := Sensors.speed_plan(gp, Upgrades.spec("racer", brakes))
+	var soft := Sensors.speed_plan(gp, Tyres.fit(Opponents.spec("racer"), 0))
+	var later := 0
+	var faster := 0
+	for i in stock.size():
+		later += (1 if late[i] > stock[i] + 0.01 else 0) if late[i] >= stock[i] - 1e-9 else -100000
+		faster += (1 if soft[i] > stock[i] + 0.01 else 0) if soft[i] >= stock[i] - 1e-9 else -100000
+	t.check(Upgrades.PARTS[7].id == "brakes" and later > 0 and faster > later and Sensors.speed_plan(gp, Opponents.spec("racer")) == stock, "better brakes: a higher speed before %d samples of the bends and nowhere a lower one; softer tyres: at %d" % [later, faster])
+	# what a car reads: +1 on a straight, less from where it has to brake, below 0 past it; the metres in between
+	# and the line are covered
+	var ins := PackedFloat32Array()
+	ins.resize(Sensors.INPUT_COUNT)
+	var lm := Tracks.build("le-mans")
+	var sarthe := Opponents.spec("sarthe")
+	var lp := Sensors.speed_plan(lm, sarthe)
+	var slow := 0 # (the slowest corner of Le Mans, and the straight before it)
+	for i in lp.size():
+		slow = i if lp[i] < lp[slow] else slow
+	var read: Array = []
+	for back: int in [400, 200, 100, 40, 0]:
+		var c := Car.new(lm, posmod(slow - back, lm.N), sarthe)
+		c.forward_speed = 60.0
+		c.vx = sin(c.yaw) * 60.0
+		c.vz = cos(c.yaw) * 60.0
+		Sensors.sense(lm, c, ins)
+		read.append(snappedf(ins[Sensors.PLAN_INPUT], 0.01))
+	var falls := true
+	for k in read.size() - 1:
+		falls = falls and read[k] >= read[k + 1]
+	t.check(read[0] == 1.0 and read[-1] == -1.0 and falls, "at 60 m/s towards the slowest corner of Le Mans, from 800, 400, 200, 80 and 0 m: %s" % [read])
+	t.check(is_equal_approx(Sensors.plan_at(lp, true, 10.25), lerpf(lp[10], lp[11], 0.25)) and is_equal_approx(Sensors.plan_at(lp, true, lp.size() - 0.5), lerpf(lp[-1], lp[0], 0.5)) and
+		Sensors.plan_at(lp, true, -1.0) == lp[-1] and Sensors.plan_at(lp, false, -3.0) == lp[0] and Sensors.plan_at(lp, false, lp.size() + 5.0) == lp[-1],
+		"between two samples it is in between, across the line too; a sprint's ends hold")
+	# the proof: a car that steers at the middle of the road and brakes for nothing but this gets round three
+	# hard tracks near the author time, hardly touching a wall (it takes no racing line)
+	for run: Array in [["monaco", "racer"], ["spielberg", "vortex"], ["technical-trial", "thunder"], ["silverstone", "apex"]]:
+		var tr := Tracks.build(run[0])
+		var c := Car.new(tr, -1, Opponents.spec(run[1]))
+		var race := RaceState.new(tr, 1)
+		var pilot := Autopilot.basic(tr)
+		var touching := 0
+		var steps := 0
+		while not race.finished and steps < 60 * 150:
+			Sensors.sense(tr, c, ins)
+			var ctrl := pilot.drive(c)
+			ctrl.throttle = clampf(ins[Sensors.PLAN_INPUT] * Sensors.PLAN_SCALE, -1.0, 1.0)
+			c.step(tr, ctrl, Trainer.STEP)
+			race.update(c, Trainer.STEP)
+			touching += 1 if c.hit_wall else 0
+			steps += 1
+		var author: float = float(Medals.medal_times(tr, run[1]).author) / tr.laps
+		t.check(race.finished and race.finish_time < author * 1.12 and touching < steps * 0.05, "%s, %s: a lap in %.1f s (the author's race: %.1f s a lap), against a wall for %.1f s" % [
+			tr.def.name, Cars.get_car(run[1]).name, race.finish_time, author, touching / 60.0])
+
+
 ## FleetSim with every car: the spec arrives whole, and every car runs bit for bit like GDScript.
 func _fleet_cars() -> void:
 	t.section("FleetSim: every car")
@@ -1302,7 +1402,11 @@ func _train_screen_cars() -> void:
 	var tr: Trainer = s.trainer
 	t.check(Array(tr.sizes) == [20, 12, 3] and tr.generation == 6 and s.history.size() == (racer.meta.history as Array).size() and s.before == s.history.size() and s.best_round == 6,
 		"its own AI (18-12-2, widened) goes on from generation 6, with its scores")
-	t.check(is_equal_approx(s.last_saved, float(racer.meta.fitness)) and tr.best_net != null, "on the same tracks with the same settings its score counts")
+	t.check(s.last_saved == -INF and tr.best_net == null, "its score is from before v7.5.0, when walls cost nothing: it has to show how well it does now")
+	var since: Dictionary = {"net": racer.net, "meta": (racer.meta as Dictionary).merged({"settings": (racer.meta.settings as Dictionary).merged({"wallSecond": 4.0, "wallHit": 0.2}, true)}, true)}
+	s = TrainModeScript.begin(_form({"fresh": false, "tracks": racer.meta.trainedOn}), since)
+	tr = s.trainer
+	t.check(tr.generation == 6 and is_equal_approx(s.last_saved, float(racer.meta.fitness)) and tr.best_net != null, "one that learned with the same settings, on the same tracks: its score counts")
 	var m: Node = _train(app, heard, {})
 	t.check(m.page.gen_l.text == "Generation 7" and (m.page.note_l.text == "It goes on from generation 6." or not tr.is_native()) and m.page.chart.rows.size() == s.history.size() and int(m.page.chart.rows[-1][0]) == 6,
 		"the page: generation 7 is driving, the chart ends with 6")

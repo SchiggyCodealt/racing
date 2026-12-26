@@ -1349,12 +1349,12 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   look at it with `tests/visual/car_studio.gd`.
 - **Version tags** decide what old saved data still counts: `Car.PHYSICS_VERSION` (3: best times, ghosts, medals;
   unchanged by the surfaces, which only change tracks that have them), `ScoreState.SCORE_RULES` (1: best scores,
-  medals), `Sensors.SENSOR_VERSION` (3 since v6.15.0: the nitro tank input and the nitro output; files of version 2 /
-  none with 18 inputs and 2 outputs are widened with zero weights on load, `Trainer.parse_network_file`), `SaveData.VERSION` (3: track signatures on records and
+  medals), `Sensors.SENSOR_VERSION` (4 since v7.5.0: the braking margin; 3 since v6.15.0: the nitro tank input and the nitro
+  output; older files, `Sensors.OLDER`, are widened with zero weights on load, `Trainer.parse_network_file`), `SaveData.VERSION` (3: track signatures on records and
   scores, the archive; `_migrate` upgrades versions 1 and 2; 4 (v6.5.0): the `career` section, started once from the
   medals held when it is missing; 5 (v6.11.0): `career.upgrades`, empty for older files), ghost format 3, the track signatures above, FleetSim's
-  `version()` ("trackrush-native 5": v6.15.0's nitro for the AI (19 inputs, 3 outputs, the refill rule,
-  `rules.nitro`); 4: v6.10.0's brakes, anti-lock limit and wall friction on loose ground; 3: road
+  `version()` ("trackrush-native 8": v7.5.0's 20th input and walls that cost points; 7: v6.37.0's `brake_dive`; 5: v6.15.0's
+  nitro for the AI (19 inputs, 3 outputs, the refill rule, `rules.nitro`); 4: v6.10.0's brakes, anti-lock limit and wall friction on loose ground; 3: road
   surfaces; 2 scaled the sensors by the spec's `max_speed`). Bump the right one when old data should stop counting; re-run `tools/medals.gd` after any
   change to the physics, a car, the points, a track or its laps, and `tools/car_stats.gd` after changing a car.
 - **AI networks belong to a car.** `SaveData.load_network(car, slot)` / `save_network(data, car, slot)` keep one
@@ -1390,8 +1390,8 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   closes itself (`exit`) the keys of that frame are dropped too (`_terminal_was_open`), so the Enter that
   ran `exit` doesn't drive.
 - **AI opponents are data made by a tool**: `data/opponents/<car>.json` holds, per track, the network (the web
-  game's file format), the track signature it was trained on, and each level's `{cap, time}` (cap in m/s, null =
-  none). `Opponents.entry()` refuses an entry whose `physics` or `sig` no longer match, so a changed track or physics
+  game's file format), the track signature it was trained on, and each level's `{cap, time, walls}` (cap in m/s, null =
+  none; walls, since v7.5.0 on tracks with walls: seconds against one in that race). `Opponents.entry()` refuses an entry whose `physics` or `sig` no longer match, so a changed track or physics
   shows "No ... AI here" until `tools/opponents.gd --train --retrain --tracks=<id>` and a levels run. The race an
   opponent drives (`ai/opponent_race.gd`) is the play mode's AI ghost loop step for step (drive, step, race update,
   stuck after 3 s: respawn standing); change one, change both, and `tools/opponents.gd --check` must say every stored
@@ -1565,12 +1565,10 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   To pay again per version, key `paid` by signature in `SaveData` (and migrate the existing lists).
 - **The AI opponents are a single network per track and car held to a lower top speed**, not different drivers: the
   slow levels take every corner at the same capped speed (the Rookie is very steady), they never use nitro (v6.15.0:
-  nobody does in a race against them; their networks were trained without it and have zero nitro weights), and with
-  walls ride they lean on walls in tight corners like the trained networks do. Since v6.25.0 they drive their car with
+  nobody does in a race against them; their networks were trained without it and have zero nitro weights). Since v7.5.0
+  they brake for their corners instead of leaning on the walls. Since v6.25.0 they drive their car with
   every part at level 3, and Elite is the network flat out where that is no faster than 0.9 × the author time, else
-  held to about that (53 of 152 pairs; leaning on the walls, the tuned networks get as far as 0.75 × with the Apex
-  on Ramp Rally and 0.76-0.83 × on the snowy hairpins, the ice and the Apex's loose tracks), so beating the Elite
-  takes upgrades or a run well under the author time. The opponents' cars don't collide
+  held to about that, so beating the Elite takes upgrades or a run well under the author time. The opponents' cars don't collide
   with yours and don't react to it.
 - **The Rookie may be hard for a brand-new player**: it takes 1.4 × the author time since v6.25.0 (1.6 × before),
   just slower than bronze (1.3 ×), and it doesn't crash or make mistakes.
@@ -1610,8 +1608,9 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   because the brakes lose grip on snow and the wall model does not. Walls still cost time on every track (a test), and
   the score punishes them; a wall-friction factor per surface would be the fix if players abuse it.
 - **The AI does not see the surface**: its inputs are the rays, speed, slip, yaw, aims, corners and (v6.15.0) the
-  nitro tank (`SENSOR_VERSION` 3), nothing about the ground; a network learns where the
-  dirt is on the tracks it trains on. A Racer network trained on an all-asphalt track brakes too late on snow.
+  nitro tank, nothing about the ground by name; since v7.5.0 the braking margin (`SENSOR_VERSION` 4) counts the car's grip
+  on the road there and ahead, so a network that uses it brakes earlier for a bend on snow. How the car slides there a
+  network learns on the tracks it trains on.
 - **The rally stages (v6.23.0)**: on Frozen Lake the Vortex's author run leans on the snow banks for 24 % of the
   run and the Drifter's for 9 % (the Vortex keeps 33 % of its grip on ice; the autopilot plans with 72 % of that
   and still runs wide), and on Dune Sea the Thunder's and the Vortex's author runs touch the walls for about 16 %.
@@ -1668,7 +1667,7 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   not stop it, and it usually drives worse than the car's own network (see the v6.2.0 verification).
 - There is no "reduce motion" option (the browser followed the system setting): the camera shake on wall hits and
   the nitro kick are always on (`ChaseCamera.reduce_motion` exists, nothing sets it).
-- Browser saves (localStorage) can't be carried over. Browser network files load here (widened to 19 inputs and 3
+- Browser saves (localStorage) can't be carried over. Browser network files load here (widened to 20 inputs and 3
   outputs); files saved since v6.15.0 don't load in the frozen browser version (it calls them version 1 networks).
 - No track overview map is generated (`web/docs/tracks-overview.svg` still shows the same tracks).
 - The file dialogs for networks are the system's native ones and were only exercised through code, not clicked.

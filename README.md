@@ -1678,9 +1678,9 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
      know. An AI comes with the tracks it trained on last ticked; leave one out, and the page warns you that it may forget it.
    - **Start with**: **Its AI** goes on from what this car's AI knows, **Beginners** know nothing. Before beginners take the
      place of an AI the car has, the game asks.
-   - **A car that hits a wall**: **Drives on** only loses the speed the wall costs, so the AI can learn to lean on a wall where
-     that is quicker than braking. **Is out** takes the car out of the round the moment it touches a wall, or a cone where
-     there are no walls, so it learns clean lines instead.
+   - **A car that hits a wall**: **Drives on** goes on racing, but loses points for every touch, more the harder it hits
+     and the longer it scrapes along, so the AI learns to brake. **Is out** takes the car out of the round the moment it
+     touches a wall, or a cone where there are no walls.
    - **Advanced** (**Tab**, X on the gamepad) has the rest. **Cars at once**: 20 to 400, normally 80; more find the way in
      fewer rounds, but each round takes longer. **Laps of a circuit**: 1 is quickest; an AI trained on one lap can still
      race three. **How much changes** from round to round: the chance that each connection in a brain is nudged,
@@ -1733,7 +1733,7 @@ spoils the checkpoint and the lap as it does for you (drifts and jumps refill no
 points). Training and Watch the AI use nitro; the AI cars you race
 don't (see [Nitro](#nitro)). New networks start with the nitro output switched off (its weights at zero) and evolve
 it from there, so a population of random drivers doesn't burn nitro into the walls.
-Measured with 80 cars, seed 1 and 150 generations at Max: on Rookie Oval the AI learned to fire nitro coming out of
+Measured in version 6.15.0 with 80 cars, seed 1 and 150 generations at Max: on Rookie Oval the AI learned to fire nitro coming out of
 the corners onto the straights (in a 3-lap race 13 burns, 9 % of the race, 86 % of it with a straight road ahead,
 using its whole tank and the 1.2 tanks its clean checkpoints refilled); its race takes 2:02.817 with nitro and
 2:04.533 with an empty tank. On Night Highway: 21 burns, 3:12.483 against 3:14.217. The same training run without
@@ -1747,20 +1747,36 @@ driving: a network trained with one car may get round with another (on Rookie Ov
 networks trained 20 generations each finished a lap with 14 of their 30 other cars, mostly slower than that car's
 own network) or crash out in the first corner, so train each car's AI with that car.
 
-With **Drives on** the AI learns to keep full throttle and turn many corners off the outside wall, because a wall
-works as a brake that is stronger than the tyres; with **Is out** it learns to brake and keep off the walls,
-which looks like clean racing but takes longer to learn. In the browser version, with 80 cars on one track,
-Hairpin Valley's best lap after 100 generations was 1:12.9 when they drove on against 1:27.1 when they were out (first
-finish in generation 0 against 44); the simulation here is the same, so expect the same kind of progress.
+**Braking** (version 7.5.0). With **Drives on** the AI used to keep full throttle and turn its corners off the outside wall:
+a wall slows a car faster than its tyres do, and all it cost was the speed. Now walls cost points, and the AI has a
+sense that tells it in time when to brake, the [braking margin](#how-the-ai-works). Beginners learn it within some 40
+generations and are hardly slower for it. Whole races of the best one after 100 generations, 80 cars, one lap a round, two
+runs each (the time against the author time, the time spent against a wall, the touches):
+
+| | Before (7.4.0) | Now |
+| --- | --- | --- |
+| Technical Trial, Racer | 0.98 / 0.98 × author, 21.5 / 14.7 s, 58 / 58 touches | 0.99 / 0.97 × author, 0.1 / 0.2 s, 2 / 2 touches |
+| Monaco, Vortex | 0.96 / 0.97 × author, 13.4 / 5.3 s, 42 / 30 touches | 1.03 / 0.99 × author, 0 / 0.1 s, 0 / 1 touch |
+| Coastal GP, Thunder | 0.94 / 0.97 × author, 2.6 / 3.6 s, 15 / 18 touches | 0.99 / 0.98 × author, 0.2 / 1.7 s, 2 / 4 touches |
+| Rookie Oval, Racer | 1.01 / 1.00 × author, 1.1 / 0.7 s, 5 / 3 touches | 1.01 / 1.00 × author, 1.0 / 0 s, 2 / 0 touches |
+
+What is left is mostly the second lap: a round of one lap starts from a standstill, so the AI has never seen the first
+corner at full speed. **Laps of a circuit** (Advanced) at 2 teaches it that too. With **Is out** the first touch ends the
+round for that car: it learns to brake as well, but it takes longer until the first one gets round at all (Technical Trial
+in generation 17, Monaco in generation 70, against generation 1 with **Drives on**).
 
 ### How the AI works
 
 - **Network** (`ai/network.gd`): a small fully connected network with tanh activations.
-  - 19 inputs (`ai/sensors.gd`): 9 distance rays fanning out from the nose (-90° to +90°, 100 m range),
+  - 20 inputs (`ai/sensors.gd`): 9 distance rays fanning out from the nose (-90° to +90°, 100 m range),
     speed, side slip, yaw rate, two "aim" angles to points on the road ahead (further ahead at higher speed),
     how much the road turns 25-60 m ahead, three **corner margins**: how much faster than its current
-    speed the car could take the tightest corner 0-50 m, 50-110 m and 110-200 m ahead, and (version 6.15.0)
-    the **nitro tank** (0 empty to 1 full). The corner margins are what teach it to brake before hairpins.
+    speed the car could take the tightest corner 0-50 m, 50-110 m and 110-200 m ahead, (version 6.15.0)
+    the **nitro tank** (0 empty to 1 full) and (version 7.5.0) the **braking margin**.
+  - The **braking margin** is what a driver knows who has walked the track: how much faster than now this car could be
+    here and still slow down for every corner to come, however far away it is. Above zero there is room, below zero it is
+    time to brake. The game works it out once for each track and car, from the bends of the road and what the car's tyres,
+    brakes and downforce can do. The corner margins alone look no further than 200 m, too short for a car at 300 km/h.
   - Speed and corner margins are measured against the car's own top speed, so "1" means flat out for every
     car and a corner the car can take flat out reads the same in each. For the Racer the inputs are exactly those of earlier versions, so Racer
     networks from version 6.0-6.1 and from the browser drive exactly as before.
@@ -1771,7 +1787,9 @@ finish in generation 0 against 44); the simulation here is the same, so expect t
 - **Evolution** (`ai/genetic.gd`): the top 5 % survive unchanged, parents are picked by tournament
   selection, children mix their parents neuron by neuron and are then mutated. A few random newcomers keep diversity up.
 - **Fitness** (`ai/trainer.gd`; the game calls it the **score**): 1000 × share of the race distance covered, + 200 × share of checkpoints reached,
-  + a bonus for finishing that grows the faster the car finishes. A car is out of the round when it touches a wall
+  + a bonus for finishing that grows the faster the car finishes, - (version 7.5.0) what walls cost: every second against one
+  counts like 4 s lost on the finish, every 1 m/s of speed a wall takes like 0.2 s (cars that drive on; 0 at the least).
+  A car is out of the round when it touches a wall
   (only when a car that hits one **is out**), stalls, drives backwards, is too slow to reach the next checkpoint, falls far
   behind the first car to finish, or runs out of time. Time limits scale with the length of the track.
 
@@ -1787,10 +1805,12 @@ finish in generation 0 against 44); the simulation here is the same, so expect t
   the picked car, so expect it to brake too early or too late until it has been trained with that car.
 
 The files are the same format as the browser version's: a network trained in the browser loads here. Since
-version 6.15.0 a saved network has 19 inputs and 3 outputs (`"sensorVersion": 3`), which the browser version
-can't read (it calls it a version 1 network); files from the browser and from versions 6.0-6.14 (18 inputs, 2
-outputs) load here and drive exactly as they did, with the nitro input and output added at zero weight, so they
-never fire nitro until they are trained further. The file contains the weights, the layer sizes, the sensor version,
+version 7.5.0 a saved network has 20 inputs and 3 outputs (`"sensorVersion": 4`), which the browser version
+can't read (it calls it a version 1 network). Files from the browser and from versions 6.0-6.14 (18 inputs, 2
+outputs) and those of versions 6.15-7.4 (19 inputs, 3 outputs) load here and drive exactly as they did: what they
+lack is added at zero weight, so they learn to use the braking margin (and the oldest ones nitro) when they are
+trained further. A score from before version 7.5.0 was earned while walls cost nothing, so the first round of further
+training sets a new one. The file contains the weights, the layer sizes, the sensor version,
 the car it was trained with (`"car": "thunder"`; a file without it, like every browser file and those of versions
 6.0-6.1, is a Racer network), the generation count, the fitness history, the tracks and wall rule it was trained
 with and the AI's best times. Networks from version 1 of the game (11 inputs) can't be used with these sensors
@@ -2022,7 +2042,7 @@ on Linux): a script error at start-up leaves Godot waiting instead of exiting.
 | `godot --headless --path . --script res://tools/headless_train.gd -- ...` | Trains the AI without the game window (see above) |
 | `godot --headless --path . --script res://tools/gen_tracks.gd` | Regenerates `data/tracks.json` from the track designs in the same file and checks the design rules (`-- --check` only compares) |
 | `godot --headless --path . --script res://tools/medals.gd` | Works out the medal times of every track and car and writes `data/medals.json`: about 45 minutes on 3 cores for eight cars (one car on all 22 tracks: 11 minutes on 4 threads; `-- --check` only compares, `-- --jobs=N` threads, `-- --update --tracks=a,b` sweeps only those tracks and keeps the others' times: 17 minutes for four tracks; `-- --factors` works gold, silver and bronze out again from the author times already in the file after a factor in `sim/medals.gd` changes, in a second, as version 6.9.0 did for bronze; `-- --js=<file>` compares with the browser version's times, author, gold and silver only since 6.9.0) |
-| `godot --headless --path . --script res://tools/opponents.gd` | The AI opponents in `data/opponents/`: `-- --train` trains a network per track and car with FleetSim (about 70 minutes for all 90 on 3 threads; `--cars=a,b --tracks=a,b` for some, `--retrain` to replace), `-- --tune` (version 6.25.0) trains every stored network on in the AI's level 3 car until 80 generations bring no race 0.3 % faster (about 2 hours for all 152 on 4 threads; `--skip-tuned` leaves those done), then without `--train` it sets each level's speed cap and stores its race time (about 15 minutes); `-- --check` re-runs every stored race and compares the times |
+| `godot --headless --path . --script res://tools/opponents.gd` | The AI opponents in `data/opponents/`: `-- --train` trains a network per track and car with FleetSim (about 70 minutes for all 90 on 3 threads; `--cars=a,b --tracks=a,b` for some, `--retrain` to replace), `-- --tune` (version 6.25.0) trains every stored network on in the AI's level 3 car, since version 7.5.0 with the help of the other cars' networks on that track, until 80 generations bring no race 0.3 % better, its walls counted (`--pass=1`, then `2`, ... goes on where a stopped round was; `--share=1/4` to `4/4` with `--threads=1` splits the work between four of them side by side: about 70 minutes for 60 generations of the 108 on the tracks with walls), then without `--train` it sets each level's speed cap and stores its race time and its seconds against a wall (about 15 minutes); `-- --check` re-runs every stored race and compares them |
 | `godot --headless --path . --script res://tools/corners.gd` | Lists the tight corners of every track (radius, road width, banking) and how the medal autopilot takes them with each car: its lowest speed and its wall contacts per lap there, from the author runs in `data/medals.json` (`-- --tracks=a,b`, `--max-r=40` for corners tighter than 40 m, `--sweep` for the wall contacts over all 50 settings of the medal sweep, as long as the medal sweep: about 16 minutes for five tracks on 3 threads; `--tracks-json=` and `--medals=` read older files, `--json=` writes the numbers). Made for version 6.6.0's corner rework |
 | `godot --headless --path . --script res://tools/car_stats.gd` | Measures every car's stats with the real physics and prints the `stats` lines for `sim/cars.gd` (`-- --check` only compares; about a minute; `-- --surface=dirt` or `snow` measures the cars on that surface instead, the numbers in [Road surfaces](#road-surfaces)) |
 | `godot --headless --path . --script res://tools/upgrades.gd` | Measures what the upgrades do with the real physics: every car stock and with each part's levels (`tools/car_stats.gd`'s numbers), the grip on dirt and snow with loose grip, and prints the `MEASURED` lines for `sim/upgrades.gd` (the engine's, the tyres' and the weight's levels: about 25 minutes on 4 threads; `--parts=weight` measures only some parts and prints the others as stored, about 9 minutes a part; `-- --check` only compares; `-- --laps` the medal autopilot's best lap times on four tracks stock and upgraded, `--quick` on 10 settings instead of 50, `--tracks=a,b --cars=a,b --sets=W10,all10`) |

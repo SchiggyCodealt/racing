@@ -4,16 +4,16 @@ extends RefCounted
 ## Elite on every track with every car, shipped in data/opponents/<car>.json.
 ## ------------------------------------------------------------------
 ## Each track and car has one network of its own, trained on that track with that car by
-## tools/opponents.gd --train (FleetSim, walls ride) until its race beats the gold medal, then (v6.25)
+## tools/opponents.gd --train (FleetSim) until its race beats the gold medal, then (v6.25)
 ## trained on with --tune in the AI's own car (UPGRADES: every part at level 3) until it stops
-## getting faster. Every level drives that network in that car; a level whose network would be faster than its pace
+## getting faster. (v7.5.0) Walls cost it points in training, so on the tracks that have them it brakes for its
+## corners; before, it took many of them off the outside wall. Every level drives that network in that car; a level whose network would be faster than its pace
 ## drives it with a speed cap (ai/sensors.gd AIDriver.speed_cap): it settles just under the cap on the
 ## straights and takes the corners as the network does. Each level's cap is set by
 ## tools/opponents.gd so that the opponent's race takes about `pace` × the car's author time
 ## (data/medals.json, the stock car's), and at least MIN_GAP × the next level up. Elite drives flat out
-## where that is no faster than 0.9 × the author time, and is held to about that where it is (leaning
-## on the walls, the tuned networks get to 0.75-0.83 × with the Apex on loose ground and on the snowy
-## hairpins); before v6.25 it was held to about the author time in the stock car. The opponent never
+## where that is no faster than 0.9 × the author time, and is held to about that where it is;
+## before v6.25 it was held to about the author time in the stock car. The opponent never
 ## collides with you and its race does not depend on yours, so its finish time is known: the
 ## file stores it, the menu shows it and tests check it (ai/opponent_race.gd runs it).
 ## Data-driven: a new level is one more LEVELS entry (and its rewards in sim/economy.gd).
@@ -23,7 +23,7 @@ extends RefCounted
 ##   Opponents.ids() -> ["rookie", "amateur", "pro", "expert", "elite"]   (slowest first)
 ##   Opponents.level(id) -> {id, name, pace, blurb} or {}
 ##   Opponents.rank(id) -> 0 (rookie) .. 4 (elite), -1 unknown
-##   Opponents.entry(track_id, car_id) -> {network (a network file), levels {id: {cap, time}},
+##   Opponents.entry(track_id, car_id) -> {network (a network file), levels {id: {cap, time, walls}},
 ##       generation, ...} or {} (none for this car, or made for another version of the track)
 ##   Opponents.time_of(track_id, car_id, level) -> the level's finish time (s), or -1
 ##   Opponents.cap_of(track_id, car_id, level) -> its speed cap (m/s; INF for none), or -1
@@ -32,7 +32,8 @@ extends RefCounted
 ##
 ## File (data/opponents/<car>.json, written by tools/opponents.gd; don't edit by hand):
 ##   {format, car, physics, upgrades, generated, method, tracks: {id: {sig, laps, seed, generation,
-##    network: {network file}, levels: {level: {cap (m/s, null = none), time (s)}}}}}
+##    network: {network file}, levels: {level: {cap (m/s, null = none), time (s), walls (v7.5.0, on tracks
+##    with walls: seconds against one in that race)}}}}}
 
 const DATA_DIR: String = "res://data/opponents"
 const FORMAT: String = "track-rush-opponents"
