@@ -1709,7 +1709,14 @@ project folder. One push to `main` for each, a check-in about the weekly usage l
 
 ### How v7.3.0 was checked
 
-CHECKED_730
+- Headless: every test file (1,391 checks). New: `_presets` in `test_sim.gd` (the store) and in `test_menu.gd` (the page and the
+  window with keys, mouse and pad), the window in the six window shapes of `_fit`.
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): 19 of the 20 scenarios pass, `garage` with four new checks (a preset
+  saved, loaded with its key on another track and with a click, driven with). `races` on Rookie Oval with the Racer only, `cup` its
+  first two races, `surfaces` without the rally stages; `perf` not run. In `audio race1=none` two of 33 checks of the real-time
+  listening failed (gaps in the sound, the machine was too slow that day); v7.2.0 fails the same two there, so they aren't new.
+- The exported game (the zip's own files, on Linux), played with keys alone: a preset saved under a typed name, loaded, raced.
+- Not checked: Windows, a real graphics card, a real gamepad (as before).
 
 ## The UI redesign (v7.0.0 on)
 
