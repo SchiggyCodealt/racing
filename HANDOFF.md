@@ -4,9 +4,12 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-23 (v7.2.0: the UI redesign, step 3 of 3, the last: an AI's training, `ui/pages/train_page.gd` and
+_Last updated: 2026-12-26 (v7.3.0: round 11, item 2 of 4: presets, up to three set-ups (tyres and wing) a car keeps by
+name (`SaveData.get_presets` / `set_preset` / `put_setup`, `ui/preset_screen.gd`, `ui/kit/slots.gd`); see
+[Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on). Older versions, newest first:
+v7.2.0: the UI redesign, step 3 of 3, the last: an AI's training, `ui/pages/train_page.gd` and
 `ui/pages/train_run_page.gd`; see [An AI's training](#an-ais-training-v720). It replaced `train_dashboard`, `car_chip`,
-`check_toggle`, `pad_ring` and `train_fitness_chart`, which the older sections below still name. Older versions, newest first:
+`check_toggle`, `pad_ring` and `train_fitness_chart`, which the older sections below still name;
 v7.1.0: the UI redesign, step 2 of 3: the race display, a pause menu on Esc in every race and
 the results, all in `ui/race/`; see [The UI redesign](#the-ui-redesign-v700-on). It replaced `finish_panel`, `result_row`,
 `cup_table`, `rev_bar`, `nitro_gauge` and `medal_dot` and moved `race_hud`, `race_minimap` and `timing_tower` there; the
@@ -115,14 +118,17 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v7.2.0, the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, presets, paused by the owner on 2026-11-21 until asked) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.3.0, round 11 begun (the MIT licence; presets; next: the garage car's newer parts, an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+
+Round 11 (asked on 2026-12-26): the MIT licence (done), presets (v7.3.0, done), the newer upgrade parts on the garage's car, an
+AI that brakes instead of leaning on the walls: see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
 
 The UI redesign (asked on 2026-12-21): the menus (v7.0.0, done), the race display with a pause menu and the results
 (v7.1.0, done), an AI's training (v7.2.0, done): see [The UI redesign](#the-ui-redesign-v700-on).
 
 Round 10 (asked on 2026-12-01): the race page (v6.42.0, done) and a garage window for the upgrades and looks with a turning car (v6.43.0, done): see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on).
 
-Round 9 (asked on 2026-11-20): eight upgrade ideas, one release each (v6.36.0 to v6.41.0, the gearbox skipped, presets paused): see [Round 9](#round-9-eight-upgrade-ideas-v6360-on).
+Round 9 (asked on 2026-11-20): eight upgrade ideas, one release each (v6.36.0 to v6.41.0, the gearbox skipped, the presets in v7.3.0): see [Round 9](#round-9-eight-upgrade-ideas-v6360-on).
 
 Round 8 (asked on 2026-11-20): the supercharger with a trial (v6.34.0, done) and the aero tune (v6.35.0, done): see [Round 8](#round-8-supercharger-and-aero-tune-v6340-on).
 
@@ -1670,6 +1676,41 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   Ride them the AI uses walls as brakes on twisty tracks; tracks can't cross themselves (no bridges). See
   web/HANDOFF.md for the full list.
 
+## Round 11: presets, garage parts, a braking AI (v7.3.0 on)
+
+Asked on 2026-12-26 ("1,4,7" to a list of ideas): (1) finish the leftovers: the presets, and the newer upgrade parts on the
+garage's car; (4) a smarter AI with "A car that hits a wall: Drives on": it leans on the walls where it should brake, a
+penalty for touching them in training should change that; (7) housekeeping: a licence, and the old Windows zips out of the
+project folder. One push to `main` for each, a check-in about the weekly usage limit between them.
+
+1. **Housekeeping (done)**: `LICENSE` (MIT, Copyright (c) 2026 SchiggyCodealt). The project folder keeps only the newest
+   Windows zip; any other version can be built again from its commit with `tools/release.sh`.
+2. **Presets (v7.3.0, done)**: below.
+3. **The newer parts on the garage's car**: next.
+4. **An AI that brakes**: after that.
+
+### Presets (v7.3.0)
+
+- **The store** (`sim/save.gd`): `career.presets {car: [{name, wing?, compound?} or null, up to 3]}`, beside `career.setups` and
+  made of the same `SETUP_KEYS`, so a new kind of setting is in both at once. `get_presets(car)` always gives `PRESETS` places,
+  `{}` for an empty one; `set_preset`, `drop_preset`; `preset_name` cleans a name (one line, 16 letters, "Preset 2" for none).
+  `put_setup(car, track, setup)` sets a track's whole set-up in one write (loading a preset). A hand-edited file is cleaned in
+  `_repair_career`, a new career has none. `UiData` has the same functions for tests without a save file. A preset keeps the
+  wing as a setting, so 5 stays "all the car has" and grows with it.
+- **The car page** (`ui/pages/car_page.gd`): `presets_c` (`UiSlots`, `ui/kit/slots.gd`: a row of places that are buttons; the
+  arrows move the white ring without pressing) and `save_btn` (P, X). `preset_in_use` compares what the car really uses (tyres,
+  and the wing capped at the levels bought); that one is yellow and the button says EDIT PRESET. 1 to 3 press the places.
+- **The window** (`ui/preset_screen.gd`, a `UiBand` like the messages and the trial; `MainMenu.presets`): the name (`UiField`,
+  `ui/kit/field.gd`: a line to type in; letters always go there, also while the ring is on something else), names to pick from
+  (`PresetScreen.names`, all a gamepad needs), the place, the buttons. A name can be as long as its button shows
+  (`UiSlots.fits`).
+- **Also**: Enter after a mouse click on a button is the yellow button's again, as its key says (`UiPage.press_at`); before, it
+  pressed the button that was clicked.
+
+### How v7.3.0 was checked
+
+CHECKED_730
+
 ## The UI redesign (v7.0.0 on)
 
 Asked on 2026-12-21: "I want you to redesign the entire ui from the ground up to male it more intuitive and usable. Feel
@@ -1879,8 +1920,9 @@ items; AI cars and medal times stay stock):
 6. **Nitro (v6.40.0, done)**: the Nitro part already is a bigger tank with a faster refill, so instead a five-level
    nitro tune opened at Nitro 5 for a stronger push, fitted with the arrow trial.
 7. **Cosmetics (v6.41.0, done)**: paint, five liveries, underglow; looks only.
-8. **Presets (paused)**: up to three named setups per car (wing, tyres), loaded on any track. The owner tapped "Stop
-   here" on 2026-11-21 before it was started; build it only when asked (its version number will be a later one).
+8. **Presets (v7.3.0, done)**: up to three named setups per car (wing, tyres), loaded on any track. The owner tapped "Stop
+   here" on 2026-11-21 before it was started and asked for it again on 2026-12-26: see
+   [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
 
 ### Item 1: the brakes (v6.36.0, done)
 

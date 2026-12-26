@@ -140,8 +140,15 @@ func _menu_pages(menu: MainMenu, prefix: String) -> void:
 	for s: Array in [
 			["tracks", func() -> void: menu.go_tab("race")],
 			["races", func() -> void: menu.open_races("duel")],
-			["car", func() -> void: menu.ask_car("drive")],
-			["garage", func() -> void: menu.go_tab("garage")],
+			["car", func() -> void:
+				UiData.set_preset("racer", 0, "Sprint", {"wing": 5, "compound": 1})
+				UiData.set_preset("racer", 1, "Long race", {"wing": 0, "compound": 2})
+				menu.ask_car("drive")],
+			["presets", func() -> void: menu.presets.keep("racer", {"wing": 5, "compound": 3})],
+			["preset", func() -> void: menu.presets.edit("racer", 1)],
+			["garage", func() -> void:
+				menu.presets.close()
+				menu.go_tab("garage")],
 			["looks", func() -> void: menu.garage.show_view("looks")],
 			["cups", func() -> void: menu.go_tab("cups")],
 			["records", func() -> void: menu.go_tab("records")],

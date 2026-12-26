@@ -158,6 +158,7 @@ func run(checker: Variant) -> bool:
 	_tyres()
 	_nitro_tune()
 	_looks()
+	_presets()
 	_field()
 	_endurance()
 	_cups()
@@ -4069,6 +4070,67 @@ func _looks() -> void:
 	SaveData.use_file(SaveData.DEFAULT_PATH)
 	clear.call()
 	t.check(ok, "the looks per car: factory unless set, for a car you own (not for one you don't, an unknown key or car); read back; a value past the end clamped; factory dropped from the file (no looks at all when every car is factory); a hand-edited file cleaned (a car not owned dropped)")
+
+
+## (v7.3) The presets: up to three set-ups a car keeps by name, to load on any track.
+func _presets() -> void:
+	t.section("the presets (v7.3.0, sim/save.gd presets): set-ups kept by name for each car")
+	t.check(SaveData.preset_name("  Rain  ", 0) == "Rain" and SaveData.preset_name("a\tb\n", 0) == "a b" and SaveData.preset_name("Zwölf Runden im Regen", 0) == "Zwölf Runden im" and
+		SaveData.preset_name("", 1) == "Preset 2" and SaveData.preset_name("  ", 2) == "Preset 3" and SaveData.preset_name(5, 0) == "Preset 1",
+		"a name is one line of at most %d letters without spaces around it; none: the number of its place" % SaveData.PRESET_NAME)
+	var path: String = "user://test_presets_save.json"
+	var clear := func() -> void:
+		for f: String in [path, path + ".bad", path + ".tmp"]:
+			if FileAccess.file_exists(f):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	var on_disk := func() -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(path))
+	clear.call()
+	SaveData.use_file(path)
+	SaveData.give_car("kestrel")
+	var none: Array[Dictionary] = [{}, {}, {}]
+	var sprint := {name = "Sprint", wing = 2, compound = 0}
+	var long := {name = "Long race", wing = 0, compound = 2}
+	var plain := {name = "Preset 2", wing = 5, compound = 1}
+	var ok: bool = SaveData.get_presets("racer") == none and SaveData.get_presets("vortex") == none and not (SaveData.get_presets("nope")[0]) and \
+		SaveData.set_preset("racer", 0, " Sprint ", {wing = 2, compound = 0}) and SaveData.set_preset("racer", 2, "Long race", {wing = -4, compound = 2}) and \
+		SaveData.set_preset("kestrel", 1, "", {}) and not SaveData.set_preset("vortex", 0, "x", {}) and not SaveData.set_preset("nope", 0, "x", {}) and \
+		not SaveData.set_preset("racer", 3, "x", {}) and not SaveData.set_preset("racer", -1, "x", {})
+	SaveData.use_file(path) # (read back from the file)
+	ok = ok and SaveData.get_presets("racer") == ([sprint, {}, long] as Array[Dictionary]) and SaveData.get_presets("kestrel") == ([{}, plain, {}] as Array[Dictionary])
+	var fp: Dictionary = on_disk.call().career.presets
+	var file_ok: bool = fp.keys().size() == 2 and (fp.racer as Array).size() == 3 and fp.racer[1] == null and fp.racer[0] == {"name": "Sprint", "wing": 2.0, "compound": 0.0} and \
+		fp.kestrel == [null, {"name": "Preset 2"}] # (numbers in a JSON file are floats)
+	t.check(ok and file_ok, "kept per car at the place asked for, for a car you own; read back; the file keeps only what isn't at its default, null for an empty place")
+
+	# loading one: the whole set-up of a track in one go
+	ok = SaveData.put_setup("racer", "monaco", SaveData.get_presets("racer")[2]) and SaveData.get_setup("racer", "monaco") == {wing = 0, compound = 2} and \
+		SaveData.put_setup("racer", "le-mans", SaveData.get_presets("racer")[0]) and SaveData.get_setup("racer", "le-mans") == {wing = 2, compound = 0} and \
+		SaveData.put_setup("racer", "monaco", {wing = 3}) and SaveData.get_setup("racer", "monaco") == {wing = 3, compound = 2} and \
+		not SaveData.put_setup("vortex", "monaco", sprint) and not SaveData.put_setup("racer", "", sprint) and not (on_disk.call().career.setups.racer.monaco as Dictionary).has("name")
+	SaveData.put_setup("racer", "monaco", plain)
+	SaveData.put_setup("racer", "le-mans", plain)
+	t.check(ok and not (on_disk.call().career as Dictionary).has("setups"), "a preset loads on any track (its tyres and its wing, not its name); one that is all defaults leaves nothing in the file")
+
+	# replacing, renaming, emptying
+	ok = SaveData.set_preset("racer", 0, "Rain", sprint) and SaveData.get_presets("racer")[0] == {name = "Rain", wing = 2, compound = 0} and SaveData.drop_preset("racer", 2) and \
+		not SaveData.drop_preset("racer", 2) and not SaveData.drop_preset("racer", 7) and (on_disk.call().career.presets.racer as Array).size() == 1
+	ok = ok and SaveData.drop_preset("racer", 0) and SaveData.drop_preset("kestrel", 1) and not (on_disk.call().career as Dictionary).has("presets") and SaveData.get_presets("racer") == none
+	# a hand-edited file: junk values and places, a fourth one, a car not owned
+	var disk: Dictionary = on_disk.call()
+	disk.career.presets = {"racer": [{"name": 7, "wing": 99, "gear": 3}, "junk", {"name": "  Wet  ", "compound": "soft"}, {"name": "fourth"}], "vortex": [{"name": "x"}], "kestrel": 3, "junk": null}
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(disk))
+	f.close()
+	SaveData.use_file(path)
+	ok = ok and SaveData.get_presets("racer") == ([{name = "Preset 1", wing = 5, compound = 1}, {}, {name = "Wet", wing = 5, compound = 1}] as Array[Dictionary]) and \
+		SaveData.get_presets("vortex") == none and SaveData.get_presets("kestrel") == none
+	SaveData.add_money(1) # (a write)
+	ok = ok and (on_disk.call().career.presets as Dictionary).keys() == ["racer"]
+	SaveData.reset_career()
+	ok = ok and SaveData.get_presets("racer") == none and not (on_disk.call().career as Dictionary).has("presets")
+	SaveData.use_file(SaveData.DEFAULT_PATH)
+	clear.call()
+	t.check(ok, "replaced, renamed, emptied (nothing left in the file after the last one); a hand-edited file cleaned; a new career drops them")
 
 
 ## SaveData.reset_everything(): a backup of the save next to it (an older backup kept, renamed), then

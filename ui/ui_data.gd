@@ -565,9 +565,14 @@ static func get_setup(id: String, track_id: String) -> Dictionary:
 ## (v6.38) Set key `key` ("wing", (v6.39) "compound") of car `id`'s setup on track `track_id` (free);
 ## false for a car not owned. Keys at their default are dropped.
 static func set_setup(id: String, track_id: String, key: String, value: int) -> bool:
+	return SaveData.SETUP_KEYS.has(key) and put_setup(id, track_id, {key: value})
+
+
+## (v7.3) Set the keys of car `id`'s setup on track `track_id` that `setup` has (a preset has all of them).
+static func put_setup(id: String, track_id: String, setup: Dictionary) -> bool:
 	if _save:
-		return SaveData.set_setup(id, track_id, key, value)
-	if not owns_car(id) or not SaveData.SETUP_KEYS.has(key) or track_id == "":
+		return SaveData.put_setup(id, track_id, setup)
+	if not owns_car(id) or track_id == "":
 		return false
 	var c: Dictionary = store.career
 	if not (c.get("setups") is Dictionary):
@@ -575,17 +580,55 @@ static func set_setup(id: String, track_id: String, key: String, value: int) -> 
 	if not (c.setups.get(id) is Dictionary):
 		c.setups[id] = {}
 	var one := get_setup(id, track_id)
-	one[key] = value
 	var keep := {}
 	for k: String in SaveData.SETUP_KEYS:
 		var r: Array = SaveData.SETUP_KEYS[k]
-		var v := clampi(int(one[k]), int(r[0]), int(r[1]))
+		var v := clampi(int(setup.get(k, one[k])), int(r[0]), int(r[1]))
 		if v != int(r[2]):
 			keep[k] = v
 	if keep.is_empty():
 		(c.setups[id] as Dictionary).erase(track_id)
 	else:
 		c.setups[id][track_id] = keep
+	return true
+
+
+## (v7.3) The set-ups car `id` keeps by name, to load on any track: SaveData.PRESETS places, each {name, wing,
+## compound} (as get_setup's) or {} for an empty one.
+static func get_presets(id: String) -> Array[Dictionary]:
+	if _save:
+		return SaveData.get_presets(id)
+	var all: Variant = store.career.get("presets")
+	return SaveData.clean_presets(all.get(id) if all is Dictionary and owns_car(id) else null)
+
+
+## (v7.3) Keep `setup` as `name` at place `k` of car `id`'s presets, in place of what is there (free); false for
+## a car not owned.
+static func set_preset(id: String, k: int, name: String, setup: Dictionary) -> bool:
+	if _save:
+		return SaveData.set_preset(id, k, name, setup)
+	var p := {"name": SaveData.preset_name(name, k)}
+	for key: String in SaveData.SETUP_KEYS:
+		p[key] = setup.get(key)
+	return _put_preset(id, k, p)
+
+
+## (v7.3) Empty place `k` of car `id`'s presets.
+static func drop_preset(id: String, k: int) -> bool:
+	return SaveData.drop_preset(id, k) if _save else _put_preset(id, k, {})
+
+
+static func _put_preset(id: String, k: int, p: Dictionary) -> bool:
+	if not owns_car(id) or k < 0 or k >= SaveData.PRESETS:
+		return false
+	var list := get_presets(id)
+	if p.is_empty() and list[k].is_empty():
+		return false
+	list[k] = p
+	var c: Dictionary = store.career
+	if not (c.get("presets") is Dictionary):
+		c.presets = {}
+	c.presets[id] = SaveData.presets_json(SaveData.clean_presets(list))
 	return true
 
 

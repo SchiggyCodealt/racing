@@ -19,7 +19,8 @@ extends Control
 ## `stack` is the way back: the steps to a race, then a page opened on top of them. Back goes down one.
 ## Every bit of game data comes through UiData; the menu only emits signals and the game acts on them
 ## (game/app.gd). `input` is a MenuInput or anything with its interface; it is read every frame while the
-## menu shows. Over the pages: the trial that fits a tuned part (trial) and the terminal.
+## menu shows. Over the pages: the trial that fits a tuned part (trial), the window that names a preset
+## (presets) and the terminal.
 
 signal drive
 signal race_ghost
@@ -64,6 +65,7 @@ var ai: AiPage
 var train: TrainPage
 var settings: SettingsPage
 var trial: TrialScreen
+var presets: PresetScreen
 var terminal: TerminalScreen
 ## name -> page, and the names of the pages open, the one that shows last.
 var pages := {}
@@ -133,6 +135,9 @@ func _init() -> void:
 	terminal.closed.connect(show_prompts)
 	trial = TrialScreen.new()
 	add_child(trial)
+	presets = PresetScreen.new()
+	add_child(presets)
+	presets.changed.connect(refresh)
 	cups.start_cup.connect(func(id: String, lv: String) -> void: ask_car("cup_start", [id, lv]))
 	cups.next_race.connect(func() -> void: ask_car("cup_next"))
 	settings.action.connect(func(key: String) -> void:
@@ -229,6 +234,7 @@ func show_menu(on: bool) -> void:
 		_go(stack)
 	else:
 		trial.visible = false
+		presets.close()
 		terminal.close()
 		for p: UiPage in pages.values():
 			p.close()
@@ -439,8 +445,8 @@ func _process(dt: float) -> void:
 		return
 	if input != null:
 		handle_keys(input)
-	if input == null or terminal.visible or trial.visible:
-		_held.wait_for_release() # (the keys are for a question, the terminal or the trial)
+	if input == null or terminal.visible or trial.visible or presets.visible:
+		_held.wait_for_release() # (the keys are for a question, the terminal, the trial or a preset's name)
 	else:
 		var dir := _held.step(dt)
 		if dir != "":
@@ -472,8 +478,11 @@ func handle_keys(inp: Object) -> void:
 		_terminal_was_open = terminal.visible
 		inp.clear_pressed()
 		return
-	if trial.visible:
-		trial.handle_keys(inp)
+	if trial.visible or presets.visible:
+		if trial.visible:
+			trial.handle_keys(inp)
+		else:
+			presets.handle_keys(inp)
 		inp.clear_pressed()
 		return
 	if not _global(inp):

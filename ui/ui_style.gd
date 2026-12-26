@@ -238,6 +238,27 @@ static func style_label(l: Label, kind: String, size: int, color: Color, spacing
 		add_shadow(l)
 
 
+## (v7.3) A line to type in, `size` px high letters, without a frame of its own: a plate goes round it
+## (the terminal, ui/kit/field.gd).
+static func line_edit(size: int) -> LineEdit:
+	var l := LineEdit.new()
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.caret_blink = true
+	l.caret_blink_interval = 0.5
+	l.context_menu_enabled = false
+	l.add_theme_font_override("font", font("text_semi", size, 0.0, true))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", TEXT)
+	l.add_theme_color_override("font_selected_color", TEXT)
+	l.add_theme_color_override("font_placeholder_color", TEXT_3)
+	l.add_theme_color_override("caret_color", ACCENT)
+	l.add_theme_color_override("selection_color", Color(ACCENT, 0.3))
+	l.add_theme_constant_override("caret_width", 2)
+	for st in ["normal", "focus", "read_only"]:
+		l.add_theme_stylebox_override(st, empty_box())
+	return l
+
+
 ## The read-out shadow (CSS text-shadow 0 1px 3px rgba(0,0,0,.8)) on a Label.
 static func add_shadow(l: Label, color: Color = SHADOW, offset_y: int = 1, size: int = 3) -> void:
 	l.add_theme_color_override("font_shadow_color", color)

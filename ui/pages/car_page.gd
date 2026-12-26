@@ -6,13 +6,14 @@ extends UiPage
 ## - Left: what is about to start, the car's name, what it is good at, its numbers with everything
 ##   bought, START (BUY with the price for a car you don't own) and the way to the garage.
 ## - Right: its set-up for this track, free and kept for each car and track: the tyres (sim/tyres.gd) and
-##   how much of its wing it uses.
+##   how much of its wing it uses. (v7.3.0) Under them the car's presets: up to three set-ups kept by name
+##   (SAVE PRESET, ui/preset_screen.gd), each loaded on any track with one press (or the keys 1 to 3).
 ## - Bottom: every car with your best time and medal on this track, or its price.
 ## It opens from the race page and from a cup (menu.ask_car); menu.start_pending() starts what was chosen.
 
 const CarStrip := preload("res://ui/pages/car_strip.gd")
 const LEFT_W := 372.0
-const RIGHT_W := 300.0
+const RIGHT_W := 316.0
 
 ## The track the race is on ("" unknown: no set-up then).
 var track_id := ""
@@ -24,11 +25,13 @@ var bars: UiBars
 var go_btn: UiSlab
 var garage_btn: UiSlab
 var setup: PanelContainer
+var save_btn: UiSlab
 var setup_l: Label
 var tyres_c: UiChoice
 var tyres_l: Label
 var wing_c: UiChoice
 var wing_l: Label
+var presets_c: UiSlots
 var strip: UiTiles
 var _band: Control
 
@@ -72,17 +75,29 @@ func _init() -> void:
 	row.add_theme_constant_override("separation", 10)
 	col.add_child(row)
 	# the set-up for this track
-	setup = UiStyle.panel(UiStyle.box(UiStyle.PANEL, false, [16, 14, 16, 16]))
+	setup = UiStyle.panel(UiStyle.box(UiStyle.PANEL, false, [16, 12, 16, 16]))
 	setup.mouse_filter = Control.MOUSE_FILTER_STOP
 	UiStyle.place(setup, [1, 0, 1, 0], [-UiStyle.EDGE - RIGHT_W, 28, -UiStyle.EDGE, 0])
 	add_child(setup)
 	var box := UiStyle.vbox(0)
 	setup.add_child(box)
-	box.add_child(UiStyle.label("Set-up", "display_bold", 26, UiStyle.TEXT, 0.03, true, false, false, 28))
+	var head := UiStyle.hbox(0)
+	var head_l := UiStyle.label("Set-up", "display_bold", 26, UiStyle.TEXT, 0.03, true, false, false, 28)
+	head_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(head_l)
+	save_btn = UiSlab.small("Save preset", ["KeyP", "PadX"])
+	save_btn.tall = 32.0
+	save_btn.pad_x = 14.0
+	save_btn.font_size = 16
+	save_btn.pressed.connect(keep_setup)
+	head.add_child(save_btn)
+	box.add_child(head)
+	box.add_child(UiStyle.gap(0, 2))
 	setup_l = body_text(RIGHT_W - 32.0, UiStyle.T_SMALL)
 	setup_l.custom_minimum_size.y = 42
 	box.add_child(setup_l)
-	box.add_child(UiStyle.gap(0, 14))
+	box.add_child(UiStyle.gap(0, 10))
 	tyres_c = UiChoice.make("Tyres", [], null)
 	tyres_c.stretch = true
 	tyres_c.item_h = 40.0
@@ -96,11 +111,11 @@ func _init() -> void:
 		UiData.set_setup(UiData.picked_car(), track_id, "compound", int(v))
 		refresh())
 	box.add_child(tyres_c)
-	box.add_child(UiStyle.gap(0, 8))
+	box.add_child(UiStyle.gap(0, 6))
 	tyres_l = body_text(RIGHT_W - 32.0, UiStyle.T_SMALL)
-	tyres_l.custom_minimum_size.y = 64
+	tyres_l.custom_minimum_size.y = 42
 	box.add_child(tyres_l)
-	box.add_child(UiStyle.gap(0, 16))
+	box.add_child(UiStyle.gap(0, 12))
 	wing_c = UiChoice.make("Wing", [], null)
 	wing_c.stretch = true
 	wing_c.item_h = 40.0
@@ -109,10 +124,18 @@ func _init() -> void:
 		set_at(wing_c, false)
 		pick_wing(int(v)))
 	box.add_child(wing_c)
-	box.add_child(UiStyle.gap(0, 8))
+	box.add_child(UiStyle.gap(0, 6))
 	wing_l = body_text(RIGHT_W - 32.0, UiStyle.T_SMALL)
-	wing_l.custom_minimum_size.y = 64
+	wing_l.custom_minimum_size.y = 63
 	box.add_child(wing_l)
+	box.add_child(UiStyle.gap(0, 12))
+	presets_c = UiSlots.new()
+	presets_c.caption = "Presets"
+	presets_c.note = "for every track"
+	presets_c.pressed.connect(func(k: int) -> void:
+		set_at(presets_c, false)
+		use_preset(k))
+	box.add_child(presets_c)
 	# the cars
 	var s := CarStrip.add_to(self)
 	strip = s.strip
@@ -121,7 +144,7 @@ func _init() -> void:
 		set_at(strip, false)
 		menu.select_car(UiData.car_ids()[i]))
 	strip.chosen.connect(func(_i: int) -> void: go_on())
-	for c: Control in [strip, go_btn, garage_btn, tyres_c, wing_c]:
+	for c: Control in [strip, go_btn, garage_btn, save_btn, tyres_c, wing_c, presets_c]:
 		add_stop(c)
 	at = strip
 	resized.connect(_place_car)
@@ -199,7 +222,81 @@ func refresh() -> void:
 		wing_l.text = "No wing on this car yet. The garage sells one: more grip in fast corners, a little less top speed."
 	else:
 		var st := Upgrades.stats(car, used)
-		wing_l.text = "More wing grips harder in fast corners and costs top speed. Now %.2f g at speed, %d km/h at most." % [float(st.gripFast), roundi(float(st.top))]
+		wing_l.text = "More wing grips harder in fast corners and costs top speed. Now %.2f\u00a0g at speed, %d\u00a0km/h at most." % [float(st.gripFast), roundi(float(st.top))]
+	_show_presets(car, set_, have_wing)
+
+
+## The car's presets: the one that is what is set now is yellow, and the button over them edits that one then.
+func _show_presets(car: String, now: Dictionary, wing: int) -> void:
+	var list: Array = []
+	var saved := UiData.get_presets(car)
+	var mine := preset_in_use(saved, now, wing)
+	for k in saved.size():
+		var p := saved[k]
+		if p.is_empty():
+			list.append({"text": "Empty", "empty": true, "act": "Save here", "tip": "Save these tyres and this wing here, to load them on any track"})
+			continue
+		var what := PresetScreen.words(p, wing)
+		var on := k == mine
+		list.append({"text": String(p.name), "sub": what, "on": on, "act": "Edit %s" % p.name if on else "Load %s" % p.name,
+			"tip": "%s: %s. %s" % [p.name, what, "In use on this track; press it again to rename or delete it" if on else "Load it on this track (key %d)" % (k + 1)]})
+	presets_c.items = list
+	save_btn.text = "Save preset" if mine < 0 else "Edit preset"
+	save_btn.tooltip_text = "Save these tyres and this wing as a preset, to load them on any track" if mine < 0 else "Rename or delete the preset %s" % saved[mine].name
+
+
+## Which of `saved` is the set-up `now` for a car with `wing` levels of the wing, -1 none.
+static func preset_in_use(saved: Array[Dictionary], now: Dictionary, wing: int) -> int:
+	for k in saved.size():
+		var p := saved[k]
+		if not p.is_empty() and int(p.compound) == int(now.compound) and mini(wing, int(p.wing)) == mini(wing, int(now.wing)):
+			return k
+	return -1
+
+
+func _in_use() -> int:
+	var car := UiData.picked_car()
+	return preset_in_use(UiData.get_presets(car), UiData.get_setup(car, track_id), UiData.upgrade_levels(car)[Upgrades.index_of("wing")])
+
+
+## SAVE PRESET keeps the set-up under a name; one that is kept already can be renamed or deleted (EDIT PRESET).
+func keep_setup() -> void:
+	var car := UiData.picked_car()
+	var k := _in_use()
+	UiSound.play("ui_confirm")
+	if k >= 0:
+		menu.presets.edit(car, k)
+	else:
+		menu.presets.keep(car, UiData.get_setup(car, track_id))
+
+
+## A press on the preset at place `k`: it is loaded on this track; the one in use is changed, an empty place
+## keeps the set-up.
+func use_preset(k: int) -> void:
+	var car := UiData.picked_car()
+	var p: Dictionary = UiData.get_presets(car)[k]
+	UiSound.play("ui_confirm")
+	if p.is_empty():
+		menu.presets.keep(car, UiData.get_setup(car, track_id), k)
+	elif k == _in_use():
+		menu.presets.edit(car, k)
+	else:
+		UiData.put_setup(car, track_id, p)
+		refresh()
+
+
+## P (X) saves the set-up, 1 to 3 are the presets.
+func keys(inp: Object) -> bool:
+	if not setup.visible:
+		return false
+	if inp.consume(["KeyP", "PadX"]):
+		keep_setup()
+		return true
+	for k in presets_c.items.size():
+		if inp.consume(["Digit%d" % (k + 1), "Numpad%d" % (k + 1)]):
+			use_preset(k)
+			return true
+	return false
 
 
 ## A track's surfaces in small letters: "asphalt, dirt".
@@ -233,6 +330,7 @@ func prompts() -> Array:
 		{"keys": ["ArrowLeft", "ArrowRight"], "pad": ["PadNav"], "text": "Pick a car"}]
 	if setup.visible:
 		out.append({"keys": ["ArrowUp"], "pad": [], "text": "Tyres and wing"})
+		out.append({"keys": ["Digit1", "Digit2", "Digit3"], "pad": [], "text": "Presets", "press": ""})
 	if garage_btn.visible:
 		out.append({"keys": ["KeyU"], "pad": [], "text": "Garage"})
 	out.append({"keys": ["Escape"], "pad": ["PadB"], "text": "Back"})
