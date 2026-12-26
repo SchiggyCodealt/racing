@@ -19,7 +19,8 @@ extends SceneTree
 ##   ghost      1: draw them as ghosts
 ##   frames     frames of motion before the shot (default 40)
 ##   noglass    1: hide the glass (to see the driver)
-##   up         upgrade levels engine,tyres,nitro,loose (v6.11, e.g. 3,3,3,3): the parts they show
+##   up         upgrade levels in the order of sim/upgrades.gd (v6.11, e.g. 3,3,3,3 or all eleven): the pieces
+##              they put on the car (world/car_parts.gd)
 
 func _initialize() -> void:
 	var o := {}

@@ -4,9 +4,11 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-26 (v7.3.0: round 11, item 2 of 4: presets, up to three set-ups (tyres and wing) a car keeps by
-name (`SaveData.get_presets` / `set_preset` / `put_setup`, `ui/preset_screen.gd`, `ui/kit/slots.gd`); see
-[Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on). Older versions, newest first:
+_Last updated: 2026-12-26 (v7.4.0: round 11, item 3 of 4: the newer upgrade parts on the car's model, a piece for each of the
+eleven parts on all nine cars (`world/car_parts.gd`); see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
+Older versions, newest first:
+v7.3.0: round 11, item 2 of 4: presets, up to three set-ups (tyres and wing) a car keeps by
+name (`SaveData.get_presets` / `set_preset` / `put_setup`, `ui/preset_screen.gd`, `ui/kit/slots.gd`);
 v7.2.0: the UI redesign, step 3 of 3, the last: an AI's training, `ui/pages/train_page.gd` and
 `ui/pages/train_run_page.gd`; see [An AI's training](#an-ais-training-v720). It replaced `train_dashboard`, `car_chip`,
 `check_toggle`, `pad_ring` and `train_fitness_chart`, which the older sections below still name;
@@ -118,10 +120,10 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v7.3.0, round 11 begun (the MIT licence; presets; next: the garage car's newer parts, an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.4.0, round 11 under way (the MIT licence; presets; the newer upgrade parts on the car; next: an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
-Round 11 (asked on 2026-12-26): the MIT licence (done), presets (v7.3.0, done), the newer upgrade parts on the garage's car, an
-AI that brakes instead of leaning on the walls: see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
+Round 11 (asked on 2026-12-26): the MIT licence (done), presets (v7.3.0, done), the newer upgrade parts on the garage's car
+(v7.4.0, done), an AI that brakes instead of leaning on the walls: see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
 
 The UI redesign (asked on 2026-12-21): the menus (v7.0.0, done), the race display with a pause menu and the results
 (v7.1.0, done), an AI's training (v7.2.0, done): see [The UI redesign](#the-ui-redesign-v700-on).
@@ -328,7 +330,8 @@ three levels each, so money is still useful once all six cars are bought." What 
   every tyre (wider per tyre level, on the spinning bones), a blue band round each tail pipe per nitro level, mud
   flaps with an accent strip behind the rear wheels for loose grip on cars with arches and no flaps of their own
   (shape key `mudflaps`: the Drifter has them; the open-wheeled Dune gets none). 840-2,736 triangles more with everything
-  at level 3 (the Thunder has four tail pipes).
+  at level 3 (the Thunder has four tail pipes). Since v7.4.0 the pieces of all eleven parts are in `world/car_parts.gd`: see
+  [The upgrades' pieces](#the-upgrades-pieces-v740).
 - **The terminal**: `upgrade` (every car's levels), `upgrade <car>` (its levels and next prices), `upgrade <car>
   <part> <0-3>`, `upgrade <car> max | stock`, `upgrade all max | stock` (owned cars, free), `buy <car> <part>` (with
   money), and an Upgrades row in `status` (each upgraded car's code, "Racer E3 T3 N3 L3", and what its parts cost).
@@ -1686,8 +1689,42 @@ project folder. One push to `main` for each, a check-in about the weekly usage l
 1. **Housekeeping (done)**: `LICENSE` (MIT, Copyright (c) 2026 SchiggyCodealt). The project folder keeps only the newest
    Windows zip; any other version can be built again from its commit with `tools/release.sh`.
 2. **Presets (v7.3.0, done)**: below.
-3. **The newer parts on the garage's car**: next.
-4. **An AI that brakes**: after that.
+3. **The newer parts on the garage's car (v7.4.0, done)**: below.
+4. **An AI that brakes**: next.
+
+### The upgrades' pieces (v7.4.0)
+
+- **`world/car_parts.gd`** has what every upgrade looks like (the first five moved there from `car_build.gd`). `piece(id, part,
+  levels, rig, detail)` makes one part's piece, cached; `build` puts a car's pieces together (`CarBuild.upgrades` calls it); the
+  mesh is cached in `CarModel.upgrade_meshes` (the last 24). Same material and bones as the car, so brakes spin and steer,
+  springs move with the body, the Vortex's extra plane tilts with its active wing. Each level adds or grows something: a rib
+  on the blower, a fin on the skirts, a piston on the caliper, a gas bottle on the springs from level 3, a second pair of
+  nitro bottles from level 4.
+- **`PLACES`** says where each car carries them, in metres in the car's own frame. They were measured on the finished bodies
+  (the engine, the sills, the deck and the wing sit elsewhere on every car); a new car needs a row of its own, and a changed
+  body a look at its row.
+- **Colours**: each part keeps its own on every car (purple springs, red calipers, blue bottles, yellow tyre rings); the
+  skirts, the blower's scoop and the wing's end plates take the car's paint or accent. Bare metal uses the kit's half-metal
+  finish (`ALLOY`): full `METAL` mirrors its surroundings, and those are black in the garage.
+- **What is drawn**: the levels a `CarModel` is given: in the garage all you bought, on the car page and in a race with the
+  wing the set-up picked. Ghosts and the AI drivers of a grid race have none.
+- **Cost**: at most 11,356 triangles for a car with everything (4,974 on low detail), 16-26 ms to build all of them, 8-13 ms
+  for one level more, once each.
+
+### How v7.4.0 was checked
+
+- Headless: every test file (1,395 checks). New in `test_world.gd`, `_car_parts`: on all nine cars every level of every part
+  adds surface, the pieces together are the sum of the parts, none is inside out or lower than 4.5 cm over the road, every
+  separate piece touches its car, and the triangles stay in their budget.
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 20 scenarios run (`races` with three track and car pairs, `cup` its
+  first two races, `surfaces` without the rally stages); `garage` buys a level and finds it on the car on the stand. Everything
+  passes but the loudness checks of `audio`, which listens in real time: on this slow machine the sound has gaps (2-3 of 33-34
+  checks). v7.2.0 fails the same ones the same day, and no sound code changed.
+- Looked at: all nine cars from every side in the garage's studio, each part at levels 1, 3 and 5, and in daylight while
+  braking, steering, turning and in the air.
+- The exported game (the zip's own files, on Linux), played with keys alone: levels of three parts bought in the garage, each on
+  the car at once, and a race with them.
+- Not checked: Windows, a real graphics card, a real gamepad (as before).
 
 ### Presets (v7.3.0)
 
@@ -1711,9 +1748,9 @@ project folder. One push to `main` for each, a check-in about the weekly usage l
 
 - Headless: every test file (1,391 checks). New: `_presets` in `test_sim.gd` (the store) and in `test_menu.gd` (the page and the
   window with keys, mouse and pad), the window in the six window shapes of `_fit`.
-- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): 19 of the 20 scenarios pass, `garage` with four new checks (a preset
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): 19 of the 20 scenarios pass in full, `garage` with four new checks (a preset
   saved, loaded with its key on another track and with a click, driven with). `races` on Rookie Oval with the Racer only, `cup` its
-  first two races, `surfaces` without the rally stages; `perf` not run. In `audio race1=none` two of 33 checks of the real-time
+  first two races, `surfaces` without the rally stages. In `audio race1=none` two of 33 checks of the real-time
   listening failed (gaps in the sound, the machine was too slow that day); v7.2.0 fails the same two there, so they aren't new.
 - The exported game (the zip's own files, on Linux), played with keys alone: a preset saved under a typed name, loaded, raced.
 - Not checked: Windows, a real graphics card, a real gamepad (as before).
@@ -1892,8 +1929,8 @@ each, a check-in about the weekly usage limit between them.
 - `ui/car_stand.gd` `CarStand`: SubViewportContainer (stretch) + SubViewport (`own_world_3d`, MSAA 4x, update when
   visible): a sky for reflections, three directional lights, a floor disc that fades out (the underglow decal and the
   contact shadow land on it), the model centred on the body box, turning at 0.4 rad/s, a drag turns it. `show_car()`
-  rebuilds only when the car, levels or looks changed. The model is CarModel as in a race; it shows the first five
-  parts' pieces (CarBuild.upgrades), not the later parts (no pieces for them yet).
+  rebuilds only when the car, levels or looks changed. The model is CarModel as in a race, with a piece for every upgrade
+  (`world/car_parts.gd`; the six later parts since v7.4.0).
 - Keys (`GarageScreen.handle_keys`, forwarded by MainMenu before the car page): the part keys, P / V / G, C / Shift+C
   and LB / RB, arrows / pad over the chips and looks (`PadNav`), Enter / A, Esc / B. The car page keeps its part and
   look keys (shortcuts) and adds U; its pad list has the Garage button instead of the chips and looks.
