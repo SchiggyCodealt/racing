@@ -198,7 +198,7 @@ how fast they can still be to make every corner ahead. @@README_RESULT@@ An AI y
 | --- | --- |
 | ![Night Highway with the headlights on and the nitro burning, at 196 km/h. At the edges of the screen: lap 1 of 3, the clock with a split of +0.450 in red, the author time to beat with the best time and a score of 10,000 at x5, the map with two sectors done in green, and gear, speed, revs and nitro](docs/screenshots/driving.png) | ![The results of a grid race on Rookie Oval, 1st of 6 on the Pro grid: 2:04.183, a gold medal and New best, the top three cars on the podium with you on the highest step, the result with the gaps on the right, and along the bottom the yellow button Next track beside Retry, Garage and Menu](docs/screenshots/field-podium.png) |
 
-![An AI learning to drive the Vortex on Lighthouse Bay: the crowd of cars in a bend, the one in the lead in a yellow ring with the rays it measures the road with. On the left generation 29, 80 of 80 still driving, the best score 1,667 and the best time 0:49.833; on the right that car's brain at work and the score from round to round; along the bottom the speed, the camera and the buttons Done, Race it and Watch it](docs/screenshots/training.png)
+![An AI learning to drive the Vortex on Lighthouse Bay: the crowd of cars on the way out of a bend, the one in the lead far ahead with the rays it measures the road with. On the left generation 29, 80 of 80 still driving, 26 that touched a wall, the best score 1,657 and the best time 0:50.567; on the right that car's brain at work and the score from round to round; along the bottom the speed, the camera and the buttons Done, Race it and Watch it](docs/screenshots/training.png)
 
 ## Play it on Windows
 
@@ -1709,7 +1709,7 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
 
 | The advanced settings | From above |
 | --- | --- |
-| ![The same page with Advanced picked: how many cars at once, the laps of a circuit, how much changes from round to round, and the brain cells, greyed out with the note that its AI keeps the 12 it has](docs/screenshots/training-advanced.png) | ![An AI training on Silverstone seen from above: the whole circuit as a line, with white dots for the cars strung out along it and a yellow one for the car in the lead](docs/screenshots/training-above.png) |
+| ![The same page with Advanced picked: how many cars at once, the laps of a circuit, how much changes from round to round, and the brain cells, greyed out with the note that its AI keeps the 12 it has](docs/screenshots/training-advanced.png) | ![An AI training on Silverstone seen from above: the whole circuit as a line, with white dots for the cars strung out along it, a yellow one for the car in the lead and a grey one for a car that got stuck](docs/screenshots/training-above.png) |
 
 **Max** draws none of the 3D view: the track's photo stands there, with how many times faster than real time it goes. It runs on
 a background thread with the native trainer (FleetSim, a small C++ library in `bin/` that steps the whole crowd on

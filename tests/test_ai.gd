@@ -22,10 +22,15 @@ extends RefCounted
 ##   (v6.25: Elite under the author time and at most about 10 % under it, Expert about the author
 ##   time, Pro between gold and silver, Amateur between silver and bronze, Rookie slower than
 ##   bronze), the AI's car is the level 3 one; a sample of their races re-run (ai/opponent_race.gd) finish on the stored time
-##   to the millisecond; the speed cap of AIDriver
+##   to the millisecond; the speed cap of AIDriver; (v7.5) they brake instead of using the walls
 ## About a minute with the extension (most of it the GDScript simulation), longer without.
 
 const FIXTURE := "res://tests/fixtures/ai_web_network.json"
+## v7.5.0: how much the AI opponents may touch the walls: the seconds against one in a race at most, the share of the
+## races without a touch at least, and the share of all their racing at most.
+const WALLS_MOST := 1.0
+const WALLS_CLEAN := 0.9
+const WALLS_SHARE := 0.001
 ## (v6.27) The pairs whose networks, trained again without barriers (cones and a run-off on the
 ## tracks with loose ground) and trained on further, still miss the levels' usual bounds: the
 ## network flat out is a little slower than the author time (the Elite then drives with no cap,
@@ -1494,6 +1499,13 @@ func _opponents() -> void:
 	var amateur_min: float = 0.0
 	var pro_off: Array = []
 	var expert_off: Array = []
+	# (v7.5.0: they brake for their corners: the seconds of each level's race against a wall)
+	var walled: int = 0
+	var clean: int = 0
+	var on_walls: float = 0.0
+	var racing: float = 0.0
+	var longest: float = 0.0
+	var walls_bad: Array = []
 	for car: String in Cars.ids():
 		for tid: String in Tracks.ids():
 			if not Opponents.has_track(tid, car):
@@ -1516,6 +1528,17 @@ func _opponents() -> void:
 				if lv.cap != null and absf(time - target) > (0.1 if loose else 0.02) * target:
 					off.append("%s/%s %s %.3f" % [car, tid, ids[k], time / target])
 				above = time
+				if lv.has("walls") == Tracks.build(tid).open_edges:
+					walls_bad.append("%s/%s %s: walls %s" % [car, tid, ids[k], lv.get("walls")])
+				elif lv.has("walls"):
+					var against: float = float(lv.walls)
+					walled += 1
+					clean += 1 if against == 0.0 else 0
+					on_walls += against
+					racing += time
+					longest = maxf(longest, against)
+					if against > WALLS_MOST:
+						walls_bad.append("%s/%s %s: %.1f s" % [car, tid, ids[k], against])
 			var elite: float = float(e.levels.elite.time)
 			var rookie: float = float(e.levels.rookie.time)
 			worst_elite = maxf(worst_elite, elite / float(m.author))
@@ -1551,6 +1574,9 @@ func _opponents() -> void:
 		Opponents.file_data("racer").get("upgrades") is Array and Upgrades.clean(Opponents.file_data("racer").upgrades) == Opponents.UPGRADES,
 		"the AI opponents drive their car with every part at upgrade level 3 (v6.25), and the files say so")
 	t.check(off.is_empty(), "each slowed level within 2 %% of its target (pace × author, at least %.2f × the level above) %s" % [Opponents.MIN_GAP, off])
+	t.check(walls_bad.is_empty() and walled == 12 * Cars.ids().size() * ids.size() and clean >= WALLS_CLEAN * walled and on_walls <= WALLS_SHARE * racing,
+		"they brake instead of using the walls (v7.5.0): %d of %d races between walls without touching one, %.2f s against them in an hour of racing, %.1f s in a race at most %s" % [
+			clean, walled, on_walls / racing * 3600.0, longest, walls_bad])
 
 	# the races: re-run with ai/opponent_race.gd (the game's AI ghost race), they finish on the stored time
 	var runs: Array = []

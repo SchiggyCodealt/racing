@@ -4,9 +4,13 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-26 (v7.4.0: round 11, item 3 of 4: the newer upgrade parts on the car's model, a piece for each of the
-eleven parts on all nine cars (`world/car_parts.gd`); see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
+_Last updated: 2026-12-26 (v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
+points in the training, a 20th sense, the braking margin (`Sensors.speed_plan`, sensor version 4, FleetSim 8), and the 108
+opponents on the 12 tracks with walls trained again (`tools/opponents.gd --tune`); see
+[An AI that brakes](#an-ai-that-brakes-v750).
 Older versions, newest first:
+v7.4.0: round 11, item 3 of 4: the newer upgrade parts on the car's model, a piece for each of the
+eleven parts on all nine cars (`world/car_parts.gd`); see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on);
 v7.3.0: round 11, item 2 of 4: presets, up to three set-ups (tyres and wing) a car keeps by
 name (`SaveData.get_presets` / `set_preset` / `put_setup`, `ui/preset_screen.gd`, `ui/kit/slots.gd`);
 v7.2.0: the UI redesign, step 3 of 3, the last: an AI's training, `ui/pages/train_page.gd` and
@@ -120,10 +124,10 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v7.4.0, round 11 under way (the MIT licence; presets; the newer upgrade parts on the car; next: an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.5.0, round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
 Round 11 (asked on 2026-12-26): the MIT licence (done), presets (v7.3.0, done), the newer upgrade parts on the garage's car
-(v7.4.0, done), an AI that brakes instead of leaning on the walls: see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
+(v7.4.0, done), an AI that brakes instead of leaning on the walls (v7.5.0, done): see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
 
 The UI redesign (asked on 2026-12-21): the menus (v7.0.0, done), the race display with a pause menu and the results
 (v7.1.0, done), an AI's training (v7.2.0, done): see [The UI redesign](#the-ui-redesign-v700-on).
@@ -1674,9 +1678,9 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
 - `TrackBuilder.get_gates()` caches gates for unusual lap counts lazily and is not thread-safe for those (the game
   only uses each track's own lap count, which is built up front).
 - From the browser version, still true: medal times come from a simple centre-line autopilot (a good driver can beat
-  author); car balance, nitro and points were tuned with autopilots, not people; with Walls:
-  Ride them the AI uses walls as brakes on twisty tracks; tracks can't cross themselves (no bridges). See
-  web/HANDOFF.md for the full list.
+  author); car balance, nitro and points were tuned with autopilots, not people; tracks can't cross themselves (no
+  bridges). See web/HANDOFF.md for the full list. (The AI that used walls as brakes is gone since v7.5.0; the medal
+  autopilot, a simple centre-line driver, still brushes them on the snow and in the tightest corners.)
 
 ## Round 11: presets, garage parts, a braking AI (v7.3.0 on)
 
