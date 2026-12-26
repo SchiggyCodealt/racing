@@ -34,7 +34,9 @@ extends SceneTree
 ##          passes, so a stopped one goes on where it was), --from=<folder> (--tune: the other cars'
 ##          networks come from the files there, a copy made before the pass, so the order the cars are
 ##          tuned in makes no difference), --share=k/n (--train and --tune: every n-th job from the
-##          k-th on, 1/n .. n/n: n processes side by side, one --threads=1 each, share the work)
+##          k-th on, 1/n .. n/n: n processes side by side, one --threads=1 each, share the work),
+##          --walls-cost=N (--train and --tune: walls count N times as much, for a corner a car keeps
+##          crashing in because it is quicker everywhere else: Le Mans' Mulsanne corner took 4)
 ## Every run drives the AI's car (v6.25: Opponents.spec, the car with Opponents.UPGRADES).
 ## Re-run after changing the physics, a car, the sensors, the network or a track (a track whose
 ## signature changed has no opponents until it is trained again: --train --tracks=<id>, then
@@ -55,6 +57,9 @@ const PATIENCE_GAIN: float = 0.003
 ## (v7.5.0) Laps a training run on a circuit raced over several laps.
 const RUN_LAPS: int = 2
 
+## (--walls-cost) How many times the usual walls cost in this run.
+static var walls_times: float = 1.0
+
 var _opt: Dictionary = {}
 var _jobs: Array[Dictionary] = []
 var _next: int = 0
@@ -66,6 +71,7 @@ func _initialize() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		_opt[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	walls_times = float(_opt.get("walls-cost", 1.0))
 	var cars: PackedStringArray = String(_opt.cars).split(",") if _opt.has("cars") else Cars.ids()
 	var tracks: PackedStringArray = String(_opt.tracks).split(",") if _opt.has("tracks") else Tracks.ids()
 	for c: String in cars:
@@ -177,7 +183,7 @@ static func cost_of(r: Dictionary) -> float:
 
 
 static func wall_cost(r: Dictionary) -> float:
-	return Trainer.wall_seconds(r.wall_steps, r.wall_speed)
+	return walls_times * Trainer.wall_seconds(r.wall_steps, r.wall_speed)
 
 
 ## Put one entry into the car's file, read again just before: other processes may have stored theirs.
@@ -190,7 +196,8 @@ static func store(car_id: String, track_id: String, e: Dictionary) -> void:
 ## The trainer of both steps: in the AI's car, no nitro, walls that cost points. `more`: how it starts.
 static func trainer_for(t: BuiltTrack, car_id: String, threads: int, more: Dictionary) -> Trainer:
 	var opts: Dictionary = {tracks = [t], population_size = 80, mutation_rate = 0.1, hidden = [12], laps = run_laps(t), walls = "ride", nitro = false,
-		car_id = car_id, native = true, threads = threads, spec = Opponents.spec(car_id)}
+		car_id = car_id, native = true, threads = threads, spec = Opponents.spec(car_id),
+		wall_second = walls_times * Trainer.DEFAULT_TRAINING.wall_second, wall_hit = walls_times * Trainer.DEFAULT_TRAINING.wall_hit}
 	opts.merge(more, true)
 	return Trainer.new(opts)
 

@@ -1731,8 +1731,15 @@ wall and 5.1 touches for every minute of racing, hardly any braking. Two changes
 - `--share=k/n` with `--threads=1`: n processes side by side (a car's file is read again before each write, `store()`); `--pass=N`
   goes on where a stopped pass was; `--from=<folder>`: a copy of `data/opponents` made before the pass, where the other cars'
   networks are read from, so the order makes no difference.
+- `--walls-cost=N`: walls count N times as much in that run. For Le Mans: after three passes eight of the nine cars still hit
+  the outside wall of the Mulsanne corner (from 270-300 km/h down to 80, the hardest braking of all), the one hit of their
+  race. A network that brakes a little late is quicker in every other corner, and those that braked in time lost 1-7 s
+  elsewhere at first, more than the hit cost. Two passes with 4 made all nine clean.
+- What was run for v7.5.0: `--pass=1` (60 generations) and `--pass=2` (80) on the 12 tracks, a third for the Quadra, the Vortex and
+  the Racer on Monaco, then two on Le Mans with `--walls-cost=4`: about four hours in all, four processes on four cores.
 - The levels then keep off the walls too: a speed cap at which the car touches one is moved up to 2 % when it doesn't there,
-  and each level's seconds against a wall are stored (`walls`) and tested.
+  and each level's seconds against a wall are stored (`walls`) and tested. They take about an hour on three threads now (up to
+  12 more races for a level that touches a wall).
 
 @@RESULT@@
 

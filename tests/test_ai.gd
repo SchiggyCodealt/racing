@@ -1383,8 +1383,10 @@ func _training_cars() -> void:
 		var fin: Variant = tr.best_times.get("rookie-oval", {}).get("finish")
 		var last: Dictionary = h[h.size() - 1]
 		# (the same random first generation for every car: one of them may finish by luck, so the
-		# whole population's average is the measure, with a finish and a best that never drops)
-		t.check(tr.best_fitness > 1500.0 and tr.best_fitness >= float(h[0].best) and float(last.avg) > float(h[0].avg) + 200.0 and fin != null,
+		# whole population's average is the measure, with a finish and a best that never drops. It rises by
+		# 187 to 680 in 12 generations, 375 on average, over four seeds and these eight cars; with v7.4's 19
+		# inputs by 201 to 798, 388 on average)
+		t.check(tr.best_fitness > 1500.0 and tr.best_fitness >= float(h[0].best) and float(last.avg) > float(h[0].avg) + 150.0 and fin != null,
 			"%s: 40 random drivers on rookie-oval (walls: crash), 12 generations: best %.0f -> %.0f, average %.0f -> %.0f, best finish %s (%.1f s)" % [
 				Cars.get_car(id).name, h[0].best, tr.best_fitness, h[0].avg, last.avg, UiFormat.time(fin) if fin != null else "none",
 				(Time.get_ticks_msec() - t0) / 1000.0])
