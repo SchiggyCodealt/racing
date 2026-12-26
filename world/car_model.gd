@@ -46,9 +46,9 @@ extends Node3D
 ## between the axles. A ghost makes no smoke, skid marks or sparks and has no
 ## lights or glass; it shows the nitro jets (and with opts.dust, v6.10, dust and snow spray). The car's meshes are on visual
 ## layer CAR_LAYER (the contact shadow and the headlights skip them).
-## v6.11.0: opts.levels, the car's upgrade levels [engine, tyres, nitro, loose grip, weight]: what they
-## add is drawn as one more skinned mesh with the car's material (CarBuild.upgrades: bigger
-## exhaust tips, yellow tyre rings, blue nitro bands, mud flaps); not on a ghost.
+## v6.11.0: opts.levels, the car's upgrade levels in the order of sim/upgrades.gd: what they add is
+## drawn as one more skinned mesh with the car's material (world/car_parts.gd: a piece for each part,
+## all eleven since v7.4); not on a ghost.
 ## v6.41.0: opts.looks, the car's cosmetics {paint, livery, glow} (sim/looks.gd, SaveData.get_looks): the
 ## paint as its body colour (unless opts.color), the livery drawn by the car shader over the painted
 ## body, and underglow: a coloured glow on the road under the car (a decal and a small light); not on a ghost.
@@ -70,6 +70,8 @@ const TAIL_ON := 0.75
 const TAIL_BRAKE := 3.4
 ## How long the fist pump lasts (s).
 const CELEBRATION := 3.6
+## How many upgrade meshes are kept for the next model that shows the same levels.
+const UP_KEPT := 24
 
 var car_id := "racer"
 var ghost := false
@@ -153,6 +155,7 @@ var _rest_fore: Array[Basis] = []
 var _paint := Color()
 
 static var _mesh_cache: Dictionary = {}
+static var _up_cache: Dictionary = {} # (upgrade_meshes)
 static var _skin: Skin = null
 
 
@@ -327,8 +330,9 @@ func _apply_detail() -> void:
 		glass_mesh.custom_aabb = m["aabb"]
 		glass_mesh.visible = (m["glass"] as ArrayMesh).get_surface_count() > 0
 	if upgrade_mesh != null:
-		upgrade_mesh.mesh = upgrade_meshes(car_id, levels, detail)["mesh"]
-		upgrade_mesh.custom_aabb = m["aabb"]
+		var u := upgrade_meshes(car_id, levels, detail)
+		upgrade_mesh.mesh = u["mesh"]
+		upgrade_mesh.custom_aabb = (m["aabb"] as AABB).merge(u["aabb"])
 	if _mat != null:
 		_mat.set_shader_parameter("seam_strength", 1.0 if detail > 0 else 0.0)
 
@@ -338,14 +342,19 @@ func triangles() -> int:
 	return int(meshes(car_id, detail)["triangles"]) + (int(upgrade_meshes(car_id, levels, detail)["triangles"]) if upgrade_mesh != null else 0)
 
 
-## (v6.11) The mesh of the upgrades' parts of car `id` at `levels` and `d`: {mesh, triangles}, built once.
+## (v6.11) The mesh of the upgrades' parts of car `id` at `levels` and `d`: {mesh, triangles, aabb}. The last
+## UP_KEPT are kept (v7.4: every level bought is another mesh; the pieces they are put together from stay).
 static func upgrade_meshes(id: String, lv: PackedInt32Array, d: int) -> Dictionary:
-	var key := "up:%s:%s:%d" % [id, Upgrades.code(lv), d]
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
+	var key := "%s:%s:%d" % [id, Upgrades.code(lv), d]
+	if _up_cache.has(key):
+		return _up_cache[key]
 	var kit: Kit = CarBuild.upgrades(id, lv, d)
-	var out := {"mesh": kit.to_mesh(true), "triangles": kit.triangles()}
-	_mesh_cache[key] = out
+	var mesh := kit.to_mesh(true)
+	# (as for the car's own box: room for what the bones move)
+	var out := {"mesh": mesh, "triangles": kit.triangles(), "aabb": mesh.get_aabb().grow(0.12)}
+	if _up_cache.size() >= UP_KEPT:
+		_up_cache.erase(_up_cache.keys()[0])
+	_up_cache[key] = out
 	return out
 
 

@@ -183,6 +183,10 @@ Loading an AI from a file now asks before it replaces the one the car has.
 Version 7.3.0 adds [presets](#presets): keep up to three set-ups for each car, its tyres and its wing, under a name, and
 load one on any track with one press.
 
+Version 7.4.0 puts the newer upgrades **on the car**: the supercharger, the aero tune, the brakes, the suspension, the wing
+and the nitro tune each have a piece of their own now, on all nine cars, and it grows with every level. The car on its stand
+in the garage shows a level the moment you buy it (see [What you see on the car](#what-you-see-on-the-car)).
+
 ![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 
 | Driving at night | After a grid race |
@@ -195,7 +199,7 @@ load one on any track with one press.
 
 ### The ready-made game (no installation)
 
-1. Get `TrackRush-7.3.0-windows.zip`. It is made with the export steps in
+1. Get `TrackRush-7.4.0-windows.zip`. It is made with the export steps in
    [Making the game files](#making-the-game-files-export); it is not stored in the repository
    itself (it is about 40 MB), so it is shared separately, for example attached to a release on
    the repository's GitHub **Releases** page.
@@ -322,14 +326,14 @@ buys it. The **Garage** button (U) opens the garage, and Back returns here.
 
 #### The garage
 
-The picked car on its stand as it is now, with its paint, livery and underglow and the parts its upgrades show; drag it to
-turn it. The list has every part with its levels and the price of the next one: green when you can pay it, grey when not,
+The picked car on its stand as it is now, with its paint, livery and underglow and
+[a piece for every upgrade](#what-you-see-on-the-car) you bought; drag it to turn it. The list has every part with its levels and the price of the next one: green when you can pay it, grey when not,
 **Full** at the top level. The parts that need another one first stand under it with what they need ("Nitro 5"). On the right
 is the part you are on: what it does now, what the next level does, the car's bars with the gain in green, and the button
 that buys the level. **Tab** (or **X**) changes to the car's [looks](#looks-version-6410), and the photos at the bottom to
 another car.
 
-![The garage for the Thunder: the list of eleven parts with their levels and prices (engine and brakes Full, the nitro tune waiting for Nitro 5), the blue Thunder with a cyan underglow on its stand, and on the right the nitro at level 4 of 10, "Now +38 % tank and refill, Level 5 +45 %", the bars and Buy $10,550](docs/screenshots/garage.png)
+![The garage for the Thunder: the list of eleven parts with their levels and prices (engine and brakes Full, the nitro tune waiting for Nitro 5), the blue Thunder with a cyan underglow on its stand, purple springs in its front wings, red calipers behind the spokes and a second plane on its wing, and on the right the nitro at level 4 of 10, "Now +38 % tank and refill, Level 5 +45 %", the bars and Buy $10,550](docs/screenshots/garage.png)
 
 #### The other tabs
 
@@ -972,12 +976,32 @@ table, the rest for [the supercharger](#the-supercharger), [the aero tune](#the-
 - **Records and ghosts** remember the levels of the run (they are kept in the save file with it); a ghost replays the
   run exactly whatever the car has now, since it stores where the car was. Older records and ghosts count as stock.
 - **reset career** (in the terminal) makes every car stock again.
-- **On the car:** a bigger, polished exhaust tip per engine level, a yellow ring on every tyre that widens with the tyre
-  level, a blue band round the tail pipes per nitro level, mud flaps behind the rear wheels with loose grip (not on
-  the Drifter, which has its own, nor on the open-wheeled Dune) and a carbon cover over every wheel's hub with the
-  weight part, bigger with each level.
+- **On the car:** every part has a piece of its own that grows with its level, see
+  [below](#what-you-see-on-the-car).
 - **A lighter car in a pack.** Contacts between cars are shared by weight, so a lightened car is pushed about a
   little more by a heavier one in grid races and the cups.
+
+#### What you see on the car
+
+(The first five parts since versions 6.11.0 and 6.21.0, the other six since 7.4.0.) Every part you buy shows on the car, a
+little bigger with each level: on its stand in the garage and on the car page, on its photo among the cars, and in the race.
+
+| Part | On the car |
+| --- | --- |
+| **Engine** | polished exhaust tips, bigger and a little further out each level |
+| **Supercharger** | a ribbed blower with a pulley, a belt and a scoop in the car's paint: up through the bonnet of the Kestrel, the Thunder, the Drifter and the Quadra, behind the cabin of the others; longer, taller and with one more rib each level |
+| **Nitro** | blue bands round the tail pipes, one more each level up to four, then thicker |
+| **Nitro tune** | blue nitro bottles strapped to the body, bigger each level, a second pair from level 4 |
+| **Tyres** | a yellow ring on every tyre, wider each level |
+| **Loose grip** | mud flaps behind the rear wheels (not on the Drifter and the Quadra, which have their own, nor on the open-wheeled Dune and Apex) |
+| **Suspension** | purple springs over the wheels, thicker each level, with a brass gas bottle from level 3; on the Dune round its own dampers |
+| **Brakes** | bright drilled discs behind the spokes, bigger each level, in red calipers that reach further round them |
+| **Weight** | carbon covers over the wheels' hubs, bigger each level |
+| **Aero tune** | skirts along the sills with small upright fins, one more each level |
+| **Wing** | one more plane above the car's own wing, higher and steeper each level (on the Kestrel and the Dune, which have none, on posts); in a race it is the wing you picked in the [set-up](#the-wing), so with the wing off it isn't there |
+
+They are drawn only: how a car drives comes from the numbers in this chapter. Ghosts and the AI drivers' cars in a grid race
+stay plain.
 
 #### The supercharger
 
@@ -1243,9 +1267,9 @@ moment you fire it: out of a slow corner, after a respawn, at the start.
 `buy <car> nitrotune` points to the garage; `upgrade <car> nitrotune <0-5>` sets it for free, on nitro 5 or above
 (a nitro part set below 5 takes the tune off). The AI opponents have no nitro tune, and the medal times stay stock.
 
-| The garage, every part of the Racer bought | On the car |
+| The garage, every part of the Racer bought | Where each part sits |
 | --- | --- |
-| ![The garage with the Racer fully upgraded: all eleven parts Full, "80 of 80 upgrade levels" at the bottom right, the red Racer from the front on its stand, and on the right the engine at level 10 of 10, "Now +33 % power", over the bars](docs/screenshots/upgrades.png) | ![The Racer from behind, stock and with every part at level 3: bigger exhaust tips with blue nitro bands and a yellow ring on the tyre](docs/screenshots/upgrades-car.png) |
+| ![The garage with the Racer fully upgraded: all eleven parts Full, "80 of 80 upgrade levels" at the bottom right, the red Racer from behind on its stand with blue bands on its exhausts, two planes over its own wing and skirts with white fins, and on the right the engine at level 10 of 10, "Now +33 % power", over the bars](docs/screenshots/upgrades.png) | ![The red Racer with every part at its top, seen from the front, each piece named: purple springs for the suspension, blue bottles for the nitro tune, a ribbed blower with a scoop for the supercharger, one more plane on the wing, discs with red calipers for the brakes, skirts with fins for the aero tune, carbon hub covers for the weight, yellow rings for the tyres; in a small picture from behind the bigger exhausts of the engine, the blue bands of the nitro and the mud flaps of the loose grip](docs/screenshots/upgrades-car.png) |
 
 ### Looks (version 6.41.0)
 
@@ -1268,7 +1292,7 @@ come.
 
 | The garage's looks | The Thunder at night |
 | --- | --- |
-| ![The garage's looks for the Thunder: the fourteen paints as colours with Blue picked, the six liveries with Stripes picked, the underglows with Cyan picked, and on the stand the blue Thunder with white stripes and a cyan light under it](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 164 km/h with the nitro burning, a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
+| ![The garage's looks for the Thunder: the fourteen paints as colours with Blue picked, the six liveries with Stripes picked, the underglows with Cyan picked, and on the stand the blue Thunder with white stripes and a cyan light under it](docs/screenshots/looks.png) | ![The blue Thunder from behind on Night Highway at 185 km/h with the nitro burning, a cyan underglow lighting the road round it](docs/screenshots/looks-race.png) |
 
 ### Your ghost
 
@@ -1968,7 +1992,7 @@ In the Godot editor:
 2. **Project → Export…**, pick **Windows Desktop**, click **Export Project…**, untick **Export With Debug**,
    and save as `build/windows/TrackRush.exe`.
 3. For a zip to share: put `TrackRush.exe` and `libtrackrush.windows.template_release.x86_64.dll` (plus a short
-   README) in a zip, like `TrackRush-7.3.0-windows.zip`.
+   README) in a zip, like `TrackRush-7.4.0-windows.zip`.
 
 From the command line (the same presets; delete the `.godot` folder first for a clean build):
 
@@ -1978,8 +2002,8 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Track
 godot --headless --path . --export-release "Linux" build/linux/TrackRush.x86_64
 ```
 
-`tools/release.sh 7.3.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
-project and writes `build/TrackRush-7.3.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
+`tools/release.sh 7.4.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
+project and writes `build/TrackRush-7.4.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
 
 The Windows build can be made on Linux and the other way round. The Linux build's training library needs a
 recent Linux (glibc 2.38, as in Ubuntu 24.04 or newer); on an older one the game runs and trains in GDScript.
@@ -2072,9 +2096,9 @@ sim/                    game logic without any graphics: tracks, road surfaces, 
 ai/                     the AI: network, evolution, sensors and driver, trainer, an opponent's race (opponent_race.gd)
 native/                 the C++ source of FleetSim, the fast training simulation (built into bin/)
 bin/                    the built FleetSim libraries for Windows and Linux (trackrush.gdextension names them)
-world/                  3D: track mesh, terrain and scenery, sky and themes, car models (car_shapes.gd: the six
-                        bodies; car_build.gd + car_kit.gd: one skinned mesh per car with its driver; car_model.gd:
-                        the skeleton's animation and lights), effects (smoke, dust, snow spray, skids, sparks, nitro),
+world/                  3D: track mesh, terrain and scenery, sky and themes, car models (car_shapes.gd: the bodies;
+                        car_build.gd + car_kit.gd: one skinned mesh per car with its driver; car_parts.gd: a piece for
+                        every upgrade; car_model.gd: the skeleton's animation and lights), effects (smoke, dust, snow spray, skids, sparks, nitro),
                         chase camera, the AI fleet and sensor rays, the podium (podium.gd) and its trophies (trophy.gd); shaders/ (road_surface: dirt
                         and snow roads)
 ui/                     the interface, built in code: the menu's frame (main_menu.gd), all it knows about the game (ui_data.gd),

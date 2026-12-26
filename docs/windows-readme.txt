@@ -1,4 +1,4 @@
-Track Rush 7.3.0 for Windows (64-bit)
+Track Rush 7.4.0 for Windows (64-bit)
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
@@ -10,12 +10,20 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 7.3.0: presets. On the car page, keep up to three set-ups for each car
-(its tyres and its wing) under a name: Save preset at the top of the set-up
-panel, P, or X on a gamepad. A click on a preset, or 1, 2 and 3, loads it on
-any track. A second click on the one in use renames or deletes it.
+New in 7.4.0: the newer upgrades show on the car. The supercharger, the aero
+tune, the brakes, the suspension, the wing and the nitro tune each have a
+piece of their own now, on all nine cars, and it grows with every level: a
+blower through the bonnet or behind the cabin, skirts with fins, bright discs
+in red calipers, purple springs, one more plane on the wing, blue bottles.
+The car on its stand in the garage shows a level the moment you buy it, and
+you race with it. How the cars drive is unchanged.
 
 Earlier versions, newest first:
+7.3.0   presets. On the car page, keep up to three set-ups for each car (its
+        tyres and its wing) under a name: Save preset at the top of the
+        set-up panel, P, or X on a gamepad. A click on a preset, or 1, 2 and
+        3, loads it on any track. A second click on the one in use renames or
+        deletes it.
 7.2.0   training your AI in the same look as everything else. A page of its
         own asks how it trains next: tick the tracks on their photos, choose
         whether it starts with its AI or with beginners, press Enter. The

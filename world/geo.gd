@@ -469,6 +469,23 @@ static func torus(r: float, tube: float, radial := 12, tubular := 48, arc := TAU
 	return g
 
 
+## A round tube from a to b (radius ra at a, rb at b).
+static func tube(a: Vector3, b: Vector3, ra: float, rb := -1.0, seg := 8, caps := true) -> Geo:
+	var d := b - a
+	var len := d.length()
+	var g := cylinder(rb if rb > 0.0 else ra, ra, len, seg, 1, not caps) # top (+y) at b
+	var y := d / len
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	var z := x.cross(y)
+	return g.xform(Transform3D(Basis(x, y, z), (a + b) * 0.5))
+
+
+## A basis whose y axis is `y`.
+static func basis_y(y: Vector3) -> Basis:
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	return Basis(x, y, x.cross(y))
+
+
 ## Lathe around y: points are (radius, height).
 static func lathe(points: PackedVector2Array, segments := 12) -> Geo:
 	var g := _new()
