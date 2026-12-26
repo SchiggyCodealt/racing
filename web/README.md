@@ -520,7 +520,7 @@ the AI's inputs or the walls changed); version 2 networks still load, but should
 
 ## Licence
 
-No licence has been chosen for this project yet. Three.js is © three.js authors, MIT licence ([vendor/three.LICENSE](vendor/three.LICENSE)).
+This project is under the MIT licence ([../LICENSE](../LICENSE)). Three.js is © three.js authors, MIT licence ([vendor/three.LICENSE](vendor/three.LICENSE)).
 The Barlow and Barlow Condensed fonts in `vendor/fonts/` are © 2017 The Barlow Project Authors
 (https://github.com/jpt/barlow), SIL Open Font License 1.1 ([vendor/fonts/OFL.txt](vendor/fonts/OFL.txt)); the files
 are subsets (Latin letters, digits and punctuation) of the originals, four weights in about 80 KB.

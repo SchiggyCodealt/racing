@@ -2080,11 +2080,15 @@ web/                    the browser version 5.0.0 (ignored by Godot)
 export_presets.cfg      Windows and Linux export settings
 .github/workflows/      CI: the Godot tests and the browser version's self-test
 HANDOFF.md              status, how the port was checked, conventions, known limitations and what comes next
+LICENSE                 the MIT licence
 ```
 
 ## Licence
 
-No licence has been chosen for the game yet. Godot Engine is © the Godot Engine contributors, MIT licence
+Track Rush is under the [MIT licence](LICENSE): anyone may use, change and share it, the code as well as the tracks, the
+sounds and the pictures made for it, as long as the copyright notice stays with it.
+
+What others made keeps its own licence. Godot Engine is © the Godot Engine contributors, MIT licence
 (https://godotengine.org/license); the exported game contains it. The Barlow and Barlow Condensed fonts in
 `assets/fonts/` are © 2017 The Barlow Project Authors (https://github.com/jpt/barlow), SIL Open Font License 1.1
 ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)); the files are subsets (Latin letters, digits and punctuation) of

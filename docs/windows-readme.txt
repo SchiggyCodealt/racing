@@ -188,11 +188,16 @@ that save folder if you want your records gone too).
 
 Credits
 -------
+Track Rush is under the MIT License below, Copyright (c) 2026 SchiggyCodealt.
+It is made with, and contains, Godot Engine, under the same license:
+Copyright (c) 2014-present Godot Engine contributors (godotengine.org/license),
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
 Le Mans is laid out by hand from the real circuit's corners and lengths (no
-map data is used). The shapes of Monaco, Silverstone and Spielberg are traced from the circuit
-centre lines of bacinger/f1-circuits (github.com/bacinger/f1-circuits):
+map data is used). The shapes of Monaco, Silverstone and Spielberg are traced
+from the circuit centre lines of bacinger/f1-circuits, under the same license:
+Copyright (c) 2019-2025 Tomislav Bacinger (github.com/bacinger/f1-circuits).
 
-  MIT License, Copyright (c) 2019-2025 Tomislav Bacinger
+  MIT License
 
   Permission is hereby granted, free of charge, to any person obtaining a
   copy of this software and associated documentation files (the "Software"),
@@ -211,5 +216,10 @@ centre lines of bacinger/f1-circuits (github.com/bacinger/f1-circuits):
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
   DEALINGS IN THE SOFTWARE.
+
+The Barlow fonts are Copyright 2017 The Barlow Project Authors
+(github.com/jpt/barlow), SIL Open Font License 1.1 (openfontlicense.org).
+Portions of this software are copyright (c) The FreeType Project
+(www.freetype.org). All rights reserved.
 
 More: README.md in the game's repository.

@@ -414,7 +414,7 @@ that follows the revs, tyre squeal, gravel and snow crunch, wall hits, nitro, mu
 | Tests: headless suite (1,125 checks as of v6.26.0), end-to-end tests of the real game, CI | done | `tests/`, `.github/workflows/test.yml` |
 | Exports: Windows (`TrackRush.exe` + DLL, zip with a README.txt) and Linux | done (built on Linux; the Windows build was never run on Windows) | `export_presets.cfg`, `build/` (not in git) |
 | README, this file, screenshots | done | `README.md`, `HANDOFF.md`, `docs/screenshots/` |
-| Project licence | open: waiting for the owner to choose one, or none | add `LICENSE` + a README section |
+| Project licence | MIT, chosen by the owner on 2026-12-26 | `LICENSE`, the README's licence section, the credits in `docs/windows-readme.txt` |
 
 The browser game is kept unchanged in `web/` (Godot ignores it through `web/.gdignore`); its CI job still runs.
 
@@ -3115,5 +3115,4 @@ across them (details in [Known limitations](#known-limitations)):
 - **Small known issues**: the menu's side column is 28 px wider while a track with a long surface line is picked;
   seven README screenshots show an older bronze in the HUD (and five of them the dirt and snow before v6.10.0); Technical Trial with the Racer differs from the browser
   by 1 s (a last-bit difference in a wall-grinding run); terrain noise differs from the browser's.
-- **Waiting for the owner**: a licence for the project (none is chosen; no `LICENSE` file on purpose) and, if wanted,
-  a release on GitHub with `TrackRush-6.10.0-windows.zip` (built locally, not in git).
+- **Waiting for the owner**: if wanted, a release on GitHub with the Windows zip (built locally, not in git).
