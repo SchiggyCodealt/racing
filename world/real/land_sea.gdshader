@@ -10,7 +10,7 @@ uniform sampler2D shore : filter_linear, repeat_disable;
 uniform vec4 shore_area = vec4(-1100.0, -1300.0, 2304.0, 2704.0);
 uniform vec3 deep : source_color = vec3(0.020, 0.175, 0.300);
 uniform vec3 shallow : source_color = vec3(0.075, 0.420, 0.430);
-uniform vec3 harbour : source_color = vec3(0.045, 0.235, 0.290);
+uniform vec3 harbour : source_color = vec3(0.030, 0.190, 0.245);
 uniform float chop = 1.0;
 
 varying vec3 wp;
@@ -47,7 +47,7 @@ void fragment() {
 
 	vec3 c = mix(harbour, deep, open);
 	float near_shore = exp(-max(into, 0.0) / mix(5.0, 22.0, open));
-	c = mix(c, shallow, near_shore * mix(0.45, 0.75, open));
+	c = mix(c, shallow, near_shore * mix(0.16, 0.75, open));
 	c *= 0.85 + 0.3 * gust;
 	c *= mix(1.0, 0.55, exp(-max(into, 0.0) / 1.6) * (1.0 - open)); // the quay's foot
 	// surf on the rocks outside

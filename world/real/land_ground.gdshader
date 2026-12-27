@@ -67,7 +67,7 @@ void fragment() {
 	float w_pv = max(max(smoothstep(-aa, aa, m.g), smoothstep(-2.3 - aa, -2.3 + aa, m.r) * (1.0 - smoothstep(-0.25 - aa, -0.25 + aa, m.r))), COLOR.r);
 	float w_kerb = smoothstep(-0.42 - aa, -0.42 + aa, m.r) * (1.0 - w_as) * (1.0 - COLOR.r);
 	float w_gr = smoothstep(-aa, aa, m.b) * (1.0 - w_as) * (1.0 - w_pv);
-	wild = max(wild, smoothstep(0.045, 0.085, slope + (mac2 - 0.5) * 0.05) * (1.0 - steep) * smoothstep(0.6, 1.4, -m.a)); // planted banks between the terraces
+	wild = max(wild, smoothstep(0.045, 0.085, slope + (mac - 0.5) * 0.03) * (1.0 - steep) * smoothstep(0.6, 1.4, -m.a)); // planted banks between the terraces
 	float w_wild = wild * (1.0 - w_as) * (1.0 - w_pv) * (1.0 - w_gr);
 	float natural = max(w_wild, w_gr);
 	steep *= 1.0 - w_as;
@@ -123,6 +123,10 @@ void fragment() {
 	}
 	if (l1 == GRASS) {
 		a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))), a, 0.62) * vec3(0.98, 1.0, 1.15);
+	}
+	if (l1 == SCRUB) { // close by, blades and leaves instead of the aerial photo's blur
+		vec3 g = textureGrad(tex_a, vec3(p / 1.9, GRASS), pdx / 1.9, pdy / 1.9).rgb;
+		a = mix(a, a * (g / vec3(0.12, 0.135, 0.05)) * 0.5 + g * vec3(0.55, 0.5, 0.6), 0.75 * (1.0 - smoothstep(0.02, 0.35, px)));
 	}
 	a *= tint;
 	float ao = d.b;

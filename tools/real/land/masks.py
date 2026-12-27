@@ -21,6 +21,10 @@ def open_parts(f,l):
         p=max(p,b)
     if p<.99: out.append(substring(g,p,1,True))
     return [q for q in out if q.geom_type=='LineString']
+def street_area(near):
+    """The asphalt of the streets and car parks inside `near`, corners rounded, gaps to the lap closed by the caller."""
+    A=unary_union([p.buffer(WID[cls(f)]/2) for f in layer('segment') if cls(f) in WID for l in lines(f) if LineString(l).intersects(near) for p in open_parts(f,l) if not p.is_empty]+[q for f in layer('infrastructure') if cls(f) in('parking','parking_space') for q in polys(f)]).buffer(0).intersection(near)
+    return A.buffer(1.6).buffer(-3.2).buffer(1.6).union(A.buffer(-.4).buffer(.4)).buffer(0)
 _w=None
 def wild_share(x,z):
     """0..1: natural hillside (scrub, wood, rock) rather than town."""
@@ -41,8 +45,7 @@ if __name__=='__main__':
     U=lambda l:unary_union([q for q in l if not q.is_empty]).buffer(0);near=box(X0,Z0,X1,Z1).buffer(20)
     tr=Track();lap=U([Polygon([tr.pt(k,tr.hw[k]+.7),tr.pt(k+1,tr.hw[(k+1)%tr.n]+.7),tr.pt(k+1,-tr.hw[(k+1)%tr.n]-.7),tr.pt(k,-tr.hw[k]-.7)]).buffer(.01) for k in range(tr.n) if not TUNNEL[0]<tr.s[k]<TUNNEL[1]])
     seg=layer('segment')
-    A=U([p.buffer(WID[cls(f)]/2) for f in seg if cls(f) in WID for l in lines(f) for p in open_parts(f,l)]+[q for f in layer('infrastructure') if cls(f) in('parking','parking_space') for q in polys(f)]).intersection(near)
-    A=A.buffer(1.6).buffer(-3.2).buffer(1.6).union(A.buffer(-.4).buffer(.4)).buffer(0)          # round the corners off
+    A=street_area(near)
     P=U([p.buffer(PAVE[cls(f)]/2) for f in seg if cls(f) in PAVE for l in lines(f) for p in open_parts(f,l)]+[q for f in layer('land_use') if cls(f) in('pedestrian','plaza') for q in polys(f)]).intersection(near).difference(A)
     B=U([q for f in layer('building') for q in polys(f)]).intersection(near)
     Gn=U([q for n in('land_use','land') for f in layer(n) if cls(f) in GREEN for q in polys(f)]).intersection(near).difference(U([A,P,B]).buffer(.05))
@@ -51,7 +54,7 @@ if __name__=='__main__':
         m=raster([g],**kw);d=(distance_transform_edt(m)-distance_transform_edt(~m))*s;q=abs(d)<9;x,z=xx[q],zz[q]
         r=[x_ for p in flat(g) for x_ in[p.exterior]+list(p.interiors)];e=np.concatenate([shapely.get_coordinates(shapely.segmentize(x_,.2)) for x_ in r]);shapely.prepare(g)
         d[q]=cKDTree(e).query(np.c_[x,z],workers=4)[0]*np.where(shapely.contains_xy(g,x,z),1,-1);return d
-    im=np.stack([np.clip(128+16*sd(m),0,255) for m in(A.union(lap),P,Gn,B)],-1).round().astype('u1')
+    im=np.stack([np.clip(128+16*sd(m),0,255) for m in(A.union(lap).buffer(1.3).buffer(-1.3),P,Gn,B)],-1).round().astype('u1')
     p=f'{ROOT}/data/sites/monaco/land_mask.png';Image.fromarray(im).save(p,optimize=True);print(im.shape,os.path.getsize(p)//1024,'KB')
     S=raster([sea()],x0=-1100,z0=-1300,step=4.,nx=576,nz=676);d=(distance_transform_edt(S)-distance_transform_edt(~S))*4
     q=f'{ROOT}/data/sites/monaco/land_shore.png';

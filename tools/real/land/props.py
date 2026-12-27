@@ -2,7 +2,7 @@
    -> TMP/props_meshes.bin/json        python3 tools/real/land/props.py   (after mesh.py)"""
 from common import *
 import shapely
-from masks import WID,open_parts
+from masks import WID,open_parts,street_area
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 rng=np.random.default_rng(11);tr=Track();H=np.load(f'{TMP}/h.npy').astype(float);lap=cKDTree(np.c_[tr.x,tr.z])
@@ -59,8 +59,8 @@ for f in layer('infrastructure'):
     while k<w-.4: c0=p+nn*(k+.02);c1=p+nn*(k+.52);flatq([c0-t*1.6,c0+t*1.6,c1+t*1.6,c1-t*1.6],0,[(0,k),(3.2,k),(3.2,k+.5),(0,k+.5)]);k+=1.0
 print('dashes',nl,'crossings',len(zs))
 # ---- kerb stones: along the edge of the asphalt, 13 cm high ----------------------------------------------------------
-near=LineString(np.c_[tr.x,tr.z]).buffer(85);A=unary_union([g.buffer(WID[c]/2,quad_segs=5) for g,(c,_) in zip(SP,st) if g.intersects(near)]).buffer(1.6).buffer(-3.2).buffer(1.6)
-drive=unary_union([g.buffer(2.6) for g,(c,_) in zip(SP,st) if c=='service']);bld=unary_union([q for f in layer('building') for q in polys(f) if q.intersects(near)])
+near=LineString(np.c_[tr.x,tr.z]).buffer(85);A=street_area(near)
+A=A.union(LAPP.buffer(-1.3)).buffer(1.3).buffer(-1.3);drive=unary_union([g.buffer(2.6) for g,(c,_) in zip(SP,st) if c=='service']);bld=unary_union([q for f in layer('building') for q in polys(f) if q.intersects(near)])
 E=A.boundary.intersection(near).difference(LAPP.buffer(.3)).difference(SEA.buffer(2.5)).difference(bld.buffer(.1));kl=0
 for g in getattr(E,'geoms',[E]):
     if g.geom_type!='LineString' or g.length<1.5: continue

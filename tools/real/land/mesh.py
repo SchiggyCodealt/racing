@@ -76,6 +76,12 @@ for nm,l in faults:
     g=LineString(l).difference(HOLE).difference(SEA).intersection(DOM)
     for q in getattr(g,'geoms',[g]):
         if q.geom_type=='LineString' and q.length>(.1 if nm=='deck' else 1): line(list(q.simplify(.12).coords),'fault:'+nm,3.)
+# the streets' edges near the lap, so that the banks beside them start in a clean line
+from masks import wild_share,street_area
+_n=LineString(np.c_[tr.x,tr.z]).buffer(95);_f=unary_union([LineString(s_) for s_,t in zip(SEG,TAG) if t.startswith('fault')])
+_e=street_area(_n).boundary.intersection(_n.buffer(-.5)).difference(HOLE.buffer(1.1)).difference(SEA.buffer(1.5)).difference(_f.buffer(1.2))
+for q in getattr(_e,'geoms',[_e]):
+    if q.geom_type=='LineString' and q.length>3: line(list(q.simplify(.08).coords),'street',4.)
 line(list(DOM.exterior.coords),'edge',40.)
 # ---- points -----------------------------------------------------------------------------------------------------
 FT=shapely.union_all([LineString([a,b]) for (a,b),t in zip(SEG,TAG)])
