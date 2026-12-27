@@ -297,7 +297,7 @@ for A,B,la,lb,ta,tb,u0 in CL:
     l=np.hypot(*(B-A));hm=max(ta-la,tb-lb);nu=max(1,int(round(l/2.4)));nvv=max(2,int(round(hm/2.6)));oa,ob=[v/max(np.hypot(*v),1e-6) for v in(nrm[pk(A)],nrm[pk(B)])]
     s_,t_=np.meshgrid(np.linspace(0,1,nu+1),np.linspace(0,1,nvv+1));s_=s_.ravel();t_=t_.ravel()
     bx=A+(B-A)*s_[:,None];o=oa+(ob-oa)*s_[:,None];lo_=la+(lb-la)*s_;hi_=ta+(tb-ta)*s_;y=lo_-.4+(hi_-lo_+.4)*t_
-    p3=np.c_[bx[:,0],y,bx[:,1]];amp=np.minimum(hm*.16,3.2)*np.sin(np.clip(t_,0,1)*np.pi)**.6
+    p3=np.c_[bx[:,0],y,bx[:,1]];amp=np.minimum(hm*.16,4.2)*np.sin(np.clip(t_,0,1)*np.pi)**.6
     dsp=(.6*vnoise(p3+[0,0,50],11.)+.45*vnoise(p3*[1,.6,1],4.6)+.25*vnoise(p3,2.3)+.35)*amp+(1-t_)*min(hm*.06,1.6)*(t_>0)
     p3[:,0]+=o[:,0]*dsp;p3[:,2]+=o[:,1]*dsp;k0=sum(map(len,rp));rp.append(p3);ru.append(np.c_[u0+l*s_,-y]);w=nu+1
     q=np.array([(j*w+i,j*w+i+1,(j+1)*w+i+1,(j+1)*w+i) for j in range(nvv) for i in range(nu)])

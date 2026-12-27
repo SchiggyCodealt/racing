@@ -40,6 +40,9 @@ TM=[tuple(q) for q in np.stack([gaussian_filter(np.array(TM)[:,k],6,mode='neares
 faults.append(('beau_rivage',TM));faults.append(('kennedy',[tr.pt(tr.i(500),-(tr.hw[tr.i(500)]+MARGIN)),(88,-34),(92,-26),(112,-24)]))
 # the Rock: its north face behind the quay (longer than the map's line) and the map's cliffs
 RN=[(-214,556),(-170,552),(-126,543),(-88,536),(-48,531),(0,530),(45,523),(95,515),(150,503),(205,489),(255,474),(300,458),(330,446)]
+# (not a ruler's line: buttresses and gullies up to 8 m deep, the top up and down with them)
+_w=lambda x:.5+.5*np.sin(x*.071+.6)*np.sin(x*.029+2.)+.22*np.sin(x*.19)
+_g=LineString(RN);_q=[_g.interpolate(d) for d in np.arange(0,_g.length,7.)]+[Point(RN[-1])];RN=[(p.x+1.5*np.sin(k*2.1),p.y+7.5*float(np.clip(_w(p.x),0,1))*min(1,k/6,(len(_q)-1-k)/6)) for k,p in enumerate(_q)]
 cliffs=[('rock_n',RN)]
 for f in layer('land'):
     if cls(f)=='cliff':
@@ -48,7 +51,7 @@ for f in layer('land'):
             if X0<m[0]<X1 and Z0<m[1]<Z1 and not(-140<m[0]<60 and 515<m[1]<550): cliffs.append(('cliff',l))
 # (the model smooths the Rock's north edge away: it stands this high right behind its face)
 _l=LineString(RN);_b=Polygon(RN+[(330,520),(150,590),(-60,610),(-214,620)]);_m=inside(_b,X,Z);_d=shapely.distance(_l,shapely.points(X[_m],Z[_m]))
-D[_m]=np.maximum(D[_m],np.where(_d<45,np.interp(X[_m],[-214,-190,-160,-120,-40,60,200,290,330],[15,22,31,39,43,45,44,38,24])+_d*.12,0))
+D[_m]=np.maximum(D[_m],np.where(_d<45,np.interp(X[_m],[-214,-190,-160,-120,-40,60,200,290,330],[15,22,31,39,43,45,44,38,24])*(1+.12*np.sin(X[_m]*.047+1)*np.sin(X[_m]*.103))-3.5*_w(X[_m])+_d*.16,0))
 # sheer cliffs: beside a cliff line the model is read further away from it, on both sides
 def dist_side(l):
     P=[];N=[];l=np.array(l,float)
@@ -79,7 +82,7 @@ region(PIT+F1,lambda x,z:_y[_p.query(np.c_[x,z])[1]])
 region([(330,-120),(352,-138),(378,-164),(402,-190),(415,-222),(420,-250),(398,-262),(330,-196),(318,-160)],lambda x,z:np.interp(z,[-260,-200,-130],[39.5,42.3,41.8]))
 region([(470,300),(655,45),(690,80),(500,350),(440,370)],4.3)
 region([(-520,700),(-440,760),(-440,1180),(-900,1180),(-900,1000),(-700,840),(-580,740)],4.)
-region([(-60,500),(-48,529)]+RN[5:]+[(345,440),(340,220),(-20,430)],2.6)
+region([(-60,500)]+[p for p in RN if p[0]>-50]+[(345,440),(340,220),(-20,430)],2.6)
 region([tr.pt(k,tr.hw[k]+MARGIN) for k in range(tr.i(1846),tr.i(2086))]+[(118,-6),(118,40),(480,40),(480,-90),(437,-83),(400,-73)],lambda x,z:np.interp(x,[110,235,300,420],[2.1,2.2,2.8,3.0]))
 region(dk[1]+[(330,-70),(480,-70),(545,-150),(545,-250),(560,-385),(516,-385)],3.2)
 region(PE+dk[0][::1],lambda x,z:np.interp(z,[-360,-200,-100],[17.2,16.4,15.7]))

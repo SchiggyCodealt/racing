@@ -40,11 +40,13 @@ void fragment() {
 	if (rock) {
 		vec2 uv2 = vec2(uv.x * 0.29 - uv.y * 0.11, uv.x * 0.11 + uv.y * 0.29) + 0.37;
 		vec3 b = textureGrad(tex_a, vec3(uv2, layer), dx * 0.31, dy * 0.31).rgb;
-		a = mix(a, b, 0.5) * mix(vec3(0.74, 0.76, 0.78), vec3(1.10, 1.04, 0.95), mac);
+		a = mix(a, b, 0.5);
+		a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))), a, 0.7) * mix(vec3(0.95, 0.96, 0.98), vec3(1.55, 1.50, 1.42), mac);
 		// maquis on the ledges
-		float g = smoothstep(0.30, 0.52, n.y + (mac - 0.5) * 0.5 + (b.g - 0.3) * 0.4);
+		float sprout = clamp((textureLod(tex_a, vec3(UV.x / 53.0 + 0.2, UV.y / 38.0, SCRUB), 3.5).g - 0.19) * 9.0, -0.6, 1.0);
+		float g = smoothstep(0.30, 0.55, n.y + (mac - 0.5) * 0.35 + sprout * 0.42 + (b.g - 0.3) * 0.6);
 		vec3 s = textureGrad(tex_a, vec3(wp.xz / 14.0, SCRUB), dx * 0.6, dy * 0.6).rgb;
-		a = mix(a, s * vec3(0.62, 0.74, 0.50), g * 0.85);
+		a = mix(a, s * vec3(0.42, 0.55, 0.30), g * 0.88);
 		nk = 1.6;
 	} else {
 		a *= mix(vec3(0.86, 0.85, 0.84), vec3(1.07, 1.05, 1.01), mac);

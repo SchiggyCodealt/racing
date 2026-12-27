@@ -72,17 +72,17 @@ void fragment() {
 	} else if (w_pv + w_kerb > 0.5) {
 		l1 = PAVING;
 		t1 = 2.4;
-		tint = mix(vec3(0.86, 0.85, 0.84), vec3(1.08, 1.05, 1.0), mac);
+		tint = mix(vec3(0.74, 0.735, 0.73), vec3(0.94, 0.915, 0.875), mac);
 	} else if (w_gr > 0.5) {
 		l1 = GRASS;
 		t1 = 2.6;
-		tint = mix(vec3(0.78, 0.86, 0.74), vec3(1.22, 1.12, 0.86), mac * 0.6 + mac2 * 0.4);
+		tint = mix(vec3(0.44, 0.52, 0.42), vec3(0.80, 0.74, 0.56), mac * 0.6 + mac2 * 0.4);
 	} else if (w_wild > 0.4) {
 		l1 = SCRUB;
 		t1 = 31.0;
 		nk = 1.4;
 	} else {
-		tint = mix(vec3(0.72, 0.71, 0.70), vec3(1.02, 1.0, 0.96), mac2);
+		tint = mix(vec3(0.58, 0.575, 0.57), vec3(0.88, 0.86, 0.825), mac2 * 0.7 + mac * 0.3);
 	}
 	vec2 uv = p / t1;
 	if (steep > 0.5) { // on slopes the photo hangs down the wall
@@ -101,6 +101,9 @@ void fragment() {
 		vec2 uv2 = vec2(uv.x * 0.31 - uv.y * 0.17, uv.x * 0.17 + uv.y * 0.31) + 0.41;
 		vec3 b = lay(l1, uv2, dx * 0.36, dy * 0.36).rgb;
 		a = mix(a, b, l1 == SCRUB || l1 == ROCK ? 0.45 : smoothstep(0.35, 0.65, mac2) * 0.6);
+	}
+	if (l1 == GRASS) {
+		a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))), a, 0.62) * vec3(0.98, 1.0, 1.15);
 	}
 	a *= tint;
 	float ao = d.b;
