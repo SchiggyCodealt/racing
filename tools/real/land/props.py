@@ -59,7 +59,7 @@ for f in layer('infrastructure'):
     while k<w-.4: c0=p+nn*(k+.02);c1=p+nn*(k+.52);flatq([c0-t*1.6,c0+t*1.6,c1+t*1.6,c1-t*1.6],0,[(0,k),(3.2,k),(3.2,k+.5),(0,k+.5)]);k+=1.0
 print('dashes',nl,'crossings',len(zs))
 # ---- kerb stones: along the edge of the asphalt, 13 cm high ----------------------------------------------------------
-near=LineString(np.c_[tr.x,tr.z]).buffer(85);A=unary_union([g.buffer(WID[c]/2,quad_segs=5) for g,(c,_) in zip(SP,st) if g.intersects(near)]).simplify(.08)
+near=LineString(np.c_[tr.x,tr.z]).buffer(85);A=unary_union([g.buffer(WID[c]/2,quad_segs=5) for g,(c,_) in zip(SP,st) if g.intersects(near)]).buffer(1.6).buffer(-3.2).buffer(1.6)
 drive=unary_union([g.buffer(2.6) for g,(c,_) in zip(SP,st) if c=='service']);bld=unary_union([q for f in layer('building') for q in polys(f) if q.intersects(near)])
 E=A.boundary.intersection(near).difference(LAPP.buffer(.3)).difference(SEA.buffer(2.5)).difference(bld.buffer(.1));kl=0
 for g in getattr(E,'geoms',[E]):

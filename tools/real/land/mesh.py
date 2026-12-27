@@ -75,7 +75,7 @@ for nm,l in faults:
     if nm in('ostende','louis','chicane','portier','devote','mirabeau','mirabeau2'): continue      # (these lie on the corridor's edge)
     g=LineString(l).difference(HOLE).difference(SEA).intersection(DOM)
     for q in getattr(g,'geoms',[g]):
-        if q.geom_type=='LineString' and q.length>1: line(list(q.simplify(.12).coords),'fault:'+nm,3.)
+        if q.geom_type=='LineString' and q.length>(.1 if nm=='deck' else 1): line(list(q.simplify(.12).coords),'fault:'+nm,3.)
 line(list(DOM.exterior.coords),'edge',40.)
 # ---- points -----------------------------------------------------------------------------------------------------
 FT=shapely.union_all([LineString([a,b]) for (a,b),t in zip(SEG,TAG)])

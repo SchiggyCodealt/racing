@@ -28,12 +28,29 @@ vec4 lay(float l, vec2 uv, vec2 dx, vec2 dy) {
 	return textureGrad(tex_a, vec3(uv, l), dx, dy);
 }
 
+// The distances to the edges. Close by they are blended by hand: some drivers filter in 8 bits, which makes saw teeth.
+vec4 edges(vec2 p, float px) {
+	vec2 size = vec2(textureSize(mask, 0));
+	vec2 uv = (p - area.xy) / area.zw;
+	vec4 v;
+	if (px > 1.2) {
+		v = texture(mask, uv);
+	} else {
+		vec2 t = clamp(uv * size - 0.5, vec2(0.0), size - 1.001);
+		ivec2 i = ivec2(t);
+		vec2 f = t - vec2(i);
+		v = mix(mix(texelFetch(mask, i, 0), texelFetch(mask, i + ivec2(1, 0), 0), f.x),
+			mix(texelFetch(mask, i + ivec2(0, 1), 0), texelFetch(mask, i + ivec2(1, 1), 0), f.x), f.y);
+	}
+	return (v * 255.0 - 128.0) / 16.0;
+}
+
 void fragment() {
 	vec2 p = wp.xz;
 	vec2 pdx = dFdx(p);
 	vec2 pdy = dFdy(p);
-	vec4 m = (texture(mask, (p - area.xy) / area.zw) * 255.0 - 128.0) / 16.0;
 	float px = max(length(pdx), length(pdy));
+	vec4 m = edges(p, px);
 	float aa = clamp(px * 0.7, 0.03, 2.0);
 	vec3 n = normalize(wn);
 	float slope = 1.0 - n.y;
@@ -46,9 +63,9 @@ void fragment() {
 	// how much of what
 	float wild = COLOR.g;
 	float steep = smoothstep(0.16, 0.34, slope + (mac2 - 0.5) * 0.08);
-	float w_as = smoothstep(-aa, aa, m.r) * (1.0 - COLOR.r);
+	float w_as = smoothstep(-0.16 - aa, -0.16 + aa, m.r) * (1.0 - COLOR.r);
 	float w_pv = max(max(smoothstep(-aa, aa, m.g), smoothstep(-2.3 - aa, -2.3 + aa, m.r) * (1.0 - smoothstep(-0.25 - aa, -0.25 + aa, m.r))), COLOR.r);
-	float w_kerb = smoothstep(-0.26 - aa, -0.26 + aa, m.r) * (1.0 - w_as) * (1.0 - COLOR.r);
+	float w_kerb = smoothstep(-0.42 - aa, -0.42 + aa, m.r) * (1.0 - w_as) * (1.0 - COLOR.r);
 	float w_gr = smoothstep(-aa, aa, m.b) * (1.0 - w_as) * (1.0 - w_pv);
 	wild = max(wild, smoothstep(0.045, 0.085, slope + (mac2 - 0.5) * 0.05) * (1.0 - steep) * smoothstep(0.6, 1.4, -m.a)); // planted banks between the terraces
 	float w_wild = wild * (1.0 - w_as) * (1.0 - w_pv) * (1.0 - w_gr);
