@@ -1,0 +1,29 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://drbh6ibqkowda"
+path.s3tc="res://.godot/imported/albedo.png-91b07cb5bae91af5ce4e79fe9dad6ebe.s3tc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/real/tex/tr_landmarks/albedo.png"
+dest_files=["res://.godot/imported/albedo.png-91b07cb5bae91af5ce4e79fe9dad6ebe.s3tc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=5
+slices/vertical=5
