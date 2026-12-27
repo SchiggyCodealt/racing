@@ -262,14 +262,14 @@ const THEMES := {
 		"real": {
 			# Kloofendal 48d (Poly Haven): fair-weather clouds, the sun 48 degrees up as in the photograph; mean = the
 			# colour of its light on level ground (tools/real/sky/make_sky.py prints it)
-			"sky": {"map": "riviera", "energy": 0.42, "mean": [0.846, 0.997, 1.484], "tint": [0.96, 1.03, 0.98], "haze": 0.7, "haze_height": 0.085, "glow": 0.2, "neutral": 0.5},
+			"sky": {"map": "riviera", "energy": 0.48, "mean": [0.846, 0.997, 1.484], "tint": [0.96, 1.03, 0.98], "haze": 0.7, "haze_height": 0.085, "glow": 0.2, "neutral": 0.25},
 			# about four in the afternoon at the end of May: from the south-west, over the Rock and the harbour
-			"sun": {"color": 0xfff3e2, "energy": 1.75, "elevation": 48.0, "azimuth": 318.0},
+			"sun": {"color": 0xffeacd, "energy": 2.1, "elevation": 48.0, "azimuth": 318.0},
 			# pale stone, asphalt and roofs; lit: the share of it that the sun reaches between the houses
-			"ground": {"albedo": [0.36, 0.33, 0.28], "lit": 0.45},
+			"ground": {"albedo": [0.42, 0.36, 0.28], "lit": 0.55},
 			# clear, but it is the seaside: about 25 km of sight, the hills behind the town already pale
-			"fog": {"color": [0.95, 1.08, 1.27], "density": 0.0002, "aerial": 0.0, "scatter": 0.12},
-			"tone": {"mapper": "agx", "exposure": 1.4, "white": 14.0, "contrast": 1.45, "saturation": 1.15, "punch": 1.0},
+			"fog": {"color": [0.84, 1.03, 1.30], "near": 900.0, "far": 12000.0, "curve": 0.6, "most": 0.85, "aerial": 0.0, "scatter": 0.12},
+			"tone": {"mapper": "agx", "exposure": 1.32, "white": 14.0, "contrast": 1.65, "saturation": 1.24, "punch": 1.0},
 			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
 			"wind": {"to": 50.0, "strength": 0.55},
 			"weather": "clear",
@@ -348,7 +348,7 @@ const NAMES := ["meadow", "desert", "alpine", "canyon", "dusk", "night", "seasid
 ##   ssr        screen-space reflections, only worth it on wet roads and the sea at the horizon
 ##   sdfgi      global light: off everywhere. At 250 km/h its cascades re-voxelise the town around the car all the time
 ##              and lag behind; the sunlit ground in the sky's light and ssil give most of it for less.
-##   car_probe  the car's paint mirrors what stands around it: one side of a small cube map every so many frames (0 = off)
+##   mirrors    the streets in the paint and the shop windows: 13 small cube maps, each drawn once when it first comes in sight
 ##   plants     share of the filling plants (grass, scrub, bushes); trees off the map data are always there
 ##   plant_near / plant_far    m: up to here a tree is the full model / the light model; beyond, a picture of it
 ##   grass      m: grass blades up to this far from the camera (0 = none)
@@ -358,22 +358,22 @@ const QUALITY := {
 		"scenery_shadows": true, "sparks": 1.0, "msaa": 4, "ssao": true, "lamp_lights": true,
 		"terrain_shadows": true,
 		"real": {"shadow": 8192, "shadow_dist": 700.0, "splits": 4, "filter": 4, "contact": true, "msaa": 4, "glow": true, "ssao": 3, "ssil": true,
-			"ssr": true, "sdfgi": false, "car_probe": 1, "plants": 1.0, "plant_near": 60.0, "plant_far": 190.0, "grass": 60.0, "fall": 1.0}},
+			"ssr": true, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 60.0, "plant_far": 190.0, "grass": 60.0, "fall": 1.0}},
 	"high": {"scale": 1.0, "bloom": true, "shadow": 4096, "shadow_dist": 320.0, "splits": 4, "scenery": 1.0, "tufts": true,
 		"scenery_shadows": true, "sparks": 1.0, "msaa": 2, "ssao": true, "lamp_lights": true,
 		"terrain_shadows": true,
 		"real": {"shadow": 4096, "shadow_dist": 420.0, "splits": 4, "filter": 3, "contact": false, "msaa": 4, "glow": true, "ssao": 2, "ssil": false,
-			"ssr": false, "sdfgi": false, "car_probe": 2, "plants": 1.0, "plant_near": 40.0, "plant_far": 130.0, "grass": 35.0, "fall": 1.0}},
+			"ssr": false, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 40.0, "plant_far": 130.0, "grass": 35.0, "fall": 1.0}},
 	"medium": {"scale": 1.0, "bloom": false, "shadow": 2048, "shadow_dist": 200.0, "splits": 2, "scenery": 0.75, "tufts": true,
 		"scenery_shadows": true, "sparks": 0.65, "msaa": 2, "ssao": false, "lamp_lights": false,
 		"terrain_shadows": false,
 		"real": {"shadow": 3072, "shadow_dist": 260.0, "splits": 2, "filter": 2, "contact": false, "msaa": 2, "glow": true, "ssao": 1, "ssil": false,
-			"ssr": false, "sdfgi": false, "car_probe": 0, "plants": 0.6, "plant_near": 25.0, "plant_far": 90.0, "grass": 0.0, "fall": 0.6}},
+			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.6, "plant_near": 25.0, "plant_far": 90.0, "grass": 0.0, "fall": 0.6}},
 	"low": {"scale": 0.85, "bloom": false, "shadow": 1024, "shadow_dist": 110.0, "splits": 1, "scenery": 0.4, "tufts": false,
 		"scenery_shadows": false, "sparks": 0.3, "msaa": 0, "ssao": false, "lamp_lights": false,
 		"terrain_shadows": false,
 		"real": {"shadow": 2048, "shadow_dist": 130.0, "splits": 1, "filter": 0, "contact": false, "msaa": 0, "glow": false, "ssao": 0, "ssil": false,
-			"ssr": false, "sdfgi": false, "car_probe": 0, "plants": 0.3, "plant_near": 0.0, "plant_far": 60.0, "grass": 0.0, "fall": 0.35}},
+			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.3, "plant_near": 0.0, "plant_far": 60.0, "grass": 0.0, "fall": 0.35}},
 }
 const QUALITY_ORDER := ["ultra", "high", "medium", "low"]
 

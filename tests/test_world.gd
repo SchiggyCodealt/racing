@@ -128,6 +128,16 @@ func _real_light(t) -> void:
 		w.set_quality(q)
 		on = on and is_equal_approx(w.sun.directional_shadow_max_distance, float(Themes.QUALITY[q]["real"]["shadow_dist"]))
 	t.check(on, "its shadows follow the realistic part of every quality level")
+	var probes := w.air.find_children("*", "ReflectionProbe", false, false)
+	var shown := func() -> int: return probes.filter(func(p: Node) -> bool: return p.visible).size()
+	var at_low: int = shown.call()
+	w.set_quality("high")
+	t.check(at_low > 0 and at_low < shown.call() and probes.size() <= int(ProjectSettings.get_setting("rendering/reflections/reflection_atlas/reflection_count")),
+		"low keeps only the tunnel's %d reflection probes, high has %d, and all fit into the atlas" % [at_low, shown.call()])
+	var eyes := [500.0, 1300.0, 1660.0, 2000.0].map(func(m: float) -> float:
+		var i := tr.wrap(roundi(m / tr.seg_len))
+		return snappedf(w.air._eye_target(Vector3(tr.px[i], tr.py[i] + 1.5, tr.pz[i])), 0.01))
+	t.check(eyes[0] == 1.0 and eyes[1] == 1.0 and eyes[2] > 1.5 and eyes[3] == 1.0, "the eye opens in the tunnel and only there: %s" % [eyes])
 	var seen := []
 	for k: String in World.Air.WEATHERS:
 		w.set_weather(k)
