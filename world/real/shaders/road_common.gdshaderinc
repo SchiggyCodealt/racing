@@ -12,7 +12,7 @@ uniform sampler2D grain_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D grain_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float grain_tile = 2.0;
-uniform vec3 tone : source_color = vec3(0.462, 0.450, 0.428); // of the dry, worn street
+uniform vec3 tone : source_color = vec3(0.398, 0.390, 0.376); // of the dry, worn street
 
 varying vec3 wpos;
 varying vec2 road_uv;
