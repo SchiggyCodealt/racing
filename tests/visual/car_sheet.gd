@@ -80,7 +80,7 @@ func _run() -> void:
 	var sp := float(o.get("speed", "0"))
 	for f in 40:
 		var st := {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "pitch": 0.0, "roll": 0.0, "steer_angle": float(o.get("steer", "0")), "wheel_rot": 0.7, "speed": sp, "forward_speed": sp,
-			"side_speed": 0.0, "vx": 0.0, "vz": sp, "grounded": true, "slip": 0.0, "braking": o.has("brake"), "boosting": o.has("boost"), "boost": 0.7, "gear": 4, "rpm": 6400.0}
+			"side_speed": 0.0, "vx": 0.0, "vz": sp, "grounded": true, "slip": 0.0, "braking": o.has("brake"), "boosting": o.has("boost"), "boost": 0.7 if o.has("boost") else 0.0, "gear": 4, "rpm": 6400.0}
 		car.update(st, null, 1.0, 1.0 / 60.0)
 		if o.has("celebrate"):
 			car.celebration = float(o["celebrate"])

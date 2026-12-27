@@ -32,8 +32,8 @@ def _skins(m, s, c):
 		m.add(p)
 	# louvres
 	for i, sx in enumerate((1, -1)):
-		m.add(louvres(s, sx, .735, .945, 1.27, 1.65, 7, name="body.louvre"))
-		m.add(louvres(s, sx, .745, .96, -1.63, -1.24, 7, name="body.louvre"))
+		m.add(louvres(s, sx, .735, .945, 1.27, 1.65, 7, name="body.louvre", kind=CARBON, col=CF))
+		m.add(louvres(s, sx, .745, .96, -1.63, -1.24, 7, name="body.louvre", kind=CARBON, col=CF))
 		m.add(louvres(s, sx, .70, .885, -.47, -.05, 6, shear=.25, name="body.louvre", kind=CARBON, col=CF))
 		m.add(louvres(s, sx, .075, .285, -2.08, -1.74, 6, name="body.louvre", kind=CARBON, col=CF))
 	# a carbon lip round the cockpit
@@ -132,18 +132,18 @@ def _floor(m, s):
 	e = [(sx, y[-1], z[-1]) for sx in (1, -1)]
 	lip = tube(np.stack([np.linspace(.92, -.92, 9), np.full(9, y[-1] + .003), np.full(9, z[-1])], 1), .0055, 8, kind=CARBON, col=CF, name="diffuser.lip")
 	m.add(lip)
-	for x in (.10, .30, .50, .69):
+	for x in (.12, .36, .58, .75):
 		k = z <= (-1.72 if x < .6 else -2.10)
 		zz, yy = z[k], y[k]
-		low = np.interp(zz, [-2.40, -1.70], [.135, .092])
+		low = np.interp(zz, [-2.40, -2.05, -1.70], [.200, .128, .092])
 		o = np.concatenate([np.stack([zz, yy + .003], 1), np.stack([zz, low], 1)[::-1] + [(-.012, 0)]])
 		for sx in (1, -1):
-			m.add(plate(o, .006, .001, kind=CARBON, col=CF, name="diffuser.strake").rot("y", -sx * x * .16, (0, 0, -1.7)).move(sx * x))
+			m.add(plate(o, .005, .001, kind=SATIN, col=0x0d0e10, name="diffuser.strake").rot("y", -sx * x * .16, (0, 0, -1.7)).move(sx * x))
 	for sx in (1, -1):
 		k = z <= -2.05
 		zz, yy = z[k], y[k]
-		o = np.concatenate([[(zz[0] + .01, .118)], np.stack([zz, yy + .012], 1), [(-2.415, .13), (-2.30, .112)]])
-		m.add(plate(round_poly(o, .004, 2), .007, .0015, kind=CARBON, col=CF, name="diffuser.end").move(sx * .915))
+		o = np.concatenate([[(zz[0] + .01, .118)], np.stack([zz, yy + .012], 1), [(-2.415, .185), (-2.30, .125)]])
+		m.add(plate(round_poly(o, .004, 2), .007, .0015, kind=SATIN, col=0x0d0e10, name="diffuser.end").move(sx * .915))
 
 
 def _channel(m, s):
@@ -319,7 +319,7 @@ def _roll(m, s):
 		for dx, dz in ((-.028, -.034), (.028, -.034), (-.028, .034), (.028, .034)):
 			m.add(bolt((sx * .265 + dx, .781, -.735 + dz), (0, 1, 0), .010, .005, 8, name="roll.bolt"), lod=1)
 	# the intake and the fairing: sections from its mouth to the wing (z, half width, foot, top)
-	st = [(-.792, .118, .905, 1.095), (-.85, .128, .85, 1.088), (-.95, .130, .775, 1.060), (-1.08, .112, .755, 1.015), (-1.22, .080, .75, .970), (-1.38, .046, .75, .940), (-1.56, .024, .745, .922), (-1.85, .0135, .74, .918), (-2.12, .010, .725, .915), (-2.24, .006, .72, .905)]
+	st = [(-.792, .118, .905, 1.095), (-.85, .128, .85, 1.088), (-.95, .130, .775, 1.060), (-1.08, .112, .755, 1.015), (-1.22, .080, .75, .970), (-1.38, .046, .74, .935), (-1.56, .024, .735, .905), (-1.76, .015, .725, .860), (-1.94, .010, .71, .800), (-2.06, .006, .70, .735)]
 	k = 40
 	G = []
 	for z, w, y0, y1 in st:
@@ -334,7 +334,7 @@ def _roll(m, s):
 	# smooth along
 	from scipy.interpolate import CubicSpline, PchipInterpolator
 	zz = np.array([q[0] for q in st])
-	zi = np.concatenate([np.linspace(-.792, -1.56, 26), np.linspace(-1.62, -2.24, 10)])
+	zi = np.concatenate([np.linspace(-.792, -1.56, 22), np.linspace(-1.62, -2.06, 8)])
 	G2 = PchipInterpolator(-zz, G)(-zi)
 	fair = sheet(G2, closed_v=True, angle=70, kind=PAINT, name="roll.fairing")
 	if (fair.N * (fair.P - [0, .9, 0]) * [1, 1, 0]).sum() < 0:
@@ -457,13 +457,11 @@ def _small(m, s, c):
 	m.add(filler(p, n, .026, 0x7b1a1a, name="small.vent"), lod=0)
 	# tow loops in front
 	m.add(tow_loop((.40, .185, 2.40), (0, -.05, 1), name="small.tow"))
-	# aerials on the scuttle, a pitot tube on the nose
+	# aerials on the scuttle
 	for x, h, z in ((-.30, .20, .52), (.30, .07, .52)):
 		p, n = at(x, z)
 		m.add(cyl(.013, .012, 14, .003, "y", kind=MATTE, col=0x0e0e10, name="small.aerial").move(p[0], p[1] + .004, p[2]))
 		m.add(tube([p, p + [0, h * .95, -h * .32]], [.0032, .0014], 6, kind=MATTE, col=0x0e0e10, name="small.aerial"))
-	p, n = at(0, 2.02)
-	m.add(tube(spline([p - [0, .01, 0], p + [0, .045, .005], p + [0, .062, .03], p + [0, .063, .11]], 12), .0042, 8, kind=METAL, col=0x8d9096, name="small.pitot"))
 	# the air jack's socket and the battery socket in the tail
 	m.add(cyl(.020, .02, 20, .004, "z", kind=METAL, col=0xc0392b, name="small.jack").move(-.42, .415, -2.362))
 	m.add(cyl(.011, .004, 16, 0, "z", kind=MATTE, col=BLACK, name="small.jack").move(-.42, .415, -2.3735))

@@ -86,8 +86,9 @@ vec3 body_paint(vec3 p) {
 		c = mix(c, accent, smoothstep(0.62, 0.12, u));
 	}
 	if (stripe_half > 0.0 && ax < stripe_half * 1.4) {
-		c = mix(c, stripe, edge(stripe_half - ax));
-		c = mix(c, accent, edge(0.004 - abs(ax - stripe_half - 0.013)));
+		float h = stripe_half * mix(1.0, 0.27, smoothstep(0.79, 0.84, p.y)); // (narrower over what stands on the deck)
+		c = mix(c, stripe, edge(h - ax));
+		c = mix(c, accent, edge(0.004 - abs(ax - h - 0.013)));
 	}
 	return c;
 }
@@ -260,8 +261,8 @@ void fragment() {
 		float e = 0.35;
 		float n0 = abs(vnoise(w) - 0.5);
 		vec3 g = vec3(abs(vnoise(w + vec3(e, 0, 0)) - 0.5), abs(vnoise(w + vec3(0, e, 0)) - 0.5), abs(vnoise(w + vec3(0, 0, e)) - 0.5)) - n0;
-		bump += g * 1.35;
-		alb *= 0.86 + 0.28 * smoothstep(0.0, 0.16, n0);
+		bump += g * 0.95;
+		alb *= 0.94 + 0.10 * smoothstep(0.0, 0.16, n0);
 		float near = clamp(1.4 - fw / 0.0009, 0.0, 1.0);
 		vec3 th = sin(p * 3600.0);
 		alb *= 1.0 + (th.x * th.y + th.y * th.z) * 0.07 * near;

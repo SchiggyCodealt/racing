@@ -95,7 +95,7 @@ def driver(m, rg):
 			n = np.exp(-(np.linalg.norm(q - E, axis=1) / .10) ** 2) + np.exp(-(np.linalg.norm(q - S, axis=1) / .10) ** 2)
 			return d + _folds(q, up, 105, .0050, 23 + sx) * (.4 + .6 * np.clip(n, 0, 1))
 		def lower(q):
-			d = sd_capsule(q, E, wrist, .049, .0345)
+			d = sd_capsule(q, E, wrist, .049, .0310)
 			n = np.exp(-(np.linalg.norm(q - E, axis=1) / .10) ** 2)
 			s = (q - E) @ fo
 			return d + _folds(q, fo, 120, .0046, 31 + sx) * (.35 + .65 * n) * np.clip((.19 - s) / .05, .15, 1)
@@ -132,7 +132,7 @@ def glove(rg, i, sx, E, H, wrist, bone):
 	thumb = [L(.024, .018, -.022), L(.006, .036, -.0265), L(-.014, .048, -.0245), L(-.026, .053, -.0190)]
 	heel = wrist + fo * .030
 	def sd(q):
-		d = sd_capsule(q, wrist - fo * .012, wrist + fo * .012, .0365, .0330)
+		d = np.maximum(sd_capsule(q, wrist - fo * .030, wrist + fo * .012, .0435, .0345), -((q - wrist) @ fo) - .022) # (its cuff goes over the sleeve)
 		palm = sd_capsule(q, heel, L(.0255, .012, -.004), .0300, .0225)
 		palm = smin(palm, sd_capsule(q, heel, L(.0265, -.018, -.004), .0270, .0205), .02)
 		palm = smin(palm, sd_capsule(q, L(.0275, .030, .000), L(.0275, -.030, .000), .0170), .014)

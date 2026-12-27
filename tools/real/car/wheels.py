@@ -216,14 +216,15 @@ def arms(m, c, W, front, i, sx):
 		q.blend(up, a, b)
 		m.add(q)
 	z = c[2]
-	for dy, dy2, zs, r in ((.128, .118, (-.20, .16), .0125), (-.135, -.128, (-.24, .20), .0145)):
+	# (in front the body's valley lies low between the nose and the fender: the upper arms drop to pass under it)
+	for dy, dy2, zs, r in (((.085, -.078, (-.20, .09), .0125) if front else (.128, .098, (-.20, .16), .0125)), (-.135, -.098, (-.24, .20), .0145)):
 		o = (sx * xo, c[1] + dy, z)
 		for dz in zs:
-			leg((sx * xi, c[1] + dy2 - (.02 if dy > 0 else -.03), z + dz), o, r)
+			leg((sx * xi, c[1] + dy2, z + dz), o, r)
 		m.add(uvball(o, .017, up))
-	leg((sx * (xi + .005), c[1] + .055, z + .035), (sx * (xo - .03), c[1] - .115, z + .012), .0095, 1.0, METAL, 0x5b5e64)
+	leg((sx * (xi + .005), c[1] + (-.03 if front else .055), z + .035), (sx * (xo - .03), c[1] - .115, z + .012), .0095, 1.0, METAL, 0x5b5e64)
 	if front:
-		leg((sx * xi, c[1] + .02, z + .125), (sx * xo, c[1] + .015, z + .105), .0085, 1.0, METAL, 0x5b5e64)
+		leg((sx * xi, c[1] - .05, z + .125), (sx * xo, c[1] + .005, z + .105), .0085, 1.0, METAL, 0x5b5e64)
 	else:
 		leg((sx * .27, c[1] - .01, z), (sx * xo, c[1], z), .021, 1.0, METAL, 0x34363b)
 		for x, b in ((.36, BODY), (xo - .02, up)):
