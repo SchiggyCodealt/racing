@@ -29,8 +29,21 @@ MODELS=[
  dict(file='cafe',x=322,z=-318,road=[262,-296]),
  dict(file='hermitage',x=170,z=-130,road=[190,-100],dy=0.3),
  dict(file='hairpin_hotel',x=475,z=-285,road=[510,-340],dy=9.4),
- dict(file='star',x=370,z=-130,road=[365,-108],dy=9.4),
+ dict(file='star',x=370,z=-130,road=[365,-108],dy=9.8),
+ dict(file='yacht_club',x=315,z=-50,y=3.0),
+ dict(file='pool',x=-170,z=285,road=[-139,230],dy=0.45),
+ dict(file='rascasse',x=-65,z=494,road=[-46,480],dy=0.05),
+ dict(file='auditorium',x=446,z=-146,road=[425,-157],dy=0.1),
+ dict(file='devote',x=-225,z=-45,y=10.0),
  dict(file='casino_square',x=285,z=-265,road=[272,-255]),
+]
+# Ground the models count on, for the land: [what, level above the sea, [[x, z], ...]]
+LEVELS=[
+ ['Casino square and round the Casino',43.8,[[254,-262],[296,-206],[313,-198],[356,-182],[374,-214],[338,-252],[332,-270],[296,-298],[270,-300]]],
+ ['cafe',42.8,[[286,-314],[296,-298],[332,-270],[362,-309],[340,-358],[318,-356]]],
+ ['drive of the hairpin hotel',24.8,[[436,-344],[478,-342],[471,-331],[446,-333]]],
+ ['little square and chapel of Sainte-Devote, a gorge under the viaduct (deck 26.5)',10.0,[[-262,-66],[-240,-43],[-222,-24],[-206,-34],[-232,-58],[-251,-72]]],
+ ['deck of the swimming stadium',2.35,[[-206,250],[-150,238],[-142,296],[-186,336]]],
 ]
 ROCK=Polygon([(-400,556),(-215,565),(-60,556),(0,545),(150,522),(190,502),(300,505),(300,830),(-400,830)])
 AUDITORIUM=Polygon([(414,-178),(478,-178),(486,-143),(455,-96),(430,-98),(414,-140)])
@@ -51,5 +64,5 @@ def resolve():
 if __name__=='__main__':
     r=resolve(); p=SITE+'landmarks.json'; d=json.load(open(p)) if os.path.exists(p) else {}
     d['note']='Made by tools/real/landmarks/. replaces: ids of buildings.json that the city leaves out (modelled in world/real/landmarks.gd); places: which is which.'
-    d['replaces']=sorted({i for l in r.values() for i in l}); d['places']=r; d['models']=MODELS
+    d['replaces']=sorted({i for l in r.values() for i in l}); d['places']=r; d['models']=MODELS; d['levels']=LEVELS
     json.dump(d,open(p,'w'),indent=1,ensure_ascii=False); print({k:len(v) for k,v in r.items()},len(d['replaces']))

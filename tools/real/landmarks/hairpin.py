@@ -19,23 +19,24 @@ def height0(x,z,H={}):
 
 def hairpin_hotel():
     A=Mesh('hairpin_north'); B=Mesh('hairpin_sea'); C=Mesh('hairpin_roof'); N=7; FH=3.2
-    ring=[(516.1,-372.7),(507.3,-376.1),(485.3,-350.4),(471.2,-332.05),(448.76,-334.1),(440.2,-321.8),(435.5,-312.8),(430.0,-288.4),(441.7,-264.4),(433.7,-245.4),(468.2,-241.1),(474.3,-225.9),(454.5,-200.0),(432.4,-202.7),(424.1,-224.0),(413.2,-209.2),(426.5,-181.8),(438.6,-182.5),(472.2,-179.0),(504.7,-224.0),(497.75,-242.25),(520.3,-270.4),(512.5,-288.6),(530.05,-310.8),(521.8,-328.5),(532.3,-343.3),(519.1,-371.7)]
+    ring=[(507.3,-376.1),(485.3,-350.4),(471.2,-332.05),(448.76,-334.1),(440.2,-321.8),(435.5,-312.8),(430.0,-288.4),(441.7,-264.4),(433.7,-245.4),(468.2,-241.1),(474.3,-225.9),(454.5,-200.0),(432.4,-202.7),(424.1,-224.0),(413.2,-209.2),(426.5,-181.8),(438.6,-182.5),(472.2,-179.0),(504.7,-224.0),(497.75,-242.25),(520.3,-270.4),(512.5,-288.6),(530.05,-310.8),(521.8,-328.5),(532.3,-343.3),(519.1,-371.7)]
     assert area2(ring)<0; full=Polygon(ring)
     # which edges face the sea, the hairpin and the Casino's terraces
-    n=len(ring); sea=set(range(18,26)); steps=[0.0]*n
+    n=len(ring); sea=set(range(17,25)); steps=[0.0]*n
     for i in sea: steps[i]=1.35
-    for i in(2,3,4,5): steps[i]=0.55
+    steps[24]=0.6
+    for i in(1,2,3,4): steps[i]=0.55
     # the soffit over the road and the edge beam
     A.flat(ring,0.0,'concrete',(0.9,0.88,0.84),down=True); A.sweep(ring,0,[(0,0),(0,1.0)],'concrete',CON); A.flat(offset(ring,-0.05),1.0,'gravel')
     main=set(range(1,8)); M=A
     # floors: one mesh for the side of the hairpin, one for the sea
     for m,part in((A,[i for i in range(n) if i not in sea]),(B,sorted(sea))):
-        terraced(PartMesh(m,part),ring,1.0,N,FH,3.9,0,1.9,CON,plants=(2,3,4,5,6,1,20,22,24,19) ,steps=steps)
+        terraced(PartMesh(m,part),ring,1.0,N,FH,3.9,0,1.9,CON,plants=(1,2,3,4,5,0,19,21,23,18) ,steps=steps)
     R=list(ring)
     for k in range(N-1): R=inset(R,steps)
     top=1.0+N*FH; C.sweep(R,top,[(-1.9,-0.26),(0.25,-0.26),(0.25,0.15)],'stone',CON); C.flat(offset(R,0.25),top+0.15,'gravel',(1.1,1.05,0.98)); C.sweep(R,top+0.15,[(0,0),(0,0.95),(-0.15,0.95),(-0.15,0)],'stone',CON)
     for i in range(0,n,1):
-        if i in sea or i in(2,3,4): a,b=R[i],R[(i+1)%n]; C.card(a,b,top+1.0,0.5,'glass')
+        if i in sea or i in(1,2,3): a,b=R[i],R[(i+1)%n]; C.card(a,b,top+1.0,0.5,'glass')
     y=top+0.16
     # the roof: pool, decks, shades, a restaurant pavilion, plant rooms
     with C.yaw((478,y,-232.0),-55):
@@ -47,16 +48,14 @@ def hairpin_hotel():
     for x,z,a,b,h in((500,-330,7,5,2.6),(512,-352,8,5,2.8),(452,-262,8,6,2.6),(446,-220,7,5,2.4),(492,-300,6,9,3.0)): 
         with C.yaw((x,y,z),-52): C.box(-a/2,a/2,0,h,-b/2,b/2,'concrete',(1.05,1.02,0.96),'d'); C.box(-a/2+.6,a/2-.6,h,h+0.5,-b/2+.6,b/2-.6,'shutter',(0.8,0.8,0.8),'d')
     # towards the hairpin: name, canopy over the drive, glazed lobby
-    a,b=ring[3],ring[4]
+    a,b=ring[2],ring[3]
     with A.wall(a,b,0):
         L=A.L; y1=7.0                                         # the drive lies about 25 m above the sea
         A.box(1.0,L-1.0,y1+3.3,y1+3.75,-0.5,7.5,'stone',CON,'b'); A.box(1.2,L-1.2,y1+3.0,y1+3.3,-0.5,7.3,'gelcoat',(1.0,0.8,0.5),'bu')
         for u in(2.4,L/2,L-2.4): A.cyl((u,y1-9,6.6),0.28,12.0,10,'stone',CON,cap=False)
         A.poly([(1,y1-0.4,0.15),(L-1,y1-0.4,0.15),(L-1,y1+3.1,0.15),(1,y1+3.1,0.15)],'curtain',W,[(0,1),(6,1),(6,0),(0,0)])
         for i in range(3): A.flag((L*(0.25+0.25*i),y1+3.75,6.4),4.2,1.9)
-    a,b=ring[4],ring[5]
-    c=((ring[3][0]+ring[4][0])/2,(ring[3][1]+ring[4][1])/2)
-    with C.wall(R[3],R[4],top): L=C.L; C.box(L/2-7.4,L/2+7.4,0.9,1.0,-0.35,-0.25,'gelcoat',(0.5,0.5,0.5)); C.sign(L/2,1.05,-0.2,11.0,2.2,'HOTEL',0.12,(0.8,0.78,0.72))
+        with C.wall(R[2],R[3],top): L=C.L; C.box(L/2-7.4,L/2+7.4,0.9,1.0,-0.35,-0.25,'gelcoat',(0.5,0.5,0.5)); C.sign(L/2,1.05,-0.2,11.0,2.2,'HOTEL',0.12,(0.8,0.78,0.72))
     # below the soffit
     def land(m,r): m.prism(r,-13,0.02,'concrete',(1.06,1.0,0.9))
     def seaside(m,r):

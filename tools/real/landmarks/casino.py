@@ -142,7 +142,9 @@ def casino():
     # ---- the gaming rooms: the long wing to the north-east, on the real outline ----
     wing=[at(wl,-24),(373.27,-217.76),(376.5,-226.2),(374.4,-236.26),(383.0,-247.66),(390.9,-245.0),(408.4,-268.4),(404.09,-275.61),(412.5,-287.0),(427.7,-315.0),(423.5,-322.2),(406.6,-335.5),(401.4,-337.9),(398.11,-337.39),(335.8,-254.77),at(wl,-4)]
     wing=orient(wing); lowf=dict(H=9.4,w=2.4,h=6.2,sill=1.3,arch=True,win=('win_c',0),frame=0.22,key=True,depth=0.45,pil=(0.62,0.16)); hi=dict(H=3.6,w=1.3,h=1.8,sill=0.8,win=('win_a',None),frame=0.14,pil=(0.5,0.1))
-    N.sweep(wing,-24,[(0.5,0),(0.3,23.2),(0.0,23.6)],'blocks',(1.25,1.12,0.92))
+    N.sweep(wing,-24,[(0.5,0),(0.3,11.6),(0.0,12.0)],'blocks',(1.25,1.12,0.92)); lo=dict(w=1.8,h=3.4,sill=1.0,arch=True,win=('win_c',0),depth=0.35,seg=6)
+    for i in range(len(wing)): N.facade(wing[i],wing[(i+1)%len(wing)],-12.0,[dict(lo,H=5.7),dict(lo,H=5.7,h=3.6)],bay=4.8,wall='ashlar',tint=BASE,trim_tint=TRIM,seed=i) if math.hypot(wing[i][0]-wing[(i+1)%len(wing)][0],wing[i][1]-wing[(i+1)%len(wing)][1])>4 and i!=len(wing)-1 else N.facade(wing[i],wing[(i+1)%len(wing)],-12.0,[dict(H=11.4,blank=True)],wall='ashlar',tint=BASE)
+    N.sweep(wing,-6.45,GENERAL,'stone',TRIM); N.sweep(wing,-0.6,[(0,0),(0.1,0.05),(0.22,0.4),(0.22,0.6),(0,0.65)],'stone',TRIM)
     for i in range(len(wing)): 
         a,b=wing[i],wing[(i+1)%len(wing)]
         N.facade(a,b,0,[lowf,hi],bay=4.8,wall='ashlar',tint=CREAM,trim_tint=TRIM,seed=i*7)
