@@ -50,6 +50,8 @@ for k in range(n):
     if not(openroad(k) or openroad(j)) or (k>=a_t and k<b_t): continue
     q=Polygon([tr.pt(k,tr.hw[k]+mg[k,0]),tr.pt(j,tr.hw[j]+mg[j,0]),tr.pt(j,-tr.hw[j]-mg[j,1]),tr.pt(k,-tr.hw[k]-mg[k,1])])
     quads.append(q if q.is_valid else q.buffer(0))
+for k,sg in((a_t,1),(b_t,-1)):                      # the mouths of the tunnel: the hole runs 0.7 m in behind the portals
+    f=[np.array(tr.pt(k,sd*(tr.hw[k]+MARGIN))) for sd in(1,-1)];d=np.array([tr.tx[k],tr.tz[k]])*sg;quads.append(Polygon([f[0]-d*.05,f[1]-d*.05,f[1]+d*.7,f[0]+d*.7]))
 HOLE=shapely.set_precision(unary_union([q.buffer(.004,join_style=2) for q in quads]),.02)
 HOLE=unary_union([Polygon(q.exterior,[h for h in q.interiors if Polygon(h).area>4]) for q in flat(HOLE)]).simplify(.04)
 print('corridor',HOLE.geom_type,round(HOLE.area))
@@ -132,7 +134,8 @@ for e,t in etag.items():
     if t.startswith('fault'): sharp[list(e)]=True
     if t=='hole': onhole[list(e)]=True
 # faults on the corridor's edge: by lap distance and side
-LF={'ostende':(206,716,-1),'louis':(1866,2080,-1),'chicane':(1846,2086,1),'portier':(1424,1482,1),'devote':(236,404,1),'mirabeau':(1126,1246,1),'mirabeau2':(1262,1372,1)}
+_dk=Polygon(dict(faults)['deck']).buffer(.05)
+LF={'ostende':(206,716,-1),'louis':(1840,2080,-1),'chicane':(1840,2086,1),'portier':(1424,1482,1),'devote':(236,404,1),'mirabeau':(1126,1246,1),'mirabeau2':(1262,1372,1)}
 hv=np.zeros(len(P));hf=np.zeros(len(P),bool);hk=np.full(len(P),-1);hs=np.zeros(len(P))
 idx=np.where(onhole)[0];dd,jj=tree.query(P[idx],k=6)
 for q,v in enumerate(idx):
@@ -144,7 +147,7 @@ for q,v in enumerate(idx):
     _,j,t,lt=best;j2=(j+(1 if t>0 else -1))%n;f=min(abs(t)/tr.seg,1);sd=1 if lt>0 else -1
     hv[v]=tr.edge_y(j,sd)*(1-f)+tr.edge_y(j2,sd)*f;hk[v]=j;hs[v]=sd
     s=tr.s[j]
-    hf[v]=any(a<=s<=b and sd==w for a,b,w in LF.values())
+    hf[v]=any(a<=s<=b and sd==w for a,b,w in LF.values()) or _dk.contains(Point(P[v]))
 dirv=gc-gp;dirv/=np.maximum(np.linalg.norm(dirv,axis=1),1e-6)[:,None]
 inc={}                                              # square to the step, not towards the middle of the triangles
 for (a,b),t in etag.items():
@@ -163,6 +166,8 @@ FA=np.concatenate([np.array(dens([a,b],.5)) for (a,b),t in zip(SEG,TAG) if t.sta
 q=near&~plain;d_,j_=cKDTree(FA).query(gp[q]);aw=gp[q]-FA[j_];aw/=np.maximum(np.linalg.norm(aw,axis=1),1e-6)[:,None];k_=d_<2.9
 gh[np.where(q)[0][k_]]=hat(gp[q][k_]+aw[k_]*(3.1-d_[k_])[:,None])
 print('groups',len(u),'verts',len(P),'tris',len(F),'near a step',int((near&(dn<2)).sum()))
+# the ground over the tunnel is exact
+q=shapely.contains_xy(_dk.buffer(-.02),gp[:,0]+dirv[:,0]*.4,gp[:,1]+dirv[:,1]*.4)&shapely.contains_xy(_dk.buffer(.1),gp[:,0],gp[:,1]);jd=cKDTree(C[a_t:b_t+1]).query(gp[q])[1]+a_t;gh[q]=tr.y[jd]+DECK
 # small steps close: both sides meet
 byv={}
 for g,v in enumerate(gv): byv.setdefault(v,[]).append(g)
@@ -234,6 +239,7 @@ for e,l in ed.items():
         ga,gb=[np.searchsorted(u,find(l[0][q])) for q in(1,2)];ha,hb=gh[ga],gh[gb];ra,rb=hv[e[0]],hv[e[1]]
         if max(abs(ha-ra),abs(hb-rb))<.03: continue
         k=hk[e[0]]
+        if _dk.contains(Point((a+b)/2)): continue
         if a_t-2<=k<=b_t+2 and (min(abs(tr.s[k]-TUNNEL[0]),abs(tr.s[k]-TUNNEL[1]))<3) and abs(ha-ra)>4 and abs((P[e[0]]-P[e[1]])@np.array([tr.nx[k],tr.nz[k]]))>.5: continue
         inn=P[F[l[0][0]]].mean(0)-(a+b)/2;up=(ha+hb)>(ra+rb)
         face(a,b,ra if up else ha,rb if up else hb,ha if up else ra,hb if up else rb,-inn if up else inn,'stone',tr.s[k]);tot+=1
@@ -319,7 +325,7 @@ for e,l in ed.items():
     if kind=='beach':
         WL.quad((A[0]+o[0]*9,-1.2,A[1]+o[1]*9),(B[0]+o[0]*9,-1.2,B[1]+o[1]*9),(B[0],hb,B[1]),(A[0],ha,A[1]),[(0,9),(ln,9),(ln,0),(0,0)],wc('concrete',165,0,30));continue
     s0=A[0]+A[1]*.7
-    face(a,b,-3.2,-3.2,ha,hb,o,'quay' if kind=='quay' else 'rock' if min(ha,hb)>6 else 'concrete',s0)
+    face(a,b,-3.2,-3.2,ha,hb,o,'blocks' if _dk.contains(Point(md)) else 'quay' if kind=='quay' else 'rock' if min(ha,hb)>6 else 'concrete',s0)
     if kind=='quay' and max(ha,hb)<4.5: QUAY.append((A,B,ha,hb,o))
     if kind=='rocks': BANK.append((A,B,ha,hb,o))
 json.dump({'quay':[[*map(float,(A[0],A[1],B[0],B[1],ha,hb,o[0],o[1]))] for A,B,ha,hb,o in QUAY],'rocks':[[*map(float,(A[0],A[1],B[0],B[1],ha,hb,o[0],o[1]))] for A,B,ha,hb,o in BANK]},open(f'{TMP}/shore.json','w'))

@@ -23,7 +23,7 @@ SEA=inside(sea(),X,Z)
 faults=[]                                           # [name, [(x, z)...]]
 def lap_line(a,b,side,m=MARGIN):
     i,j=tr.i(a),tr.i(b);return [tr.pt(k,side*(tr.hw[k]+m)) for k in range(i,j+1)]
-faults+=[('ostende',lap_line(206,716,-1)),('louis',lap_line(1866,2080,-1)),('chicane',lap_line(1846,2086,1)),('portier',lap_line(1424,1480,1))]
+faults+=[('ostende',lap_line(206,716,-1)),('louis',lap_line(1840,2080,-1)),('chicane',lap_line(1840,2086,1)),('portier',lap_line(1424,1480,1))]
 faults+=[('devote',lap_line(236,404,1)),('mirabeau',lap_line(1126,1246,1)),('mirabeau2',lap_line(1262,1372,1))]
 # the pit straight's level over the quay (the map's retaining walls, joined up behind the pits)
 F1=[(-158,30),(-172,42),(-175,55),(-184,82),(-188,110),(-191,145),(-190,180),(-184,192),(-182,224),(-177,262),(-170,316),(-163,330),(-150,365),(-128,415),(-104,452),(-85,478),(-90,492)]
@@ -34,7 +34,7 @@ faults.append(('terrace',PE))
 dk=[tr.pt(k,-(tr.hw[k]+3.4)) for k in range(tr.i(TUNNEL[0]),tr.i(TUNNEL[1])+1)],[tr.pt(k,tr.hw[k]+3.4) for k in range(tr.i(TUNNEL[0]),tr.i(TUNNEL[1])+1)]
 deck=Polygon(dk[0]+dk[1][::-1]).buffer(0);faults.append(('deck',list(deck.exterior.coords)))
 # the terraces under Beau Rivage: a street-side one over the port road, a higher one below the climb
-lo_=np.array(lap_line(1880,2076,-1));up_=np.array(lap_line(500,712,-1));_t=cKDTree(up_);TM=[tuple(p+(up_[_t.query(p)[1]]-p)*.47) for p in lo_[::-1]]
+lo_=np.array(lap_line(1872,2076,-1));up_=np.array(lap_line(500,712,-1));_t=cKDTree(up_);TM=[tuple(p+(up_[_t.query(p)[1]]-p)*.47) for p in lo_[::-1]]
 TM=[tuple(q) for q in np.stack([gaussian_filter(np.array(TM)[:,k],6,mode='nearest') for k in(0,1)],1)];TM=[(TM[0][0]-14,TM[0][1]-1)]+TM[::3]+[(TM[-1][0]+10,TM[-1][1]-6)]
 faults.append(('beau_rivage',TM));faults.append(('kennedy',[tr.pt(tr.i(500),-(tr.hw[tr.i(500)]+MARGIN)),(88,-34),(92,-26),(112,-24)]))
 # the Rock: its north face behind the quay (longer than the map's line) and the map's cliffs
@@ -83,6 +83,7 @@ region(deck,lambda x,z:tr.y[cKDTree(np.c_[tr.x,tr.z][741:921]).query(np.c_[x,z])
 region([(515,-383),(560,-385),(560,-430),(530,-450),(tr.pt(tr.i(1424),8))]+lap_line(1424,1480,1),lambda x,z:np.interp(z,[-440,-384],[8.4,4.2]))
 region([(214,-1010),(790,-1010),(1010,-560),(560,-380),(530,-640),(610,-900)] if False else [(560,-385),(525,-500),(560,-700),(600,-860),(640,-1000),(1100,-1000),(1100,-385)],lambda x,z:np.clip(3+(z+900)*.004,2.6,5.0))
 region(TM+[(306,-104)]+[tuple(p) for p in up_[::-1]],lambda x,z:np.interp(x,[90,140,200,290],[19,22,24.5,27]))
+region(lap_line(1841,1880,-1)+[(312,-98),(330,-112)],15.2)
 region(TM+[tuple(p) for p in lo_]+[],lambda x,z:np.interp(x,[90,160,240,310],[8.5,10,12,14.5]))
 # ---- the lap ----------------------------------------------------------------------------------------------------
 S=[];W=[];Q=[]

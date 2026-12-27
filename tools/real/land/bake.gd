@@ -1,6 +1,6 @@
 extends SceneTree
 ## bake.gd (v8.0): the meshes made by tools/real/land/*.py (TMP/<name>.bin + .json) as one compressed scene.
-##   godot --headless --path . --script res://tools/real/land/bake.gd -- /tmp/land/land_meshes,/tmp/land/far_meshes res://data/sites/monaco/land.scn
+##   godot --headless --path . --script res://tools/real/land/bake.gd -- /tmp/land/land_meshes,/tmp/land/far_meshes,/tmp/land/tunnel_meshes res://data/sites/monaco/land.scn
 ## Every mesh becomes a MeshInstance3D with the meta "mat" (the material's name); world/real/land.gd puts the materials on.
 
 func _initialize() -> void:
