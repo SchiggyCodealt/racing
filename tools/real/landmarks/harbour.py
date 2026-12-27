@@ -83,14 +83,13 @@ def letters(m,text,h,f,tint,layer='gelcoat'):
 NAMES=['ALBA','MISTRAL','SOLENNE','LADY MARGAUX','VENTO','AMARANTE','BLUE HOUR','LIBECCIO','ONDINE','STELLA MARE','PETREL','AZURELLE','NORDWIND','SEREIN','GOLDEN WAKE','TRAMONTANE','ISOLDE','MERIDIAN','FJORD','CAPELLA']
 PORTS=['MONACO','VALLETTA','GEORGE TOWN','MONACO','HAMILTON','DOUGLAS','MADEIRA']
 def pagoda(m,n,x,y,z,yaw,s=5.0,trim=(1.24,1.24,1.22),kind=0):
-    """a white marquee with a pointed roof, open to the front: poles, valance, a lounge or a bar in it"""
+    """a white marquee with a pointed roof, open to the front, the back waist high or (behind a bar) closed"""
     with m.yaw((x,y,z),yaw):
         e=s/2; q=lambda k,h:[(-e*k,h,e*k),(e*k,h,e*k),(e*k,h,-e*k),(-e*k,h,-e*k)]; R=[q(1.02,2.55),q(1.03,2.32+.5),q(.70,3.25),q(.36,3.95),q(.12,4.75),q(.015,5.3)]
         m.loft(R[:2],'canvas',trim,False); m.loft(R[1:],'canvas',(1.25,1.25,1.23),False); m.loft([r[::-1] for r in(R[1],q(.55,3.6),q(.05,4.6))],'canvas',(.95,.95,.94),False)
         for a in(-1,1):
             for b in(-1,1): m.box(a*e-.05,a*e+.05,0,2.6,b*e-.05,b*e+.05,'gelcoat',(1.1,1.1,1.1),'ud')
-        hw=2.55 if kind==1 else 0.95; w=[(-e,0,-e+.03),(e,0,-e+.03),(e,hw,-e+.03),(-e,hw,-e+.03)];      # the back: a full wall behind the bar, else waist high
-         m.poly(w,'canvas',(1.2,1.2,1.18)); m.poly(w[::-1],'canvas',(1.15,1.15,1.13)); m.box(-e,e,0,.10,-e,e,'teak',(.75,.72,.68),'d')
+        hw=2.55 if kind==1 else 0.95; w=[(-e,0,-e+.03),(e,0,-e+.03),(e,hw,-e+.03),(-e,hw,-e+.03)];  m.poly(w,'canvas',(1.2,1.2,1.18)); m.poly(w[::-1],'canvas',(1.15,1.15,1.13)); m.box(-e,e,0,.10,-e,e,'teak',(.75,.72,.68),'d')
     with n.yaw((x,y+.10,z),yaw):
         if kind==0:                                             # a lounge
             for u in(-1.1,1.1): couch(n,u,0,-.6,2.4,.85,-1 if u>0 else 1); n.box(-.35,.35,.05,.40,-1.2,0,'teak',(.8,.7,.6),'d'); plant(n,-e+.4,0,e-.4,1.1,(1.2,.3,.4)); plant(n,e-.4,0,e-.4,1.1,(1.2,1.1,1.0))
@@ -120,17 +119,18 @@ def quayside():
     from rock import ground
     from boats import couch,plant,rib,jetski,rope; globals().update(couch=couch,plant=plant)
     import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)
-    hy=ground(); L=json.load(open(SITE+'landmarks.json')); rd=road_line(0.0); far=lambda x,z:rd.distance(Point(x,z)); ms=[]; k=0; NM=Mesh('names_near'); BT=[]
+    hy=ground(); L=json.load(open(SITE+'landmarks.json')); rd=road_line(0.0); far=lambda x,z:rd.distance(Point(x,z)); ms=[]; k=0; NM={}
     for kind in L['boats']:
         t=L['transoms'].get(kind)
         for x,z,deg,p in L['boats'][kind]:
-            a=math.radians(deg); BT.append((x,z,a,kind))
+            a=math.radians(deg)
             if not t or far(x,z)>34: continue
             x0,y0,sl,yn,hw=t; dark=L['paints'][p][0]<.5; tint=(1.35,1.25,1.0) if dark else (.10,.13,.22)
-            with NM.push((x,0,z),(math.cos(a),0,-math.sin(a))):
-                nm=NAMES[k%len(NAMES)]; big=min(.52,hw*2*.80/(len(nm)*.62)); sn=1/math.hypot(1,sl); f=lambda c:lambda u,v:(x0+sl*(c+v*sn-y0)-.03,c+v*sn+.008,u); letters(NM,nm,big,f(yn),tint); letters(NM,PORTS[k%len(PORTS)],.17,f(yn-.55),tint)
+            M=NM.setdefault((int((x+400)//110),int((z+400)//90)),Mesh('names_%d_near'%len(NM)))      # in chunks: the distance counts from their middle
+            with M.push((x,0,z),(math.cos(a),0,-math.sin(a))):
+                nm=NAMES[k%len(NAMES)]; big=min(.50,hw*2*.64/(len(nm)*.72)); sn=1/math.hypot(1,sl); f=lambda c:lambda u,v:(x0+sl*(c+v*sn-y0)-.03,c+v*sn+.008,u-hw*.26); letters(M,nm,big,f(yn),tint); letters(M,PORTS[k%len(PORTS)],.17,f(yn-.55),tint)
             k+=1
-    ms.append(NM); print(k,'names')
+    ms+=list(NM.values()); print(k,'names')
     road=json.load(open(SITE+'road.json'))['points']; P=[(q[0],q[1]) for q in road]; S=[0.0]
     for i in range(1,len(P)): S.append(S[-1]+math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]))
     def lap(s,w):

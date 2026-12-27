@@ -21,6 +21,10 @@ void fragment() {
 	float glass = step(nr.b, 0.12);
 	float dirt = mix(1.0, 0.80 + 0.40 * g.r, 0.8) * mix(1.0, 0.86 + 0.26 * g.g, (1.0 - wn.y) * 0.9);
 	float ao = clamp(UV2.x, 0.0, 1.0);
+#ifdef AFLOAT
+	// white all round: light finds its way under the decks
+	ao = 0.25 + 0.75 * ao;
+#endif
 	ALBEDO = a.rgb * tint * mix(dirt, 1.0, glass) * mix(vec3(0.78, 0.74, 0.70), vec3(1.0), smoothstep(0.1, 0.75, ao));
 	NORMAL = bump(NORMAL, VERTEX, UV, (nr.rg * 2.0 - 1.0) * normal_depth);
 	ROUGHNESS = clamp(nr.b + (g.r - 0.5) * 0.12 * (1.0 - glass), 0.03, 1.0);

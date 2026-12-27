@@ -73,7 +73,8 @@ static func _boats(root: Node3D, site: Site, d: Dictionary) -> void:
 			var mi := _boat(mesh, b, length, d)
 			mi.visibility_range_end = clampf(length * 60.0, 500.0, 6000.0)
 			if length < 20.0:
-				mi.set_meta("near", true)
+				if absi(int(b[0]) + int(b[1])) % 2 == 1:
+					mi.set_meta("near", true)
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 			if near != null:
