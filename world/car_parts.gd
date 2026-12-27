@@ -225,14 +225,17 @@ static func _rings(kit: Kit, rg: Dictionary, k: int, detail: int) -> void:
 		var wd: Dictionary = rg["wheels"][i]
 		var r0: float = wd["r"] * 0.745
 		var w := 0.012 + 0.008 * mini(k, 3) + 0.003 * maxi(k - 3, 0)
-		kit.add(Geo.ring(r0, r0 + w, 28 if detail else 16).rotate_y(PI / 2.0).translate(wd["w"] / 2.0 + 0.004, 0, 0).xform(_wheel_frame(wd)), Kit.GLOSS, Kit.SPIN0 + i, _lin(TYRE_YELLOW))
+		if rg.has("eye"): # (v8: a realistic tyre's lettering stays clear: a finer line at the rim's edge)
+			r0 = wd["r"] * 0.7
+			w = 0.006 + 0.004 * mini(k, 3) + 0.001 * maxi(k - 3, 0)
+		kit.add(Geo.ring(r0, r0 + w, (56 if rg.has("eye") else 28) if detail else 16).rotate_y(PI / 2.0).translate(wd["w"] / 2.0 + 0.004, 0, 0).xform(_wheel_frame(wd)), Kit.GLOSS, Kit.SPIN0 + i, _lin(TYRE_YELLOW))
 
 
 static func _covers(kit: Kit, rg: Dictionary, k: int, detail: int) -> void:
 	for i in rg["wheels"].size():
 		var wd: Dictionary = rg["wheels"][i]
 		var r1: float = wd["r"] * (0.2 + 0.05 * mini(k, 3) + 0.012 * maxi(k - 3, 0))
-		kit.add(Geo.ring(0.012, r1, 20 if detail else 12).rotate_y(PI / 2.0).translate(wd["w"] / 2.0 + 0.006, 0, 0).xform(_wheel_frame(wd)), Kit.CARBON, Kit.SPIN0 + i, _lin(0x0b0c0f))
+		kit.add(Geo.ring(0.012, r1, (40 if rg.has("eye") else 20) if detail else 12).rotate_y(PI / 2.0).translate(wd["w"] / 2.0 + 0.006, 0, 0).xform(_wheel_frame(wd)), Kit.CARBON, Kit.SPIN0 + i, _lin(0x0b0c0f))
 
 
 static func _flaps(kit: Kit, s: Dictionary, rg: Dictionary) -> void:

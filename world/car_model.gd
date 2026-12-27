@@ -53,11 +53,16 @@ extends Node3D
 ## paint as its body colour (unless opts.color), the livery drawn by the car shader over the painted
 ## body, and underglow: a coloured glow on the road under the car (a decal and a small light); not on a ghost.
 
+## v8.0.0: the cars of world/car_real.gd (first the racer) come from files made in tools/real/car/ and have their own
+## shaders (car_real.gdshader), a shadow mesh, working instruments (update() feeds them from the state's gear, rpm and
+## boost) and rig["eye"], where the driver's eyes are; everything else is as for the other cars.
+
 const Shapes = preload("res://world/car_shapes.gd")
 const CarBuild = preload("res://world/car_build.gd")
 const Kit = preload("res://world/car_kit.gd")
 const Themes = preload("res://world/themes.gd")
 const CAR_SHADER = preload("res://world/shaders/car.gdshader")
+const Real = preload("res://world/car_real.gd")
 const GLASS_SHADER = preload("res://world/shaders/car_glass.gdshader")
 
 const CAR_LAYER := 2
@@ -70,6 +75,8 @@ const TAIL_ON := 0.75
 const TAIL_BRAKE := 3.4
 ## How long the fist pump lasts (s).
 const CELEBRATION := 3.6
+## The revs at the end of the instruments' scale.
+const REVS_TOP := 8200.0
 ## How many upgrade meshes are kept for the next model that shows the same levels.
 const UP_KEPT := 24
 
@@ -83,6 +90,12 @@ var detail := 1
 var skeleton: Skeleton3D
 var opaque_mesh: MeshInstance3D
 var glass_mesh: MeshInstance3D = null
+## (v8.0) A realistic car's shadow is cast by a simpler mesh of its own (null: the body casts it).
+var shadow_mesh: MeshInstance3D = null
+## (v8.0) opts.rival: one of a field of cars (a lighter mesh when the car has one)
+var rival := false
+## (v8.0) brake dust and road dirt on a realistic car, 0..1 (-1: some on a track, hardly any elsewhere)
+var dirt := -1.0
 ## (v6.11) the upgrades' parts (null: a stock car or a ghost) and the levels they show
 var upgrade_mesh: MeshInstance3D = null
 ## (v6.41) the cosmetics this model shows ({paint, livery, glow}, all 0 when factory) and the underglow's
@@ -150,6 +163,8 @@ var _spray_col: Dictionary = {"dust": Color(0.62, 0.5, 0.37), "snow": Color(0.95
 var _first := true
 var _fade := 1.0
 var _fist_side := 0
+var _heat := 0.0        # (v8.0) the brake discs, 0..1
+var _shown: Array = []  # what the instruments show
 var _rest_upper: Array[Basis] = []  # inverse rest frames of the arm segments
 var _rest_fore: Array[Basis] = []
 var _paint := Color()
@@ -166,6 +181,7 @@ func _init(p_car_id := "racer", opts := {}) -> void:
 	car_id = p_car_id if Shapes.shapes().has(p_car_id) else "racer"
 	ghost = opts.get("ghost", false)
 	throws_dust = ghost and bool(opts.get("dust", false))
+	rival = bool(opts.get("rival", false))
 	_forced_detail = int(opts.get("detail", -1))
 	detail = _forced_detail if _forced_detail >= 0 else 1
 	var look: Dictionary = Cars.get_car(car_id).get("look", {})
@@ -219,8 +235,11 @@ func _init(p_car_id := "racer", opts := {}) -> void:
 		var lin := _paint.srgb_to_linear()
 		var lum := (maxf(lin.r, maxf(lin.g, lin.b)) + minf(lin.r, minf(lin.g, lin.b))) / 2.0
 		var stripe: Color = accent if shape["stripeAccent"] else Themes.col(0x1b1d22 if lum > 0.62 else 0xf4f4f2)
-		_mat = ShaderMaterial.new()
-		_mat.shader = CAR_SHADER
+		if Real.has(car_id):
+			_mat = Real.material(car_id)
+		else:
+			_mat = ShaderMaterial.new()
+			_mat.shader = CAR_SHADER
 		_mat.set_shader_parameter("paint", _paint)
 		_mat.set_shader_parameter("accent", accent)
 		_mat.set_shader_parameter("stripe", stripe)
@@ -242,8 +261,18 @@ func _init(p_car_id := "racer", opts := {}) -> void:
 		materials.append(_mat)
 		opaque_mesh.material_override = _mat
 		opaque_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var gmat := ShaderMaterial.new()
-		gmat.shader = GLASS_SHADER
+		if Real.has(car_id):
+			opaque_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not rival:
+				opaque_mesh.lod_bias = 3.0 # (the car the camera follows: the finer levels stay longer)
+			shadow_mesh = MeshInstance3D.new()
+			shadow_mesh.name = "Shadow"
+			_setup_mesh(shadow_mesh)
+			shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			skeleton.add_child(shadow_mesh)
+		var gmat := Real.glass_material() if Real.has(car_id) else ShaderMaterial.new()
+		if not Real.has(car_id):
+			gmat.shader = GLASS_SHADER
 		materials.append(gmat)
 		glass_mesh = MeshInstance3D.new()
 		glass_mesh.name = "Glass"
@@ -305,10 +334,18 @@ static func _shared_skin() -> Skin:
 	return _skin
 
 
-## The meshes of car `id` at `d`, built once and shared by every model of that car.
+## The meshes of car `id` at `d` (0 light, 1 full, 2 for a realistic car's rivals and ghosts), built once and shared by
+## every model of that car.
 static func meshes(id: String, d: int) -> Dictionary:
 	var key := "%s:%d" % [id, d]
 	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	if Real.has(id):
+		var m := Real.mesh(id, ["low", "opaque", "mid"][d])
+		var g := Real.mesh(id, "low_glass" if d == 0 else "glass")
+		var b := m.get_aabb().grow(0.12)
+		b.size.y += 0.45
+		_mesh_cache[key] = {"opaque": m, "glass": g, "shadow": Real.mesh(id, "shadow"), "aabb": b, "triangles": Real.triangles(m) + Real.triangles(g)}
 		return _mesh_cache[key]
 	var car := CarBuild.build(id, d)
 	var opaque: ArrayMesh = car["opaque"].to_mesh(true)
@@ -321,8 +358,16 @@ static func meshes(id: String, d: int) -> Dictionary:
 	return out
 
 
+## Which of meshes() this model shows: its detail, or (a rival or a ghost of a realistic car) the one in between.
+func _level() -> int:
+	return 2 if detail > 0 and (rival or ghost) and Real.has(car_id) else detail
+
+
 func _apply_detail() -> void:
-	var m := meshes(car_id, detail)
+	var m := meshes(car_id, _level())
+	if shadow_mesh != null:
+		shadow_mesh.mesh = m["shadow"]
+		shadow_mesh.custom_aabb = m["aabb"]
 	opaque_mesh.mesh = m["opaque"]
 	opaque_mesh.custom_aabb = m["aabb"]
 	if glass_mesh != null:
@@ -339,7 +384,7 @@ func _apply_detail() -> void:
 
 ## Triangles drawn per pass (opaque + glass, and the upgrades' parts).
 func triangles() -> int:
-	return int(meshes(car_id, detail)["triangles"]) + (int(upgrade_meshes(car_id, levels, detail)["triangles"]) if upgrade_mesh != null else 0)
+	return int(meshes(car_id, _level())["triangles"]) + (int(upgrade_meshes(car_id, levels, detail)["triangles"]) if upgrade_mesh != null else 0)
 
 
 ## (v6.11) The mesh of the upgrades' parts of car `id` at `levels` and `d`: {mesh, triangles, aabb}. The last
@@ -495,6 +540,8 @@ func _sync_world(force := false) -> void:
 	if d != detail:
 		detail = d
 		_apply_detail()
+	if _mat != null and Real.has(car_id):
+		_mat.set_shader_parameter("dirt", dirt if dirt >= 0.0 else (0.45 if _world != null else 0.06))
 	_build_headlights()
 
 
@@ -541,6 +588,8 @@ func _build_headlights() -> void:
 
 ## Where the headlights shine from (car frame): the outermost lamps at the nose.
 func _lamp_points() -> Array:
+	if rig.has("lamps"):
+		return (rig["lamps"] as Array).map(func(q: Vector3) -> Vector3: return q + Vector3(0, 0, 0.12))
 	var s := Shapes.shape_of(car_id)
 	var x := 0.79
 	var y := 0.49
@@ -612,6 +661,9 @@ func update(state: Variant, prev_state: Variant = null, alpha := 1.0, dt := 1.0 
 		_mat.set_shader_parameter("tail_glow", _brake_glow)
 		_mat.set_shader_parameter("head_glow", _head_glow)
 
+	if _mat != null and Real.has(car_id) and not rival:
+		_displays(state, car, braking, dt)
+
 	# the active wing tilts up as an air brake when braking hard at speed
 	var flap_to := 0.62 if braking and car.forward_speed > 20.0 else 0.0
 	_flap += (flap_to - _flap) * (1.0 if _first else 1.0 - exp(-dt * 7.0))
@@ -668,6 +720,21 @@ func update(state: Variant, prev_state: Variant = null, alpha := 1.0, dt := 1.0 
 	# nitro flames while boosting (a ghost shows them too)
 	flame.update(car, dt, xf)
 	_first = false
+
+
+## (v8.0) A realistic car's instruments (speed, gear, revs, boost) and its glowing brake discs.
+func _displays(state: Variant, car: CarEffects.Pose, braking: bool, dt: float) -> void:
+	_heat = clampf(_heat + dt * ((car.forward_speed / 55.0) if braking and car.forward_speed > 8.0 else -0.35), 0.0, 1.0)
+	var gear: Variant = state.get("gear")
+	var rpm: Variant = state.get("rpm")
+	var boost: Variant = state.get("boost")
+	var now := [roundf(absf(car.forward_speed) * 3.6), -1.0 if car.forward_speed < -0.5 else float(gear) if gear != null else 1.0 + floorf(car.forward_speed / 12.0),
+		snappedf(clampf((float(rpm) if rpm != null else 1000.0 + fmod(car.forward_speed, 12.0) * 500.0) / REVS_TOP, 0.0, 1.0), 0.01),
+		snappedf(clampf(float(boost), 0.0, 1.0), 0.02) if boost != null else 0.0, snappedf(_heat, 0.02)]
+	for i in now.size():
+		if _shown.is_empty() or now[i] != _shown[i]:
+			_mat.set_shader_parameter(["show_speed", "show_gear", "show_revs", "show_boost", "brake_heat"][i], now[i])
+	_shown = now
 
 
 ## What the body and the driver feel: smoothed accelerations, landings, the springs.

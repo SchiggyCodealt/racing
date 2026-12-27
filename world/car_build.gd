@@ -18,6 +18,8 @@
 ##   CarBuild.profile("dune")                 # side view for small pictures
 ##   CarBuild.fleet_geometry("racer")         # {paint: Geo, dark: Geo} for the AI fleet's MultiMeshes
 ##   CarBuild.upgrades("racer", [3, 1, 2, 0], 1)  # v6.11: the pieces its upgrades put on it (CarKit; car_parts.gd)
+## (v8.0) The cars that world/car_real.gd has (first the racer) come from their own files instead: same functions.
+##
 ##   CarBuild.body_box("racer")               # v6.41: Vector4(rear z, front z, low y, high y) of the painted body
 ##
 ## Car frame: x = left, y = up, z = forward, the origin on the road between the axles.
@@ -27,6 +29,7 @@ const Geo = preload("res://world/geo.gd")
 const Shapes = preload("res://world/car_shapes.gd")
 const Kit = preload("res://world/car_kit.gd")
 const Parts = preload("res://world/car_parts.gd")
+const Real = preload("res://world/car_real.gd")
 
 ## The driver's proportions (m).
 const UPPER_ARM := 0.29
@@ -51,6 +54,9 @@ static func build(id: String, detail := 1) -> Dictionary:
 	var key := "%s:%d" % [id, detail]
 	if _cache.has(key):
 		return _cache[key]
+	if Real.has(id): # (v8: a car made in tools/real/car/)
+		_cache[key] = {"opaque": Real.kit(id, detail), "glass": Real.kit(id, detail, true), "rig": Real.rig(id)}
+		return _cache[key]
 	var s := Shapes.shape_of(id)
 	var opaque := Kit.new()
 	var glass := Kit.new()
@@ -74,7 +80,7 @@ static func upgrades(id: String, levels: PackedInt32Array, detail := 1) -> Kit:
 
 ## Where the driver, the wheels and the moving parts of car `id` are (no geometry).
 static func rig(id: String) -> Dictionary:
-	return build(id, 0)["rig"]
+	return Real.rig(id) if Real.has(id) else build(id, 0)["rig"]
 
 
 ## Linear colour from 0xRRGGBB.
@@ -689,6 +695,8 @@ static func body_box(id: String) -> Vector4:
 ## in metres (z forward, y up). mat is "glass", "paint", "accent", "carbon", "head", "helmet" or
 ## "metal" (a part with `color` is drawn in that colour). Draw the parts in order, then the wheels.
 static func profile(id: String) -> Dictionary:
+	if Real.has(id):
+		return Real.profile(id)
 	var s := Shapes.shape_of(id)
 	var P := func(z: float, y: float) -> Vector2:
 		var p := Shapes.warp_point(s, 0, y, z)
@@ -771,6 +779,11 @@ static func profile(id: String) -> Dictionary:
 ## dark parts (carbon, glass, plain wheels, the driver's helmet).
 static func fleet_geometry(id: String) -> Dictionary:
 	var s := Shapes.shape_of(id)
+	var real: Array = Real.fleet(id) if Real.has(id) else []
+	if not real.is_empty():
+		for w in Shapes.wheel_layout(s):
+			real.append(Geo.cylinder(w[2], w[2], w[3], 12).rotate_z(PI / 2.0).translate(w[0], w[2], w[1]))
+		return {"paint": real[0], "dark": Geo.merge(real.slice(1))}
 	var paint := Shapes.paint_geometry(s, 0)
 	var parts: Array = [Shapes.carbon_geometry(s, 0)]
 	if not (s["glass"] as Array).is_empty():

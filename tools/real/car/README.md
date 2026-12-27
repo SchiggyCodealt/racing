@@ -1,0 +1,48 @@
+# Realistic cars: how they are made
+
+A car is built by Python scripts (numpy, and Blender's `bpy` for a few things), baked, and packed by a Godot script into
+one file: `assets/real/cars/<car>.res`. The game reads it through `world/car_real.gd`; a car without a file keeps its look
+from `world/car_shapes.gd`.
+
+## Once: the tools
+
+    python3 -m venv --system-site-packages /opt/bpyenv
+    /opt/bpyenv/bin/pip install bpy==5.3.1 numpy scipy scikit-image shapely pillow trimesh embreex
+
+## Rebuild the Racer (about a minute)
+
+    /opt/bpyenv/bin/python tools/real/car/racer.py /tmp/car/racer
+    godot --headless --path . --script res://tools/real/car/pack_car.gd -- in=/tmp/car/racer car=racer
+    /opt/bpyenv/bin/python tools/real/car/atlas.py assets/real/cars/car_atlas.png     # only when the lettering changes
+    godot --headless --path . --import                                                # (after the atlas)
+
+Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghost, low detail on one sheet),
+`tests/visual/real_shots.gd` (on a track), or without Godot `preview.py` (Cycles).
+
+## The files
+
+| File | What |
+|---|---|
+| `lib.py` | a Part (triangles, normals, material kind, bone, colour) and the primitives: lathe, tube, prism, rbox, sheet, soft shapes from distance fields, sharp colour borders |
+| `surf.py` | the body's skin: a smooth surface through a net of points, cut into panels with rounded, folded edges |
+| `pieces.py` | parts any racing car needs: louvres, lamps, wings, latches, tow loops, fillers, grilles |
+| `wheels.py`, `cockpit.py`, `driver.py`, `rig.py` | the wheels with brakes and suspension; the cockpit; the driver; where they all are |
+| `racer_body.py`, `racer_ext.py`, `racer.py` | the Racer: its skin's net and openings; its outside; all put together, its decals, side view and the AI fleet's simple shape |
+| `atlas.py` | the one texture all cars share: lettering, numbers, labels, the displays |
+| `bake.py` | joins the parts, bakes ambient occlusion into the vertices, writes `car.bin` + `car.json` |
+| `pack_car.gd` | levels of detail, the lighter meshes, the resource |
+
+## Rules
+
+- Metres; x = left, y = up, z = forward; the origin on the road between the axles. Wheels stay where `car_shapes.gd` has them (the physics know them).
+- Material kinds and bones are `world/car_kit.gd`'s; kinds 11 to 22 are new (`lib.py`), drawn by `world/shaders/car_real.gdshader`.
+- One opaque surface, one glass surface, one shadow mesh: three draw calls. At most 150,000 triangles (`racer.py` THIN names
+  the parts that give half of theirs).
+- `rig["eye"]` is the driver's eyes, for a cockpit camera (hide the head: scale bone 11 to nearly 0). The instruments
+  take speed, gear, revs and boost from `CarModel.update()`'s state.
+- Upgrade pieces (`world/car_parts.gd` PLACES) are drawn with the same shader and must touch the body: `tests/test_world.gd` checks it.
+
+## Another car
+
+Copy `racer_body.py` (the net and the openings), `racer_ext.py` and `racer.py`, keep the wheels, the hip and the steering
+wheel where `car_shapes.gd` has them, add its id to `CARS` in `world/car_real.gd`.
