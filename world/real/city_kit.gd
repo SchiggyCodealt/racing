@@ -8,7 +8,7 @@
 extends RefCounted
 
 enum { BOX, RAIL, GLASS, AWNING, PARASOL, LEAF, FINE }
-enum { B_PLAIN, B_MACHINE, B_SOLAR, B_POOL, B_METAL, B_CLOTH, B_WINDOW }
+enum { B_PLAIN, B_MACHINE, B_SOLAR, B_POOL, B_METAL, B_CLOTH, B_WINDOW, B_DECK }
 const NAMES: PackedStringArray = ["box", "rail", "glass", "awning", "parasol", "leaf", "fine"]
 const STRIDE := 20
 const TEXELS := 12

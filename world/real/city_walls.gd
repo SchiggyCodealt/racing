@@ -13,6 +13,8 @@ const UP := Vector3.UP
 const AWNINGS: Array[Color] = [Color(0.45, 0.2, 0.07, 1), Color(0.05, 0.16, 0.11, 1), Color(0.3, 0.05, 0.05, 1), Color(0.55, 0.42, 0.2, 0),
 	Color(0.62, 0.55, 0.42, 0), Color(0.05, 0.09, 0.2, 1), Color(0.5, 0.24, 0.08, 0), Color(0.6, 0.56, 0.48, 0)]
 
+const PARASOLS: Array[Color] = [Color(0.8, 0.78, 0.72, 0), Color(0.04, 0.08, 0.2, 0), Color(0.6, 0.2, 0.06, 0), Color(0.75, 0.73, 0.66, 1), Color(0.06, 0.2, 0.18, 0)]
+
 ## The plan's tables (rows of floats, widths below), shared by every chunk.
 class Plan:
 	const WB := 29
@@ -590,7 +592,7 @@ func _item(k: int, top: float, _o: int) -> void:
 			box.put(p + UP * 0.12, x * sx, UP * _rng.randf_range(0.6, 1.1), z * sz, Color(0.72, 0.72, 0.7), 0.0, s, Kit.B_MACHINE)
 		1:                                             # lift and stair house
 			var h := _rng.randf_range(2.5, 3.1)
-			box.put(p, x * sx, UP * h, z * sz, _wall * 0.95, 0.0, s)
+			box.put(p, x * sx, UP * h, z * sz, _wall.lerp(Color(0.72, 0.7, 0.66), 0.55), 0.0, s)
 			box.put(p - x * 0.12 - z * 0.12 + UP * h, x * (sx + 0.24), UP * 0.16, z * (sz + 0.24), _trim * 0.8, 4.0, s)
 			if _tier < 2:
 				box.put(p + x * sx * 0.3 + z * (sz - 0.01), x * 0.9, UP * 2.05, z * 0.05, Color(0.2, 0.23, 0.25), 0.0, s, Kit.B_METAL)
@@ -610,8 +612,7 @@ func _item(k: int, top: float, _o: int) -> void:
 			var q := Vector3(pi[k + 2], c.y + 0.25, pi[k + 3])
 			box.put(q - x * sx * 0.5, x * sx, (UP * 0.9 + z * 0.35).normalized() * 0.04, (z * 0.94 - UP * 0.34) * sz * 0.98 + UP * 0.001, Color(0.1, 0.1, 0.12), 0.0, s, Kit.B_SOLAR)
 		5:                                             # parasol
-			var w := AWNINGS[int(_wall.a * 733.0) % AWNINGS.size()]
-			w.a = 0.0
+			var w := PARASOLS[int(_wall.a * 733.0) % PARASOLS.size()]
 			(bins[Kit.PARASOL] as Kit.Bin).put(c, x * sx, UP * 2.5, z * sx, w, sx, s, 0.0, 1.0)
 		6:                                             # a planter with a hedge
 			box.put(p, x * sx, UP * 0.5, z * sz, Color(0.45, 0.4, 0.34) if s < 0.5 else Color(0.7, 0.68, 0.62), 4.0, s)
@@ -637,3 +638,14 @@ func _item(k: int, top: float, _o: int) -> void:
 		12:                                            # sunbed
 			(bins[Kit.FINE] as Kit.Bin).put(p + UP * 0.22, x * sx * 0.65, UP * 0.08, z * sz, Color(0.75, 0.73, 0.68), 0.0, s, Kit.B_CLOTH)
 			(bins[Kit.FINE] as Kit.Bin).put(p + UP * 0.22 + x * sx * 0.65, x * sx * 0.3 + UP * 0.35, UP * 0.08, z * sz, Color(0.75, 0.73, 0.68), 0.0, s, Kit.B_CLOTH)
+		13:                                            # another floor on part of the roof
+			if s < 0.3:                                # a wooden deck
+				box.put(p, x * sx, UP * 0.09, z * sz, Color(0.33, 0.2, 0.11).lerp(Color(0.4, 0.36, 0.31), _rng.randf()), 0.0, s, Kit.B_DECK)
+			elif s < 0.6:                              # planting: sedum and grass in a kerb
+				box.put(p, x * sx, UP * 0.16, z * sz, Color(0.5, 0.48, 0.44), 4.0, s)
+				box.put(p + x * 0.15 + z * 0.15, x * (sx - 0.3), UP * 0.2, z * (sz - 0.3), Color(0.1, 0.16, 0.045).lerp(Color(0.2, 0.2, 0.07), _rng.randf()), 6.0, s)
+				if _tier < 2:
+					for i in int(sx * sz / 7.0):
+						_plant(p + x * _rng.randf_range(0.6, sx - 0.6) + z * _rng.randf_range(0.6, sz - 0.6) + UP * 0.15, _rng.randf_range(0.7, 1.7), Color(1, 1, 1))
+			else:                                      # tiles or fresh felt
+				box.put(p, x * sx, UP * 0.06, z * sz, [Color(0.5, 0.3, 0.19), Color(0.55, 0.52, 0.46), Color(0.2, 0.2, 0.21), Color(0.62, 0.6, 0.56)][_rng.randi() % 4], [7.0, 7.0, 4.0, 7.0][_rng.randi() % 4], s)

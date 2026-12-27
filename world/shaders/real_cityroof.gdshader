@@ -60,8 +60,8 @@ void fragment() {
 	}
 	float flat_ = step(0.95, face.y) * (boxes ? 0.0 : 1.0);
 	// weather: pale and dark patches, on flat roofs where water stood
-	alb *= 0.82 + 0.36 * m.r;
-	alb = mix(alb, alb * vec3(0.62, 0.6, 0.57), smoothstep(0.55, 0.75, m.g) * (0.35 + 0.4 * flat_));
+	alb *= mix(0.92, 0.82, flat_) + mix(0.16, 0.36, flat_) * m.r;
+	alb = mix(alb, alb * vec3(0.62, 0.6, 0.57), smoothstep(0.55, 0.75, m.g) * (0.14 + 0.5 * flat_));
 	alb *= mix(1.0, 0.9 + 0.2 * m3.g, 0.7);
 	if (boxes && kind > 0.5) {
 		vec3 q = loc * size;
@@ -100,6 +100,20 @@ void fragment() {
 			sp = 0.5;
 			n = vec3(0.0, 0.0, 1.0);
 			alb = COLOR.rgb * (0.9 + 0.2 * m3.g);
+		} else if (kind > 5.5 && kind < 6.5) {       // a dormer's front: window and frame
+			vec2 g = q.xy;
+			vec2 e = min(g, size.xy - g);
+			float glass = step(0.17, min(e.x, e.y)) * step(0.05, abs(g.x - size.x * 0.5)) * step(0.5, face.z);
+			alb = mix(alb, vec3(0.05, 0.06, 0.07), glass);
+			ro = mix(ro, 0.06, glass);
+			sp = mix(sp, 0.9, glass);
+		} else if (kind > 6.5) {                     // boards
+			float s = fract(q.x / 0.14);
+			float w = smoothstep(0.03, 0.09, fwidth(q.x));
+			float id = fract(sin(floor(q.x / 0.14) * 12.9898 + cu.y * 70.0) * 43758.5);
+			alb = COLOR.rgb * mix((0.8 + 0.35 * id) * (s < 0.06 ? 0.35 : 1.0), 0.93, w) * (0.85 + 0.3 * m3.r);
+			ro = 0.8;
+			n = vec3(0.0, 0.0, 1.0);
 		} else {                                     // cloth or wood
 			ro = 0.95;
 			sp = 0.2;

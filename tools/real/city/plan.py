@@ -231,18 +231,25 @@ def roof_items(rec,poly,h,n,kd,rng,idx,pool=False):
                 used.append(box);T['i'].append([t,idx,q[0],q[1],h+dy,yaw if yw is None else yw,sx,sz]);return True
         return False
     big_=A>160 and n>=4
+    mats=[]                                                      # parts of the roof with another floor: a wooden deck, planting, tiles
+    if A>140 and rec.tier<2 or A>500:
+        for _ in range(rng.randint(1,2+min(4,int(A/350)))):
+            k0=len(used)
+            if put(13,rng.uniform(4,min(12,3+A/60)),rng.uniform(3,min(8,3+A/110)),20,gap=.3,dy=0.): mats.append(used[-1])
+            del used[k0:]
     if pool or (kd in(KIN['riviera'],KIN['tower'],KIN['modern']) and A>330 and rng.random()<.16):
         s=min(1.,math.sqrt(A)/26)
         if put(7,rng.uniform(9,13)*s,rng.uniform(4,5.5)*s,60,gap=1.6):
-            for _ in range(rng.randint(3,6)): put(5,2.4,2.4,16,gap=.6,far=1)
-            for _ in range(rng.randint(4,9)): put(12,2.0,.75,16,gap=.3,far=1)
+            for _ in range(rng.randint(4,8)+int(A/300)): put(5,2.8,2.8,16,gap=.6,far=1)
+            for _ in range(rng.randint(6,12)+int(A/150)): put(12,2.0,.75,16,gap=.3,far=1)
+            for _ in range(int(A/120)): put(6,rng.uniform(1.6,2.8),.8,14,gap=.1,edge=True,far=1)
     if n>=4 and A>70:
         put(1,rng.uniform(2.6,3.6),rng.uniform(3.2,5.5),40)
         if A>600: put(1,rng.uniform(3,5),rng.uniform(4,7),40)
     if big_ and rng.random()<.55: put(11,rng.uniform(1.6,2.6),rng.uniform(1.4,2.2),20)
     if rng.random()<.22 and A>90:
         for _ in range(rng.randint(3,min(10,3+int(A/70)))): put(4,2.1,1.1,16,gap=.25,yw=math.pi if False else None)
-    for _ in range(min(7,int(A/90)+(1 if n>2 else 0))): put(0,rng.uniform(.9,1.3),rng.uniform(.45,.9),12)
+    for _ in range(min(14,int(A/65)+(1 if n>2 else 0))): put(0,rng.uniform(.9,1.3),rng.uniform(.45,.9),12)
     if n>=2 and rng.random()<.7: put(2,.5,.5,12,yw=rng.uniform(0,3))
     for _ in range(rng.randint(0,2 if A<400 else 4)): put(3,.7,.7,12,yw=rng.uniform(-.5,.5),far=1)
     if rng.random()<kd['plants']*2.2 and A>80:
@@ -307,7 +314,7 @@ def build():
                 else: w=min(RL.distance(Point(*m))*(1. if rec.tier==0 else 99),dist_street(m,(0,0))*1.6 if rec.tier<3 else 30+rng.random())-.02*float(np.hypot(*(b_-a)))
                 if best is None or w<best[0]: best=(w,m)
         front=best[1] if best else np.array([poly.representative_point().x,poly.representative_point().y])
-        col=srgb(rng.choice(kd['colors'])); j=1+rng.uniform(-.06,.05); col=[min(.9,v*j*(1+rng.uniform(-.02,.02))) for v in col]; sh=srgb(rng.choice(kd['shutters']))
+        col=srgb(rng.choice(kd['colors'])); col=srgb(rec.o['color']) if 'color' in rec.o else col; j=1+rng.uniform(-.06,.05); col=[min(.9,v*j*(1+rng.uniform(-.02,.02))) for v in col]; sh=srgb(rng.choice(kd['shutters']))
         sty=kd['storey']+rng.uniform(-.1,.12); gfh=kd['gf']+rng.uniform(-.25,.35)
         roof=rec.o.get('roof') or pick(rng,[(k,v) for k,v in kd['roofs'].items()])
         rect=poly.area/max(1.,poly.minimum_rotated_rectangle.area)
