@@ -4,8 +4,8 @@ extends RefCounted
 ## ------------------------------------------------------------------
 ## Exactly what the game does with the AI car next to you in Race the AI (modes/play_mode.gd,
 ## its AI ghost): the AI's car (v6.25: Opponents.spec, the car with the AI's upgrades), a standing start at GO, 60 Hz steps of the network driver (ai/sensors.gd
-## AIDriver, with the level's speed cap), car.step, race.update; walls are ridden (the
-## opponent never collides with you and is never put out by a wall), and when it makes no
+## AIDriver, with the level's speed cap), car.step, race.update; the opponent never collides with
+## you and is never put out by a wall (v7.5.0: it learned to stay off them), and when it makes no
 ## progress for PlayMode.STUCK_TIME seconds it is put back at its last checkpoint, standing. On a track
 ## without barriers (v6.27) each cone it knocks over adds Cones.PENALTY s; its cones are its own (the
 ## game's AI ghost has its own set too, so its race stays the one measured here). No
@@ -17,8 +17,8 @@ extends RefCounted
 ## tests/test_ai.gd re-runs some of them.
 ##
 ##   OpponentRace.run(net, track, car_id, cap = INF, max_time = MAX_TIME, trace = false)
-##     -> {finished, time (INF when not finished), steps, respawns, wall_steps, top (m/s), cones,
-##         speeds (PackedFloat32Array, one per step, only with trace)}
+##     -> {finished, time (INF when not finished), steps, respawns, wall_steps, wall_speed (m/s walls
+##         took), top (m/s), cones, speeds (PackedFloat32Array, one per step, only with trace)}
 ## (`net` is driven as it is: give each thread its own copy, NeuralNetwork.clone().)
 
 const PlayMode := preload("res://modes/play_mode.gd")
@@ -37,6 +37,7 @@ static func run(net: NeuralNetwork, track: BuiltTrack, car_id: String, cap: floa
 	var watch: Dictionary = PlayMode._new_watch(car, 0.0)
 	var respawns: int = 0
 	var wall_steps: int = 0
+	var wall_speed: float = 0.0
 	var top: float = 0.0
 	var speeds := PackedFloat32Array()
 	var limit: int = int(max_time / STEP)
@@ -52,6 +53,7 @@ static func run(net: NeuralNetwork, track: BuiltTrack, car_id: String, cap: floa
 		steps += 1
 		if car.hit_wall:
 			wall_steps += 1
+			wall_speed += car.wall_impact
 		if car.speed > top:
 			top = car.speed
 		if trace:
@@ -61,7 +63,7 @@ static func run(net: NeuralNetwork, track: BuiltTrack, car_id: String, cap: floa
 			watch = PlayMode._new_watch(car, race.time)
 			respawns += 1
 	var out: Dictionary = {finished = race.finished, time = race.finish_time, steps = steps, respawns = respawns,
-		wall_steps = wall_steps, top = top, cones = race.penalties}
+		wall_steps = wall_steps, wall_speed = wall_speed, top = top, cones = race.penalties}
 	if trace:
 		out.speeds = speeds
 	return out

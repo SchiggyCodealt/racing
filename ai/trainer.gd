@@ -16,11 +16,17 @@ extends RefCounted
 ## +  200 × fraction of checkpoints reached
 ## +  finished ? 500 × (reference time / your time, capped at 1.5)
 ##             : 50 × average speed / 50 m/s (small tie-breaker)
+## -  walls "ride": what the walls it touched cost (below), never more than
+##    the rest: a score is not below 0
 ##
 ## Walls (setting `walls`):
-##   "ride"  (default) a car may hit and scrape the walls and keeps driving,
-##           so it can learn where a wall beats braking (a hit costs speed by
-##           how hard it is, scraping slows the car further).
+##   "ride"  (default) a car that hits or scrapes a wall keeps driving, but
+##           (v7.5.0) it pays: `wall_second` for each second against a wall and
+##           `wall_hit` for each m/s of speed a wall takes, so a hard hit costs
+##           more than a brush. Both are seconds, at 500 points a reference
+##           time. Until then walls were free, and since a wall stops a car
+##           faster than its brakes the AI learned to lean on walls instead of
+##           braking.
 ##   "crash" touching a wall puts the car out, so it learns clean lines.
 ##
 ## A car is out of the run when it
@@ -68,6 +74,8 @@ const DEFAULT_TRAINING: Dictionary = {
 	hidden = [12],
 	laps = 1,
 	walls = "ride", # "ride" = cars keep going after a wall hit, "crash" = a wall hit puts the car out
+	wall_second = 4.0, # (v7.5.0) walls "ride": what a second against a wall costs, in seconds (0 = nothing, as before)
+	wall_hit = 0.2, # ... and each m/s of speed a wall takes (a brush 2-5 m/s, using one as a brake 20-45)
 	car_id = "racer",
 	nitro = true, # (v6.15) false: every car runs with an empty tank and no refills (the AI opponents' races have no nitro)
 }
@@ -119,6 +127,8 @@ class Agent:
 	var rays := PackedFloat32Array()
 	var death_reason: String = ""
 	var touched_wall: bool = false
+	## (v7.5.0) the speed walls took off the car so far (m/s, the sum of car.wall_impact)
+	var wall_speed: float = 0.0
 	## (v6.27) on a track without barriers: the car is out over the cone line (see OFF_LINE)
 	var off: bool = false
 	## (v6.15) the nitro tank's refills from clean gates (Sensors.NitroRefill)
@@ -127,6 +137,8 @@ class Agent:
 
 var cfg: Dictionary = {}
 var tracks: Array[BuiltTrack] = []
+## (v7.5.0) the speed each of `tracks`' runs is held to (m/s, INF: none), see _init's speed_caps
+var speed_caps := PackedFloat64Array()
 var population: Population
 var sizes: PackedInt32Array = PackedInt32Array()
 var generation: int = 0
@@ -162,6 +174,7 @@ var fleet: Object = null
 ## why the native path is not used ("" when it is)
 var native_note: String = ""
 var _fleet_track: BuiltTrack = null
+var _fleet_cap: float = INF
 var _fleet_nets_gen: int = -1
 var _synced_step: int = -1
 var _steps: int = 0
@@ -172,20 +185,25 @@ var _mirrored := PackedFloat32Array()
 
 
 ## opts: tracks (Array of BuiltTrack, at least one), population_size, mutation_rate,
-## hidden (Array of hidden layer sizes), laps, walls ("ride" | "crash"), car_id,
+## hidden (Array of hidden layer sizes), laps, walls ("ride" | "crash"), wall_second and wall_hit
+## (what walls cost with "ride", see the header), car_id,
 ## seed (NeuralNetwork to continue from), seed_meta (the saved file's data),
 ## population (a Population to train as it is, instead of a new one),
 ## native (true = use FleetSim when it is available (default), false = GDScript),
 ## threads (FleetSim threads, default 1; 0 = one per core, at most 8),
 ## native_class (tests: the class to use instead of "FleetSim"; a missing one = the fallback),
 ## spec (v6.11: the CarSpec to drive, car_id's with upgrades, Upgrades.spec(); default the stock car),
-## nitro (v6.15: false = no nitro, every tank empty and no refills; default true).
+## nitro (v6.15: false = no nitro, every tank empty and no refills; default true),
+## speed_caps (v7.5.0: the AI opponents' training: for each of the tracks the speed its runs are held to,
+## Sensors.govern, m/s, INF = none; the same track may be there several times. Default: none anywhere).
 func _init(opts: Dictionary) -> void:
 	for k: String in DEFAULT_TRAINING:
 		cfg[k] = opts.get(k, DEFAULT_TRAINING[k])
 	if not WALL_RULES.has(String(cfg.walls)):
 		cfg.walls = DEFAULT_TRAINING.walls
 	cfg.walls = String(cfg.walls)
+	cfg.wall_second = float(cfg.wall_second) if cfg.walls == "ride" else 0.0
+	cfg.wall_hit = float(cfg.wall_hit) if cfg.walls == "ride" else 0.0
 	cfg.laps = int(cfg.laps)
 	cfg.population_size = int(cfg.population_size)
 	cfg.mutation_rate = float(cfg.mutation_rate)
@@ -195,6 +213,9 @@ func _init(opts: Dictionary) -> void:
 		cfg.car_id = Cars.DEFAULT_CAR
 	for t: Variant in opts.tracks:
 		tracks.append(t as BuiltTrack)
+	speed_caps = PackedFloat64Array(opts.get("speed_caps", []))
+	while speed_caps.size() < tracks.size():
+		speed_caps.append(INF)
 	# (v6.11: opts.spec, the car with the player's upgrades, sim/upgrades.gd; else the stock car)
 	spec = opts.spec if opts.get("spec") is CarSpec and (opts.spec as CarSpec).id == cfg.car_id else Cars.spec(cfg.car_id)
 	_mirrored.resize(Sensors.INPUT_COUNT)
@@ -209,7 +230,8 @@ func _init(opts: Dictionary) -> void:
 			sizes.append(int(h))
 		sizes.append(Sensors.OUTPUT_COUNT)
 	# A saved fitness only counts as "best ever" when it was scored with the same car, on the same
-	# tracks, laps and wall rule. A network trained with another car starts a new history (the
+	# tracks, laps and wall rule (v7.5.0: with walls that cost the same; a "ride" file from before that was
+	# scored with free walls, and a careful driver could never beat it). A network trained with another car starts a new history (the
 	# chart, the generation count) for this car; with the same car it carries on.
 	var same_car: bool = network_car(meta) == cfg.car_id
 	var same_task: bool = false
@@ -222,7 +244,8 @@ func _init(opts: Dictionary) -> void:
 			on.append(str(v))
 		var settings: Variant = meta.get("settings")
 		var laps: Variant = settings.get("laps", 1) if settings is Dictionary else 1
-		same_task = same_car and ",".join(on) == ",".join(ids) and JsMath.same(laps, cfg.laps) and saved_wall_rule(meta) == cfg.walls
+		same_task = same_car and ",".join(on) == ",".join(ids) and JsMath.same(laps, cfg.laps) and saved_wall_rule(meta) == cfg.walls \
+			and saved_wall_cost(meta) == {wall_second = cfg.wall_second, wall_hit = cfg.wall_hit}
 	var seed_fitness: Variant = null
 	if same_task and _is_num(meta.get("fitness")):
 		seed_fitness = float(meta.fitness)
@@ -277,6 +300,7 @@ func _start_native(threads: int, cls: String = "FleetSim") -> void:
 		return
 	fleet.call("set_spec", Trainer.spec_data(spec))
 	fleet.call("set_rules", rules_data())
+	_fleet_cap = speed_caps[track_pos]
 	set_threads(threads)
 
 
@@ -307,8 +331,11 @@ func car_steps() -> int:
 func rules_data() -> Dictionary:
 	var d: Dictionary = RULES.duplicate()
 	d.walls_crash = cfg.walls == "crash"
+	d.wall_second = cfg.wall_second
+	d.wall_hit = cfg.wall_hit
 	d.laps = cfg.laps
 	d.nitro = cfg.nitro
+	d.speed_cap = speed_caps[track_pos]
 	return d
 
 
@@ -332,8 +359,9 @@ static func spec_data(s: CarSpec) -> Dictionary:
 
 
 ## A built track as plain data for FleetSim: geometry, the physics tables, the wall grid,
-## the gates for `laps` laps and the sensors' heading tables (all computed by the GDScript).
-static func track_data(t: BuiltTrack, laps: int) -> Dictionary:
+## the gates for `laps` laps, the sensors' heading tables and (v7.5.0) the plan of the car `s` for their
+## braking margin (all computed by the GDScript).
+static func track_data(t: BuiltTrack, laps: int, s: CarSpec) -> Dictionary:
 	Car.track_phys(t)
 	var h: Sensors.Headings = Sensors.track_headings(t)
 	var g: Collision.WallGrid = t.grid
@@ -357,6 +385,7 @@ static func track_data(t: BuiltTrack, laps: int) -> Dictionary:
 		grid_seg_cell = g.seg_cell,
 		gate_prog = gate_prog, gate_kind = gate_kind, race_len = TrackBuilder.race_length(t, laps if t.closed else 1),
 		head_theta = h.theta, head_total = h.total, head_n = h.n, head_len = h.len, head_sparse = h.sparse,
+		speed_plan = Sensors.speed_plan(t, s),
 	}
 
 
@@ -366,6 +395,7 @@ func _prepare_tracks() -> void:
 	for t in tracks:
 		Car.track_phys(t)
 		Sensors.track_headings(t)
+		Sensors.speed_plan(t, spec)
 		TrackBuilder.get_gates(t, cfg.laps if t.closed else 1)
 
 
@@ -408,8 +438,11 @@ func begin_track_run() -> void:
 		agents.append(new_agent(population.genomes[i], i))
 	if fleet != null:
 		if _fleet_track != t:
-			fleet.call("set_track", Trainer.track_data(t, cfg.laps))
+			fleet.call("set_track", Trainer.track_data(t, cfg.laps, spec))
 			_fleet_track = t
+		if _fleet_cap != speed_caps[track_pos]:
+			fleet.call("set_rules", rules_data())
+			_fleet_cap = speed_caps[track_pos]
 		if _fleet_nets_gen != generation:
 			fleet.call("set_networks", sizes, population.all_params(), population.size())
 			_fleet_nets_gen = generation
@@ -501,6 +534,7 @@ func step(dt: float) -> void:
 		_gd_car_steps += 1
 		Sensors.sense(t, car, a.inputs, a.rays)
 		Sensors.drive_network(a.net, a.inputs, _mirrored, _ctrl)
+		Sensors.govern(_ctrl, car, speed_caps[track_pos])
 		car.step(t, _ctrl, dt)
 		if t.open_edges:
 			# (v6.27) training has no cones: each time the car goes out over the cone line it pays one
@@ -521,6 +555,7 @@ func step(dt: float) -> void:
 		if car.prog > a.max_prog + 3.0:
 			a.max_prog = car.prog
 			a.last_improve = now
+		a.wall_speed += car.wall_impact
 		a.fitness = score(a)
 		if car.hit_wall and not a.touched_wall:
 			a.touched_wall = true
@@ -567,7 +602,16 @@ func score(a: Agent) -> float:
 		f += 500.0 * minf(1.5, ref_time / a.race.finish_time)
 	elif sim_time > 1.0:
 		f += 50.0 * minf(1.0, metres / sim_time / RULES.ref_speed)
+	if a.car.wall_hits > 0:
+		# (v7.5.0) walls cost points, never more than the run earned
+		f = maxf(0.0, f - 500.0 * wall_seconds(a.car.wall_hits, a.wall_speed, cfg.wall_second, cfg.wall_hit) / ref_time)
 	return f
+
+
+## (v7.5.0) What walls cost a car that spent `steps` steps against them and lost `speed` m/s to them, in
+## seconds: `second` for each second, `hit` for each m/s.
+static func wall_seconds(steps: int, speed: float, second: float = DEFAULT_TRAINING.wall_second, hit: float = DEFAULT_TRAINING.wall_hit) -> float:
+	return second * steps / 60.0 + hit * speed
 
 
 ## The best lap / finish on a track ({lap, finish, sig}: sig is the track's signature, so a
@@ -779,6 +823,10 @@ func export_network(net: NeuralNetwork, fitness: float) -> Dictionary:
 	var hist: Array = []
 	for h in history.slice(maxi(0, history.size() - 500)):
 		hist.append(h.duplicate())
+	var settings: Dictionary = {populationSize = cfg.population_size, mutationRate = cfg.mutation_rate, laps = cfg.laps, walls = cfg.walls,
+		wallSecond = cfg.wall_second, wallHit = cfg.wall_hit}
+	if speed_caps.count(INF) < speed_caps.size():
+		settings.speedCaps = Array(speed_caps).map(func(cap: float) -> Variant: return cap if cap < INF else null)
 	return {
 		format = NETWORK_FORMAT,
 		version = NETWORK_FILE_VERSION,
@@ -789,7 +837,7 @@ func export_network(net: NeuralNetwork, fitness: float) -> Dictionary:
 		generation = generation,
 		fitness = fitness,
 		trainedOn = ids,
-		settings = {populationSize = cfg.population_size, mutationRate = cfg.mutation_rate, laps = cfg.laps, walls = cfg.walls},
+		settings = settings,
 		bestTimes = best_times.duplicate(true),
 		history = hist,
 		network = net.to_json(),
@@ -819,6 +867,19 @@ static func saved_wall_rule(meta: Variant) -> String:
 	return String(rule) if rule is String and WALL_RULES.has(rule) else ""
 
 
+## (v7.5.0) What walls cost in a saved network file's training: {wall_second, wall_hit}, both 0 for files
+## from before that and for walls "crash".
+static func saved_wall_cost(meta: Variant) -> Dictionary:
+	var settings: Variant = (meta as Dictionary).get("settings") if meta is Dictionary else null
+	var out: Dictionary = {wall_second = 0.0, wall_hit = 0.0}
+	if settings is Dictionary:
+		if _is_num(settings.get("wallSecond")):
+			out.wall_second = float(settings.wallSecond)
+		if _is_num(settings.get("wallHit")):
+			out.wall_hit = float(settings.wallHit)
+	return out
+
+
 ## Wrap a bare network in the current file format (JS networkFile).
 static func network_file(net: NeuralNetwork, meta: Dictionary = {}) -> Dictionary:
 	var d: Dictionary = {
@@ -837,10 +898,10 @@ static func network_file(net: NeuralNetwork, meta: Dictionary = {}) -> Dictionar
 
 ## Parse a saved network file (as made by export_best(), or a bare {sizes, weights, biases}
 ## network): JSON text or parsed data. Returns {net, meta} or {error: message for the player}.
-## (v6.15) A SENSOR_VERSION 2 network (18 inputs, 2 outputs: v6.14 and older, the browser
-## version's, the shipped AI opponents) is widened to 19 inputs and 3 outputs with zeros
-## (NeuralNetwork.grown: it drives exactly as before and never uses nitro); its meta is the file
-## as it was (saving that file again keeps it as it is, and it is widened again when read).
+## A network of an older sensor version (Sensors.OLDER: 18 inputs and 2 outputs, v6.14 and older and the
+## browser version's; 19 and 3, v6.15 to v7.4) is widened to the current size with zeros
+## (NeuralNetwork.grown: it drives exactly as before); its meta is the file as it was (saving that file
+## again keeps it as it is, and it is widened again when read).
 static func parse_network_file(json: Variant) -> Dictionary:
 	var obj: Variant = json
 	if json is String:
@@ -859,14 +920,13 @@ static func parse_network_file(json: Variant) -> Dictionary:
 	var version: Variant = d.get("version")
 	var sv: Variant = d.get("sensorVersion")
 	var v1_file: bool = _is_num(version) and float(version) < NETWORK_FILE_VERSION
-	var v2: bool = n_in == Sensors.V2_INPUTS and n_out == Sensors.V2_OUTPUTS and not v1_file and \
-		(sv == null or (_is_num(sv) and float(sv) == 2.0))
-	if v2:
-		return {net = net.grown(Sensors.INPUT_COUNT, Sensors.OUTPUT_COUNT), meta = d}
+	for o: Array in Sensors.OLDER:
+		if n_in == o[1] and n_out == o[2] and not v1_file and (sv == null or (_is_num(sv) and float(sv) == float(o[0]))):
+			return {net = net.grown(Sensors.INPUT_COUNT, Sensors.OUTPUT_COUNT), meta = d}
 	var old_file: bool = v1_file or (_is_num(sv) and float(sv) != Sensors.SENSOR_VERSION)
 	if n_in != Sensors.INPUT_COUNT or n_out != Sensors.OUTPUT_COUNT or old_file:
 		if v1_file or n_in == 11 or (_is_num(sv) and float(sv) < 2.0):
 			return {error = "This network was trained for Track Rush v1 (%d inputs). v2 has new car physics and %d inputs, so v1 networks can't drive it. Train a new one on the training screen." % [n_in, Sensors.INPUT_COUNT]}
-		return {error = "This network has %d inputs and %d outputs; Track Rush needs %d inputs and %d outputs (or %d and %d from before v6.15)." % [
-			n_in, n_out, Sensors.INPUT_COUNT, Sensors.OUTPUT_COUNT, Sensors.V2_INPUTS, Sensors.V2_OUTPUTS]}
+		return {error = "This network has %d inputs and %d outputs; Track Rush needs %d inputs and %d outputs (or %d and %d from before v6.15, %d and %d from before v7.5)." % [
+			n_in, n_out, Sensors.INPUT_COUNT, Sensors.OUTPUT_COUNT, Sensors.OLDER[0][1], Sensors.OLDER[0][2], Sensors.OLDER[1][1], Sensors.OLDER[1][2]]}
 	return {net = net, meta = d}

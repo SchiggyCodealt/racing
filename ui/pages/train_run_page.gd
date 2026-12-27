@@ -290,7 +290,7 @@ func _fill_table() -> void:
 	rows.append({"head": true, "text": "Best so far"})
 	var best: Variant = st.get("best_fitness")
 	rows.append({"text": "Score", "value": UiFormat.points(float(best)) if best != null else "—", "dim": best == null, "me": best != null,
-		"tip": "How far it gets, how fast it is there, and a bonus for finishing"})
+		"tip": "How far it gets, how fast it is there, and a bonus for finishing" + ("" if bool(_rows.crash) or bool(_rows.cones) else ". Walls cost points")})
 	var times: Array = _rows.times
 	var room := int((view_rect().size.y - BAR_GAP - TABLE_Y - 2.0 * HEAD_H - (rows.size() - 2) * ROW_H) / ROW_H)
 	var most := times.size() if times.size() <= room else maxi(1, room - 1)

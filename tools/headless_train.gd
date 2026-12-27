@@ -23,7 +23,7 @@ extends SceneTree
 ##                    starts a new history for this car (generation 0) from that network.
 ##
 ## The output file is the same format as "Save best network" in the game, so it loads there to
-## watch it drive or keep training (since v6.15 it has 19 inputs and 3 outputs, which the frozen
+## watch it drive or keep training (since v7.5.0 it has 20 inputs and 3 outputs, which the frozen
 ## browser version can't read; browser files load here). It is written whenever
 ## the best network improves, so the run can be stopped at any time. Relative file paths are
 ## taken from the current directory. Every line ends with the speed: simulated seconds per real

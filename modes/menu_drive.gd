@@ -75,7 +75,7 @@ func show_car(t: BuiltTrack, id: String) -> void:
 	if AiLink.ready():
 		var opp := AiLink.opponent(t.id, id)
 		if not opp.has("error"):
-			_ai = AiLink.driver(AiLink.clone_net(opp.net))
+			_ai = AiLink.driver(AiLink.clone_net(opp.net), INF, t, Opponents.spec(id))
 			_ai.set("refill", false)
 	if from != null and race != null and not race.finished:
 		var state: Dictionary = from.snapshot()

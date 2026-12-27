@@ -180,7 +180,7 @@ func _facts() -> Array:
 func _place_start() -> void:
 	var drivers: Array = []
 	for k in lineup.size():
-		drivers.append(AiLink.driver(nets[k], float(lineup[k].cap)))
+		drivers.append(AiLink.driver(nets[k], float(lineup[k].cap), track, Opponents.spec(str(lineup[k].car))))
 	field = FieldRace.new(track, lineup, drivers, car, race, {"id": Cups.PLAYER, "name": "You", "code": "YOU",
 		"color": Color(str(car_def.get("look", {}).get("color", "#d7263d")))}, player_slot)
 	field.endurance = endurance > 0

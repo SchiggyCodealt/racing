@@ -5,7 +5,8 @@ extends RefCounted
 ##   format (round trips, a network saved by the browser version, refused old / wrong files)
 ## - the sensors and the driver: the browser version's numbers for the saved network driving
 ##   from the start of two tracks (inputs, controls, the car after 2 s), the mirror symmetry,
-##   every car's speed scale (its own top speed; the Racer's unchanged)
+##   every car's speed scale (its own top speed; the Racer's unchanged), the braking margin (v7.5.0:
+##   a car that brakes when it says so gets round the bends)
 ## - the rules: crash / ride walls, stalled, backwards, the score of a finished car
 ## - FleetSim (the native GDExtension) against the GDScript simulation, for all six cars: every
 ##   car's state, inputs, fitness and reason, the generation and the best times; every car's
@@ -21,10 +22,15 @@ extends RefCounted
 ##   (v6.25: Elite under the author time and at most about 10 % under it, Expert about the author
 ##   time, Pro between gold and silver, Amateur between silver and bronze, Rookie slower than
 ##   bronze), the AI's car is the level 3 one; a sample of their races re-run (ai/opponent_race.gd) finish on the stored time
-##   to the millisecond; the speed cap of AIDriver
+##   to the millisecond; the speed cap of AIDriver; (v7.5) they brake instead of using the walls
 ## About a minute with the extension (most of it the GDScript simulation), longer without.
 
 const FIXTURE := "res://tests/fixtures/ai_web_network.json"
+## v7.5.0: how much the AI opponents may touch the walls: the seconds against one in a race at most, the share of the
+## races without a touch at least, and the share of all their racing at most.
+const WALLS_MOST := 0.8
+const WALLS_CLEAN := 0.9
+const WALLS_SHARE := 0.0005
 ## (v6.27) The pairs whose networks, trained again without barriers (cones and a run-off on the
 ## tracks with loose ground) and trained on further, still miss the levels' usual bounds: the
 ## network flat out is a little slower than the author time (the Elite then drives with no cap,
@@ -58,6 +64,8 @@ var t: Variant
 var fixture_text := ""
 ## (v6.15) nitro refills seen by _lockstep
 var _refills_seen := 0
+## (v7.5.0) scores compared that walls had taken points off
+var _wall_costs_seen: int = 0
 
 
 func run(checker: Variant) -> bool:
@@ -69,6 +77,7 @@ func run(checker: Variant) -> bool:
 	_network_cars()
 	_sensors()
 	_sensors_cars()
+	_braking_margin()
 	_rules()
 	_fleet_parity()
 	_fleet_cars()
@@ -229,16 +238,16 @@ func _network_files() -> void:
 		return
 	var net: NeuralNetwork = parsed.net
 	var meta: Dictionary = parsed.meta
-	t.check(Array(net.sizes) == [19, 12, 3] and int(meta.generation) == 6 and absf(float(meta.fitness) - 1512.46) < 0.01
+	t.check(Array(net.sizes) == [20, 12, 3] and int(meta.generation) == 6 and absf(float(meta.fitness) - 1512.46) < 0.01
 		and int(meta.sensorVersion) == 2,
-		"its network (18-12-2) is widened to 19-12-3 when loaded (v6.15: the nitro tank input and the nitro output), generation 6, fitness 1512.46")
+		"its network (18-12-2) is widened to 20-12-3 when loaded (v6.15: the nitro tank input and the nitro output; v7.5.0: the braking margin), generation 6, fitness 1512.46")
 	t.check(Trainer.saved_wall_rule(meta) == "ride" and Array(meta.trainedOn) == ["rookie-oval", "hairpin-valley"], "trained with walls: ride on rookie-oval + hairpin-valley")
 	var raw: Dictionary = JSON.parse_string(fixture_text)
 	var w_ok := true
 	var zeros := true
 	for o in 12:
-		for i in 19:
-			var v: float = net.weights[0][o * 19 + i]
+		for i in 20:
+			var v: float = net.weights[0][o * 20 + i]
 			if i < 18:
 				w_ok = w_ok and v == PackedFloat32Array([float(raw.network.weights[0][o * 18 + i])])[0]
 			else:
@@ -254,16 +263,16 @@ func _network_files() -> void:
 			w_ok = w_ok and net.biases[1][o] == PackedFloat32Array([float(raw.network.biases[1][o])])[0]
 	zeros = zeros and net.biases[1][2] == 0.0
 	t.check(w_ok, "every old weight is the file's number as a 32-bit float, in its place")
-	t.check(zeros, "the nitro tank's input weights and the nitro output's weights and bias are 0")
+	t.check(zeros, "the nitro tank's and the braking margin's input weights and the nitro output's weights and bias are 0")
 	# widened networks drive bit for bit as before and never use nitro: the 18-12-2 network's own
 	# forward pass (the v6.14 driver) against the widened one, 600 steps on two tracks
 	var old_net := NeuralNetwork.from_json(raw.network)
 	var exact := true
 	var no_nitro := true
 	var ins := PackedFloat32Array()
-	ins.resize(19)
+	ins.resize(20)
 	var mir := PackedFloat32Array()
-	mir.resize(19)
+	mir.resize(20)
 	var ins2 := PackedFloat32Array()
 	ins2.resize(18)
 	var mir2 := PackedFloat32Array()
@@ -294,6 +303,32 @@ func _network_files() -> void:
 			no_nitro = no_nitro and wide.nitro == 0.0 and net.acts[2][2] == 0.0
 			c0.step(tr0, wide, 1.0 / 60.0)
 	t.check(exact and no_nitro, "the widened network steers and brakes bit for bit like the 18-12-2 one (1,200 steps, a part-full tank) and its nitro output is always 0")
+	# (v7.5.0) the same for a network of v6.15 to v7.4 (sensorVersion 3: 19 inputs, 3 outputs): it steers,
+	# brakes and burns nitro bit for bit as its own forward pass did
+	NeuralNetwork.rng.seed = 23
+	var old3 := NeuralNetwork.new(PackedInt32Array([19, 12, 3]))
+	var from3 := Trainer.parse_network_file(JSON.stringify({format = Trainer.NETWORK_FORMAT, version = 2, sensorVersion = 3, network = old3.to_json()}))
+	old3 = NeuralNetwork.from_json(JSON.parse_string(JSON.stringify(old3.to_json())))
+	exact = not from3.has("error") and Array(from3.net.sizes) == [20, 12, 3]
+	var margins: Dictionary = {}
+	var burns := 0
+	if exact:
+		for tid: String in ["hairpin-valley", "ramp-rally"]:
+			var tr0 := Tracks.build(tid)
+			var c0 := Car.new(tr0)
+			var drv := Sensors.AIDriver.new(from3.net)
+			for k in 600:
+				var c := drv.drive(tr0, c0)
+				margins[snappedf(drv.inputs[Sensors.PLAN_INPUT], 0.1)] = true
+				var o3: PackedFloat32Array = old3.forward(drv.mirrored.slice(0, 19))
+				var m3 := PackedFloat32Array([o3[0], o3[1], o3[2]])
+				o3 = old3.forward(drv.inputs.slice(0, 19))
+				var want := PackedFloat32Array([0.5 * (o3[0] - m3[0]), 0.5 * (o3[1] + m3[1]), 0.5 * (o3[2] + m3[2])])
+				exact = exact and c.steer == want[0] and c.throttle == want[1] and c.nitro == maxf(0.0, want[2])
+				burns += 1 if c.nitro > 0.0 else 0
+				c.throttle = maxf(c.throttle, 0.6) # (a random network hardly gets away: it drives on)
+				c0.step(tr0, c, 1.0 / 60.0)
+	t.check(exact and margins.size() > 3 and burns > 0, "a 19-12-3 network (sensorVersion 3, v6.15 to v7.4) is widened to 20-12-3 and drives bit for bit as it did (1,200 steps, %d of them on nitro, at %d different braking margins)" % [burns, margins.size()])
 	# saved again (the file format of Save best network) and loaded back
 	var again := Trainer.parse_network_file(JSON.stringify(Trainer.network_file(net, meta)))
 	var same := not again.has("error")
@@ -303,13 +338,14 @@ func _network_files() -> void:
 	t.check(same and int(again.meta.generation) == 6 and again.meta.format == Trainer.NETWORK_FORMAT, "saved again and loaded back: the same network and training info")
 	var tr := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 4, native = false})
 	var ex := tr.export_best()
-	t.check(ex.format == "trackmania-lite-network" and int(ex.version) == 2 and int(ex.sensorVersion) == 3 and (ex.inputs as Array).size() == 19
-		and ex.settings.walls == "ride" and ex.network.sizes == [19, 12, 3], "export_best writes the web file format (format, version 2, sensorVersion 3, 19 inputs, settings, network 19-12-3)")
+	t.check(ex.format == "trackmania-lite-network" and int(ex.version) == 2 and int(ex.sensorVersion) == 4 and (ex.inputs as Array).size() == 20
+		and ex.settings.walls == "ride" and ex.network.sizes == [20, 12, 3], "export_best writes the web file format (format, version 2, sensorVersion 4, 20 inputs, settings, network 20-12-3)")
 	var resaved := Trainer.parse_network_file(JSON.stringify(Trainer.network_file(net, meta)))
-	t.check(not resaved.has("error") and Array(resaved.net.sizes) == [19, 12, 3] and int(resaved.meta.sensorVersion) == 3,
-		"a widened network saved again is a sensorVersion 3 file that loads as it is")
+	t.check(not resaved.has("error") and Array(resaved.net.sizes) == [20, 12, 3] and int(resaved.meta.sensorVersion) == 4,
+		"a widened network saved again is a sensorVersion 4 file that loads as it is")
 	var bad3: Dictionary = Trainer.parse_network_file(JSON.stringify({sensorVersion = 3, network = NeuralNetwork.from_json(raw.network).to_json()}))
-	t.check(bad3.has("error"), "an 18-12-2 network in a file that says sensorVersion 3 is refused")
+	var bad4: Dictionary = Trainer.parse_network_file(JSON.stringify({sensorVersion = 4, network = old3.to_json()}))
+	t.check(bad3.has("error") and bad4.has("error"), "an 18-12-2 network in a file that says sensorVersion 3 is refused, and a 19-12-3 one that says 4")
 	t.check(not Trainer.parse_network_file(JSON.stringify(ex)).has("error"), "an exported file loads")
 	var bare := Trainer.parse_network_file(JSON.stringify(net.to_json()))
 	t.check(not bare.has("error") and Trainer.saved_wall_rule(bare.meta) == "", "a bare {sizes, weights, biases} network loads (no training info)")
@@ -377,7 +413,7 @@ func _sensors() -> void:
 	var tmp := PackedFloat32Array()
 	tmp.resize(Sensors.INPUT_COUNT)
 	NeuralNetwork.rng.seed = 5
-	var rnd_net := NeuralNetwork.new(PackedInt32Array([19, 12, 3]))
+	var rnd_net := NeuralNetwork.new(PackedInt32Array([20, 12, 3]))
 	var nitro_seen := 0
 	for tr: BuiltTrack in tracks:
 		for k in 40:
@@ -411,10 +447,12 @@ func _sensors() -> void:
 
 # ================================================================= the rules
 
-## One run of a single constant-output car; returns {reason, time, fitness, walls, finished}.
-func _one_car(tid: String, walls: String, steer_b: float, thr_b: float, native: bool) -> Dictionary:
-	var tr := Trainer.new({tracks = [Tracks.build(tid)], population = population_of([const_net(steer_b, thr_b)]),
-		walls = walls, native = native, threads = 1})
+## One run of a single constant-output car; returns {reason, time, fitness, walls, finished}. `free`: walls cost nothing.
+func _one_car(tid: String, walls: String, steer_b: float, thr_b: float, native: bool, free: bool = false) -> Dictionary:
+	var opts := {tracks = [Tracks.build(tid)], population = population_of([const_net(steer_b, thr_b)]), walls = walls, native = native, threads = 1}
+	if free:
+		opts.merge({wall_second = 0.0, wall_hit = 0.0})
+	var tr := Trainer.new(opts)
 	var res := {}
 	tr.on_run_end = func(_t: BuiltTrack, _d: Dictionary) -> void:
 		var a: Trainer.Agent = tr.agents[0]
@@ -436,11 +474,13 @@ func _rules() -> void:
 		"walls: crash — straight on at full throttle, the first wall puts the car out (%.1f s, fitness %.0f)" % [crash.time, crash.fitness])
 	var ride := _one_car("rookie-oval", "ride", 0.0, 5.0, false)
 	t.check(ride.reason == "finished" and int(ride.walls) == 1, "walls: ride — the same car rides the walls round to the finish (%.1f s)" % ride.time)
-	if ride.reason == "finished":
-		var fin: float = float(ride.finish)
-		var expect := 1000.0 * minf(1.0, float(ride.metres) / float(ride.race_len)) + 200.0 + 500.0 * minf(1.5, float(ride.ref) / fin)
-		t.check(absf(float(ride.fitness) - expect) < 1e-9 and fin == float(ride.first) and float(ride.fitness) > 1450.0,
-			"a finished car scores 1000 × share of the distance + 200 (every gate) + 500 × reference time / its time (%.2f)" % ride.fitness)
+	t.check(float(ride.fitness) == 0.0, "... and scores nothing: leaning on walls all the way costs more than the race earned")
+	var free := _one_car("rookie-oval", "ride", 0.0, 5.0, false, true)
+	if free.reason == "finished":
+		var fin: float = float(free.finish)
+		var expect := 1000.0 * minf(1.0, float(free.metres) / float(free.race_len)) + 200.0 + 500.0 * minf(1.5, float(free.ref) / fin)
+		t.check(absf(float(free.fitness) - expect) < 1e-9 and fin == float(free.first) and fin == float(ride.finish) and float(free.fitness) > 1450.0,
+			"with walls that cost nothing a finished car scores 1000 × share of the distance + 200 (every gate) + 500 × reference time / its time (%.2f)" % free.fitness)
 	var stall := _one_car("rookie-oval", "ride", 0.0, 0.0, false)
 	t.check(stall.reason == "stalled" and absf(float(stall.time) - 3.0) < 0.05 and float(stall.fitness) == 0.0, "no throttle: out as stalled after 3 s with fitness 0")
 	var back := _one_car("rookie-oval", "ride", 0.0, -5.0, false)
@@ -457,14 +497,31 @@ func _rules() -> void:
 	var expect := 1000.0 * minf(1.0, metres / tr.race_len) + 50.0 * minf(1.0, metres / 10.0 / 50.0)
 	t.check(absf(tr.score(a) - expect) < 1e-6, "in progress: 1000 × share of the distance (best progress - 3 samples) + 50 × average speed / 50 m/s")
 
+	# (v7.5.0) what walls cost: with walls "ride" only, by the second against one and the speed one takes
+	t.check(is_equal_approx(Trainer.wall_seconds(30, 12.0), 0.5 * 4.0 + 12.0 * 0.2) and is_equal_approx(Trainer.wall_seconds(90, 10.0, 2.0, 0.5), 3.0 + 5.0) and Trainer.wall_seconds(0, 0.0) == 0.0,
+		"walls cost 4 s for each second against one and 0.2 s for each m/s one takes: half a second and 12 m/s cost 4.4 s")
+	var tw := Trainer.new({tracks = [Tracks.build("monaco")], population_size = 2, native = false})
+	var b: Trainer.Agent = tw.agents[0]
+	b.max_prog = b.start_prog + 1000.0 / tw.track.seg_len
+	b.car.prog = b.max_prog
+	tw.sim_time = 25.0
+	var clean := tw.score(b)
+	b.car.wall_hits = 30
+	b.wall_speed = 12.0
+	t.check(is_equal_approx(tw.score(b), clean - 500.0 * 4.4 / tw.ref_time) and tw.score(b) < clean - 10.0, "a car that touched a wall loses what that cost, at 500 points a reference time (%.1f -> %.1f)" % [clean, tw.score(b)])
+	b.car.wall_hits = 6000
+	t.check(tw.score(b) == 0.0, "never more than it earned: the score stops at 0")
+	var tc := Trainer.new({tracks = [Tracks.build("monaco")], population_size = 2, native = false, walls = "crash"})
+	t.check(tc.cfg.wall_second == 0.0 and tc.cfg.wall_hit == 0.0 and tw.cfg.wall_second == 4.0 and tw.cfg.wall_hit == 0.2, "walls that put a car out cost no points on top")
+
 	if Trainer.native_available():
 		t.section("rules (FleetSim)")
 		var same := true
-		for c: Array in [["rookie-oval", "crash", 5.0], ["rookie-oval", "ride", 5.0], ["rookie-oval", "ride", 0.0], ["rookie-oval", "ride", -5.0], ["hairpin-valley", "crash", 5.0]]:
-			var g := _one_car(c[0], c[1], 0.0, c[2], false)
-			var n := _one_car(c[0], c[1], 0.0, c[2], true)
+		for c: Array in [["rookie-oval", "crash", 5.0], ["rookie-oval", "ride", 5.0], ["rookie-oval", "ride", 0.0], ["rookie-oval", "ride", -5.0], ["hairpin-valley", "crash", 5.0], ["rookie-oval", "ride", 5.0, true]]:
+			var g := _one_car(c[0], c[1], 0.0, c[2], false, c.size() > 3)
+			var n := _one_car(c[0], c[1], 0.0, c[2], true, c.size() > 3)
 			same = same and g.reason == n.reason and g.time == n.time and g.fitness == n.fitness and g.walls == n.walls
-		t.check(same, "the same five cars in FleetSim: the same reason, time, fitness and wall count")
+		t.check(same, "the same six cars in FleetSim: the same reason, time, fitness and wall count")
 
 
 # ================================================================= FleetSim
@@ -475,9 +532,11 @@ func _fleet_parity() -> void:
 		t.check(true, "FleetSim not loaded (no native library for this platform): only the GDScript simulation is checked")
 	else:
 		_refills_seen = 0
+		_wall_costs_seen = 0
 		for c: Array in [["rookie-oval", "ride", 6, 31], ["hairpin-valley", "crash", 6, 32]]:
 			_lockstep(c[0], c[1], c[2], c[3])
 		t.check(_refills_seen > 0, "the tanks refill at clean gates on both paths alike (%d refills)" % _refills_seen)
+		t.check(_wall_costs_seen > 0, "walls take points off a car that has some left, on both paths alike (%d scores compared)" % _wall_costs_seen)
 		# v6.15: training without nitro (tools/opponents.gd: the AI opponents race without it)
 		var hist_nn := []
 		var any_nitro := false
@@ -494,6 +553,27 @@ func _fleet_parity() -> void:
 						any_nitro = any_nitro or a.car.nitro != 0.0 or a.car.boosting
 			hist_nn.append(var_to_bytes(trn.history))
 		t.check(not any_nitro and hist_nn[0] == hist_nn[1], "nitro off for a training run: every tank stays empty on both paths, the same generation")
+		# (v7.5.0) the opponents' training: the same track again, the second run held to a speed (speed_caps)
+		var hist_cap := []
+		var tops := [[0.0, 0.0], [0.0, 0.0]]
+		var kept := {}
+		for native in [false, true]:
+			var oval := Tracks.build("rookie-oval")
+			var trc := Trainer.new({tracks = [oval, oval], speed_caps = [INF, 30.0], population = population_of(mutated_fixture(6, 34)), walls = "ride",
+				native = native, threads = 1, nitro = false})
+			var guard := 0
+			while trc.generation < 1 and guard < 40000:
+				trc.step(Trainer.STEP)
+				guard += 1
+				if guard % 30 == 0 and trc.generation < 1:
+					trc.sync_agents()
+					for a: Trainer.Agent in trc.agents:
+						tops[int(native)][trc.track_pos] = maxf(tops[int(native)][trc.track_pos], a.car.speed)
+			hist_cap.append(var_to_bytes([trc.history, trc.best_times]))
+			kept = trc.export_best()
+		t.check(hist_cap[0] == hist_cap[1] and tops[0] == tops[1] and tops[0][0] > 40.0 and tops[0][1] > 29.0 and tops[0][1] < 33.0,
+			"a run held to 30 m/s after a free one: at most %.1f and %.1f m/s, the same generation on both paths" % [tops[0][1], tops[0][0]])
+		t.check(Array(kept.trainedOn) == ["rookie-oval", "rookie-oval"] and kept.settings.speedCaps == [null, 30.0], "its file says so, run by run")
 		# 1 thread = 4 threads (the cars are split over the threads; every result the same)
 		var hist := []
 		var bests := []
@@ -566,6 +646,8 @@ func _lockstep(tid: String, walls: String, n: int, seed: int, car: String = "rac
 				if not a.alive:
 					continue
 				compared += 1
+				if a.wall_speed > 0.0 and a.fitness > 0.0 and gd.cfg.wall_hit > 0.0:
+					_wall_costs_seen += 1
 				var ok := a.car.x == b.car.x and a.car.y == b.car.y and a.car.z == b.car.z and a.car.yaw == b.car.yaw \
 					and a.car.speed == b.car.speed and a.car.prog == b.car.prog and a.alive == b.alive and a.fitness == b.fitness \
 					and a.car.nitro == b.car.nitro and a.car.boost == b.car.boost
@@ -926,18 +1008,24 @@ func _network_cars() -> void:
 		"a Kestrel session drives the Kestrel's spec and its file says car: kestrel (same format, version and sensor version)")
 	var odd := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 4, native = false, car_id = "nope"})
 	t.check(odd.cfg.car_id == "racer" and odd.spec == Cars.default_spec(), "an unknown car id trains the Racer")
-	# the file keeps the browser version's format (v6.15: sensorVersion 3, 19 inputs and a nitro output,
-	# which the frozen browser version can't drive)
+	# the file keeps the browser version's format (but 20 inputs and a nitro output, which the frozen
+	# browser version can't drive)
 	var web_ok: bool = ex.format == "trackmania-lite-network" and (ex.network as Dictionary).has("sizes") and int(ex.version) >= 2 \
-		and int(ex.sensorVersion) == 3 and (ex.inputs as Array).size() == 19
-	t.check(web_ok, "the file stays in the browser version's format (it adds \"car\"; v6.15: sensorVersion 3, 19 inputs)")
+		and int(ex.sensorVersion) == 4 and (ex.inputs as Array).size() == 20
+	t.check(web_ok, "the file stays in the browser version's format (it adds \"car\"; v7.5.0: sensorVersion 4, 20 inputs)")
 	# a seed trained with another car: a new history for this car; with the same car it carries on
 	var same := Trainer.new({tracks = [Tracks.build("rookie-oval"), Tracks.build("hairpin-valley")], population_size = 6, native = false,
+		walls = "ride", wall_second = 0.0, wall_hit = 0.0, seed = fx.net, seed_meta = fx.meta})
+	var costly := Trainer.new({tracks = [Tracks.build("rookie-oval"), Tracks.build("hairpin-valley")], population_size = 6, native = false,
 		walls = "ride", seed = fx.net, seed_meta = fx.meta})
 	var other := Trainer.new({tracks = [Tracks.build("rookie-oval"), Tracks.build("hairpin-valley")], population_size = 6, native = false,
 		walls = "ride", seed = fx.net, seed_meta = fx.meta, car_id = "thunder"})
 	t.check(same.generation == 6 and same.history.size() > 0 and absf(same.best_fitness - 1512.46) < 0.01,
 		"the Racer file seeding a Racer session on its own tracks and rule: generation 6, its chart history and best fitness carry on")
+	t.check(Trainer.saved_wall_cost(fx.meta) == {wall_second = 0.0, wall_hit = 0.0} and costly.generation == 6 and costly.history.size() == same.history.size() and costly.best_fitness == 0.0
+		and costly.population.best_ever == null, "with walls that cost points (v7.5.0) it goes on from there, but the score it got while they were free is not one to beat")
+	var again := Trainer.new({tracks = costly.tracks, population_size = 6, native = false, walls = "ride", seed = fx.net, seed_meta = JSON.parse_string(JSON.stringify(costly.export_network(fx.net, 1234.5)))})
+	t.check(again.best_fitness == 1234.5 and Trainer.saved_wall_cost(costly.export_best()) == {wall_second = 4.0, wall_hit = 0.2}, "a file saved since says what walls cost, and its score counts again")
 	t.check(other.generation == 0 and other.history.is_empty() and other.best_fitness == 0.0 and same_floats(other.population.genomes[0].net.params(), fx.net.params()),
 		"the same file seeding a Thunder session: the network is the seed, but generation 0, no history and no best fitness (another car)")
 
@@ -987,6 +1075,104 @@ func _sensors_cars() -> void:
 	t.check(drives, "the saved (Racer) network drives every car off the line (2 s, over 36 km/h)")
 
 
+## (v7.5.0) The braking margin: the plan it comes from (Sensors.speed_plan) and how well a car does that has
+## nothing else to tell it when to brake.
+func _braking_margin() -> void:
+	t.section("sensors: the braking margin (v7.5.0)")
+	# the plan on every track with every car: one speed a sample, slow only where it has to be, and never
+	# falling faster than the brakes, the air and the hill can slow the car
+	var plans_ok := true
+	var bad := ""
+	for tid: String in Tracks.ids():
+		var tr := Tracks.build(tid)
+		for id: String in Cars.ids():
+			var sp := Opponents.spec(id)
+			var plan := Sensors.speed_plan(tr, sp)
+			var ok := plan.size() == Sensors.track_headings(tr).n
+			var hardest := 0.0
+			for i in plan.size() - 1:
+				ok = ok and plan[i] > 8.0 and plan[i] <= Sensors.PLAN_TOP
+				if plan[i + 1] < plan[i]:
+					var v2: float = plan[i + 1] * plan[i + 1]
+					var dec: float = (plan[i] * plan[i] - v2) / (2.0 * tr.seg_len)
+					hardest = maxf(hardest, dec - sp.drag / sp.mass * v2 - sp.gravity * tr.phys_slope[i])
+			ok = ok and hardest <= sp.brake_force / sp.mass + 1e-6
+			if not ok:
+				plans_ok = false
+				bad += " %s/%s (%.1f m/s²)" % [tid, id, hardest]
+	t.check(plans_ok, "every car on every track has a plan: a speed for every 2 m, never dropping faster than its brakes manage%s" % bad)
+	# a flat bend: mu × (g + downforce at that speed) holds the car on its radius
+	var gp := Tracks.build("coastal-gp")
+	var racer := Cars.spec("racer")
+	var h := Sensors.track_headings(gp)
+	var v := Sensors.speed_plan(gp, racer)
+	var held := 0
+	var off := 0.0
+	for i in range(10, h.n - 10):
+		var bend: float = absf(Sensors.heading_at(h, i + 3) - Sensors.heading_at(h, i - 3)) / (6.0 * gp.seg_len)
+		if absf(gp.bank[i]) < 0.01 and absf(gp.phys_kv[i]) < 1e-4 and bend > 0.01 and v[i] <= v[i + 1] and v[i] <= v[i - 1]: # (the slowest point of a bend)
+			held += 1
+			off = maxf(off, absf(v[i] * v[i] * bend / (racer.mu * (racer.gravity + racer.downforce / racer.mass * v[i] * v[i])) - 1.0))
+	t.check(held > 0 and off < 0.02, "in a flat bend it is the speed the tyres hold, downforce counted (%d bends of the Coastal Grand Prix, at most %.1f %% off)" % [held, off * 100.0])
+	# better brakes brake later, softer tyres corner faster; the same track and car: the same plan
+	var brakes := PackedInt32Array(Opponents.UPGRADES)
+	brakes[7] = 5
+	var stock := Sensors.speed_plan(gp, Opponents.spec("racer"))
+	var late := Sensors.speed_plan(gp, Upgrades.spec("racer", brakes))
+	var soft := Sensors.speed_plan(gp, Tyres.fit(Opponents.spec("racer"), 0))
+	var later := 0
+	var faster := 0
+	for i in stock.size():
+		later += (1 if late[i] > stock[i] + 0.01 else 0) if late[i] >= stock[i] - 1e-9 else -100000
+		faster += (1 if soft[i] > stock[i] + 0.01 else 0) if soft[i] >= stock[i] - 1e-9 else -100000
+	t.check(Upgrades.PARTS[7].id == "brakes" and later > 0 and faster > later and Sensors.speed_plan(gp, Opponents.spec("racer")) == stock, "better brakes: a higher speed before %d samples of the bends and nowhere a lower one; softer tyres: at %d" % [later, faster])
+	# what a car reads: +1 on a straight, less from where it has to brake, below 0 past it; the metres in between
+	# and the line are covered
+	var ins := PackedFloat32Array()
+	ins.resize(Sensors.INPUT_COUNT)
+	var lm := Tracks.build("le-mans")
+	var sarthe := Opponents.spec("sarthe")
+	var lp := Sensors.speed_plan(lm, sarthe)
+	var slow := 0 # (the slowest corner of Le Mans, and the straight before it)
+	for i in lp.size():
+		slow = i if lp[i] < lp[slow] else slow
+	var read: Array = []
+	for back: int in [400, 200, 100, 40, 0]:
+		var c := Car.new(lm, posmod(slow - back, lm.N), sarthe)
+		c.forward_speed = 60.0
+		c.vx = sin(c.yaw) * 60.0
+		c.vz = cos(c.yaw) * 60.0
+		Sensors.sense(lm, c, ins)
+		read.append(snappedf(ins[Sensors.PLAN_INPUT], 0.01))
+	var falls := true
+	for k in read.size() - 1:
+		falls = falls and read[k] >= read[k + 1]
+	t.check(read[0] == 1.0 and read[-1] == -1.0 and falls, "at 60 m/s towards the slowest corner of Le Mans, from 800, 400, 200, 80 and 0 m: %s" % [read])
+	t.check(is_equal_approx(Sensors.plan_at(lp, true, 10.25), lerpf(lp[10], lp[11], 0.25)) and is_equal_approx(Sensors.plan_at(lp, true, lp.size() - 0.5), lerpf(lp[-1], lp[0], 0.5)) and
+		Sensors.plan_at(lp, true, -1.0) == lp[-1] and Sensors.plan_at(lp, false, -3.0) == lp[0] and Sensors.plan_at(lp, false, lp.size() + 5.0) == lp[-1],
+		"between two samples it is in between, across the line too; a sprint's ends hold")
+	# the proof: a car that steers at the middle of the road and brakes for nothing but this gets round three
+	# hard tracks near the author time, hardly touching a wall (it takes no racing line)
+	for run: Array in [["monaco", "racer"], ["spielberg", "vortex"], ["technical-trial", "thunder"], ["silverstone", "apex"]]:
+		var tr := Tracks.build(run[0])
+		var c := Car.new(tr, -1, Opponents.spec(run[1]))
+		var race := RaceState.new(tr, 1)
+		var pilot := Autopilot.basic(tr)
+		var touching := 0
+		var steps := 0
+		while not race.finished and steps < 60 * 150:
+			Sensors.sense(tr, c, ins)
+			var ctrl := pilot.drive(c)
+			ctrl.throttle = clampf(ins[Sensors.PLAN_INPUT] * Sensors.PLAN_SCALE, -1.0, 1.0)
+			c.step(tr, ctrl, Trainer.STEP)
+			race.update(c, Trainer.STEP)
+			touching += 1 if c.hit_wall else 0
+			steps += 1
+		var author: float = float(Medals.medal_times(tr, run[1]).author) / tr.laps
+		t.check(race.finished and race.finish_time < author * 1.12 and touching < steps * 0.05, "%s, %s: a lap in %.1f s (the author's race: %.1f s a lap), against a wall for %.1f s" % [
+			tr.def.name, Cars.get_car(run[1]).name, race.finish_time, author, touching / 60.0])
+
+
 ## FleetSim with every car: the spec arrives whole, and every car runs bit for bit like GDScript.
 func _fleet_cars() -> void:
 	t.section("FleetSim: every car")
@@ -1025,7 +1211,7 @@ func _fleet_cars() -> void:
 	t.check(all_same, "every car's spec reaches FleetSim as data, every number the same (%d keys; not read: %s)%s%s" % [
 		Trainer.spec_data(Cars.default_spec()).size() - NOT_READ.size(), ", ".join(NOT_READ),
 		"" if missing.is_empty() else "; missing: " + ", ".join(missing), "" if differ.is_empty() else "; differ: " + ", ".join(differ)])
-	t.check(String(ClassDB.instantiate("FleetSim").call("version")) == "trackrush-native 7", "the native library is version 7 (v6.23: braking with an unloaded front axle on loose ground no longer breaks the car's state; v6.37: brake_dive, the suspension's nose dive)")
+	t.check(String(ClassDB.instantiate("FleetSim").call("version")) == "trackrush-native 8", "the native library is version 8 (v7.5.0: walls cost points, the braking margin)")
 	# lockstep, the other five cars on different tracks and rules
 	for c: Array in [["kestrel", "hairpin-valley", "crash"], ["thunder", "banked-speedway", "crash"], ["drifter", "ramp-rally", "crash"],
 			["dune", "rookie-oval", "ride"], ["vortex", "seaside-stunts", "crash"]]:
@@ -1054,7 +1240,6 @@ func _fleet_surfaces() -> void:
 			var dw: Dictionary = track.def.duplicate(true)
 			dw.edges = "walls"
 			track = Tracks.build_def(dw)
-		var td := Trainer.track_data(track, 1)
 		var all_same := true
 		var drives := 0
 		var loose_steps := 0
@@ -1065,7 +1250,7 @@ func _fleet_surfaces() -> void:
 			var spec := Cars.spec(id)
 			var fs: Object = ClassDB.instantiate("FleetSim")
 			fs.call("set_spec", Trainer.spec_data(spec))
-			fs.call("set_track", td)
+			fs.call("set_track", Trainer.track_data(track, 1, spec))
 			var starts: Array = []
 			for i in track.count:
 				var prev: int = track.surface[track.wrap(i - 1)] if track.closed or i > 0 else Surfaces.ASPHALT
@@ -1156,7 +1341,6 @@ func _fleet_upgrades() -> void:
 	# every car with everything at level 10 over Ramp Rally's loose stretches, sliding: the same at every step
 	const STEPS := 600
 	var track := Tracks.build("ramp-rally")
-	var td := Trainer.track_data(track, 1)
 	var drives := 0
 	var loose_steps := 0
 	var first := ""
@@ -1165,7 +1349,7 @@ func _fleet_upgrades() -> void:
 		var spec := Upgrades.spec(id, all10)
 		var fs: Object = ClassDB.instantiate("FleetSim")
 		fs.call("set_spec", Trainer.spec_data(spec))
-		fs.call("set_track", td)
+		fs.call("set_track", Trainer.track_data(track, 1, spec))
 		var starts: Array = []
 		for i in track.count:
 			var prev: int = track.surface[track.wrap(i - 1)] if track.closed or i > 0 else Surfaces.ASPHALT
@@ -1220,8 +1404,10 @@ func _training_cars() -> void:
 		var fin: Variant = tr.best_times.get("rookie-oval", {}).get("finish")
 		var last: Dictionary = h[h.size() - 1]
 		# (the same random first generation for every car: one of them may finish by luck, so the
-		# whole population's average is the measure, with a finish and a best that never drops)
-		t.check(tr.best_fitness > 1500.0 and tr.best_fitness >= float(h[0].best) and float(last.avg) > float(h[0].avg) + 200.0 and fin != null,
+		# whole population's average is the measure, with a finish and a best that never drops. It rises by
+		# 187 to 680 in 12 generations, 375 on average, over four seeds and these eight cars; with v7.4's 19
+		# inputs by 201 to 798, 388 on average)
+		t.check(tr.best_fitness > 1500.0 and tr.best_fitness >= float(h[0].best) and float(last.avg) > float(h[0].avg) + 150.0 and fin != null,
 			"%s: 40 random drivers on rookie-oval (walls: crash), 12 generations: best %.0f -> %.0f, average %.0f -> %.0f, best finish %s (%.1f s)" % [
 				Cars.get_car(id).name, h[0].best, tr.best_fitness, h[0].avg, last.avg, UiFormat.time(fin) if fin != null else "none",
 				(Time.get_ticks_msec() - t0) / 1000.0])
@@ -1242,9 +1428,13 @@ func _train_screen_cars() -> void:
 	# a Racer network for the Racer, on the track it learned on
 	var s: Object = TrainModeScript.begin(_form({"fresh": false, "tracks": racer.meta.trainedOn}), racer)
 	var tr: Trainer = s.trainer
-	t.check(Array(tr.sizes) == [19, 12, 3] and tr.generation == 6 and s.history.size() == (racer.meta.history as Array).size() and s.before == s.history.size() and s.best_round == 6,
+	t.check(Array(tr.sizes) == [20, 12, 3] and tr.generation == 6 and s.history.size() == (racer.meta.history as Array).size() and s.before == s.history.size() and s.best_round == 6,
 		"its own AI (18-12-2, widened) goes on from generation 6, with its scores")
-	t.check(is_equal_approx(s.last_saved, float(racer.meta.fitness)) and tr.best_net != null, "on the same tracks with the same settings its score counts")
+	t.check(s.last_saved == -INF and tr.best_net == null, "its score is from before v7.5.0, when walls cost nothing: it has to show how well it does now")
+	var since: Dictionary = {"net": racer.net, "meta": (racer.meta as Dictionary).merged({"settings": (racer.meta.settings as Dictionary).merged({"wallSecond": 4.0, "wallHit": 0.2}, true)}, true)}
+	s = TrainModeScript.begin(_form({"fresh": false, "tracks": racer.meta.trainedOn}), since)
+	tr = s.trainer
+	t.check(tr.generation == 6 and is_equal_approx(s.last_saved, float(racer.meta.fitness)) and tr.best_net != null, "one that learned with the same settings, on the same tracks: its score counts")
 	var m: Node = _train(app, heard, {})
 	t.check(m.page.gen_l.text == "Generation 7" and (m.page.note_l.text == "It goes on from generation 6." or not tr.is_native()) and m.page.chart.rows.size() == s.history.size() and int(m.page.chart.rows[-1][0]) == 6,
 		"the page: generation 7 is driving, the chart ends with 6")
@@ -1332,6 +1522,13 @@ func _opponents() -> void:
 	var amateur_min: float = 0.0
 	var pro_off: Array = []
 	var expert_off: Array = []
+	# (v7.5.0: they brake for their corners: the seconds of each level's race against a wall)
+	var walled: int = 0
+	var clean: int = 0
+	var on_walls: float = 0.0
+	var racing: float = 0.0
+	var longest: float = 0.0
+	var walls_bad: Array = []
 	for car: String in Cars.ids():
 		for tid: String in Tracks.ids():
 			if not Opponents.has_track(tid, car):
@@ -1354,6 +1551,17 @@ func _opponents() -> void:
 				if lv.cap != null and absf(time - target) > (0.1 if loose else 0.02) * target:
 					off.append("%s/%s %s %.3f" % [car, tid, ids[k], time / target])
 				above = time
+				if lv.has("walls") == Tracks.build(tid).open_edges:
+					walls_bad.append("%s/%s %s: walls %s" % [car, tid, ids[k], lv.get("walls")])
+				elif lv.has("walls"):
+					var against: float = float(lv.walls)
+					walled += 1
+					clean += 1 if against == 0.0 else 0
+					on_walls += against
+					racing += time
+					longest = maxf(longest, against)
+					if against > WALLS_MOST:
+						walls_bad.append("%s/%s %s: %.1f s" % [car, tid, ids[k], against])
 			var elite: float = float(e.levels.elite.time)
 			var rookie: float = float(e.levels.rookie.time)
 			worst_elite = maxf(worst_elite, elite / float(m.author))
@@ -1389,6 +1597,9 @@ func _opponents() -> void:
 		Opponents.file_data("racer").get("upgrades") is Array and Upgrades.clean(Opponents.file_data("racer").upgrades) == Opponents.UPGRADES,
 		"the AI opponents drive their car with every part at upgrade level 3 (v6.25), and the files say so")
 	t.check(off.is_empty(), "each slowed level within 2 %% of its target (pace × author, at least %.2f × the level above) %s" % [Opponents.MIN_GAP, off])
+	t.check(walls_bad.is_empty() and walled == 12 * Cars.ids().size() * ids.size() and clean >= WALLS_CLEAN * walled and on_walls <= WALLS_SHARE * racing,
+		"they brake instead of using the walls (v7.5.0): %d of %d races between walls without touching one, %.2f s against them in an hour of racing, %.1f s in a race at most %s" % [
+			clean, walled, on_walls / racing * 3600.0, longest, walls_bad])
 
 	# the races: re-run with ai/opponent_race.gd (the game's AI ghost race), they finish on the stored time
 	var runs: Array = []

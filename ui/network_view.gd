@@ -7,7 +7,7 @@ extends Control
 ##   - connections blue (positive) / red (negative), thicker = stronger, brighter when the
 ##     signal flowing through them is strong
 ##   - nodes glow warm (positive) or cool (negative) with their activation
-## draw_net(net) with net = {sizes: [18, 12, 2], weights: [per layer: o * n_in + i],
+## draw_net(net) with net = {sizes: [20, 12, 3], weights: [per layer: o * n_in + i],
 ## acts: [per layer: activations]} (the AI's network after its last step). Labels come from
 ## UiData.network_labels(). `live` off (v7.0: the AI lab's page) leaves out the numbers of a net that is
 ## not driving.
@@ -38,11 +38,12 @@ func _draw() -> void:
 	var inputs: Array = _labels.get("inputs", [])
 	var outputs: Array = _labels.get("outputs", [])
 	var sizes: Array = net.sizes
-	var top := 14.0
-	var bottom := 14.0
+	# half a row of labels over the first cell of a layer and under the last
+	var top := 10.0
+	var bottom := 10.0
 	# input labels: smaller type when the rows are close (a short panel), and only every other
 	# label when even that would overprint
-	var row_in := minf(26.0, (h - top - bottom) / maxf(1, sizes[0]))
+	var row_in := minf(26.0, (h - top - bottom) / maxf(1, sizes[0] - 1))
 	var in_size := int(clampf(roundf(row_in), 8, 14))
 	var every_other := row_in < 7
 	var f := UiStyle.face("text")
@@ -61,7 +62,7 @@ func _draw() -> void:
 		var n: int = sizes[l]
 		max_n = maxi(max_n, n)
 		# (the outputs further apart: each has two lines beside it)
-		var g := minf(26.0 if l < n_layers - 1 else 44.0, (h - top - bottom) / maxf(1, n))
+		var g := minf(26.0 if l < n_layers - 1 else 44.0, (h - top - bottom) / maxf(1, n - 1))
 		var total := g * (n - 1)
 		var col: Array[float] = []
 		for i in n:

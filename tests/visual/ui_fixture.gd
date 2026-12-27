@@ -17,7 +17,7 @@ static func save_data_v5() -> void:
 	UiData.store.scores = {"night-highway|racer": 66000}
 	UiData.store.ghosts = {"night-highway|racer": true}
 	UiData.store.settings = {"car": "racer", "ghost": true}
-	UiData.store.network = {"generation": 60, "fitness": 1417, "sizes": [18, 16, 8, 2],
+	UiData.store.network = {"generation": 60, "fitness": 1417, "sizes": [20, 16, 8, 3],
 		"trained_on": ["rookie-oval", "hairpin-valley", "mountain-pass"], "walls": "crash", "best_times": {}}
 
 
@@ -30,7 +30,7 @@ static func save_data_stress() -> void:
 	UiData.store.network.best_times = {"night-highway": {"lap": 612.345, "finish": 1834.5}}
 	UiData.store.network.trained_on = ["rookie-oval", "hairpin-valley", "ramp-rally", "banked-speedway", "technical-trial",
 		"grand-marathon", "coastal-gp", "mountain-pass", "canyon-run", "night-highway", "lighthouse-bay", "seaside-stunts"]
-	UiData.store.network.sizes = [18, 32, 32, 16, 8, 2]
+	UiData.store.network.sizes = [20, 32, 32, 16, 8, 3]
 	UiData.store.network.generation = 12345
 
 
@@ -308,11 +308,11 @@ static func _from_above(p: TrainRunPage, tr: BuiltTrack) -> void:
 	p.set_dots(at, out, 11)
 
 
-## A network to draw in the Watch-AI panel: 18-16-8-2 with seeded weights and activations.
+## A network to draw in the Watch-AI panel: 20-16-8-3 with seeded weights and activations.
 static func network() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 17
-	var sizes := [18, 16, 8, 2]
+	var sizes := [20, 16, 8, 3]
 	var weights: Array = []
 	var acts: Array = []
 	for l in sizes.size():

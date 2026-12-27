@@ -221,8 +221,8 @@ func _save_wiring(t) -> void:
 	UiData.set_ai_status({"generation": 8, "fitness": 1500.0, "sizes": [18, 12, 2], "trained_on": ["rookie-oval"], "walls": "ride", "best_times": {"rookie-oval": {"lap": 47.0, "finish": 47.0}}})
 	t.check(UiData.ai_status().ready and UiData.ai_best(0) == 47.0, "the AI status and its best lap reach the menu")
 	var labels := UiData.network_labels()
-	t.check((labels.inputs as Array).size() == 19 and labels.inputs[18] == "nitro tank" and labels.outputs == ["steer", "throttle", "nitro"],
-		"network labels from ai/sensors.gd (v6.15: the nitro tank input and the nitro output)")
+	t.check((labels.inputs as Array).size() == 20 and labels.inputs[18] == "nitro tank" and labels.inputs[19] == "braking margin" and labels.outputs == ["steer", "throttle", "nitro"],
+		"network labels from ai/sensors.gd (v6.15: the nitro tank input and the nitro output; v7.5.0: the braking margin)")
 	UiData.reset()
 	t.check(UiData.record("rookie-oval", "racer") == null and UiData.get_setting("quality") == "high", "reset(): back to the in-memory store (tests)")
 	UiData.use_tracks([])

@@ -4,9 +4,13 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-26 (v7.4.0: round 11, item 3 of 4: the newer upgrade parts on the car's model, a piece for each of the
-eleven parts on all nine cars (`world/car_parts.gd`); see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
+_Last updated: 2026-12-27 (v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
+points in the training, a 20th sense, the braking margin (`Sensors.speed_plan`, sensor version 4, FleetSim 8), and the 108
+opponents on the 12 tracks with walls trained again (`tools/opponents.gd --tune`); see
+[An AI that brakes](#an-ai-that-brakes-v750).
 Older versions, newest first:
+v7.4.0: round 11, item 3 of 4: the newer upgrade parts on the car's model, a piece for each of the
+eleven parts on all nine cars (`world/car_parts.gd`); see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on);
 v7.3.0: round 11, item 2 of 4: presets, up to three set-ups (tyres and wing) a car keeps by
 name (`SaveData.get_presets` / `set_preset` / `put_setup`, `ui/preset_screen.gd`, `ui/kit/slots.gd`);
 v7.2.0: the UI redesign, step 3 of 3, the last: an AI's training, `ui/pages/train_page.gd` and
@@ -120,10 +124,10 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v7.4.0, round 11 under way (the MIT licence; presets; the newer upgrade parts on the car; next: an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.5.0, round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
 Round 11 (asked on 2026-12-26): the MIT licence (done), presets (v7.3.0, done), the newer upgrade parts on the garage's car
-(v7.4.0, done), an AI that brakes instead of leaning on the walls: see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
+(v7.4.0, done), an AI that brakes instead of leaning on the walls (v7.5.0, done): see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
 
 The UI redesign (asked on 2026-12-21): the menus (v7.0.0, done), the race display with a pause menu and the results
 (v7.1.0, done), an AI's training (v7.2.0, done): see [The UI redesign](#the-ui-redesign-v700-on).
@@ -1349,12 +1353,12 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   look at it with `tests/visual/car_studio.gd`.
 - **Version tags** decide what old saved data still counts: `Car.PHYSICS_VERSION` (3: best times, ghosts, medals;
   unchanged by the surfaces, which only change tracks that have them), `ScoreState.SCORE_RULES` (1: best scores,
-  medals), `Sensors.SENSOR_VERSION` (3 since v6.15.0: the nitro tank input and the nitro output; files of version 2 /
-  none with 18 inputs and 2 outputs are widened with zero weights on load, `Trainer.parse_network_file`), `SaveData.VERSION` (3: track signatures on records and
+  medals), `Sensors.SENSOR_VERSION` (4 since v7.5.0: the braking margin; 3 since v6.15.0: the nitro tank input and the nitro
+  output; older files, `Sensors.OLDER`, are widened with zero weights on load, `Trainer.parse_network_file`), `SaveData.VERSION` (3: track signatures on records and
   scores, the archive; `_migrate` upgrades versions 1 and 2; 4 (v6.5.0): the `career` section, started once from the
   medals held when it is missing; 5 (v6.11.0): `career.upgrades`, empty for older files), ghost format 3, the track signatures above, FleetSim's
-  `version()` ("trackrush-native 5": v6.15.0's nitro for the AI (19 inputs, 3 outputs, the refill rule,
-  `rules.nitro`); 4: v6.10.0's brakes, anti-lock limit and wall friction on loose ground; 3: road
+  `version()` ("trackrush-native 8": v7.5.0's 20th input and walls that cost points; 7: v6.37.0's `brake_dive`; 5: v6.15.0's
+  nitro for the AI (19 inputs, 3 outputs, the refill rule, `rules.nitro`); 4: v6.10.0's brakes, anti-lock limit and wall friction on loose ground; 3: road
   surfaces; 2 scaled the sensors by the spec's `max_speed`). Bump the right one when old data should stop counting; re-run `tools/medals.gd` after any
   change to the physics, a car, the points, a track or its laps, and `tools/car_stats.gd` after changing a car.
 - **AI networks belong to a car.** `SaveData.load_network(car, slot)` / `save_network(data, car, slot)` keep one
@@ -1390,8 +1394,8 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   closes itself (`exit`) the keys of that frame are dropped too (`_terminal_was_open`), so the Enter that
   ran `exit` doesn't drive.
 - **AI opponents are data made by a tool**: `data/opponents/<car>.json` holds, per track, the network (the web
-  game's file format), the track signature it was trained on, and each level's `{cap, time}` (cap in m/s, null =
-  none). `Opponents.entry()` refuses an entry whose `physics` or `sig` no longer match, so a changed track or physics
+  game's file format), the track signature it was trained on, and each level's `{cap, time, walls}` (cap in m/s, null =
+  none; walls, since v7.5.0 on tracks with walls: seconds against one in that race). `Opponents.entry()` refuses an entry whose `physics` or `sig` no longer match, so a changed track or physics
   shows "No ... AI here" until `tools/opponents.gd --train --retrain --tracks=<id>` and a levels run. The race an
   opponent drives (`ai/opponent_race.gd`) is the play mode's AI ghost loop step for step (drive, step, race update,
   stuck after 3 s: respawn standing); change one, change both, and `tools/opponents.gd --check` must say every stored
@@ -1565,12 +1569,10 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   To pay again per version, key `paid` by signature in `SaveData` (and migrate the existing lists).
 - **The AI opponents are a single network per track and car held to a lower top speed**, not different drivers: the
   slow levels take every corner at the same capped speed (the Rookie is very steady), they never use nitro (v6.15.0:
-  nobody does in a race against them; their networks were trained without it and have zero nitro weights), and with
-  walls ride they lean on walls in tight corners like the trained networks do. Since v6.25.0 they drive their car with
+  nobody does in a race against them; their networks were trained without it and have zero nitro weights). Since v7.5.0
+  they brake for their corners instead of leaning on the walls. Since v6.25.0 they drive their car with
   every part at level 3, and Elite is the network flat out where that is no faster than 0.9 × the author time, else
-  held to about that (53 of 152 pairs; leaning on the walls, the tuned networks get as far as 0.75 × with the Apex
-  on Ramp Rally and 0.76-0.83 × on the snowy hairpins, the ice and the Apex's loose tracks), so beating the Elite
-  takes upgrades or a run well under the author time. The opponents' cars don't collide
+  held to about that, so beating the Elite takes upgrades or a run well under the author time. The opponents' cars don't collide
   with yours and don't react to it.
 - **The Rookie may be hard for a brand-new player**: it takes 1.4 × the author time since v6.25.0 (1.6 × before),
   just slower than bronze (1.3 ×), and it doesn't crash or make mistakes.
@@ -1610,8 +1612,9 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   because the brakes lose grip on snow and the wall model does not. Walls still cost time on every track (a test), and
   the score punishes them; a wall-friction factor per surface would be the fix if players abuse it.
 - **The AI does not see the surface**: its inputs are the rays, speed, slip, yaw, aims, corners and (v6.15.0) the
-  nitro tank (`SENSOR_VERSION` 3), nothing about the ground; a network learns where the
-  dirt is on the tracks it trains on. A Racer network trained on an all-asphalt track brakes too late on snow.
+  nitro tank, nothing about the ground by name; since v7.5.0 the braking margin (`SENSOR_VERSION` 4) counts the car's grip
+  on the road there and ahead, so a network that uses it brakes earlier for a bend on snow. How the car slides there a
+  network learns on the tracks it trains on.
 - **The rally stages (v6.23.0)**: on Frozen Lake the Vortex's author run leans on the snow banks for 24 % of the
   run and the Drifter's for 9 % (the Vortex keeps 33 % of its grip on ice; the autopilot plans with 72 % of that
   and still runs wide), and on Dune Sea the Thunder's and the Vortex's author runs touch the walls for about 16 %.
@@ -1668,16 +1671,16 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   not stop it, and it usually drives worse than the car's own network (see the v6.2.0 verification).
 - There is no "reduce motion" option (the browser followed the system setting): the camera shake on wall hits and
   the nitro kick are always on (`ChaseCamera.reduce_motion` exists, nothing sets it).
-- Browser saves (localStorage) can't be carried over. Browser network files load here (widened to 19 inputs and 3
+- Browser saves (localStorage) can't be carried over. Browser network files load here (widened to 20 inputs and 3
   outputs); files saved since v6.15.0 don't load in the frozen browser version (it calls them version 1 networks).
 - No track overview map is generated (`web/docs/tracks-overview.svg` still shows the same tracks).
 - The file dialogs for networks are the system's native ones and were only exercised through code, not clicked.
 - `TrackBuilder.get_gates()` caches gates for unusual lap counts lazily and is not thread-safe for those (the game
   only uses each track's own lap count, which is built up front).
 - From the browser version, still true: medal times come from a simple centre-line autopilot (a good driver can beat
-  author); car balance, nitro and points were tuned with autopilots, not people; with Walls:
-  Ride them the AI uses walls as brakes on twisty tracks; tracks can't cross themselves (no bridges). See
-  web/HANDOFF.md for the full list.
+  author); car balance, nitro and points were tuned with autopilots, not people; tracks can't cross themselves (no
+  bridges). See web/HANDOFF.md for the full list. (The AI that used walls as brakes is gone since v7.5.0; the medal
+  autopilot, a simple centre-line driver, still brushes them on the snow and in the tightest corners.)
 
 ## Round 11: presets, garage parts, a braking AI (v7.3.0 on)
 
@@ -1690,7 +1693,109 @@ project folder. One push to `main` for each, a check-in about the weekly usage l
    Windows zip; any other version can be built again from its commit with `tools/release.sh`.
 2. **Presets (v7.3.0, done)**: below.
 3. **The newer parts on the garage's car (v7.4.0, done)**: below.
-4. **An AI that brakes**: next.
+4. **An AI that brakes (v7.5.0, done)**: below.
+
+### An AI that brakes (v7.5.0)
+
+What was wrong: with "A car that hits a wall: Drives on" a wall cost the AI only the speed it took, and a wall slows a car
+faster than its tyres can. Measured over the 108 shipped drivers on the 12 tracks with walls, flat out: 2.05 s against a
+wall and 5.1 touches for every minute of racing, hardly any braking. Two changes, both needed:
+
+- **Walls cost points** (`ai/trainer.gd`): `DEFAULT_TRAINING.wall_second` 4.0 and `wall_hit` 0.2, in seconds of the finish
+  bonus: each second against a wall counts like 4 s, each m/s of speed a wall takes like 0.2 s (`Trainer.wall_seconds`,
+  `Agent.wall_speed` = the sum of `car.wall_impact`), never below a score of 0; nothing with walls "crash" or behind cones.
+  Counting touches worked less well: it punishes a brush like a crash. A saved network says what walls cost it
+  (`settings.wallSecond`, `wallHit`; `Trainer.saved_wall_cost`: 0 in files from before); its score only counts as one to beat
+  when that is the same (`same_task`), else the next round sets a new one.
+- **The braking margin** (`ai/sensors.gd`, input 19, `SENSOR_VERSION` 4): (plan - speed) / 10 m/s, -1..1. The penalty alone made
+  drivers slow or left them on the walls: the three corner margins see 200 m, and read -1 for every bend that is 20 m/s
+  too fast, a gentle one like a hairpin. `Sensors.speed_plan(track, spec)` is one speed a sample: every bend's from its
+  curvature with the car's grip, downforce, the banking, crests and dips (and the 2.2 g the physics loads a tyre with at
+  most), 130 m/s where nothing limits it, then lowered backwards from every bend with what the brakes, the air and the
+  slope give (90 % of the grip). `Autopilot.road_shares` gives the grip on dirt and snow to it and to the medal autopilot. It
+  costs 4-16 ms, once per track and car (kept in the spec's meta by the track's object id); `AiLink.driver(net, cap, track,
+  spec)` does it before a race starts. A car that steers at the middle of the road and works its pedals by this margin
+  alone laps Monaco, Spielberg and Silverstone at about the author time (`tests/test_ai.gd` `_braking_margin`).
+- **Older networks** are widened with zeros (`Sensors.OLDER`: 18-12-2 and 19-12-3), and drive bit for bit as before, so the 99
+  opponents on the 11 tracks without walls and the players' own networks are what they were. Training wakes the new input
+  up.
+- **FleetSim** ("trackrush-native 8") does both; `Trainer.track_data(track, laps, spec)` hands it the plan. The same as GDScript bit
+  for bit (the lockstep tests; they count the scores that walls reduced). `Trainer`'s option `speed_caps` holds a run to a
+  speed on both paths (`Sensors.govern`, the governor of the opponents' levels); only the opponents' training uses it.
+
+**Training opponents since** (`tools/opponents.gd --tune`; do this for a new track or car after `--train`):
+- `crowd()`: a run starts from the networks of all nine cars on that track and mutated copies of them (its own twice). What one
+  car's network has learned about a corner helps the others; it beat starting from its own network and from nothing.
+- `RUN_LAPS` 2: on a circuit raced over several laps a run is two laps. With one, the first corner is only ever reached from
+  a standing start, and every flying lap ended in the wall there.
+- `cost_of()`: the race that is kept is the one with the best time plus what its walls cost.
+- `--share=k/n` with `--threads=1`: n processes side by side (a car's file is read again before each write, `store()`); `--pass=N`
+  goes on where a stopped pass was; `--from=<folder>`: a copy of `data/opponents` made before the pass, where the other cars'
+  networks are read from, so the order makes no difference.
+- `--walls-cost=N`: walls count N times as much in that run. For Le Mans: after three passes eight of the nine cars still hit
+  the outside wall of the Mulsanne corner (from 270-300 km/h down to 80, the hardest braking of all), the one hit of their
+  race. A network that brakes a little late is quicker in every other corner, and those that braked in time lost 1-7 s
+  elsewhere at first, more than the hit cost. Two passes with 4 made all nine clean.
+- **The slower levels train too** (`SLOW_LEVELS`): a level below Elite is the same network held to a speed cap, and one that had
+  only ever driven flat out leaned on the inside wall when the cap took the speed it had learned to steer for: up to 31 s in
+  a race on the two ovals and Lighthouse Bay. Now each car of a tuning run drives a track with walls three times: flat out,
+  at the Pro's cap and at the Rookie's (`slow_caps()` estimates them from the flat-out race), and the race that is kept also
+  answers for the walls of all four slower levels' races (`trial()`, `slow_cost`). 40-60 generations made the worst four clean
+  at every level, 0.2-2.5 s slower flat out. A file says so run by run (`trainedOn` three times the track, `settings.speedCaps`).
+  `--flat-out` leaves these runs out: a third of the work, enough for the first passes.
+- What was run for v7.5.0: `--pass=1` (60 generations) and `--pass=2` (80) on the 12 tracks, a third for the Quadra, the Vortex and
+  the Racer on Monaco, two on Le Mans with `--walls-cost=4` (all of these flat out only), then `--tune-gens=80 --patience=40`
+  with the slower levels' caps for the 57 pairs that touched a wall for more than 0.15 s at some level, and once more with
+  `--walls-cost=2` for the Apex on Lighthouse Bay: about six hours in all, four processes on four cores.
+- The levels then keep off the walls too: a speed cap at which the car touches one is moved up to 2 % when it doesn't there,
+  and each level's seconds against a wall are stored (`walls`) and tested. About 18 s a track and car on one core, more for
+  one that touches walls (up to 12 more races a level). `--missing` sets only those a tuning run cleared.
+
+What came of it, over all 108 track and car pairs with walls (seconds against a wall in all their races, races without a touch):
+
+| Level | v7.4.0 | v7.5.0 |
+| --- | --- | --- |
+| Rookie | 379 s, 18 of 108 clean | 0.8 s, 101 of 108 clean |
+| Amateur | 391 s, 16 | 0.7 s, 102 |
+| Pro | 519 s, 12 | 1.4 s, 102 |
+| Expert | 621 s, 7 | 4.0 s, 98 |
+| Elite | 632 s, 15 | 1.4 s, 104 |
+
+At most 0.6 s in one race (it was 31 s). Elite is as quick as before: 0.889-0.969 × the author time, 0.920 on average (0.917
+before, 1.44 s of every minute on a wall). 91 of the 108 drive flat out; the other 17 are faster than 0.9 × and held to it.
+`WALLS_MOST`, `WALLS_CLEAN` and `WALLS_SHARE` in `tests/test_ai.gd` keep it so.
+
+**Grid races.** All cars drive the same clean line now, so two side by side leaned on each other instead of on a wall: in
+eight grid races 514 s of cars touching (96 s in v7.4.0), up to 27 s on end. `FieldRace.traffic()` therefore pushes a car away from
+one alongside the harder the closer it is, on tracks with walls: `SIDE_PUSH` 0.9 of the steering when they touch, nothing
+at `LANE_GAP + SIDE_ZONE` (1.2 m) of air, less with under `SIDE_ROOM` 3 m to the wall on the other side (without that,
+slow grids pushed each other into it: 30 s against walls in three Rookie races, 11 s with it). Twenty races (ten tracks, Pro and
+Elite), all six cars together:
+
+| | v7.4.0 | New drivers, old push | v7.5.0 |
+| --- | --- | --- | --- |
+| Against walls | 654 s, 1,860 touches | 33 s | 46 s, 250 touches |
+| Contacts between cars | 1,403 | 2,307 | 692 |
+| Steps closing at over 3 m/s | 470 | not counted | 151 |
+| Touching, longest on end | 247 s, 10 s | not counted | 59 s, 3 s |
+
+Behind cones the push stays what it was (`SIDE_STEER` 0.12): with 0.9 a car on snow or gravel spins, and on Hairpin Valley's
+Elite grid one was put back 120 times at a spot it could not start from. Those grids are the same as in v7.4.0 bit for bit.
+On Ramp Rally's Pro grid one of the six cars gives up there, in v7.4.0 too.
+
+### How v7.5.0 was checked
+
+- Headless: every test file (1,415 checks). New in `test_ai.gd`: the braking margin, what walls cost, older networks widened, a
+  run held to a speed on both simulations, and the opponents' walls. `tools/opponents.gd -- --check` drove all 1,035 stored
+  races again and got the same times.
+- 55 whole grid races on eleven tracks with walls at all five levels: all 330 cars finish, none had to be put back; ten on tracks
+  with cones, the same as in v7.4.0 to the last number.
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 20 scenarios (`races` on Rookie Oval and Monaco, `cup` its first two
+  races, `surfaces` without the rally stages). Everything passes but two loudness checks in each half of `audio`, as before.
+- `game` found a crash that nothing else had: Watch the AI asked for its car's speed plan before it had a car.
+- The exported game (the zip's own files, on Linux), played with keys alone: Watch the AI, a duel, a grid race and the start of an
+  AI's training.
+- Not checked: Windows, a real graphics card, a real gamepad (as before).
 
 ### The upgrades' pieces (v7.4.0)
 
