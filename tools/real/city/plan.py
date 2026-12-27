@@ -191,7 +191,7 @@ def volume(rec,c,E,R,f0,f1,style,side,pats,roofT,roofk,cornice,flags,kd,rng,blan
         near=dist_street(mid,o) if rec.tier<3 else 30; road=RL.distance(Point(mid[0]+o[0]*3,mid[1]+o[1]*3))-6.5
         mg=min(kd['margin'],L*.2); nb=max(0,int((L-2*mg)/kd['bay']+.42)); sun=o[1]*.8+(.35 if o[0]>0 else 0)       # south and east: the sea, the light
         toroad=road<45 and RL.distance(Point(mid[0]+o[0]*3,mid[1]+o[1]*3))<RL.distance(Point(*mid))
-        good=L>max(6,lmax*.45) and (toroad or near<13 or sun>.1 or L>lmax*.85)
+        good=toroad and road<32 and L>5.5 or L>max(6,lmax*.45) and (toroad or near<13 or sun>.1 or L>lmax*.85)
         st=style if (good or kd is KIN['belle_town'] or kd is KIN['villa'] or kd is KIN['belle_grand'] or kd is KIN['low']) else side
         if party: st=blank or ('party' if kd in(KIN['belle_town'],KIN['belle_grand'],KIN['villa'],KIN['low']) else 'party_clean'); nb=0
         elif L<2.1 or nb==0: nb=0; st2=st
@@ -270,7 +270,7 @@ def build():
         out.append((b,p,[b_ for b_ in o]))
     keep=[(b,p) for b,p,_ in out]
     half=float(P[:,4].mean())/2 if P.shape[1]>4 else 6.
-    corr=RL.buffer(half+3.6); tun=tunnel()
+    corr=RL.buffer(half+4.0); tun=tunnel()
     work=[]
     for b,p in keep:
         q=clean(p) if not p.interiors else big(p.simplify(.3))

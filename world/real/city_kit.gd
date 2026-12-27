@@ -1,14 +1,15 @@
 ## city_kit.gd (v8.0): the materials and the repeated pieces of the realistic city (world/real/city.gd).
 ## ------------------------------------------------------------------
 ## Pieces are MultiMeshes of small unit meshes; a Bin gathers one chunk's instances of one piece:
-##   BOX     a unit cube: slabs, parapets, handrails, chimneys, machines, pools (its shader draws them by kind: B_*)
+##   BOX     a unit cube: slabs, parapets, handrails, chimneys, machines, pools (its shader draws them by kind: B_*); FINE the same, for
+##           small parts that aren't drawn far away: handrails, brackets, antennas
 ##   RAIL    an iron or stone railing (a quad), GLASS a glass one, AWNING, PARASOL (dishes too), LEAF plants
 ## Styles (the facade shader's table) come from data/sites/city_kinds.json, so every place shares them.
 extends RefCounted
 
-enum { BOX, RAIL, GLASS, AWNING, PARASOL, LEAF }
+enum { BOX, RAIL, GLASS, AWNING, PARASOL, LEAF, FINE }
 enum { B_PLAIN, B_MACHINE, B_SOLAR, B_POOL, B_METAL, B_CLOTH, B_WINDOW }
-const NAMES: PackedStringArray = ["box", "rail", "glass", "awning", "parasol", "leaf"]
+const NAMES: PackedStringArray = ["box", "rail", "glass", "awning", "parasol", "leaf", "fine"]
 const STRIDE := 20
 const TEXELS := 12
 
@@ -103,12 +104,13 @@ static func mesh(piece: int) -> Mesh:
 	_lock.lock()
 	if _meshes.is_empty():
 		_meshes.assign([_box(), _quad(), _quad(), _awning(), _parasol(), _cards()])
+		_meshes.append(_meshes[BOX])
 	_lock.unlock()
 	return _meshes[piece]
 
 
 static func piece_mat(piece: int) -> ShaderMaterial:
-	return mat(["box", "rail", "glass", "cloth", "cloth", "leaf"][piece])
+	return mat(["box", "rail", "glass", "cloth", "cloth", "leaf", "box"][piece])
 
 
 ## The chunk's instances as a node.

@@ -83,13 +83,15 @@ var _trim: Color
 var _rail: Color
 var _rail_kind := 0
 var _deep := 1.0
+var _road_y := 0.0
+var _tight := false          # a wall close to the road: no plants, nothing deep under 9 m
 var _kd: Dictionary
 
 
 func _init(p_plan: Plan, p_site: Site) -> void:
 	plan = p_plan
 	site = p_site
-	for k in 6:
+	for k in 7:
 		bins.append(Kit.Bin.new())
 
 
@@ -201,6 +203,14 @@ func _run(o: int, ring: PackedVector2Array, r: int, rp: int, rq: int, f0: int, y
 				lines.append(k)
 	cuts.append(end)
 	var geo := 8.0 if _tier < 2 else 0.0
+	if _tier < 1 and nb > 0:                         # how far the road's edge is, and how high (nothing hangs over it)
+		road = INF
+		for t in 13:
+			var c := pts[0].lerp(pts[q], t / 12.0)
+			var near := site.near(c.x, c.y, 25.0)
+			if near.d < road:
+				road = near.d
+				_road_y = site.track.py[near.i]
 	var real := _tier < 2 and nb > 0 and pattern > 0 and f0 == 0
 	for g in lines.size():
 		var line0 := y1 + lines[g] * sh
@@ -233,8 +243,8 @@ func _run(o: int, ring: PackedVector2Array, r: int, rp: int, rq: int, f0: int, y
 			else:
 				_wall_quad(a, e, na, ne, ua, ub, ha, he, ha, he, top + parapet, y0, o, style, nb, bw, sh, line0, top, kind + geo, mg, pattern)
 		if real:
-			_balconies(ring, pts, us, dirs, cuts[g], cuts[g + 1], line0, top, sh, nb, bw, pattern, road, y1, rp, rq, s, q)
-		if _tier < 1 and nb > 0 and (kind == GF_SHOP or kind == GF_CAFE) and road > 1.6 and is_nan(bottom):
+			_balconies(ring, pts, us, dirs, cuts[g], cuts[g + 1], line0, top, sh, nb, bw, pattern, road, rp, rq, s, q)
+		if _tier < 1 and nb > 0 and (kind == GF_SHOP or kind == GF_CAFE) and road > 4.0 and is_nan(bottom):
 			_shop_awnings(pts, us, dirs, cuts[g], cuts[g + 1], line0, nb, bw, kind, road)
 	if _tier < 2 and f0 == 0 and nb > 1 and int(plan.info[o / Plan.WB][3] == "mansard"):
 		_dormers(pts, us, dirs, nb, bw, top)
@@ -287,26 +297,23 @@ static func has_balcony(p: int, b: int, nb: int, f: int, nf: int) -> bool:
 
 
 func _balconies(ring: PackedVector2Array, pts: PackedVector2Array, us: PackedFloat32Array, dirs: PackedVector2Array, ua: float, ub: float, line0: float, top: float,
-		sh: float, nb: int, bw: float, pattern: int, road: float, y1: float, rp: int, rq: int, s: int, q: int) -> void:
+		sh: float, nb: int, bw: float, pattern: int, road: float, rp: int, rq: int, s: int, q: int) -> void:
 	var nf := roundi((top - line0) / sh)
-	var deep := _deep
-	if road < deep + 0.4:
-		deep = maxf(0.45, road - 0.4)
 	var b0 := maxi(0, roundi(ua / bw))
 	var b1 := mini(nb, roundi(ub / bw)) if ub < us[us.size() - 1] - 0.01 else nb
 	var np := ring.size()
 	# long balconies meet round the corner when the next wall has them too
-	var j0 := 0.0
-	var j1 := 0.0
-	if pattern == 4 or pattern == 7:
-		if b0 == 0 and int(plan.r[rp + 7]) in [4, 7]:
-			j0 = _corner(ring[posmod(s - 1, np)], pts[0], pts[1]) * deep + us[0] * -1.0
-		if b1 == nb and int(plan.r[rq + 7]) in [4, 7]:
-			j1 = _corner(pts[q - 1], pts[q], ring[(s + q + 1) % np]) * deep + us[q] - nb * bw
+	var long := pattern == 4 or pattern == 7
 	for f in nf:
 		var y := line0 + f * sh
-		if f == 0 and road < 1.5 and y - y1 < 1.0:
-			continue
+		_tight = _tier < 1 and road < 5.6 and y < _road_y + 11.0
+		var deep := clampf(road - 3.5, 0.16, _deep) if _tight else _deep
+		var j0 := 0.0
+		var j1 := 0.0
+		if long and b0 == 0 and int(plan.r[rp + 7]) in [4, 7]:
+			j0 = _corner(ring[posmod(s - 1, np)], pts[0], pts[1]) * deep + us[0] * -1.0
+		if long and b1 == nb and int(plan.r[rq + 7]) in [4, 7]:
+			j1 = _corner(pts[q - 1], pts[q], ring[(s + q + 1) % np]) * deep + us[q] - nb * bw
 		var b := b0
 		while b < b1:
 			if not has_balcony(pattern, b, nb, f, nf):
@@ -360,11 +367,11 @@ func _balcony(pts: PackedVector2Array, us: PackedFloat32Array, dirs: PackedVecto
 		var c := _trim if belle else _wall.lerp(Color(0.8, 0.78, 0.74), 0.5)
 		box.put(p - UP * slab, d * (l - (deep if open1 and e >= x1 - 0.01 else 0.0)), UP * slab, no * deep, c, 0.0, 0.3)
 		if belle:
-			box.put(p - UP * (slab + 0.07) + d * 0.05, d * (l - 0.1), UP * 0.07, no * (deep - 0.1), c, 0.0, 0.3)
+			(bins[Kit.FINE] as Kit.Bin).put(p - UP * (slab + 0.07) + d * 0.05, d * (l - 0.1), UP * 0.07, no * (deep - 0.1), c, 0.0, 0.3)
 			if _tier < 1:
 				var m := maxi(2, roundi(l / bw) + 1)
 				for k in m:
-					box.put(p + d * (0.12 + (l - 0.4) * k / (m - 1.0)) - UP * (slab + 0.42), d * 0.16, UP * 0.36, no * deep * 0.55, c, 0.0, 0.3)
+					(bins[Kit.FINE] as Kit.Bin).put(p + d * (0.12 + (l - 0.4) * k / (m - 1.0)) - UP * (slab + 0.42), d * 0.16, UP * 0.36, no * deep * 0.55, c, 0.0, 0.3)
 		_railing(p, d, no, l, deep - 0.05, first, final)
 		# plants, blinds, dividing walls
 		if _tier < 1:
@@ -372,10 +379,10 @@ func _balcony(pts: PackedVector2Array, us: PackedFloat32Array, dirs: PackedVecto
 			var cont := bays > 2 and not belle
 			for k in bays:
 				var u := (k + 0.5) * l / bays
-				if _rng.randf() < float(_kd.plants):
+				if not _tight and _rng.randf() < float(_kd.plants):
 					for x in _rng.randi_range(1, 3):
 						_plant(p + d * (u + _rng.randf_range(-0.42, 0.42) * bw) + no * (deep - 0.32), _rng.randf_range(0.6, 1.25), Color(1, 1, 1))
-				if not belle and not last and _rng.randf() < float(_kd.awnings) * 0.4:
+				if not belle and not last and not _tight and _rng.randf() < float(_kd.awnings) * 0.4:
 					var w := AWNINGS[int(_wall.a * 977.0) % AWNINGS.size()]
 					(bins[Kit.AWNING] as Kit.Bin).put(p + d * (k * l / bays + 0.12) + UP * (sh - 0.24), d * (l / bays - 0.24), UP * 0.62, no * _rng.randf_range(0.8, 1.45), w, l / bays, _rng.randf())
 				if cont and k > 0 and k % 2 == 0:
@@ -406,6 +413,7 @@ func _railing(p: Vector3, d: Vector3, no: Vector3, l: float, deep: float, left: 
 	if right:
 		bin.put(p + d * l + no * deep, no * -deep, UP * h, d * 0.001, c, deep, h, k, s)
 	if _tier < 1 or glass:
+		box = bins[Kit.FINE]
 		var m := Color(0.5, 0.5, 0.5) if glass else _rail
 		box.put(q + UP * (h - 0.02) - no * 0.025, d * l, UP * 0.045, no * 0.05, m, 0.0, 0.5, Kit.B_METAL)
 		if left:
@@ -427,7 +435,7 @@ func _shop_awnings(pts: PackedVector2Array, us: PackedFloat32Array, dirs: Packed
 				var no := _out(dirs[j])
 				var w := bw * 0.92
 				var p := Vector3(pts[j].x, line0 - 0.82, pts[j].y) + d * (u - w * 0.5 - us[j]) + no * 0.02
-				(bins[Kit.AWNING] as Kit.Bin).put(p, d * w, UP * 0.7, no * minf(road - 0.3, 1.5), c, w, _rng.randf())
+				(bins[Kit.AWNING] as Kit.Bin).put(p, d * w, UP * 0.7, no * minf(road - 3.2, 1.5), c, w, _rng.randf())
 
 
 func _dormers(pts: PackedVector2Array, us: PackedFloat32Array, dirs: PackedVector2Array, nb: int, bw: float, top: float) -> void:
@@ -589,14 +597,14 @@ func _item(k: int, top: float, _o: int) -> void:
 		2:                                             # antenna
 			var h := _rng.randf_range(2.5, 5.0)
 			var m := Color(0.3, 0.3, 0.3)
-			box.put(c, x * 0.05, UP * h, z * 0.05, m, 0.0, s, Kit.B_METAL)
+			(bins[Kit.FINE] as Kit.Bin).put(c, x * 0.05, UP * h, z * 0.05, m, 0.0, s, Kit.B_METAL)
 			for i in 4:
 				var l := 0.9 - i * 0.16
-				box.put(c + UP * (h - 0.2 - i * 0.24) - z * l * 0.5, x * 0.025, UP * 0.025, z * l, m, 0.0, s, Kit.B_METAL)
+				(bins[Kit.FINE] as Kit.Bin).put(c + UP * (h - 0.2 - i * 0.24) - z * l * 0.5, x * 0.025, UP * 0.025, z * l, m, 0.0, s, Kit.B_METAL)
 		3:                                             # dish, looking south
 			var a := Vector3(0.1, 0.62, 0.78).normalized()
 			var u := a.cross(Vector3.RIGHT).normalized()
-			box.put(c, x * 0.06, UP * 0.95, z * 0.06, Color(0.4, 0.4, 0.4), 0.0, s, Kit.B_METAL)
+			(bins[Kit.FINE] as Kit.Bin).put(c, x * 0.06, UP * 0.95, z * 0.06, Color(0.4, 0.4, 0.4), 0.0, s, Kit.B_METAL)
 			(bins[Kit.PARASOL] as Kit.Bin).put(c + UP * 1.0 + a * 0.75, u.cross(a) * 0.85, -a * 0.9, u * 0.85, Color(0.72, 0.72, 0.7, 0), 1.0, s, 0.0, 1.0)
 		4:                                             # solar panels, tilted south
 			var q := Vector3(pi[k + 2], c.y + 0.25, pi[k + 3])
@@ -627,5 +635,5 @@ func _item(k: int, top: float, _o: int) -> void:
 			box.put(p + UP * 0.2, x * sx, UP * 1.5, z * sz, Color(0.62, 0.63, 0.62), 0.0, s, Kit.B_MACHINE)
 			box.put(p + UP * 0.9 + x * sx, x * _rng.randf_range(1.0, 3.0), UP * 0.45, z * 0.45, Color(0.6, 0.61, 0.62), 0.0, s, Kit.B_METAL)
 		12:                                            # sunbed
-			box.put(p + UP * 0.22, x * sx * 0.65, UP * 0.08, z * sz, Color(0.75, 0.73, 0.68), 0.0, s, Kit.B_CLOTH)
-			box.put(p + UP * 0.22 + x * sx * 0.65, x * sx * 0.3 + UP * 0.35, UP * 0.08, z * sz, Color(0.75, 0.73, 0.68), 0.0, s, Kit.B_CLOTH)
+			(bins[Kit.FINE] as Kit.Bin).put(p + UP * 0.22, x * sx * 0.65, UP * 0.08, z * sz, Color(0.75, 0.73, 0.68), 0.0, s, Kit.B_CLOTH)
+			(bins[Kit.FINE] as Kit.Bin).put(p + UP * 0.22 + x * sx * 0.65, x * sx * 0.3 + UP * 0.35, UP * 0.08, z * sz, Color(0.75, 0.73, 0.68), 0.0, s, Kit.B_CLOTH)

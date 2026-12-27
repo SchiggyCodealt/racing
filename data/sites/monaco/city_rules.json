@@ -47,7 +47,7 @@
  "1795d9e5": {"floors": 6, "kind": "riviera", "style": "rivi_c", "front_s": 416, "gf": "shop"},
  "b6ce7914": {"floors": 5, "kind": "belle_town", "front_s": 455},
  "da9e14d0": {"floors": 6, "kind": "belle_grand", "front_s": 486},
- "59f7e18b": {"floors": 2, "kind": "civic", "front_s": 578, "roof": "terrace", "pool": 1, "level": 0},
+ "59f7e18b": {"floors": 2, "kind": "belle_grand", "style": "belle_b", "gf": "arcade", "front_s": 578, "roof": "terrace", "pool": 1, "level": 0},
  "9962d8dc": {"floors": 1, "kind": "modern", "front_s": 660, "roof": "terrace", "pool": 1},
  "8b0efa5a": {"floors": 2, "kind": "low", "front_s": 2066},
  "09a91a6e": {"floors": 2, "kind": "low", "front_s": 2300, "gf": "shop"},

@@ -15,8 +15,8 @@ const Kit = preload("res://world/real/city_kit.gd")
 const Walls = preload("res://world/real/city_walls.gd")
 const CHUNK: Array[float] = [130.0, 130.0, 260.0, 520.0]
 ## How far each piece is drawn (m, from its chunk's middle) at quality 1, and whether it casts a shadow.
-const REACH: Array[float] = [430.0, 300.0, 420.0, 300.0, 300.0, 230.0]
-const CASTS: Array[bool] = [true, true, false, true, false, false]
+const REACH: Array[float] = [1100.0, 330.0, 420.0, 330.0, 330.0, 260.0, 260.0]
+const CASTS: Array[bool] = [true, true, false, true, false, false, false]
 
 
 static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
