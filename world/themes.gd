@@ -262,14 +262,14 @@ const THEMES := {
 		"real": {
 			# Kloofendal 48d (Poly Haven): fair-weather clouds, the sun 48 degrees up as in the photograph; mean = the
 			# colour of its light on level ground (tools/real/sky/make_sky.py prints it)
-			"sky": {"map": "riviera", "energy": 0.42, "mean": [0.846, 0.997, 1.484], "tint": [0.96, 1.03, 0.98], "haze": 0.7, "haze_height": 0.085, "glow": 0.2, "neutral": 0.5},
+			"sky": {"map": "riviera", "energy": 0.48, "mean": [0.846, 0.997, 1.484], "tint": [0.96, 1.03, 0.98], "haze": 0.7, "haze_height": 0.085, "glow": 0.2, "neutral": 0.25},
 			# about four in the afternoon at the end of May: from the south-west, over the Rock and the harbour
-			"sun": {"color": 0xfff3e2, "energy": 1.75, "elevation": 48.0, "azimuth": 318.0},
+			"sun": {"color": 0xffeacd, "energy": 2.1, "elevation": 48.0, "azimuth": 318.0},
 			# pale stone, asphalt and roofs; lit: the share of it that the sun reaches between the houses
-			"ground": {"albedo": [0.36, 0.33, 0.28], "lit": 0.45},
+			"ground": {"albedo": [0.42, 0.36, 0.28], "lit": 0.55},
 			# clear, but it is the seaside: about 25 km of sight, the hills behind the town already pale
-			"fog": {"color": [0.95, 1.08, 1.27], "density": 0.0002, "aerial": 0.0, "scatter": 0.12},
-			"tone": {"mapper": "agx", "exposure": 1.4, "white": 14.0, "contrast": 1.45, "saturation": 1.15, "punch": 1.0},
+			"fog": {"color": [0.84, 1.03, 1.30], "near": 900.0, "far": 12000.0, "curve": 0.6, "most": 0.85, "aerial": 0.0, "scatter": 0.12},
+			"tone": {"mapper": "agx", "exposure": 1.32, "white": 14.0, "contrast": 1.65, "saturation": 1.24, "punch": 1.0},
 			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
 			"wind": {"to": 50.0, "strength": 0.55},
 			"weather": "clear",

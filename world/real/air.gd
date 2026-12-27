@@ -114,9 +114,14 @@ func apply() -> void:
 	env.sky.sky_material = _mat
 	env.ambient_light_energy = 1.0
 
-	# the air: exponential haze in the colour of the horizon, brighter towards the sun
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = float(f["density"]) * float(w["haze"])
+	# the air: clear up to "near", then haze in the colour of the horizon that grows to "most" at "far" (a dry May day:
+	# the houses across the harbour are sharp, the mountains behind them pale and blue). Worse weather pulls it closer.
+	var hf := float(w["haze"])
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = float(f["near"]) / hf
+	env.fog_depth_end = float(f["far"]) / hf
+	env.fog_depth_curve = float(f["curve"])
+	env.fog_density = lerpf(float(f["most"]), 1.0, veil)
 	env.fog_light_color = Color(hz.x, hz.y, hz.z).linear_to_srgb()
 	env.fog_light_energy = sky_e
 	env.fog_sun_scatter = float(f["scatter"]) * float(w["sun"])
