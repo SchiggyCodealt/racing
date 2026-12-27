@@ -136,7 +136,8 @@ def quayside():
     def lap(s,w):
         """(x, z, yaw of the road) s m along the lap, w m left of its middle"""
         i=max(1,int(np.searchsorted(S,s))); a,b=P[i-1],P[i]; l=S[i]-S[i-1]; t=(s-S[i-1])/l; d=((b[0]-a[0])/l,(b[1]-a[1])/l); return a[0]+d[0]*l*t+d[1]*w,a[1]+d[1]*l*t-d[0]*w,math.degrees(math.atan2(d[1],d[0]))
-    free=lambda x,z,r:far(x,z)>r+1.2 and hy(x,z)>1.2 and max(hy(x+a*r,z+b*r) for a in(-1,1) for b in(-1,1))-min(hy(x+a*r,z+b*r) for a in(-1,1) for b in(-1,1))<.30
+    B=[Polygon(b['ring']) for b in buildings().values() if -200<b['ring'][0][0]<320 and -80<b['ring'][0][1]<520]
+    free=lambda x,z,r:far(x,z)>r+1.2 and min(b.distance(Point(x,z)) for b in B)>r*1.4+.8 and hy(x,z)>1.2 and max(hy(x+a*r,z+b*r) for a in(-1,1) for b in(-1,1))-min(hy(x+a*r,z+b*r) for a in(-1,1) for b in(-1,1))<.30
     COL=[(.10,.18,.50),(1.15,.35,.12),(.08,.45,.48),(1.1,.85,.2)]
     # the wide quay between the chicane and the yacht club, u from east to west, w in from the water's edge
     A=Mesh('q_chicane'); N=Mesh('q_chicane_near'); a,b=(221.2,-19.8),(136,-8.3); l=math.hypot(b[0]-a[0],b[1]-a[1]); d=((b[0]-a[0])/l,(b[1]-a[1])/l); n=(-d[1],d[0]); q=lambda u,w:(a[0]+d[0]*u+n[0]*w,a[1]+d[1]*u+n[1]*w); yw=math.degrees(math.atan2(d[1],d[0]))

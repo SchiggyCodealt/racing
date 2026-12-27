@@ -124,6 +124,17 @@ def fort():
     for a in(25,160): x,z=c[0]+R*math.cos(math.radians(-a)),c[1]+R*math.sin(math.radians(-a)); A.lathe((x,10.6,z),[(0.2,0),(1.2,2.0),(1.2,5.0),(1.45,5.2),(1.45,5.4),(0.6,6.6),(0,7.2)],10,'stone',(1.3,1.18,0.95))
     A.flag((c[0]+4,13.6,c[1]+6),9,3); return save(OUT+'fort.glb',[A],(316,437),rays=10)
 
+def houses(p,rnd):
+    """a block of the map cut into the narrow houses it is made of: slices across its long side, 7-13 m wide"""
+    q=p.minimum_rotated_rectangle; c=list(q.exterior.coords); e=[(math.hypot(c[i+1][0]-c[i][0],c[i+1][1]-c[i][1]),i) for i in range(2)]; (L,i),(w,_)=sorted(e)[::-1]
+    if p.area<260 or L<20: return [p]
+    a,b=c[i],c[i+1]; d=((b[0]-a[0])/L,(b[1]-a[1])/L); m=c[(i+2)%4]; n=((m[0]-b[0])/w,(m[1]-b[1])/w); O=[]; u=0.0; deep=[(0,w)] if w<24 else [(0,w*.5),(w*.5,w)]
+    while u<L-0.1:
+        v=min(u+rnd.uniform(8,14),L); v=L if L-v<6 else v
+        for w0,w1 in deep:
+            g=p.intersection(Polygon([(a[0]+d[0]*s_+n[0]*t,a[1]+d[1]*s_+n[1]*t) for s_,t in((u,w0-.1),(v,w0-.1),(v,w1+(.1 if w1==w else 0)),(u,w1+(.1 if w1==w else 0)))])); O+=[k for k in getattr(g,'geoms',[g]) if k.geom_type=='Polygon' and k.area>12]
+        u=v
+    return O
 def old_town():
     """the houses of Monaco-Ville on their real outlines: ochre and rose plaster, shutters, clay roofs; one mesh per quarter"""
     ids=json.load(open(SITE+'landmarks.json'))['places']['old_town']; rnd=random.Random(5); hy=ground(); Q={}; B=buildings(); at={}
@@ -134,21 +145,22 @@ def old_town():
         r=orient(list(p.exterior.coords)[:-1]); c=p.representative_point(); key=(int((c.x+400)//110),int((c.y-480)//90)); m=Q.setdefault(key,Mesh('town_%d_%d'%key)); at.setdefault(key,[]).append((c.x,c.y,p.area))
         if i.startswith('026e'):                               # terraces over the car park by the sea
             m.f=Frame((0,max(hy(*q) for q in r)-4.0,0)); m.sweep(r,-14,[(0.4,0),(0,18.5),(0.2,18.6),(0.2,19.5),(-0.3,19.5),(-0.3,18.2)],'blocks',(1.35,1.24,1.02)); m.flat(offset(r,-0.2),4.2,'grass',(1.5,1.6,1.2)); continue
-        f=int(b.get('floors') or 0) or (3 if p.area<90 else rnd.choice((3,4,4)) if p.area<900 else 3); f=min(max(f,2),5); 
-        if p.area<40: f=2
-        m.f=Frame((0,sorted(hy(*q) for q in r)[len(r)//3]-0.2,0)); fh=3.15; H=f*fh+0.9; t=rnd.choice(walls); s=rnd.choice(shut); n=len(r)
-        for k in range(n):
-            a,e=r[k],r[(k+1)%n]; m.poly([(a[0],-9,a[1]),(e[0],-9,e[1]),(e[0],H,e[1]),(a[0],H,a[1])],'plaster',t); windows(m,a,e,0,f,3.3,1.0,1.75,s,fh=fh,trim=False)
-        m.sweep(r,H-0.25,[(0,0),(0.12,0.05),(0.5,0.2),(0.5,0.32)],'stone',mul(t,0.95)); ins=min(p.buffer(0).minimum_rotated_rectangle.area/max(p.minimum_rotated_rectangle.length,1)*0.9,5.5); e0=offset(r,0.5); E=[(q[0],H+0.07,q[1]) for q in e0]
-        inn=[q for q in shapes(p.buffer(-ins,join_style='mitre'),3,0.3)]
-        if n<=5 and len(inn)==1 and len(inn[0])==n: T=inset(r,[ins]*n); top=H+0.07+(ins+0.5)*0.42; m.loft([E,[(q[0],top,q[1]) for q in T]],'clay',W,False); m.flat(T,top,'clay')
-        else:                                                    # any other shape: the slope as strips, then a flat of tiles
-            ins=min(ins,2.4); T=offset(r,-ins); 
-            if Polygon(T).is_valid: top=H+0.07+(ins+0.5)*0.42; m.loft([E,[(q[0],top,q[1]) for q in T]],'clay',W,False); m.flat(T,top,'clay')
-            else: m.flat(e0,H+0.1,'clay')
-        for k in range(max(1,int(p.area/160))): 
-            x,z=rnd.uniform(p.bounds[0],p.bounds[2]),rnd.uniform(p.bounds[1],p.bounds[3])
-            if p.buffer(-2).contains(Point(x,z)): m.box(x-.35,x+.35,H+0.3,H+3.0,z-.5,z+.5,'plaster',t,'d'); m.box(x-.45,x+.45,H+3.0,H+3.15,z-.6,z+.6,'clay',W,'d')
+        whole=p.buffer(-0.35); f0=min(max(int(b.get('floors') or 0) or 3,3),4)
+        for p in houses(p,rnd):
+            r=orient(list(p.simplify(.3).exterior.coords)[:-1]); f=max(2,f0+rnd.choice((-1,0,0,0,1))) if p.area>40 else 2
+            m.f=Frame((0,sorted(hy(*q) for q in r)[len(r)//3]-0.2,0)); fh=3.15; H=f*fh+0.9+rnd.uniform(-.5,.7); t=rnd.choice(walls); s=rnd.choice(shut); n=len(r)
+            for k in range(n):
+                a,e=r[k],r[(k+1)%n]; m.poly([(a[0],-9,a[1]),(e[0],-9,e[1]),(e[0],H,e[1]),(a[0],H,a[1])],'plaster',t); whole.contains(Point((a[0]+e[0])/2,(a[1]+e[1])/2)) or windows(m,a,e,0,f,2.9,1.0,1.75,s,fh=fh,trim=False)
+            m.sweep(r,H-0.25,[(0,0),(0.12,0.05),(0.5,0.2),(0.5,0.32)],'stone',mul(t,0.95)); ins=min(p.minimum_rotated_rectangle.area/max(p.minimum_rotated_rectangle.length,1)*1.7,4.6); e0=offset(r,0.5); E=[(q[0],H+0.07,q[1]) for q in e0]
+            inn=[q for q in shapes(p.buffer(-ins,join_style='mitre'),3,0.3)]
+            if n<=5 and len(inn)==1 and len(inn[0])==n: T=inset(r,[ins]*n); top=H+0.07+(ins+0.5)*0.42; m.loft([E,[(q[0],top,q[1]) for q in T]],'clay',W,False); m.flat(T,top,'clay')
+            else:                                                    # any other shape: the slope as strips, then a flat of tiles
+                ins=min(ins,2.4); T=offset(r,-ins); 
+                if Polygon(T).is_valid: top=H+0.07+(ins+0.5)*0.42; m.loft([E,[(q[0],top,q[1]) for q in T]],'clay',W,False); m.flat(T,top,'clay')
+                else: m.flat(e0,H+0.1,'clay')
+            for k in range(max(1,int(p.area/160))): 
+                x,z=rnd.uniform(p.bounds[0],p.bounds[2]),rnd.uniform(p.bounds[1],p.bounds[3])
+                if p.buffer(-2).contains(Point(x,z)): m.box(x-.35,x+.35,H+0.3,H+3.0,z-.5,z+.5,'plaster',t,'d'); m.box(x-.45,x+.45,H+3.0,H+3.15,z-.6,z+.6,'clay',W,'d')
     for m in Q.values(): m.f=Frame()
     return save(OUT+'old_town.glb',[Q[k] for k in sorted(Q)],(-50,660),rays=8)
 
