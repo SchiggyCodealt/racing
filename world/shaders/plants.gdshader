@@ -73,7 +73,7 @@ void fragment() {
 	// leaves far off keep their coverage: the averaged edge of a small leaf would fall under the cut and thin the crown
 	vec2 px = UV * 512.0;
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	float a = mix(1.0, c.a * (1.0 + lod * 0.28), step(0.5, v_leaf));
+	float a = mix(1.0, c.a * (1.0 + lod * 0.16), step(0.5, v_leaf));
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = cut;
 	ALPHA_ANTIALIASING_EDGE = cut + 0.1;

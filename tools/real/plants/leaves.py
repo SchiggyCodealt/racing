@@ -1,5 +1,5 @@
 """The plants' texture array: leaf sprays, fronds, flowers and grass put together from single photographed leaves, and bark.
-   python3 tools/real/plants/fetch.py ; python3 tools/real/plants/leaves.py [src=/tmp/plants_src] [out=assets/real/models/plants] [preview.jpg]
+   python3 tools/real/plants/fetch.py ; python3 tools/real/plants/leaves.py [src=/tmp/plants_src] [out=assets/real/models/plants] [preview.jpg] [layer ...: only these new, the rest as it is]
 Writes leaves_albedo.png (RGB, A = cut-out) and leaves_normal.png (RGB = normal, OpenGL, A = shade between the leaves), each a
 5 x 4 grid of 512 px layers imported as Texture2DArrays. LAYERS below is the order; trees.py uses the names.
 A spray's stem comes in from the middle of the lower edge; fronds stand in the left and right half of their layer."""
@@ -126,12 +126,12 @@ def fronds():
     c=Canvas(41); r=c.r
     for h,(x,tint) in enumerate([(N*.25,(.62,.78,.55)),(N*.75,(.80,.88,.55))]):
         items=[]
-        for q in range(92):
-            f=q/91; y=N*(.985-.93*f); env=(min(f/.10,1)*.55+.45)*(1-.62*max(f-.55,0)/.45)
+        for q in range(66):
+            f=q/65; y=N*(.985-.93*f); env=(min(f/.10,1)*.55+.45)*(1-.62*max(f-.55,0)/.45)
             for s in (-1,1):
                 a=s*(1.15-.85*f+r.normal(0,.05)); items.append((r.random(),x,y,a,N*.225*env*(.92+.16*r.random()),s))
         items.sort(key=lambda o:o[0])
-        for _,x0,y,a,L,s in items: c.put(['blade_a','blade_a','blade_b'][r.integers(3)],x0,y,a,min(L,N*.245/max(abs(math.sin(a)),.3)),1.35,jitter(r,tint,.13),(s*.25+r.normal(0,.12),r.normal(0,.1)),shadow=.3)
+        for _,x0,y,a,L,s in items: c.put(['blade_a','blade_a','blade_b'][r.integers(3)],x0,y,a,min(L,N*.245/max(abs(math.sin(a)),.3)),1.05,jitter(r,tint,.13),(s*.25+r.normal(0,.12),r.normal(0,.1)),shadow=.3)
         c.twig([(x,N*.999),(x,N*.5),(x,N*.06)],7,1.5,(.30,.30,.12))
     return c.done()
 def fan():
@@ -191,7 +191,7 @@ def grass():
 def make(name):
     return {'bark_palm':lambda:bark('bark_palm',(.50,.43,.36),.8),'bark_pine':lambda:bark('bark_pine',(1.05,.98,.92),.8),'bark_plane':lambda:bark('bark_plane',(1.9,1.9,1.75),.75),'bark_olive':lambda:bark('bark_olive',(.85,.85,.92),.45),
      'frond_date':fronds,'fan':fan,'pine':pine,'cypress':cypress,'hedge':hedge,'blade':blade,'flowers':flowers,'grass':grass,
-     'plane':lambda:spray(51,['plane_a'],6,N*.21,(.95,1.0,.75),(.20,.17,.11),(.6,1),fill=.42),
+     'plane':lambda:spray(51,['plane_a'],7,N*.17,(.66,.95,.60),(.20,.17,.11),(.6,1),fill=.42),
      'dark':lambda:spray(52,['isl_a','isl_b','isl_c','peri_a','peri_b'],13,N*.15,(.55,.80,.55),(.13,.10,.07),(.45,.95),twigs=9),
      'olive':lambda:spray(53,['lance_a','lance_b','lance_c','grey_a','grey_d'],17,N*.135,(.62,.72,.58),(.17,.14,.10),(.4,.85),twigs=10),
      'oleander':lambda:spray(54,['lance_a','lance_b','lance_c'],13,N*.20,(.36,.60,.34),(.16,.15,.08),(.45,.8),twigs=8,flowers=(['pink_a','pink_b'],44,N*.085,[(.80,.16,.30),(.85,.28,.42),(.80,.55,.60)])),
@@ -199,9 +199,12 @@ def make(name):
      'scrub':lambda:spray(56,['sea_a','sea_b','sea_c','sea_d','grey_b'],19,N*.09,(.62,.78,.52),(.17,.13,.10),(.45,.95),twigs=10),
      'feather':lambda:spray(57,['jac'],3,N*.46,(.85,1.0,.7),(.2,.17,.1),(.8,1),twigs=6),
      'light':lambda:spray(58,['point_a','point_b','point_c','point_d'],11,N*.13,(.75,.9,.7),(.18,.14,.09),(.5,1),twigs=9)}[name]()
-def main(out,prev=None):
+def main(out,prev=None,only=()):
     os.makedirs(out,exist_ok=True); W,H=GRID; A=np.zeros((H*OUT,W*OUT,4),np.float32); M=np.zeros_like(A)
+    if only: A,M=[np.asarray(Image.open(f'{out}/leaves_{n}.png')).astype(np.float32)/255 for n in('albedo','normal')]
+    A,M=A.copy(),M.copy()
     for k,n in enumerate(LAYERS):
+        if only and n not in only: continue
         a,m=make(n); y,x=(k//W)*OUT,(k%W)*OUT; A[y:y+OUT,x:x+OUT]=a; M[y:y+OUT,x:x+OUT]=m; s=a[...,3]>.5; print(k,n,'covers %.0f%%'%(s.mean()*100),'colour',lin(a[...,:3][s]).mean(0).round(3),flush=True)
     for n,d in(('albedo',A),('normal',M)):
         p=f'{out}/leaves_{n}.png'; Image.fromarray((np.clip(d,0,1)*255+.5).astype(np.uint8)).save(p,optimize=True); print(p,os.path.getsize(p)//1024,'KB')
@@ -226,4 +229,4 @@ slices/vertical={H}
     if prev:
         bg=np.array([.45,.55,.72]); rgb=A[...,:3]*A[...,3:]+bg*(1-A[...,3:]); Image.fromarray((np.hstack([rgb,M[...,:3]])[::2,::2]*255).astype(np.uint8)).save(prev,quality=90)
 if __name__=='__main__':
-    a=sys.argv[1:]; SRC=(a[0].rstrip('/')+'/') if a else SRC; main(a[1] if len(a)>1 else 'assets/real/models/plants',a[2] if len(a)>2 else None)
+    a=sys.argv[1:]; SRC=(a[0].rstrip('/')+'/') if a else SRC; main(a[1] if len(a)>1 else 'assets/real/models/plants',a[2] if len(a)>2 else None,a[3:])
