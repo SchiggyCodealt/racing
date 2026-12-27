@@ -92,20 +92,27 @@ func _boat(site: Site, w: Dictionary) -> void:
 	for i in POINTS:
 		way.append(c.sample_baked(long * i / POINTS, true))
 	var scene: Node = (load(path) as PackedScene).instantiate()
-	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	var meshes: Array[Mesh] = []
+	for n: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		meshes.append(n.mesh)
 	scene.free()
+	var mesh := meshes[0]
+	for m in meshes:
+		if m.get_aabb().size.x > mesh.get_aabb().size.x:
+			mesh = m
 	var marks: GDScript = load("res://world/real/landmarks.gd")
 	var box := mesh.get_aabb()
 	for k in int(w.get("boats", 1)):
 		var n := Node3D.new()
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		for i in mesh.get_surface_count():
-			var old := mesh.surface_get_material(i)
-			mi.set_surface_override_material(i, marks.call("mat", "boat_cut" if old != null and old.resource_name == "cut" else "boat"))
-		mi.set_instance_shader_parameter("paint", [Color.WHITE, Color(0.055, 0.085, 0.18), Color(0.97, 0.97, 0.95)][k % 3])
-		mi.set_instance_shader_parameter("sway", 0.6)
-		n.add_child(mi)
+		for part in meshes:
+			var mi := MeshInstance3D.new()
+			mi.mesh = part
+			for i in part.get_surface_count():
+				var old := part.surface_get_material(i)
+				mi.set_surface_override_material(i, marks.call("mat", "boat_cut" if old != null and old.resource_name == "cut" else "boat"))
+			mi.set_instance_shader_parameter("paint", [Color.WHITE, Color(0.055, 0.085, 0.18), Color(0.97, 0.97, 0.95)][k % 3])
+			mi.set_instance_shader_parameter("sway", 0.6)
+			n.add_child(mi)
 		var man := MeshInstance3D.new()
 		man.mesh = load(DIR + "skipper.res")
 		man.material_override = _thing_mat()

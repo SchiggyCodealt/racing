@@ -4,7 +4,7 @@
 ## The pieces to stand on are asked for, not copied: the trackside's own functions put theirs into a Recorder, the city's into a
 ## Finder, the boats' decks are found on their meshes. data/sites/<id>/life.json only has what no rule can know:
 ##   fans [side, from, to (m), density 0..1] along the barriers;  groups [x, z, radius, people, look at the road 0/1];
-##   clear [x, z, radius]: no groups there;  sea {way: [[x, z], ...], kind, speed (m/s), boats}: courses of boats under way;  helicopter, gulls, pigeons [x, y, z, radius, n]
+##   solid: models of landmarks.json with things to walk round;  clear [x, z, radius]: no groups there;  sea {way: [[x, z], ...], kind, speed (m/s), boats}: courses of boats under way;  helicopter, gulls, pigeons [x, y, z, radius, n]
 extends RefCounted
 
 const Crowd = preload("res://world/real/life_crowd.gd")
@@ -210,10 +210,14 @@ class Finder:
 
 
 var _things := {}   # 1 m cells with something in them: trees, lamps, signs
+var _solid := []    # what stands about, of the landmarks: cells of _find_solid()
 var _blocks := {}   # 16 m cells -> houses and stands [Rect2, ring]
 
 
 func _obstacles() -> void:
+	for what: String in _finds:
+		if what.begins_with("solid"):
+			_solid.append(_found(what))
 	for piece: String in ["lamp", "sign", "signal", "sign_board", "sign_street"]:
 		for x: Transform3D in rec.at.get(piece, []):
 			_things[Vector2i(floori(x.origin.x), floori(x.origin.z))] = true
@@ -237,6 +241,11 @@ func _obstacles() -> void:
 func _free(x: float, z: float) -> bool:
 	if _things.has(Vector2i(floori(x), floori(z))):
 		return false
+	for d: Vector2 in [Vector2(-0.22, -0.22), Vector2(0.22, -0.22), Vector2(-0.22, 0.22), Vector2(0.22, 0.22)]:
+		var k := Vector2i(floori((x + d.x) * 2.0), floori((z + d.y) * 2.0))
+		for c: Dictionary in _solid:
+			if c.has(k):
+				return false
 	var p := Vector2(x, z)
 	for h: Array in _blocks.get(Vector2i(floori(x / 16.0), floori(z / 16.0)), []):
 		if (h[0] as Rect2).has_point(p):
@@ -404,15 +413,24 @@ func _look_for() -> void:
 	var jobs := []
 	var faces := {}   # (loaded here: loading on several threads at once can lock up)
 	if FileAccess.file_exists(site.path("landmarks.json")):
-		var boats: Dictionary = site.json("landmarks").get("boats", {})
+		var marks: Dictionary = site.json("landmarks")
+		var boats: Dictionary = marks.get("boats", {})
+		for m: Dictionary in marks.get("models", []):
+			var path := "res://assets/real/models/%s/%s.glb" % [site.id, m.file]
+			if (life.get("solid", []) as Array).has(m.file) and ResourceLoader.exists(path):
+				jobs.append("solid " + String(m.file))
+				faces[jobs[-1]] = [Vector3(m.x, load("res://world/real/landmarks.gd").call("level", site, m), m.z), _faces_of(path)]
 		for kind: String in boats:
 			var path := "res://assets/real/models/%s/boat_%s.glb" % [site.id, kind]
+			if marks.get("decks", {}).has(kind):
+				continue
 			if ResourceLoader.exists(path) and (boats[kind] as Array).any(func(b: Array) -> bool: return site.near(b[0], b[1], 60.0).d < 55.0):
 				jobs.append(path)
-				var scene: Node = (load(path) as PackedScene).instantiate()
-				var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-				faces[path] = [mesh.get_aabb(), mesh.get_faces()]
-				scene.free()
+				var f := _faces_of(path)
+				var box := AABB(f[0], Vector3.ZERO)
+				for v in f:
+					box = box.expand(v)
+				faces[path] = [box, f]
 	if FileAccess.file_exists(site.path("city.bin")):
 		site.json("city")
 		CityKit.kinds()
@@ -423,7 +441,44 @@ func _look_for() -> void:
 	found.resize(jobs.size())
 	for i in jobs.size():
 		_finds[jobs[i]] = [found, i]
-	_task = WorkerThreadPool.add_group_task(func(i: int) -> void: found[i] = _find_houses() if jobs[i] == "houses" else _decks(faces[jobs[i]][0], faces[jobs[i]][1]), jobs.size(), -1, true, "life")
+	var work := func(i: int) -> void:
+		var what: String = jobs[i]
+		found[i] = _find_houses() if what == "houses" else _find_solid(faces[what][0], faces[what][1]) if what.begins_with("solid") else _decks(faces[what][0], faces[what][1])
+	_task = WorkerThreadPool.add_group_task(work, jobs.size(), -1, true, "life")
+
+
+static func _faces_of(path: String) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	for n: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		out.append_array(n.mesh.get_faces())
+	scene.free()
+	return out
+
+
+## The half-metre cells in which a model has something between knee and head, near the road: nobody stands there.
+func _find_solid(at: Vector3, f: PackedVector3Array) -> Dictionary:
+	var out := {}
+	var near := {}
+	for i in range(0, f.size(), 3):
+		var a := f[i] + at
+		var k := Vector2i(floori(a.x / 8.0), floori(a.z / 8.0))
+		if not near.has(k):
+			near[k] = site.near(a.x, a.z, 50.0).d < 45.0
+		if not near[k]:
+			continue
+		var g := site.height(a.x, a.z)
+		var b := f[i + 1] + at
+		var c := f[i + 2] + at
+		if maxf(a.y, maxf(b.y, c.y)) < g + 0.25 or minf(a.y, minf(b.y, c.y)) > g + 1.8:
+			continue
+		var n := clampi(ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / 0.4), 1, 40)
+		for u in n + 1:
+			for v in n + 1 - u:
+				var p := a + (b - a) * (float(u) / n) + (c - a) * (float(v) / n)
+				if p.y > g + 0.25 and p.y < g + 1.8:
+					out[Vector2i(floori(p.x * 2.0), floori(p.z * 2.0))] = true
+	return out
 
 
 func _found(what: String) -> Variant:
@@ -489,24 +544,38 @@ func _houses() -> void:
 					_fan(Vector3(q.x, float(t[1]) + 0.02, q.y), Vector3(-inside.x, 0.0, -inside.y), 0.45, ["stand_rail", "stand", "stand_hips", "stand_film", "stand_folded"])
 
 
-## Parties on the yachts nearest to the road, wherever their models have an open deck.
+## Parties on the yachts nearest to the road: at the places landmarks.json names ("decks": [x, y, z, turn from the bow in
+## degrees, 1 = sits]), or else wherever the model has an open deck.
 func _boats() -> void:
 	if not FileAccess.file_exists(site.path("landmarks.json")):
 		return
-	var boats: Dictionary = site.json("landmarks").get("boats", {})
+	var marks: Dictionary = site.json("landmarks")
+	var boats: Dictionary = marks.get("boats", {})
 	for kind: String in boats:
 		var path := "res://assets/real/models/%s/boat_%s.glb" % [site.id, kind]
-		if not _finds.has(path):
+		var spots: Array = marks.get("decks", {}).get(kind, [])
+		if spots.is_empty() and not _finds.has(path):
 			continue
-		var decks: Array = _found(path)
-		if decks.is_empty():
-			continue
+		var decks: Array = _found(path) if spots.is_empty() else []
+		var floors := {}
+		for q: Array in spots:
+			if int(q[4]) == 0:
+				floors[snappedf(q[1], 0.1)] = true
 		for b: Array in boats[kind]:
 			var n := site.near(b[0], b[1], 60.0)
 			if n.i < 0 or n.d > 55.0:
 				continue
 			var x := Transform3D(Basis(Vector3.UP, deg_to_rad(b[2])), Vector3(b[0], 0.0, b[1]))
 			var to := Vector3(site.track.px[n.i] - x.origin.x, 0.0, site.track.pz[n.i] - x.origin.z)
+			for q: Array in spots:
+				var sits := int(q[4]) > 0
+				if rng.randf() > 0.7 or (sits and not floors.has(snappedf(q[1], 0.1))):
+					continue
+				var out := x.basis * Vector3(cos(deg_to_rad(q[3])), 0.0, -sin(deg_to_rad(q[3])))
+				if sits:
+					_fan(x * Vector3(q[0], float(q[1]) + 0.43, q[2]), out, 0.15, ["sit", "sit_lean", "sit_folded"], ["sit_clap", "sit_wave", "sit_film", "sit"])
+				else:
+					_fan(x * Vector3(q[0], q[1], q[2]), out.lerp(to.normalized(), 0.35), 0.5, ["stand", "stand_folded", "stand_hips", "stand", "stand_film"])
 			var used := {}
 			for k in mini(decks.size() / 3, rng.randi_range(5, 14)):
 				var q: Vector3 = decks[rng.randi_range(0, decks.size() - 1)]
