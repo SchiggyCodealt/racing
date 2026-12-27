@@ -21,6 +21,17 @@ PLACES={
  'museum':['d612ffc2'],
  'fort':['f803dbd6'],
 }
+# Where the models stand: the point their zero is at (x, z) and what gives the height: the road's level nearest to a point
+# ("road"), the ground's at a point ("ground") or a fixed one ("y"), plus dy.
+MODELS=[
+ dict(file='casino',x=345,z=-245,road=[290,-232]),
+ dict(file='hotel_paris',x=255,z=-205,road=[290,-232]),
+ dict(file='cafe',x=322,z=-318,road=[262,-296]),
+ dict(file='hermitage',x=170,z=-130,road=[190,-100],dy=0.3),
+ dict(file='hairpin_hotel',x=475,z=-285,road=[510,-340],dy=9.4),
+ dict(file='star',x=370,z=-130,road=[365,-108],dy=9.4),
+ dict(file='casino_square',x=285,z=-265,road=[272,-255]),
+]
 ROCK=Polygon([(-400,556),(-215,565),(-60,556),(0,545),(150,522),(190,502),(300,505),(300,830),(-400,830)])
 AUDITORIUM=Polygon([(414,-178),(478,-178),(486,-143),(455,-96),(430,-98),(414,-140)])
 def load(): return json.load(open(SITE+'buildings.json'))['buildings']
@@ -40,5 +51,5 @@ def resolve():
 if __name__=='__main__':
     r=resolve(); p=SITE+'landmarks.json'; d=json.load(open(p)) if os.path.exists(p) else {}
     d['note']='Made by tools/real/landmarks/. replaces: ids of buildings.json that the city leaves out (modelled in world/real/landmarks.gd); places: which is which.'
-    d['replaces']=sorted({i for l in r.values() for i in l}); d['places']=r
+    d['replaces']=sorted({i for l in r.values() for i in l}); d['places']=r; d['models']=MODELS
     json.dump(d,open(p,'w'),indent=1,ensure_ascii=False); print({k:len(v) for k,v in r.items()},len(d['replaces']))
