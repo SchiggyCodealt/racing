@@ -44,6 +44,7 @@
  "4beb48b7": {"floors": 8, "kind": "belle_grand"},
  "cc82c41e": {"floors": 7, "kind": "belle_grand"},
  "432e9e6a": {"floors": 3, "kind": "villa"},
+ "e31a1c7b": {"floors": 2, "kind": "low"},
  "1795d9e5": {"floors": 6, "kind": "riviera", "style": "rivi_c", "front_s": 416, "gf": "shop"},
  "b6ce7914": {"floors": 5, "kind": "belle_town", "front_s": 455},
  "da9e14d0": {"floors": 6, "kind": "belle_grand", "front_s": 486},

@@ -308,8 +308,8 @@ func _balconies(ring: PackedVector2Array, pts: PackedVector2Array, us: PackedFlo
 	var long := pattern == 4 or pattern == 7
 	for f in nf:
 		var y := line0 + f * sh
-		_tight = _tier < 1 and road < 5.6 and y < _road_y + 11.0
-		var deep := clampf(road - 3.5, 0.16, _deep) if _tight else _deep
+		_tight = _tier < 1 and road < 6.1 and y < _road_y + 14.0
+		var deep := clampf(road - 4.0, 0.16, _deep) if _tight else _deep
 		var j0 := 0.0
 		var j1 := 0.0
 		if long and b0 == 0 and int(plan.r[rp + 7]) in [4, 7]:
