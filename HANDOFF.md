@@ -4,7 +4,7 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-26 (v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
+_Last updated: 2026-12-27 (v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
 points in the training, a 20th sense, the braking margin (`Sensors.speed_plan`, sensor version 4, FleetSim 8), and the 108
 opponents on the 12 tracks with walls trained again (`tools/opponents.gd --tune`); see
 [An AI that brakes](#an-ai-that-brakes-v750).
@@ -1744,12 +1744,58 @@ wall and 5.1 touches for every minute of racing, hardly any braking. Two changes
   at every level, 0.2-2.5 s slower flat out. A file says so run by run (`trainedOn` three times the track, `settings.speedCaps`).
   `--flat-out` leaves these runs out: a third of the work, enough for the first passes.
 - What was run for v7.5.0: `--pass=1` (60 generations) and `--pass=2` (80) on the 12 tracks, a third for the Quadra, the Vortex and
-  the Racer on Monaco, then two on Le Mans with `--walls-cost=4`: about four hours in all, four processes on four cores.
+  the Racer on Monaco, two on Le Mans with `--walls-cost=4` (all of these flat out only), then `--tune-gens=80 --patience=40`
+  with the slower levels' caps for the 57 pairs that touched a wall for more than 0.15 s at some level, and once more with
+  `--walls-cost=2` for the Apex on Lighthouse Bay: about six hours in all, four processes on four cores.
 - The levels then keep off the walls too: a speed cap at which the car touches one is moved up to 2 % when it doesn't there,
-  and each level's seconds against a wall are stored (`walls`) and tested. They take about an hour on three threads now (up to
-  12 more races for a level that touches a wall).
+  and each level's seconds against a wall are stored (`walls`) and tested. About 18 s a track and car on one core, more for
+  one that touches walls (up to 12 more races a level). `--missing` sets only those a tuning run cleared.
 
-@@RESULT@@
+What came of it, over all 108 track and car pairs with walls (seconds against a wall in all their races, races without a touch):
+
+| Level | v7.4.0 | v7.5.0 |
+| --- | --- | --- |
+| Rookie | 379 s, 18 of 108 clean | 0.8 s, 101 of 108 clean |
+| Amateur | 391 s, 16 | 0.7 s, 102 |
+| Pro | 519 s, 12 | 1.4 s, 102 |
+| Expert | 621 s, 7 | 4.0 s, 98 |
+| Elite | 632 s, 15 | 1.4 s, 104 |
+
+At most 0.6 s in one race (it was 31 s). Elite is as quick as before: 0.889-0.969 × the author time, 0.920 on average (0.917
+before, 1.44 s of every minute on a wall). 91 of the 108 drive flat out; the other 17 are faster than 0.9 × and held to it.
+`WALLS_MOST`, `WALLS_CLEAN` and `WALLS_SHARE` in `tests/test_ai.gd` keep it so.
+
+**Grid races.** All cars drive the same clean line now, so two side by side leaned on each other instead of on a wall: in
+eight grid races 514 s of cars touching (96 s in v7.4.0), up to 27 s on end. `FieldRace.traffic()` therefore pushes a car away from
+one alongside the harder the closer it is, on tracks with walls: `SIDE_PUSH` 0.9 of the steering when they touch, nothing
+at `LANE_GAP + SIDE_ZONE` (1.2 m) of air, less with under `SIDE_ROOM` 3 m to the wall on the other side (without that,
+slow grids pushed each other into it: 30 s against walls in three Rookie races, 11 s with it). Twenty races (ten tracks, Pro and
+Elite), all six cars together:
+
+| | v7.4.0 | New drivers, old push | v7.5.0 |
+| --- | --- | --- | --- |
+| Against walls | 654 s, 1,860 touches | 33 s | 46 s, 250 touches |
+| Contacts between cars | 1,403 | 2,307 | 692 |
+| Steps closing at over 3 m/s | 470 | not counted | 151 |
+| Touching, longest on end | 247 s, 10 s | not counted | 59 s, 3 s |
+
+Behind cones the push stays what it was (`SIDE_STEER` 0.12): with 0.9 a car on snow or gravel spins, and on Hairpin Valley's
+Elite grid one was put back 120 times at a spot it could not start from. Those grids are the same as in v7.4.0 bit for bit.
+On Ramp Rally's Pro grid one of the six cars gives up there, in v7.4.0 too.
+
+### How v7.5.0 was checked
+
+- Headless: every test file (1,415 checks). New in `test_ai.gd`: the braking margin, what walls cost, older networks widened, a
+  run held to a speed on both simulations, and the opponents' walls. `tools/opponents.gd -- --check` drove all 1,035 stored
+  races again and got the same times.
+- 55 whole grid races on eleven tracks with walls at all five levels: all 330 cars finish, none had to be put back; ten on tracks
+  with cones, the same as in v7.4.0 to the last number.
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): all 20 scenarios (`races` on Rookie Oval and Monaco, `cup` its first two
+  races, `surfaces` without the rally stages). Everything passes but two loudness checks in each half of `audio`, as before.
+- `game` found a crash that nothing else had: Watch the AI asked for its car's speed plan before it had a car.
+- The exported game (the zip's own files, on Linux), played with keys alone: Watch the AI, a duel, a grid race and the start of an
+  AI's training.
+- Not checked: Windows, a real graphics card, a real gamepad (as before).
 
 ### The upgrades' pieces (v7.4.0)
 
