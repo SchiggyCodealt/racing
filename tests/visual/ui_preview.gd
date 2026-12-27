@@ -11,6 +11,7 @@ extends SceneTree
 ## without its interface; the 1280x720 ones are scaled to other sizes), else a dark gradient.
 ## Prints one line per screen and "LAYOUT PROBLEMS: n"; quits with 1 when there are any.
 
+const Leave = preload("res://game/leave.gd")
 const Fx := preload("res://tests/visual/ui_fixture.gd")
 
 var out_dir := "/tmp/ui_shots"
@@ -51,7 +52,7 @@ func _run() -> void:
 	print("LAYOUT PROBLEMS: %d" % problems.size())
 	for p in problems:
 		print("  ", p)
-	quit(1 if not problems.is_empty() else 0)
+	Leave.now(self, 1 if not problems.is_empty() else 0)
 
 
 func _backdrop(kind: String) -> void:

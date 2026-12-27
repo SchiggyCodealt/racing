@@ -9,6 +9,7 @@ extends SceneTree
 ## up=3,3,..(upgrade levels) looks=paint,livery,glow ghost=1 detail=0|1 rival=1 steer=rad brake=1 boost=1 celebrate=s
 ## speed=m/s sun=0.. (its energy) dirt=0..1 fov.
 
+const Leave = preload("res://game/leave.gd")
 const VIEWS := {
 	"front34": [Vector3(3.5, 1.55, 4.9), Vector3(0, 0.42, 0.15), 36.0], "rear34": [Vector3(-3.3, 1.75, -5.0), Vector3(0, 0.45, -0.2), 36.0],
 	"side": [Vector3(7.5, 0.95, 0), Vector3(0, 0.5, 0), 36.0], "front": [Vector3(0, 0.9, 7.0), Vector3(0, 0.5, 0), 28.0], "rear": [Vector3(0, 1.1, -7.0), Vector3(0, 0.55, 0), 28.0],
@@ -108,7 +109,7 @@ func _run() -> void:
 	for i in shots.size():
 		sheet.blit_rect(shots[i], Rect2i(Vector2i.ZERO, s), Vector2i(i % cols * s.x, i / cols * s.y))
 	sheet.save_png(o.get("out", "/tmp/car/sheet.png"))
-	quit()
+	Leave.now(self)
 
 
 const CarBuildKit = preload("res://world/car_kit.gd")

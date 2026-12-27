@@ -1,4 +1,6 @@
 extends SceneTree
+
+const Leave = preload("res://game/leave.gd")
 ## world_preview.gd: renders one moment of a track and saves a PNG.
 ##
 ##   godot --path . --resolution 1280x720 --script res://tests/visual/world_preview.gd -- \
@@ -167,4 +169,4 @@ func _initialize() -> void:
 	print("  track build (sim) %d ms, world build %d ms" % [t1 - t0, t2 - t1])
 	print("  stats ", JSON.stringify(stats))
 	print("  saved ", out)
-	quit(0)
+	Leave.now(self)

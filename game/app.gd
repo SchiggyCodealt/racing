@@ -55,6 +55,7 @@ extends Node
 ## Command line (after "--"; tools and the end-to-end tests): gfx=ultra|high|medium|low pins the
 ## quality (governor off), save=<path> uses another save file, track=<id> starts on that track.
 
+const Leave = preload("res://game/leave.gd")
 const AiLink := preload("res://game/ai_link.gd")
 const MenuMode := preload("res://modes/menu_mode.gd")
 const PlayMode := preload("res://modes/play_mode.gd")
@@ -103,6 +104,7 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		options[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	get_window().title = TITLE
+	get_tree().auto_accept_quit = false # (closing the window goes through quit_game)
 	if options.has("save"):
 		SaveData.use_file(str(options.save))
 	if World.Themes.QUALITY.has(str(options.get("gfx", ""))):
@@ -206,8 +208,10 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE or what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_PREDELETE:
 		_finish_build_task()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
 	if what == NOTIFICATION_PREDELETE and audio != null and UiSound.player == Callable(audio, "play_ui"):
 		UiSound.player = Callable()
 
@@ -288,7 +292,8 @@ func ask_quit() -> void:
 
 func quit_game() -> void:
 	_finish_build_task()
-	get_tree().quit()
+	audio.shutdown()
+	Leave.now(get_tree())
 
 
 ## Drive (driver "human"), Race the AI (ghost) or Watch the AI (driver "ai") on the selected

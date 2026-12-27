@@ -9,6 +9,7 @@ extends SceneTree
 ## layers of world/real/); quality=high|...; car=racer|none; size of the window: --resolution;
 ## free=x,y,z,lookx,looky,lookz; frames=5; out=folder. Prints each picture's draw calls and triangles.
 
+const Leave = preload("res://game/leave.gd")
 const RealTrack = preload("res://world/real/real_track.gd")
 ## name: [m from the start line, "chase" (behind the car)] or [camera x, y, z, look x, y, z]
 const SPOTS := {
@@ -85,7 +86,4 @@ func _initialize() -> void:
 		get_root().get_texture().get_image().save_png(file)
 		var r := world.render_stats()
 		print("%s: %d calls, %d triangles (seen %d / %d, shadows %d / %d)" % [file, r.calls, r.primitives, r.visible_calls, r.visible_primitives, r.shadow_calls, r.shadow_primitives])
-	# let the last shader pipelines finish on an empty screen: quitting while they compile can hang the engine
-	world.visible = false
-	await create_timer(4.0).timeout
-	quit(0)
+	Leave.now(self)

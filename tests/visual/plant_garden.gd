@@ -4,6 +4,7 @@ extends SceneTree
 ##       ids=date_palm,olive lod=0 dist=0 out=/tmp/garden.png quality=high
 ## dist: metres added to the camera's distance; lod=far: their pictures (plants_far.gdshader).
 
+const Leave = preload("res://game/leave.gd")
 const Plants = preload("res://world/real/plants.gd")
 
 
@@ -64,4 +65,4 @@ func _initialize() -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	get_root().get_texture().get_image().save_png(String(o.get("out", "/tmp/garden.png")))
-	quit()
+	Leave.now(self)

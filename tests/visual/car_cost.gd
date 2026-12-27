@@ -12,6 +12,7 @@ extends SceneTree
 ## (calls: all passes, visible + shadow; primitives: the same). Needs a rendering device
 ## (xvfb-run works, on llvmpipe too).
 
+const Leave = preload("res://game/leave.gd")
 const Themes = preload("res://world/themes.gd")
 
 var _world: World
@@ -76,7 +77,7 @@ func _run() -> void:
 		var f := FileAccess.open(String(o["out"]), FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(rows, "  "))
-	quit(0)
+	Leave.now(self)
 
 
 ## Render a few frames with `node` (a CarModel, an AIFleet or null) on the pad; the frame's stats.

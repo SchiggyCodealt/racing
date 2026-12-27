@@ -1,4 +1,6 @@
 extends SceneTree
+
+const Leave = preload("res://game/leave.gd")
 ## car_studio.gd: the car models on a plain pad under a theme's sky, for looking at the
 ## detail: one car close up from any side, or a row of them.
 ##
@@ -118,4 +120,4 @@ func _initialize() -> void:
 	var out: String = o.get("out", "/tmp/studio.png")
 	img.save_png(out)
 	print("saved ", out, " ", JSON.stringify(world.render_stats()))
-	quit(0)
+	Leave.now(self)

@@ -9,6 +9,7 @@ extends SceneTree
 ## per theme, saved as out_<theme>.png), quality, out,
 ## track (cars on that track instead of the pad), ghost (1: a ghost racer behind them; default 1 on the pad).
 
+const Leave = preload("res://game/leave.gd")
 const Themes = preload("res://world/themes.gd")
 
 func _initialize() -> void:
@@ -103,4 +104,4 @@ func _initialize() -> void:
 		var img := get_root().get_texture().get_image()
 		img.save_png(path)
 		print("saved ", path, " ", JSON.stringify(world.render_stats()))
-	quit(0)
+	Leave.now(self)

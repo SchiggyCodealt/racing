@@ -159,6 +159,7 @@ extends SceneTree
 ## out=<dir> (default user://e2e) also holds the scratch files of the modes scenario;
 ## net=<file> is the network it loads (default the test fixture, a browser-format file).
 
+const Leave = preload("res://game/leave.gd")
 const AiLink := preload("res://game/ai_link.gd")
 const PlayMode := preload("res://modes/play_mode.gd")
 const FieldMode := preload("res://modes/field_mode.gd")
@@ -242,7 +243,7 @@ func _main() -> void:
 	# (v6.12) stop the sound and let the audio thread let go of it before quitting
 	app.audio.shutdown()
 	await frames(3)
-	quit(1 if failed > 0 or passed == 0 else 0)
+	Leave.now(self, 1 if failed > 0 or passed == 0 else 0)
 
 
 # ---------------------------------------------------------------- helpers

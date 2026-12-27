@@ -1,4 +1,6 @@
 extends SceneTree
+
+const Leave = preload("res://game/leave.gd")
 ## car_corner.gd: one car driven by the medal autopilot on a real track, stopped mid-corner
 ## (or after a number of steps) and photographed: close up in the car's frame (the driver
 ## turning the wheel and leaning, the front wheels steered, the body rolled) or from the
@@ -80,4 +82,4 @@ func _run() -> void:
 	img.save_png(out)
 	print("saved %s after %d steps: %s at %.0f km/h, front wheels %.2f rad, lateral %.1f m/s² (%s)" % [out, k, id, car.speed * 3.6,
 		car.steer_angle, car.forward_speed * car.yaw_rate, track.name])
-	quit(0)
+	Leave.now(self)

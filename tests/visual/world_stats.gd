@@ -15,6 +15,7 @@ extends SceneTree
 ## (all passes; visible pass; shadow pass), terrain vertices and scenery instances.
 ## Needs a rendering device (not --headless): xvfb-run works, on llvmpipe too.
 
+const Leave = preload("res://game/leave.gd")
 const Themes = preload("res://world/themes.gd")
 
 func _initialize() -> void:
@@ -77,4 +78,4 @@ func _initialize() -> void:
 		var f := FileAccess.open(String(o["out"]), FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(rows, "  "))
-	quit(0)
+	Leave.now(self)
