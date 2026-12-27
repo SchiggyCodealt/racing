@@ -43,6 +43,8 @@ MODELS=[
  dict(file='fort',x=316,z=437,y=2.6),
  dict(file='old_town',x=-50,z=660,y=0.0),
  dict(file='ramparts',x=-80,z=580,y=0.0),
+ dict(file='quayside',x=60,z=200,y=0.0,near=200),
+ dict(file='lights',x=264,z=129,y=0.0),
 ]
 # Ground the models count on, for the land: [what, level above the sea, [[x, z], ...]]
 LEVELS=[
