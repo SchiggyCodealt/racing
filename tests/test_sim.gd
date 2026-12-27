@@ -4535,7 +4535,10 @@ func _endurance() -> void:
 		steps += 1
 		if f.flag_out and flagged_at < 0.0:
 			flagged_at = f.time
-	var leader_t: float = f.racers[0].race.finish_time
+	# (the leader: not always the pole sitter, cars alongside push each other off their line)
+	var leader_t: float = INF
+	for k in Field.ENDURANCE_AI:
+		leader_t = minf(leader_t, f.racers[k].race.finish_time)
 	var rs := f.results()
 	var mine: Dictionary = rs[rs.size() - 1]
 	var ai_done := true

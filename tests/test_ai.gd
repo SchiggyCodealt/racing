@@ -28,9 +28,9 @@ extends RefCounted
 const FIXTURE := "res://tests/fixtures/ai_web_network.json"
 ## v7.5.0: how much the AI opponents may touch the walls: the seconds against one in a race at most, the share of the
 ## races without a touch at least, and the share of all their racing at most.
-const WALLS_MOST := 1.0
+const WALLS_MOST := 0.8
 const WALLS_CLEAN := 0.9
-const WALLS_SHARE := 0.001
+const WALLS_SHARE := 0.0005
 ## (v6.27) The pairs whose networks, trained again without barriers (cones and a run-off on the
 ## tracks with loose ground) and trained on further, still miss the levels' usual bounds: the
 ## network flat out is a little slower than the author time (the Elite then drives with no cap,
