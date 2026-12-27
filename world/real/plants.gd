@@ -101,7 +101,7 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 	var far := float(r["plant_far"])
 	var share := float(r["plants"])
 	var grass := float(r["grass"])
-	var low := q["real"]["shadow"] <= 2048
+	var low: bool = int(r["shadow"]) <= 2048
 	var ends := {}
 	for what: String in ["tree", "bush"]:
 		var f := 1.0 if what == "tree" else BUSH
@@ -128,7 +128,7 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 		var mm := mi.multimesh
 		mm.visible_instance_count = -1 if what == "tree" or share >= 1.0 else ceili(mm.instance_count * share)
 		# shadows: trees always (without them they float), small things only near and not on low, grass never
-		var sh := what == "tree" or (what == "bush" and not low and mi.get_meta("lod") != "far")
+		var sh: bool = what == "tree" or (what == "bush" and not low and mi.get_meta("lod") != "far")
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
