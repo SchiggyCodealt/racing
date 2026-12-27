@@ -3,7 +3,7 @@ Everything is in metres, x = east, y = up, z = south. A model is one or more Mes
 save() (Blender); each has at most three surfaces: "arch" (the texture array), "cut" (railings, alpha), "glass".
 Per corner: position, normal, UV (tiles), colour = tint / 2, alpha = layer / 255; UV2 = (ambient light, paint: 1 = the
 instance's colour, used by yachts)."""
-import math,json,os,sys
+import random,math,json,os,sys
 import numpy as np
 LAYERS={n:i for i,n in enumerate(['plaster','ashlar','stone','slate','copper','clay','concrete','gelcoat','teak','curtain','win_a','win_b',
  'win_c','gravel','blocks','rubble','ornament','gold','shutter','mosaic','canvas','grime','ship_glass','signs'])}
@@ -86,6 +86,8 @@ class Mesh:
         if uv is None:
             T=tile or TILE.get(layer,1.0); t=norm(cross((0,1,0),n)) if abs(n[1])<0.98 else (1,0,0); b=cross(n,t); uv=[(dot(q,t)/T,-dot(q,b)/T) for q in P]
         N=[norm(s.f.v(q)) for q in normals] if normals else [n]*len(P)
+        if paint is None and mat=='arch' and layer.startswith('win_'):          # every window has a number of its own: its lamp, curtains, lean
+            paint=round(0.02+0.96*((math.sin(P[0][0]*12.9898+P[0][1]*78.233+P[0][2]*37.719)*43758.5453)%1.0),3)
         for i in range(1,len(P)-1): s.tri((P[0],P[i],P[i+1]),(N[0],N[i],N[i+1]),(uv[0],uv[i],uv[i+1]),layer,tint,mat,paint)
     def flat(s,ring,y,layer,tint=W,down=False,holes=(),tile=None):
         """a level polygon (x, z), any shape"""
@@ -444,17 +446,20 @@ def check(name,meshes,y0,extra=2.95,clear=9.0,at=(0,0)):
     if bad: print('!!',name,'IN THE ROAD:',len(bad),sorted(set(bad))[:8])
     else: print(name,'is clear of the road')
 
-def terraced(m,ring,y,n,fh=3.15,bay=3.8,step=0.0,depth=1.7,tint=(1.14,1.10,1.02),win=('win_b',None),fins=True,plants=(),parapet=0.95,rail=None,seed=0,skip=(),steps=None):
+def terraced(m,ring,y,n,fh=3.15,bay=3.8,step=0.0,depth=1.7,tint=(1.14,1.10,1.02),win=('win_b',None),fins=True,plants=(),parapet=0.95,rail=None,seed=0,skip=(),steps=None,upstand=None,awnings=(),share=0.3):
     """modern floors with balconies all round: slab and parapet (or a glass or bar rail), partition walls, sliding doors set back.
+    upstand: a low parapet of this height with a pane of glass on it; plants: edges with flower boxes; awnings: the cloths' colours;
     steps: how far each edge steps back per floor (else `step` for all). Returns the ring of the last floor and the height above it"""
-    e=len(ring); R=list(ring)
+    e=len(ring); R=list(ring); own=lambda i: i in getattr(m,'part',range(e)); par=parapet if upstand is None else upstand
     for k in range(n):
-        v=y+k*fh; pr=[(-depth,-0.26),(0,-0.26),(0,0.06 if rail else parapet)]+([(-0.14,0.06)] if rail else [(-0.15,parapet),(-0.15,0.03)])+[(-depth,0.03)]
+        v=y+k*fh; pr=[(-depth,-0.26),(0,-0.26),(0,0.06 if rail else par)]+([(-0.14,0.06)] if rail else [(-0.15,par),(-0.15,0.03)])+[(-depth,0.03)]
         m.sweep(R,v,pr,'stone',tint)
-        if rail: u=0; [m.card(R[i],R[(i+1)%e],v+0.05,1.02,rail,W) for i in range(e) if i not in skip]
+        if rail: [m.card(R[i],R[(i+1)%e],v+0.05,1.02,rail,W) for i in range(e) if i not in skip and own(i)]
+        elif upstand: G=offset(R,-0.08); [m.card(G[i],G[(i+1)%e],v+par,1.05-par,'glass',W) for i in range(e) if i not in skip and own(i)]
         I=offset(R,-depth)
         for i in range(e):
-            a,b=I[i],I[(i+1)%e]; L=math.hypot(b[0]-a[0],b[1]-a[1]); 
+            if not own(i): continue
+            a,b=I[i],I[(i+1)%e]; L=math.hypot(b[0]-a[0],b[1]-a[1]); rn=random.Random(k*97+i*13+seed)
             if L<0.4: continue
             with m.wall(a,b,v):
                 if i in skip or L<1.8: m.poly([(0,0,0),(L,0,0),(L,fh-0.26,0),(0,fh-0.26,0)],'plaster',tint); continue
@@ -463,13 +468,24 @@ def terraced(m,ring,y,n,fh=3.15,bay=3.8,step=0.0,depth=1.7,tint=(1.14,1.10,1.02)
                     u0,u1=L*j/q,L*(j+1)/q; c=(j*5+k*3+i*7+seed+(j*k)%3)%4; cu,cv=(c%2)*0.5+0.003,(c//2)*0.5+0.003; h=fh-0.55
                     m.poly([(u0,0.03,0),(u1,0.03,0),(u1,h,0),(u0,h,0)],win[0],W,[(cu,cv+.494),(cu+.494,cv+.494),(cu+.494,cv),(cu,cv)]); m.poly([(u0,h,0),(u1,h,0),(u1,fh-0.26,0),(u0,fh-0.26,0)],'stone',mul(tint,0.92))
                     if fins and j>0: m.box(u0-0.09,u0+0.09,0,fh-0.26,0,depth-0.18,'stone',tint,'bud')
-            if i in plants:                                   # flower boxes on the parapet
+                    if awnings and rn.random()<share:          # a cloth rolled out over the balcony, further on some than on others
+                        t=awnings[int(rn.random()*len(awnings))]; o=depth*(0.55+0.75*rn.random()); y0,y1=h+0.08,h-0.22-0.30*o; p=[(u0+.14,y0,.06),(u1-.14,y0,.06),(u1-.14,y1,o),(u0+.14,y1,o)]
+                        m.poly(p[::-1],'canvas',t); m.poly(p,'canvas',mul(t,0.8)); m.poly([(u0+.14,y1-.22,o),(u1-.14,y1-.22,o),(u1-.14,y1,o),(u0+.14,y1,o)],'canvas',mul(t,0.94))
+                    if upstand and rn.random()<0.34: bush(m,(u0+0.5+rn.random()*0.3,0.03,depth-0.55),0.34+0.12*rn.random(),1.0+0.5*rn.random())
+            if i in plants:                                   # flower boxes on the parapet, bougainvillea hanging over some of them
                 a,b=R[i],R[(i+1)%e]; L=math.hypot(b[0]-a[0],b[1]-a[1])
-                with m.wall(a,b,v+parapet):
+                with m.wall(a,b,v+par):
                     q=max(1,int(L/3.9))
-                    for j in range(q): u=L*(j+.5)/q; w=1.45; t=((0.95,1.25,0.8),(1.05,1.35,0.85))[(j+k)%2]; m.poly([(u-w,-0.5,0.10),(u+w,-0.45,0.10),(u+w*0.93,0.18,0.24),(u-w*0.9,0.24,0.24)],'grass',t); m.poly([(u-w*0.9,0.24,0.24),(u+w*0.93,0.18,0.24),(u+w*0.9,0.22,-0.3),(u-w*0.9,0.22,-0.3)],'grass',mul(t,1.2)); m.poly([(u-w,-0.5,0.0),(u-w,-0.5,0.10),(u-w*0.9,0.24,0.24),(u-w*0.9,0.22,-0.3)],'grass',t); m.poly([(u+w,-0.45,0.10),(u+w,-0.45,0.0),(u+w*0.9,0.22,-0.3),(u+w*0.93,0.18,0.24)],'grass',t)
+                    for j in range(q):
+                        if upstand and rn.random()<0.30: continue
+                        u=L*(j+.5)/q; w=1.15+0.5*rn.random(); pink=rn.random()<0.28; t=((0.95,1.25,0.8),(1.05,1.35,0.85),(1.2,1.4,0.8))[(j+k)%3]; g=(2.0,0.62,1.35) if pink else mul(t,1.2); lo=0.30+0.5*rn.random()
+                        m.poly([(u-w,-lo,0.10),(u+w,-lo+.12,0.10),(u+w*0.93,0.14,0.26),(u-w*0.9,0.20,0.26)],'grass',g if pink else t); m.poly([(u-w*0.9,0.20,0.26),(u+w*0.93,0.14,0.26),(u+w*0.9,0.22,-0.06),(u-w*0.9,0.24,-0.06)],'grass',g)
+                        m.poly([(u-w,-lo,0.0),(u-w,-lo,0.10),(u-w*0.9,0.20,0.26),(u-w*0.9,0.24,-0.06)],'grass',t); m.poly([(u+w,-lo+.12,0.10),(u+w,-lo+.12,0.0),(u+w*0.9,0.22,-0.06),(u+w*0.93,0.14,0.26)],'grass',t)
         if k<n-1: R=offset(R,-step) if steps is None else inset(R,steps)
     return R,y+n*fh
+def bush(m,c,r=0.4,h=1.1,tint=(1.05,1.35,0.85),pot=(1.05,0.62,0.42)):
+    """a small shrub in a pot, for balconies and terraces seen from below"""
+    m.lathe(c,[(r*0.62,0),(r*0.75,h*0.32)],5,'stone',pot); m.lathe((c[0],c[1]+h*0.28,c[2]),[(r*0.7,0),(r*1.15,h*0.3),(r*0.75,h*0.6),(0.0,h*0.78)],5,'grass',tint)
 def inset(r,by):
     """each edge i moved inwards by by[i]; corners where the moved edges meet"""
     n=len(r); o=[]

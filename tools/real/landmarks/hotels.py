@@ -2,6 +2,7 @@
    PYTHONPATH=<folder with bpy> python3 tools/real/landmarks/hotels.py [name ...]      (from the project's root)"""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
+from shapely.geometry import Polygon,Point
 OUT='assets/real/models/monaco/'
 WHITE=(1.13,1.08,0.97); TRIM=(1.20,1.17,1.09); SLATE=(0.86,0.90,0.96)
 
@@ -84,7 +85,33 @@ def grand_hotel():
     B.lathe((c[0],HR+9.9,c[1]),[(2.6,0),(2.6,1.6),(3.0,1.7),(3.0,1.95),(1.6,2.9),(0.1,3.8)],12,'copper'); B.finial((c[0],HR+13.6,c[1]),1.4)
     for i in range(1,20,3):                                    # sun shades on the terrace
         a=math.radians(131-188*i/20); parasol(B,(c[0]+18.9*math.cos(a),HR+0.75,c[1]+18.9*math.sin(a)),1.5,(1.18,1.12,1.0))
-    check('hotel_paris',[A,B,C],43.9); return save(OUT+'hotel_paris.glb',[A,B,C],(255,-205))
+    D=forecourt(q,front,Polygon(body)); check('hotel_paris',[A,B,C,D],43.9); return save(OUT+'hotel_paris.glb',[A,B,C,D],(255,-205))
+
+def forecourt(q,front,house):
+    """what stands before the hotel's front: a step of pale paving, awnings over the arches, lanterns, tubs with clipped box, the carpet"""
+    D=Mesh('hotel_paris_near'); BRASS=(0.95,0.72,0.35); CLOTH=(1.26,1.18,0.98)
+    ap=Polygon([q(-111.5,338),q(-111.5,350.6),q(-46,350.6),q(-46,338)]).difference(house).difference(road_line(3.0))
+    for r in shapes(ap,8,0.15): D.prism(r,-0.9,0.14,'stone',(1.02,0.98,0.90),'ashlar',(1.10,1.05,0.96))
+    R=road_line(3.6)
+    for i,n in((0,3),(2,4),(4,6),(6,4)):
+        with D.wall(front[i],front[i+1],0.14):
+            free=lambda u,w: not R.contains(Point(*[D.f.p((u,0,w))[t] for t in(0,2)])); L=D.L; mid=i==4; bay=L/n
+            for j in range(n):
+                u=bay*(j+.5)
+                if (not mid or j in(0,n-1)) and free(u-1.3,1.4) and free(u+1.3,1.4):                     # an awning on brackets
+                    y0,y1,o=4.95,3.95,1.35; p=[(u-1.25,y0,.05),(u+1.25,y0,.05),(u+1.25,y1,o),(u-1.25,y1,o)]; D.poly(p[::-1],'canvas',CLOTH); D.poly(p,'canvas',mul(CLOTH,0.75))
+                    D.poly([(u-1.25,y1-.28,o),(u+1.25,y1-.28,o),(u+1.25,y1,o),(u-1.25,y1,o)],'canvas',CLOTH); D.poly([(u-1.25,y1-.28,o+.01),(u+1.25,y1-.28,o+.01),(u+1.25,y1-.20,o+.01),(u-1.25,y1-.20,o+.01)],'canvas',(0.30,0.42,0.34))
+                    for s in(-1,1): t=[(u+s*1.25,y0,.05),(u+s*1.25,y1,o),(u+s*1.25,y1,.05)]; D.poly(t,'canvas',mul(CLOTH,.92)); D.poly(t[::-1],'canvas',mul(CLOTH,.92))
+            for j in range(n+1):
+                u=min(max(bay*j,0.45),L-0.45); lantern(D,(u,2.75,0.34)); D.box(u-.04,u+.04,3.45,3.52,0.0,0.36,'gelcoat',(0.10,0.10,0.10),'')
+                if not (mid and j in(2,3,4)) and free(u,1.4): tub(D,(u,0,0.85))
+            if mid:                                            # the carpet and its brass posts under the canopy
+                D.box(L/2-1.5,L/2+1.5,0,0.03,0,2.6,'canvas',(0.55,0.05,0.07),'bd')
+                for s in(-1,1): D.poly([(L/2+s*1.5-.09,.034,0),(L/2+s*1.5-.09,.034,2.6),(L/2+s*1.5+.09,.034,2.6),(L/2+s*1.5+.09,.034,0)],'canvas',BRASS); [D.lathe((L/2+s*1.85,0,w),[(.17,0),(.15,.04),(.025,.06),(.025,.92),(.05,.95),(.05,1.0),(0,1.04)],7,'gold') for w in(0.4,2.3)]; D.tube((L/2+s*1.85,.86,.4),(L/2+s*1.85,.72,1.35),.03,'canvas',(0.55,0.05,0.07),4); D.tube((L/2+s*1.85,.72,1.35),(L/2+s*1.85,.86,2.3),.03,'canvas',(0.55,0.05,0.07),4)
+                for s in(-1,1): tub(D,(L/2+s*3.2,0,1.0),1.25)
+    return D
+def lantern(m,c,k=1.0): m.lathe((c[0],c[1],c[2]),[(0,0),(.10*k,.05*k),(.17*k,.55*k)],6,'gelcoat',(1.9,1.55,0.95),smooth=False); m.lathe((c[0],c[1]+.55*k,c[2]),[(.20*k,0),(.11*k,.16*k),(.03*k,.22*k),(0,.32*k)],6,'gelcoat',(0.10,0.10,0.10),smooth=False)
+def tub(m,c,k=1.0): m.box(c[0]-.34*k,c[0]+.34*k,c[1],c[1]+.62*k,c[2]-.34*k,c[2]+.34*k,'stone',(1.12,1.06,0.95),'d'); m.lathe((c[0],c[1]+.60*k,c[2]),[(.10*k,0),(.36*k,.10*k),(.47*k,.36*k),(.44*k,.60*k),(.27*k,.82*k),(0,.92*k)],9,'grass',(0.95,1.25,0.75))
 
 def parasol(m,c,r=1.6,tint=W,h=2.5):
     m.tube((c[0],c[1],c[2]),(c[0],c[1]+h+0.35,c[2]),0.03,'gelcoat',(0.8,0.8,0.8),4); n=8; E=[(c[0]+r*math.cos(-2*math.pi*j/n),c[1]+h-0.12,c[2]+r*math.sin(-2*math.pi*j/n)) for j in range(n)]; t=(c[0],c[1]+h+0.35,c[2])

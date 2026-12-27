@@ -47,7 +47,7 @@ def casino():
     C=(315.77,-239.82)                                         # the middle of the entrance front
     at=lambda u,w:(C[0]+d[0]*u+n[0]*w,C[1]+d[1]*u+n[1]*w)      # u along the front, w out of it
     # ---- the front block, 40 m wide, 24 m deep ----
-    hw=10.25; wl=-21.4; wr=19.6
+    hw=10.25; wl=-21.4; wr=17.2
     ring=[at(wl,-24),at(wl,-1.8),at(-hw,-1.8),at(-hw,0),at(hw,0),at(hw,-1.8),at(wr,-1.8),at(wr,-24)]
     big=dict(H=8.6,w=2.3,h=5.9,sill=1.1,arch=True,win=('win_c',0),frame=0.22,key=True,depth=0.45,sillbox=True,pil=(0.62,0.16))
     up=dict(H=4.6,w=1.35,h=2.5,sill=0.95,win=('win_a',None),frame=0.18,hood='flat',depth=0.3,pil=(0.5,0.1))
@@ -110,7 +110,7 @@ def casino():
     yaw=math.degrees(math.atan2(d[1],d[0]))
     for u in(-hw+1.0,hw-1.0): x,z=at(u,-5.4); towers(F,(x,0,z),yaw,5.0,13.9,27.5)
     # ---- the hall between, with its long lantern roof ----
-    mid=[at(-18,-42),at(-18,-23.5),at(17.2,-23.5),at(17.2,-42)]
+    mid=[at(-18,-42),at(-18,-23.5),at(17.0,-23.5),at(17.0,-42)]
     for i in(0,2): S.facade(mid[i],mid[i+1],0,[big,up],bay=3.75,wall='ashlar',tint=CREAM,trim_tint=TRIM,seed=i+20)
     S.sweep(mid,-22,[(0.35,0),(0.35,21.5),(0,21.8)],'blocks',(1.25,1.12,0.92)); S.sweep(mid,8.2,GENERAL,'stone',TRIM); S.sweep(mid,13.2-0.65,CORNICE,'stone',TRIM,band=(1,1)); S.balustrade(offset(mid,0.25),14.0,1.05,TRIM,post=3.75,urn=1)
     mid=offset(mid,-2.5); S.prism(mid,13.9,17.0,'plaster',CREAM,'gravel'); S.sweep(mid,16.2,GENERAL,'stone',TRIM)
@@ -153,7 +153,6 @@ def casino():
         with N.yaw((c0,0,c1),math.degrees(math.atan2(-82.6,62.3))):
             r=[(-14.5,wd/2-1),(14.5,wd/2-1),(14.5,-wd/2+1),(-14.5,-wd/2+1)]; T=N.mansard(r,13.7,4.0,3.2,'slate',SLATE,'gravel',W,dormers=(4.2,1.0,1.4,1.0),trim_tint=TRIM)
             g=[(-8,2.4),(8,2.4),(8,-2.4),(-8,-2.4)]; N.prism(g,17.7,18.5,'stone',TRIM); N.mansard(g,18.5,1.6,2.0,'curtain',W,'copper',curve=0,cap=False)
-    for m,c in((F,at(0,-6)),(N,(430,-300))): pass
     for u in(wl+0.6,wr-0.6): x,z=at(u,-2.6); F.flag((x,14.9,z),7.0,2.6)
     x,z=Q(16,-13); S.flag((x,25,z),9,3.2)
     check('casino',[F,S,N],43.9); return save(OUT+'casino.glb',[F,S,N],(345,-245))

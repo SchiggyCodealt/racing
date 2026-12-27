@@ -4,6 +4,7 @@
 ##   replaces   ids of buildings.json the city leaves out
 ##   models     [{file, x, z, y | road | ground, dy}]: a .glb of assets/real/models/<id>/ standing at (x, z). Its zero
 ##              level is y, or the road's level nearest to the point `road`, or the ground's at the point `ground`
+##   props      {kind: [[x, z, turn in degrees, r, g, b, (height)], ...]}: prop_<kind>.glb, on the ground or at the height
 ##   boats      {kind: [[x, z, turn in degrees, paint], ...]}: boat_<kind>.glb, its stern at (x, z); paints: hull colours (sRGB)
 ## Every surface uses one of four shared materials, by its name in the .glb: arch (a texture array: a whole building is
 ## one draw call), cut (railings), glass (canopies), water (pools). Mesh nodes named "..._near" are details that go away
@@ -20,6 +21,7 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var d: Dictionary = site.json("landmarks")
 	for m: Dictionary in d.get("models", []):
 		_model(root, site, m)
+	_props(root, site, d.get("props", {}))
 	_boats(root, site, d)
 
 
@@ -49,6 +51,49 @@ static func _model(root: Node3D, site: Site, m: Dictionary) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	scene.free()
+
+
+## Parked cars, tubs: one MultiMesh a kind and place, so that each group is one draw call and goes away with the distance.
+static func _props(root: Node3D, site: Site, props: Dictionary) -> void:
+	for kind: String in props:
+		var path := "res://assets/real/models/%s/prop_%s.glb" % [site.id, kind]
+		if not ResourceLoader.exists(path):
+			continue
+		var scene: Node = (load(path) as PackedScene).instantiate()
+		var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		scene.free()
+		var groups := {}
+		for p: Array in props[kind]:
+			var cell := Vector2i(floori(float(p[0]) / 100.0), floori(float(p[1]) / 100.0))
+			groups.get_or_add(cell, []).append(p)
+		for cell: Vector2i in groups:
+			var all: Array = groups[cell]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = mesh
+			mm.instance_count = all.size()
+			for i in all.size():
+				var p: Array = all[i]
+				var b := Basis(Vector3.UP, deg_to_rad(p[2]))
+				var y := float(p[6]) if p.size() > 6 else 0.0
+				if p.size() <= 6:
+					var up := _slope(site, p[0], p[1])
+					b = Basis(Quaternion(Vector3.UP, up)) * b
+					y = site.height(p[0], p[1])
+				mm.set_instance_transform(i, Transform3D(b, Vector3(p[0], y, p[1])))
+				mm.set_instance_custom_data(i, Color(p[3], p[4], p[5]))
+			var mi := MultiMeshInstance3D.new()
+			mi.name = "%s_%d_%d" % [kind, cell.x, cell.y]
+			mi.multimesh = mm
+			mi.material_override = mat("arch")
+			mi.set_meta("near", true)
+			mi.visibility_range_end = 240.0
+			root.add_child(mi)
+
+
+static func _slope(site: Site, x: float, z: float) -> Vector3:
+	return Vector3(site.height(x - 1.5, z) - site.height(x + 1.5, z), 3.0, site.height(x, z - 1.5) - site.height(x, z + 1.5)).normalized()
 
 
 ## The harbour's boats: one node each (the renderer draws the same mesh in one go), so that every boat has its own LOD.

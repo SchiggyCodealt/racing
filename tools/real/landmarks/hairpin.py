@@ -3,9 +3,14 @@
 The underside over the road is y = 0, 9.4 m above it."""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-from shapely.geometry import Polygon,LineString,box
+from shapely.geometry import Polygon,Point
 OUT='assets/real/models/monaco/'
 CON=(1.16,1.10,0.99); WARM=(1.02,0.90,0.74)
+
+# the drive before the hotel, a deck level with the road at the hairpin's outer side: its edge, height above the sea, what stands on it
+DECK=dict(ring=[(434.5,-318),(438.5,-333),(441.5,-341),(447,-349),(455,-353.5),(466,-354.5),(478,-355),(489,-356),(486,-350),(471.2,-332.05),(448.76,-334.1),(440.2,-321.8)],y=25.02,
+ cars=[(452.5,-340.5,8,'saloon','black'),(459.5,-341.2,8,'saloon','silver'),(468.0,-341.5,12,'sport','red'),(475.5,-346.0,52,'sport','blue'),(480.0,-351.0,52,'sport','white')],
+ tubs=[(447.8,-336.6),(471.6,-334.8),(454.5,-347.6),(460.0,-348.4),(465.6,-348.9)])
 
 def under(m,poly,y0,y1,land,sea,tint=CON):
     """the parts beside the road under the building: plain walls on the land side, rooms and pillars on the sea side"""
@@ -31,7 +36,7 @@ def hairpin_hotel():
     main=set(range(1,8)); M=A
     # floors: one mesh for the side of the hairpin, one for the sea
     for m,part in((A,[i for i in range(n) if i not in sea]),(B,sorted(sea))):
-        terraced(PartMesh(m,part),ring,1.0,N,FH,3.9,0,1.9,CON,plants=(1,2,3,4,5,0,19,21,23,18) ,steps=steps)
+        terraced(PartMesh(m,part),ring,1.0,N,FH,3.9,0,1.9,CON,plants=range(n),steps=steps,upstand=0.42,awnings=((1.24,1.18,1.05),(1.24,1.18,1.05),(1.22,0.92,0.52),(1.10,0.46,0.30)),share=0.26)
     R=list(ring)
     for k in range(N-1): R=inset(R,steps)
     top=1.0+N*FH; C.sweep(R,top,[(-1.9,-0.26),(0.25,-0.26),(0.25,0.15)],'stone',CON); C.flat(offset(R,0.25),top+0.15,'gravel',(1.1,1.05,0.98)); C.sweep(R,top+0.15,[(0,0),(0,0.95),(-0.15,0.95),(-0.15,0)],'stone',CON)
@@ -56,6 +61,14 @@ def hairpin_hotel():
         A.poly([(1,y1-0.4,0.15),(L-1,y1-0.4,0.15),(L-1,y1+3.1,0.15),(1,y1+3.1,0.15)],'curtain',W,[(0,1),(6,1),(6,0),(0,0)])
         for i in range(3): A.flag((L*(0.25+0.25*i),y1+3.75,6.4),4.2,1.9)
         with C.wall(R[2],R[3],top): L=C.L; C.box(L/2-7.4,L/2+7.4,0.9,1.0,-0.35,-0.25,'gelcoat',(0.5,0.5,0.5)); C.sign(L/2,1.05,-0.2,11.0,2.2,'HOTEL',0.12,(0.8,0.78,0.72))
+    # the drive itself: a deck of pale stone on a wall, box hedge and railing towards the road
+    y1=7.0; dk=Polygon(DECK['ring']).difference(road_line(3.4)).difference(full.buffer(0.02))
+    for r in shapes(dk,30,0.2):
+        A.prism(r,-1.5,y1,'blocks',(1.25,1.15,0.98),'ashlar',(1.12,1.06,0.96)); q=len(r)
+        for i in range(q):
+            a,b=r[i],r[(i+1)%q]; p=Point((a[0]+b[0])/2,(a[1]+b[1])/2)
+            if full.distance(p)<0.6 or math.hypot(b[0]-a[0],b[1]-a[1])<0.5: continue
+            with A.wall(a,b,y1): L=A.L; A.box(0,L,0,0.45,-0.95,0.0,'stone',CON,'d'); A.box(0.1,L-0.1,0.45,1.0,-0.85,-0.12,'grass',(1.0,1.25,0.8),'d')
     # below the soffit
     def land(m,r): m.prism(r,-13,0.02,'concrete',(1.06,1.0,0.9))
     def seaside(m,r):
@@ -89,13 +102,13 @@ def star():
         a,b=ring[i],ring[(i+1)%n]; nx,nz=-(b[1]-a[1]),(b[0]-a[0])
         if nz>0 or nx<0 and nz>-abs(nx)*0.3 and a[0]<330: steps[i]=1.6 if nz>0 else 1.0
     land=[i for i in range(n) if steps[i]==0]
-    R,y=terraced(A,ring,0.8,4,3.3,4.4,0,2.2,(1.2,1.18,1.12),rail='glass',steps=steps,fins=True,skip=[i for i in land if i in()])
+    R,y=terraced(A,ring,0.8,4,3.3,4.4,0,2.2,(1.2,1.18,1.12),upstand=0.35,steps=steps,plants=range(0,n,2),awnings=((1.24,1.20,1.10),(0.55,0.72,0.92)),share=0.22)
     A.sweep(R,y,[(-2.2,-0.3),(0.5,-0.3),(0.5,0.2),(0,0.25)],'stone',(1.2,1.18,1.12)); A.flat(offset(R,0.1),y+0.22,'gravel',(1.1,1.05,0.98)); I=offset(R,-6); A.prism(I,y+0.2,y+3.4,'curtain',W,'gravel'); A.sweep(I,y+3.3,[(0,0),(1.5,0.05),(1.5,0.35),(0,0.4)],'stone',(1.2,1.18,1.12)); [A.card(R[i],R[(i+1)%n],y+0.22,1.0,'glass') for i in range(n)]
     def landw(m,r): m.prism(r,-9.5,0.02,'blocks',(1.3,1.2,1.05))
     def seaw(m,r):
         m.sweep(r,-9.5,[(0,0),(0,1.0)],'blocks',(1.3,1.2,1.05)); k=len(r)
         for i in range(k):
             a,b=r[i],r[(i+1)%k]; m.facade(a,b,-8.5,[dict(H=8.52,w=3.4,h=6.6,sill=0.0,arch=True,win=('win_c',3),frame=0.25,depth=0.8,seg=8)],bay=5.4,wall='ashlar',tint=CON,trim_tint=(1.18,1.14,1.05),seed=i)
-    under(A,full,-9,0,landw,lambda m,r: seaw(m,r)); check('star',[A],16.6); return save(OUT+'star.glb',[A],(370,-130),rays=16)
+    under(A,full,-9,0,landw,lambda m,r: seaw(m,r)); check('star',[A],17.2); return save(OUT+'star.glb',[A],(370,-130),rays=16)
 if __name__=='__main__':
     for t in sys.argv[1:] or ['hairpin_hotel','star']: globals()[t]()
