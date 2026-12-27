@@ -275,15 +275,12 @@ static func _race_paint(at: Callable, c: TrackCtx, lap: float, data: Dictionary)
 		a.fill(0.42)
 		for k: Array in data.get("kerbs", []):
 			if float(k[0]) == side:
-				for i in range(floori(float(k[1]) / t.seg_len) - 1, ceili(float(k[2]) / t.seg_len) + 2):
-					a[c.wrap(i)] = float(k[3]) + 0.16
-		var b := a.duplicate()
-		for i in t.count:
-			var sum := 0.0
-			for q in range(-3, 4):
-				sum += maxf(a[c.wrap(i + q)], a[i])
-			b[i] = sum / 7.0
-		keep[side] = b
+				var i0 := floori(float(k[1]) / t.seg_len) - 1
+				var i1 := ceili(float(k[2]) / t.seg_len) + 1
+				for i in range(i0 - 9, i1 + 10):  # (it swings out and back over 18 m)
+					var f := 1.0 - smoothstep(0.0, 9.0, float(maxi(i0 - i, i - i1)))
+					a[c.wrap(i)] = maxf(a[c.wrap(i)], lerpf(0.42, float(k[3]) + 0.16, f))
+		keep[side] = a
 	var step := CHUNK * t.seg_len
 	var s := 0.0
 	while s < lap - 0.1:

@@ -156,7 +156,7 @@ static func _stand(b: Kit.Batch, site: Site, s: Dictionary) -> void:
 	var low := func(x: float, z: float) -> float:
 		var p := at * Vector3(x, 0.0, z)
 		return site.height(p.x, p.z) - at.origin.y
-	var dark := Color(0.045, 0.075, 0.16)
+	var dark: Color = [Color(0.045, 0.075, 0.16), Color(0.52, 0.53, 0.52), Color(0.055, 0.057, 0.062), Color(0.03, 0.115, 0.10)][int(abs(at.origin.z)) % 4]
 	for k in int(s.n):
 		var x := (k + 0.5) * 5.0
 		for r in blocks:
@@ -179,6 +179,10 @@ static func _stand(b: Kit.Batch, site: Site, s: Dictionary) -> void:
 			put.call("banner", Vector3(x - 1.25 + q * 2.5, blocks * high + 0.05, back - 0.02), Basis.from_scale(Vector3(1.25, 1.0, 1.0)), Color(3 - w % 4, (row + 3) % 8, 0.0), 0.1)
 		var foot: float = minf(low.call(x - 2.5, back), low.call(x + 2.5, back)) - 0.2
 		put.call("scrim", Vector3(x, foot, back + 0.12), Basis.from_scale(Vector3(1.0, blocks * high - foot + 1.1, 1.0)), dark)
+		# the name again, large, for the road behind the stand
+		if blocks * high - foot > 3.0:
+			for q in 2:
+				put.call("banner", Vector3(x + 1.25 - q * 2.5, blocks * high - 1.15, back + 0.2), Basis(Vector3.UP, PI).scaled_local(Vector3(1.25, 2.0, 1.0)), Color(3 - (k * 2 + 1 - q) % 4, (row + 5) % 8, 0.0), 0.15)
 		var f0: float = minf(low.call(x - 2.5, -1.15), low.call(x + 2.5, -1.15)) - 0.2
 		if f0 < -0.15:
 			put.call("scrim", Vector3(x, f0, -1.14), Basis.from_scale(Vector3(1.0, -f0, 1.0)), dark)
