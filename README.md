@@ -1947,7 +1947,7 @@ the right. In a race they are in the [pause menu](#the-pause-menu).
 | Part | Setting | Choices | What it does |
 | --- | --- | --- | --- |
 | Display | Fullscreen | On / Off | Fills the whole screen instead of a window. |
-| | Graphics | High (default) / Low | **High** starts with everything on and steps down to medium and then low by itself when frames get slow. **Low** stays low: less scenery, fewer sparks and shorter nitro trails, no scenery shadows or grass, and a lower rendering resolution. |
+| | Graphics | Ultra / High (default) / Medium / Low | The level you pick, and a level lower by itself when frames get slow (never higher). **Ultra** is for strong graphics cards: finer and longer shadows, bounced light, and on tracks with a real place more plants, grass and reflections. **High** has everything a mid-range card draws at 60 frames a second. **Medium** has shorter shadows and less scenery. **Low** stays low: less scenery, fewer sparks and shorter nitro trails, no scenery shadows or grass, and a lower rendering resolution. |
 | | Vertical sync | On (default) / Off | Matches the monitor's refresh rate: no tearing, a little more input lag. |
 | | Interface size | Full (default), 90 %, 80 %, 70 % | The size of the menus and the race display. They grow with the window by themselves; a smaller size leaves more room around them. |
 | | Mud and snow on the screen | On (default) / Off | On dirt and snow, mud and snow splash onto the screen around its edges (never over the middle) and slide off on asphalt. |

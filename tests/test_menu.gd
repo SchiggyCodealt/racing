@@ -1550,9 +1550,16 @@ func _settings(t) -> void:
 	var on_first: bool = up_list and s.at == s.controls.fullscreen and s.controls.fullscreen.focused
 	_keys(menu, ["ArrowDown"])
 	_keys(menu, ["ArrowRight"])
-	t.check(on_first and s.at == s.controls.quality and UiData.get_setting("quality") == "low" and got == [["quality", "low"]], "right: into the rows; down, right: Graphics low, the game hears of it")
+	_keys(menu, ["ArrowRight"])
+	t.check(on_first and s.at == s.controls.quality and UiData.get_setting("quality") == "low" and got == [["quality", "medium"], ["quality", "low"]],
+		"right: into the rows; down, right twice: Graphics medium, then low, the game hears of it")
 	_keys(menu, ["ArrowLeft"])
-	t.check(UiData.get_setting("quality") == "high", "left: high again")
+	_keys(menu, ["ArrowLeft"])
+	_keys(menu, ["ArrowLeft"])
+	var ultra: bool = UiData.get_setting("quality") == "ultra"
+	_keys(menu, ["ArrowRight"])
+	t.check(ultra and UiData.get_setting("quality") == "high", "left three times: ultra (v8.0); right: high again")
+	t.check((s.controls.quality as UiChoice).options.map(func(q: Dictionary) -> String: return q.id) == World.Themes.QUALITY_ORDER, "the page offers every quality level of the world")
 	_keys(menu, ["ArrowDown"])
 	_keys(menu, ["Enter"])
 	var flipped: bool = s.at == s.controls.vsync and UiData.get_setting("vsync") == false
