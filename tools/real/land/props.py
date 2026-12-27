@@ -7,7 +7,13 @@ from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 rng=np.random.default_rng(11);tr=Track();H=np.load(f'{TMP}/h.npy').astype(float);lap=cKDTree(np.c_[tr.x,tr.z])
 faults=json.load(open(f'{TMP}/faults.json'));FL=unary_union([LineString(l) for _,l in faults if len(l)>1]);shapely.prepare(FL)
-def hat(p): p=np.atleast_2d(p);return map_coordinates(H,[(p[:,1]-Z0)/STEP,(p[:,0]-X0)/STEP],order=1,mode='nearest')
+_g=np.load(f'{TMP}/ground_tris.npz');_V=_g['pos'][_g['tri']];_T=shapely.STRtree(shapely.polygons(_V[:,:,[0,2]]))
+def hat(p):
+    """The height of the baked ground mesh itself (the grid's where there is none)."""
+    p=np.atleast_2d(np.asarray(p,float));h=map_coordinates(H,[(p[:,1]-Z0)/STEP,(p[:,0]-X0)/STEP],order=1,mode='nearest')
+    i,t=_T.query(shapely.points(p),predicate='intersects');a,b,c=_V[t,0],_V[t,1],_V[t,2];q=p[i]
+    d=(b[:,0]-a[:,0])*(c[:,2]-a[:,2])-(c[:,0]-a[:,0])*(b[:,2]-a[:,2]);u=((q[:,0]-a[:,0])*(c[:,2]-a[:,2])-(c[:,0]-a[:,0])*(q[:,1]-a[:,2]))/d;v=((b[:,0]-a[:,0])*(q[:,1]-a[:,2])-(q[:,0]-a[:,0])*(b[:,2]-a[:,2]))/d
+    h[i]=a[:,1]+u*(b[:,1]-a[:,1])+v*(c[:,1]-a[:,1]);return h
 off=lambda p:lap.query(p)[0]
 LAPP=unary_union([Polygon([tr.pt(k,tr.hw[k]+2.),tr.pt(k+1,tr.hw[(k+1)%tr.n]+2.),tr.pt(k+1,-tr.hw[(k+1)%tr.n]-2.),tr.pt(k,-tr.hw[k]-2.)]).buffer(.05) for k in range(tr.n)]);shapely.prepare(LAPP)
 SEA=sea();out=[];blob=b''
@@ -29,7 +35,7 @@ for f in seg:
     oneway=any(r.get('access_type')=='denied' and (r.get('when') or {}).get('heading') for r in f['properties'].get('access_restrictions') or [])
     for l in lines(f):
         for g in open_parts(f,l):
-            if off(np.array(g.interpolate(.5,True).coords))[0]<900: SP.append(g);st.append((c,oneway))
+            if off(np.array(g.interpolate(.5,normalized=True).coords))[0]<900: SP.append(g);st.append((c,oneway))
 tree=shapely.STRtree(SP);nl=0
 for g,(c,ow) in zip(SP,st):
     if c not in('primary','secondary','tertiary') or g.length<14: continue
@@ -91,7 +97,7 @@ def walk(L,step,start=0.):
     return R
 for x,z,ox,oz,h in walk(sh['quay'],13.,5.): BO.append((x-ox*.42,h+.1,z-oz*.42,rng.random()*6,1,1,1,rng.random()))
 for x,z,ox,oz,h in walk(sh['quay'],6.5,2.): FE.append((x+ox*.16,h-1.35,z+oz*.16,np.arctan2(-ox,oz),1,1,1,rng.random()))
-for row,(o,y,s) in enumerate(((-.4,.9,1.25),(1.2,.35,1.7),(2.9,-.35,2.0),(4.6,-1.0,1.9))):
+for row,(o,y,s) in enumerate(((-.4,.9,1.25),(1.2,.35,1.7),(2.9,-.35,2.0))):
     for x,z,ox,oz,h in walk(sh['rocks'],1.75,row*.6):
         if rng.random()<.1: continue
         r=s*rng.uniform(.65,1.35);j=rng.normal(0,.45,3);RO.append((x+ox*(o+j[0]),min(y+j[1]*.6,h-.2),z+oz*(o+j[0])+j[2]*.3,rng.random()*6.28,r*rng.uniform(.8,1.3),r*rng.uniform(.6,1.),r*rng.uniform(.8,1.3),rng.random()))

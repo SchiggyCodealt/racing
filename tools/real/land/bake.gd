@@ -1,6 +1,6 @@
 extends SceneTree
 ## bake.gd (v8.0): the meshes made by tools/real/land/*.py (TMP/<name>.bin + .json) as one compressed scene.
-##   godot --headless --path . --script res://tools/real/land/bake.gd -- /tmp/land/land_meshes,/tmp/land/far_meshes,/tmp/land/tunnel_meshes res://data/sites/monaco/land.scn
+##   godot --headless --path . --script res://tools/real/land/bake.gd -- /tmp/land/land_meshes,/tmp/land/far_meshes,/tmp/land/tunnel_meshes,/tmp/land/props_meshes res://data/sites/monaco/land.scn
 ## Every mesh becomes a MeshInstance3D with the meta "mat" (the material's name); world/real/land.gd puts the materials on.
 
 func _initialize() -> void:
@@ -68,7 +68,7 @@ func _many(r: Dictionary, blob: PackedByteArray) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = load(r.mesh) if r.has("mesh") else _box()
+	mm.mesh = call("_" + String(r.get("mesh", "box")))
 	mm.instance_count = n
 	for i in n:
 		var k := i * 8
@@ -102,4 +102,63 @@ func _box() -> ArrayMesh:
 		st.set_uv2(Vector2(2.0, 0.0))
 		st.add_vertex(Vector3(v.x, 1.0, v.y))
 	st.index()
+	return st.commit()
+
+
+## A turned shape: [radius, height] rings, `n` sides, its photo layer in the vertex colour (as in land_wall.gdshader).
+func _turned(rings: Array, n: int, col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for k in rings.size() - 1:
+		for i in n:
+			var q: Array[Vector3] = []
+			for e: Vector2i in [Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i + 1, k + 1), Vector2i(i, k + 1)]:
+				var a := TAU * (e.x % n) / n
+				q.append(Vector3(sin(a) * rings[e.y][0], rings[e.y][1], cos(a) * rings[e.y][0]))
+			for j: int in [0, 2, 1, 0, 3, 2]:
+				st.set_color(col)
+				st.set_uv(Vector2(float(i) / n, q[j].y))
+				st.add_vertex(q[j])
+	st.index()
+	st.generate_normals()
+	return st.commit()
+
+
+func _bollard() -> ArrayMesh:
+	return _turned([[0.24, 0.0], [0.24, 0.05], [0.13, 0.09], [0.12, 0.30], [0.21, 0.38], [0.22, 0.45], [0.13, 0.52], [0.0, 0.53]], 9, Color(0.05, 0.05, 0.055))
+
+
+## A tyre hung on the quay wall, facing the water (+z).
+func _fender() -> ArrayMesh:
+	var m := TorusMesh.new()
+	m.inner_radius = 0.22
+	m.outer_radius = 0.46
+	m.rings = 10
+	m.ring_segments = 5
+	var st := SurfaceTool.new()
+	st.append_from(m, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
+	return st.commit()
+
+
+## A quarried block: a rough lump of radius 0.5.
+func _boulder() -> ArrayMesh:
+	var s := SphereMesh.new()
+	s.radius = 0.5
+	s.height = 1.0
+	s.radial_segments = 6
+	s.rings = 3
+	var arr := s.get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i: int in arr[Mesh.ARRAY_INDEX]:
+		var p := v[i]
+		var r := sin(p.x * 9.7 + 1.0) * 0.5 + sin(p.z * 8.3 + p.y * 5.1) * 0.35 + sin(p.y * 11.0) * 0.3
+		p = (p * (1.0 + r * 0.28)).clamp(Vector3(-0.42, -0.44, -0.43), Vector3(0.45, 0.40, 0.42))
+		st.set_color(Color8(80, 142, 20, 40))
+		st.set_uv(Vector2(p.x + p.z * 0.6, p.y + p.z * 0.5) * 2.0)
+		st.add_vertex(p)
+	st.generate_normals()
 	return st.commit()

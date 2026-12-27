@@ -179,6 +179,7 @@ for v,l in byv.items():
 # ---- the ground -------------------------------------------------------------------------------------------------
 pos=np.c_[gp[:,0],gh,gp[:,1]];tri=grp.reshape(-1,3);fn=np.cross(pos[tri[:,1]]-pos[tri[:,0]],pos[tri[:,2]]-pos[tri[:,0]])
 if fn[:,1].mean()<0: tri=tri[:,::-1];fn=-fn
+np.savez(f'{TMP}/ground_tris.npz',pos=pos,tri=tri)       # (props.py stands its things on exactly this)
 nr=np.zeros_like(pos)
 for q in range(3): np.add.at(nr,tri[:,q],fn)
 nr/=np.maximum(np.linalg.norm(nr,axis=1),1e-9)[:,None]

@@ -11,18 +11,23 @@ const RealTrack = preload("res://world/real/real_track.gd")
 const Themes = preload("res://world/themes.gd")
 ## What the tunnel's reflection probes see (besides layer 1 for everybody).
 const PROBE_LAYER := 1 << 18
+## Small things are left out further away than this (m).
+const REACH := {"kerbs": 330.0, "paint": 700.0, "bollards": 420.0, "fenders": 420.0, "boulders": 900.0}
 const TEX := "res://assets/real/tex/land/"
 
 
 static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var root := RealTrack.root(node, "land")
 	var mats := {"ground": ground_material(site), "walls": wall_material(), "far": far_material(site), "houses": _hazy(site, "land_houses"),
-		"tunnel": lining_material(), "lamps": _lamps(), "view": _hazy(site, "land_view")}
+		"tunnel": lining_material(), "lamps": _lamps(), "view": _hazy(site, "land_view"),
+		"paint": _paint(), "kerbs": null, "iron": _iron()}
+	mats.kerbs = mats.walls
 	var baked: Node3D = load(site.path("land.scn")).instantiate()
 	for g: GeometryInstance3D in baked.get_children():
 		var kind := String(g.get_meta("mat"))
 		g.material_override = mats[kind]
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "walls" or kind == "tunnel" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.visibility_range_end = REACH.get(String(g.name).get_slice("_", 0), 0.0)
 		if kind in ["tunnel", "lamps", "view"]:
 			g.layers |= PROBE_LAYER
 	root.add_child(baked)
@@ -85,6 +90,21 @@ static func _omni(nm: String, at: Array, col: Color, energy: float, reach: float
 	l.distance_fade_begin = 90.0
 	l.distance_fade_length = 40.0
 	return l
+
+
+static func _paint() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/real/land_paint.gdshader")
+	m.set_shader_parameter("tex_a", load(TEX + "albedo.webp"))
+	return m
+
+
+## Bollards (painted cast iron) and the tyres on the quay walls.
+static func _iron() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.07, 0.072, 0.078)
+	m.roughness = 0.6
+	return m
 
 
 static func lining_material() -> ShaderMaterial:

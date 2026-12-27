@@ -15,8 +15,8 @@ varying vec3 wn;
 varying flat vec4 kind;
 
 void vertex() {
-	wp = VERTEX;
-	wn = NORMAL;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; // (the boulders are instances)
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
 	kind = COLOR * 255.0;
 }
 
