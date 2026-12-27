@@ -15,6 +15,7 @@ def uvbox(p, region, ax=(0, 1), flip=(1, 1)):
 	a = t[:, 0] if flip[0] > 0 else 1 - t[:, 0]
 	b = 1 - t[:, 1] if flip[1] > 0 else t[:, 1]
 	p.UV = np.stack([u0 + (u1 - u0) * a, v0 + (v1 - v0) * b], 1)
+	p.tex = True
 	return p
 
 
@@ -108,22 +109,22 @@ def tub(m, s, rg, rb):
 	inw = norm(P * [-1, 0, -1] + [0, 0, -.14])
 	rows = [P - N * .010, P - N * .030 + inw * .004, P + [0, -.10, 0] + inw * .014, P * .45 + fl * .55 + [0, .03, 0] - inw * .012, fl * .9 + P * .1 + [0, .0, 0], fl + inw * .035 + [0, -.004, 0]]
 	G = np.stack(rows, 0)
-	w = sheet(G, closed_v=True, angle=60, kind=CARBON, col=0x141518, name="tub.wall")
+	w = sheet(G, closed_v=True, angle=60, kind=CARBON, col=0x232529, name="tub.wall")
 	c = np.array([0, .45, -.14])
 	if ((c - w.P) * w.N * [1, 0, 1]).sum() < 0:
 		w.flip()
 	mid = w.P[w.T].mean(1)
 	w.T = w.T[~((mid[:, 2] > .20) & (np.abs(mid[:, 0]) < .30) & (mid[:, 1] < .60))]
 	m.add(w)
-	m.add(lay(rrect(.72, 1.06, .06, 4), .006, 0, kind=CARBON, col=0x101114, name="tub.floor").move(0, .124, -.13))
+	m.add(lay(rrect(.72, 1.06, .06, 4), .006, 0, kind=CARBON, col=0x1d1f22, name="tub.floor").move(0, .124, -.13))
 	# the footwell: a box narrowing forward to the pedals' bulkhead, open to the driver
 	st = [(.20, .34, .126, .63), (.40, .33, .126, .63), (.70, .27, .128, .57), (1.02, .22, .132, .50), (1.16, .20, .135, .47)]
 	G = np.stack([np.c_[round_poly([(hw, y0), (hw, y1), (-hw, y1), (-hw, y0)], .05, 4), np.full(20, z)] for z, hw, y0, y1 in st], 0)
-	f = sheet(G, closed_v=True, angle=60, kind=MATTE, col=0x0f1012, name="tub.footwell")
+	f = sheet(G, closed_v=True, angle=60, kind=MATTE, col=0x1b1c1f, name="tub.footwell")
 	if (f.N * ([0, .35, 0] - f.P) * [1, 1, 0]).sum() < 0:
 		f.flip()
 	m.add(f)
-	e = prism(G[-1][:, :2], .004, 0, kind=MATTE, col=0x0b0c0d, name="tub.bulkhead").move(0, 0, 1.162)
+	e = prism(G[-1][:, :2], .004, 0, kind=MATTE, col=0x1f2023, name="tub.bulkhead").move(0, 0, 1.162)
 	m.add(e)
 
 
@@ -226,11 +227,11 @@ def seat(m, rg):
 	def sd(p):
 		q = (p - hip) @ B
 		x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
-		w = np.interp(y, [-.16, 0, .25, .48, .60], [.215, .225, .235, .262, .20])
-		shell = np.maximum(np.abs(z - .055 - .012 * np.cos(y * 6)) - .085 - .05 * np.clip((x - .13) / .1, 0, 1), np.maximum(x - w, np.maximum(-.17 - y, y - .555)))
-		hol = np.maximum(np.maximum(x - w + .030, -(z - .115)) , 0) * 0 + np.maximum(z - .118 + np.clip((x - .12) / .08, 0, 1) ** 2 * .055, x - w + .022)
-		return np.maximum(shell + .012, -hol - .0) - .012
-	p = mesh_sdf(sd, hip + [-.31, -.22, -.42], hip + [.31, .56, .28], .013, 1500, kind=CARBON, col=0x141518, name="seat.shell")
+		w = np.interp(y, [-.16, 0, .25, .32, .40, .60], [.215, .225, .228, .222, .175, .150])
+		shell = np.maximum(np.abs(z - .055) - .085 - .05 * np.clip((x - .13) / .1, 0, 1) * np.clip((.34 - y) / .08, 0, 1), np.maximum(x - w, np.maximum(-.17 - y, y - .555)))
+		hol = np.maximum(z - .118 + np.clip((x - .12) / .08, 0, 1) ** 2 * .055, x - w + .022)
+		return np.maximum(shell + .012, -hol) - .012
+	p = mesh_sdf(sd, hip + [-.31, -.22, -.42], hip + [.31, .56, .28], .013, 1500, kind=CARBON, col=0x1f2124, name="seat.shell")
 	m.add(p)
 	# cloth pads: the back's two rolls and the cushion's front
 	for y, h, w in ((.40, .11, .15), (.20, .14, .14)):
@@ -270,6 +271,7 @@ def kit(m, rg):
 	u0, u1, v0, v1 = atlas.EXTINGUISHER
 	uv = np.array([[u0 + (u1 - u0) * a, v1 + (v0 - v1) * t] for a in (1, 0) for t in np.linspace(0, 1, g)])
 	lab = Part(V, grid_tris(2, g), uv=uv, angle=80, kind=GLOSS, col=0xc21a12, name="kit.label")
+	lab.tex = True
 	if (lab.N * n).sum() < 0:
 		lab.flip()
 	m.add(lab)

@@ -68,7 +68,7 @@ class Part:
 		self.bone2 = -1
 		self.w2 = None
 		self.lod = 0  # 0: in every level; 1: only in the full one (small things)
-		self.ao = None
+		self.tex = False # its UVs mean something (the atlas, a pattern)
 		self.N = None
 		if N is not None:
 			self.N = norm(N)
@@ -156,6 +156,7 @@ def merge(parts, **kw):
 		o.C = np.concatenate([p.C if p.C is not None else np.tile(p.col, (len(p.P), 1)) for p in parts])
 	else:
 		o.C = None
+	o.tex = any(p.tex for p in parts)
 	return o.set(**kw)
 
 
@@ -745,4 +746,51 @@ def mesh_sdf(f, lo, hi, h, tris=None, **kw):
 		p.P, p.T = weld(p.P, p.T)
 		p.UV = np.zeros((len(p.P), 2))
 		p.N = grad(p.P)
+	return p
+
+
+def split(p, g):
+	"""Cuts a part's triangles along g(points) = 0, so a colour can end in a sharp line there."""
+	v = g(p.P)
+	s = v > 0
+	T = p.T
+	k = s[T].sum(1)
+	keep = T[(k == 0) | (k == 3)]
+	cut = T[(k == 1) | (k == 2)]
+	if not len(cut):
+		return p
+	# turn each so its lone corner is first
+	st = s[cut]
+	lone = np.where(st.sum(1) == 1, st.argmax(1), (~st).argmax(1))
+	i = np.arange(len(cut))
+	a, b, c = cut[i, lone], cut[i, (lone + 1) % 3], cut[i, (lone + 2) % 3]
+	E = np.concatenate([np.stack([a, b], 1), np.stack([a, c], 1)])
+	E.sort(1)
+	U, inv = np.unique(E, axis=0, return_inverse=True)
+	inv = inv.reshape(-1)
+	t = np.clip(v[U[:, 0]] / (v[U[:, 0]] - v[U[:, 1]]), .02, .98)[:, None]
+	base = len(p.P)
+	mix = lambda A: A[U[:, 0]] * (1 - t) + A[U[:, 1]] * t
+	p.P = np.concatenate([p.P, mix(p.P)])
+	p.N = np.concatenate([p.N, norm(mix(p.N))])
+	p.UV = np.concatenate([p.UV, mix(p.UV)])
+	ab, ac = base + inv[:len(cut)], base + inv[len(cut):]
+	p.T = np.concatenate([keep, np.stack([a, ab, ac], 1), np.stack([ab, b, c], 1), np.stack([ab, c, ac], 1)])
+	return p
+
+
+def colour(p, layers, base=None):
+	"""Colours with sharp edges: layers of (g, colour): where g(points) > 0 it takes the colour; the last one wins."""
+	for g, _ in layers:
+		split(p, g)
+	c = p.P[p.T].mean(1)
+	C = np.tile(p.col if base is None else lin(base), (len(p.T), 1))
+	for g, col in layers:
+		C[g(c) > 0] = lin(col) if isinstance(col, int) else col
+	key = np.concatenate([p.T.reshape(-1, 1), np.round(np.repeat(C, 3, 0) * 4096).astype(np.int64)], 1)
+	_, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+	vi = p.T.reshape(-1)[first]
+	p.P, p.N, p.UV = p.P[vi], p.N[vi], p.UV[vi]
+	p.C = np.repeat(C, 3, 0)[first]
+	p.T = inv.reshape(-1, 3)
 	return p

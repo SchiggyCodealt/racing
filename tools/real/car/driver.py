@@ -7,7 +7,7 @@ import atlas
 import surf
 from pieces import *
 
-SUIT, SUIT2, TRIM_ = 0xe3e3e6, 0xb71c2b, 0x1b1c20
+SUIT, SUIT2, TRIM_ = 0xdadbdf, 0xb71c2b, 0x1b1c20
 
 
 def _noise(p, k, seed=0):
@@ -20,18 +20,12 @@ def _noise(p, k, seed=0):
 	return o / 3.0
 
 
-def _folds(p, axis, k, amp, seed=0, sharp=2.0):
+def _folds(p, axis, k, amp, seed=0, sharp=3.0):
 	"""Creases lying across `axis` (they pull the cloth in between soft rolls)."""
 	s = p @ norm(np.asarray(axis, float))
 	w = _noise(p, 14, seed) * 1.5 + _noise(p, 34, seed + 7) * .5
 	c = .5 + .5 * np.cos(s * k + w)
-	return amp * (c ** sharp - .4)
-
-
-def _paint(p, f):
-	"""Vertex colours from a function of the rest position."""
-	p.C = f(p.P)
-	return p
+	return 1.7 * amp * (c ** sharp - .4)
 
 
 def driver(m, rg):
@@ -56,17 +50,14 @@ def driver(m, rg):
 		d = d + _folds(q, u, 95, .0052, 3) * (.35 + .65 * belly)
 		d = d + _folds(q, norm(X * np.sign(l[:, :1]).mean() + u), 80, .0045, 5) * arm
 		return d
-	t = mesh_sdf(suit, hip + [-.30, -.18, -.45], hip + [.30, .62, .25], .0105, 2300, kind=FABRIC, col=SUIT, name="driver.torso", bone=TORSO)
-	def tc(P):
-		l = (P - hip) @ B
-		C = np.tile(lin(SUIT), (len(P), 1))
-		side = np.abs(l[:, 0]) > .135 + .02 * np.cos(l[:, 1] * 9)
-		C[side & (l[:, 1] < .40)] = lin(SUIT2)
-		C[np.abs(np.abs(l[:, 0]) - (.135 + .02 * np.cos(l[:, 1] * 9))) < .006] = lin(TRIM_)
-		C[(np.abs(l[:, 0]) < .0045) & (l[:, 2] > 0)] = lin(0x55585e)
-		C[l[:, 1] > .525] = lin(SUIT2)
-		return C
-	m.add(_paint(t, tc))
+	t = mesh_sdf(suit, hip + [-.30, -.18, -.45], hip + [.30, .62, .25], .0095, 2800, kind=FABRIC, col=SUIT, name="driver.torso", bone=TORSO)
+	l = lambda P: (P - hip) @ B
+	edge = lambda q: np.abs(q[:, 0]) - (.135 + .02 * np.cos(q[:, 1] * 9))
+	m.add(colour(t, [
+		(lambda P: np.minimum(edge(l(P)) + .005, .415 - l(P)[:, 1]), TRIM_),
+		(lambda P: np.minimum(edge(l(P)), .410 - l(P)[:, 1]), SUIT2),
+		(lambda P: np.minimum(.0035 - np.abs(l(P)[:, 0]), l(P)[:, 2]), 0x55585e),
+		(lambda P: l(P)[:, 1] - .522, TRIM_), (lambda P: l(P)[:, 1] - .528, SUIT2)]))
 	# ---- legs (they don't move)
 	for sx in (1, -1):
 		h = hip + X * sx * .095 + [0, .0, .03]
@@ -81,11 +72,8 @@ def driver(m, rg):
 			nh = np.exp(-(np.linalg.norm(q - h, axis=1) / .16) ** 2)
 			return d + _folds(q, ax1, 85, .0048, 11 + sx) * (.4 + .6 * nh) + _folds(q, ax2, 100, .0052, 17 + sx) * (.3 + .7 * nk)
 		p = mesh_sdf(leg, np.minimum(np.minimum(h, knee), ankle) - .12, np.maximum(np.maximum(h, knee), ankle) + .12, .012, 1100, kind=FABRIC, col=SUIT, name="driver.leg")
-		def lc(P, sx=sx):
-			C = np.tile(lin(SUIT), (len(P), 1))
-			C[(P[:, 0] * sx > .185 - .03 * (P[:, 2] - .2))] = lin(SUIT2)
-			return C
-		m.add(_paint(p, lc))
+		k = lambda P, sx=sx: P[:, 0] * sx - (.172 - .05 * (P[:, 2] - .2))
+		m.add(colour(p, [(lambda P: k(P) + .006, TRIM_), (k, SUIT2)]))
 		def boot(q):
 			a = ankle + [0, -.01, .02]
 			d = sd_capsule(q, a + [0, .06, -.03], a, .046, .042)
@@ -93,12 +81,8 @@ def driver(m, rg):
 			sole = (q - (a + [0, -.072, .0])) @ norm(np.array([0, 1.0, -.42]))
 			return np.maximum(d, -sole)
 		b = mesh_sdf(boot, ankle - [.09, .14, .10], ankle + [.09, .15, .28], .010, 600, kind=SATIN, col=0xb71c2b, name="driver.boot")
-		def bc(P, a=ankle):
-			C = np.tile(lin(0xb71c2b), (len(P), 1))
-			C[(P - (a + [0, -.082, .0])) @ norm(np.array([0, 1.0, -.42])) < .018] = lin(0x111113)
-			C[P[:, 1] > a[1] + .055] = lin(0x111113)
-			return C
-		m.add(_paint(b, bc))
+		m.add(colour(b, [(lambda P, a=ankle: .014 - (P - (a + [0, -.082, .0])) @ norm(np.array([0, 1.0, -.42])), 0x111113), (lambda P, a=ankle: P[:, 1] - a[1] - .055, 0x111113),
+			(lambda P, a=ankle: .006 - np.abs((P - a) @ norm(np.array([0, -.3, 1.0])) - .085), 0xe8e8e8)]))
 	# ---- arms
 	for i, sx in ((0, 1), (1, -1)):
 		S, E, H = rg["shoulders"][i], rg["elbows"][i], rg["hands"][i]
@@ -116,22 +100,15 @@ def driver(m, rg):
 			s = (q - E) @ fo
 			return d + _folds(q, fo, 120, .0046, 31 + sx) * (.35 + .65 * n) * np.clip((.19 - s) / .05, .15, 1)
 		lo, hi = np.minimum(S, E) - .10, np.maximum(S, E) + .10
-		p = mesh_sdf(upper, lo, hi, .0085, 1000, kind=FABRIC, col=SUIT, name="driver.upper", bone=bu)
-		def uc(P, S=S, E=E, up=up, sx=sx):
-			C = np.tile(lin(SUIT), (len(P), 1))
-			s = (P - S) @ up
-			C[(s > .075) & (s < .125)] = lin(SUIT2)
-			C[(np.abs(s - .071) < .004) | (np.abs(s - .129) < .004)] = lin(TRIM_)
-			return C
-		m.add(_paint(p, uc))
+		p = mesh_sdf(upper, lo, hi, .0075, 1500, kind=FABRIC, col=SUIT, name="driver.upper", bone=bu)
+		al = lambda P, S=S, up=up: (P - S) @ up
+		m.add(colour(p, [(lambda P: .031 - np.abs(al(P) - .100), TRIM_), (lambda P: .026 - np.abs(al(P) - .100), SUIT2)]))
 		lo, hi = np.minimum(E, wrist) - .08, np.maximum(E, wrist) + .08
-		p = mesh_sdf(lower, lo, hi, .0075, 1100, kind=FABRIC, col=SUIT, name="driver.lower", bone=bf)
-		def lwc(P, E=E, fo=fo):
-			C = np.tile(lin(SUIT), (len(P), 1))
-			out = (P - E) - ((P - E) @ fo)[:, None] * fo
-			C[out[:, 0] * sx > .022] = lin(SUIT2)
-			return C
-		m.add(_paint(p, lwc))
+		p = mesh_sdf(lower, lo, hi, .0065, 1700, kind=FABRIC, col=SUIT, name="driver.lower", bone=bf)
+		def side(P, E=E, fo=fo, sx=sx):
+			o = (P - E) - ((P - E) @ fo)[:, None] * fo
+			return o[:, 0] * sx - .020
+		m.add(colour(p, [(lambda P: side(P) + .005, TRIM_), (side, SUIT2)]))
 		m.add(glove(rg, i, sx, E, H, wrist, bf))
 	helmet(m, rg)
 	hans(m, rg, body, at)
@@ -171,17 +148,16 @@ def glove(rg, i, sx, E, H, wrist, bone):
 		d = smin(d, e, .010)
 		s = (q - wrist) @ fo
 		return d + _folds(q, fo, 190, .0016, 41 + sx) * np.exp(-((s - .0) / .035) ** 2) + _noise(q, 160, 5) * .00025
-	p = mesh_sdf(sd, H - .115, H + .115, .0036, 2300, kind=SATIN, col=0xd7263d, name="driver.glove", bone=bone)
-	def col(P):
-		C = np.tile(lin(0xc01f33), (len(P), 1))
-		l = (P - H) @ F
-		s = (P - wrist) @ fo
-		C[(l[:, 0] < .018) & (s > .02)] = lin(0x16171a)  # the grip side: black
-		for y in (.0295 - k * .0205 for k in range(4)):  # white seams along the fingers' backs
-			C[(np.abs(l[:, 1] - y) < .0011) & (l[:, 0] > .02) & (l[:, 2] > -.004)] = lin(0xd9d9d9)
-		C[np.abs(s - .012) < .0045] = lin(0x16171a)      # the strap
-		return C
-	return _paint(p, col)
+	p = mesh_sdf(sd, H - .115, H + .115, .0034, 2400, kind=SATIN, col=0xd7263d, name="driver.glove", bone=bone)
+	l = lambda P: (P - H) @ F
+	s_ = lambda P: (P - wrist) @ fo
+	lay_ = [(lambda P: np.minimum(.019 - l(P)[:, 0], s_(P) - .016), 0x17181b)]
+	for k in range(3): # white seams between the fingers' backs
+		y = .0192 - k * .0205
+		lay_.append((lambda P, y=y: np.minimum(np.minimum(.0010 - np.abs(l(P)[:, 1] - y), l(P)[:, 0] - .021), l(P)[:, 2] + .016), 0xd9d9d9))
+	lay_.append((lambda P: .0075 - np.abs(s_(P) - .004), 0x17181b))
+	lay_.append((lambda P: np.minimum(.0010 - np.abs(np.abs(s_(P) - .004) - .0085), l(P)[:, 0] + 1), 0xd9d9d9))
+	return colour(p, lay_, 0xc01f33)
 
 
 HR = np.array([.1255, .1330, .1500])
@@ -217,7 +193,7 @@ def helmet(m, rg):
 	D = np.stack([np.cos(P_) * np.sin(T), np.sin(P_), np.cos(P_) * np.cos(T)], -1)
 	G = _radial(_helmet_sd, D.reshape(-1, 3)).reshape(D.shape)
 	u0, u1, v0, v1 = atlas.HELMET
-	uv = np.stack([u0 + (u1 - u0) * (.5 - T / (2 * math.pi)), v0 + (v1 - v0) * (.5 - np.degrees(P_) / 180.0)], -1)
+	uv = np.stack([u0 + (u1 - u0) * (.5 + T / (2 * math.pi)), v0 + (v1 - v0) * (.5 - np.degrees(P_) / 180.0)], -1)
 	sh = sheet(G, uv=uv, angle=75, kind=GLOSS, col=0xf2f2f2, name="helmet.shell")
 	if (sh.N * sh.P).sum() < 0:
 		sh.flip()
@@ -226,6 +202,7 @@ def helmet(m, rg):
 	g = np.stack([_helmet_sd(sh.P + e * np.eye(3)[k]) - _helmet_sd(sh.P - e * np.eye(3)[k]) for k in range(3)], -1)
 	k = sh.P[:, 1] > -.118
 	sh.N[k] = norm(g[k])
+	sh.tex = True
 	H.add(sh)
 	# the visor and the trim round the opening: patches of the shell's own surface, moved out
 	a, b = np.radians(np.linspace(-118, 118, 33)), np.radians(np.linspace(-44, 58, 19))

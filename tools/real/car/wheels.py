@@ -31,19 +31,16 @@ def tyre(R, W, rr, seg=72):
 	r0, r1 = rr + .004, R - sh * .55
 	v = v1 + (v0 - v1) * np.clip((pr[:, 1] - r0) / (r1 - r0), 0, 1)
 	uv = np.zeros((seg + 1, k, 2))
-	uv[..., 0] = u1 + (u0 - u1) * (np.arange(seg + 1) / seg)[:, None] # (the letters read clockwise seen from outside)
+	uv[..., 0] = u0 + (u1 - u0) * (np.arange(seg + 1) / seg)[:, None] # (the letters read clockwise seen from outside)
 	uv[..., 1] = v[None]
-	uv[:, k // 2 - 3:] = atlas.BLANK
-	uv[:, 9:k // 2 + 1] = atlas.BLANK
 	# the tread as its own sheet, so the strip's edge stays sharp
 	a = sheet(G[:, :10], uv=uv[:, :10], angle=80, kind=TYRE, col=0x141415, name="wheel.tyre")
-	uvb = np.tile(np.array(atlas.BLANK, float), (seg + 1, k - 9, 1))
-	b = sheet(G[:, 9:], uv=uvb, angle=80, kind=TYRE, col=0x141415, name="wheel.tyre")
+	b = sheet(G[:, 9:], angle=80, kind=TYRE, col=0x141415, name="wheel.tyre")
 	for q in (a, b):
 		rad = q.P * [1, 1, 1] - np.c_[np.zeros(len(q.P)), norm(q.P * [0, 1, 1])[:, 1:] * (R - .06)]
 		if (q.N * rad).sum() < 0:
 			q.flip()
-	# (the two share their seam's normals)
+	a.tex = True
 	return [a, b]
 
 
