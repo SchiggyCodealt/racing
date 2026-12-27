@@ -553,6 +553,27 @@ func _fleet_parity() -> void:
 						any_nitro = any_nitro or a.car.nitro != 0.0 or a.car.boosting
 			hist_nn.append(var_to_bytes(trn.history))
 		t.check(not any_nitro and hist_nn[0] == hist_nn[1], "nitro off for a training run: every tank stays empty on both paths, the same generation")
+		# (v7.5.0) the opponents' training: the same track again, the second run held to a speed (speed_caps)
+		var hist_cap := []
+		var tops := [[0.0, 0.0], [0.0, 0.0]]
+		var kept := {}
+		for native in [false, true]:
+			var oval := Tracks.build("rookie-oval")
+			var trc := Trainer.new({tracks = [oval, oval], speed_caps = [INF, 30.0], population = population_of(mutated_fixture(6, 34)), walls = "ride",
+				native = native, threads = 1, nitro = false})
+			var guard := 0
+			while trc.generation < 1 and guard < 40000:
+				trc.step(Trainer.STEP)
+				guard += 1
+				if guard % 30 == 0 and trc.generation < 1:
+					trc.sync_agents()
+					for a: Trainer.Agent in trc.agents:
+						tops[int(native)][trc.track_pos] = maxf(tops[int(native)][trc.track_pos], a.car.speed)
+			hist_cap.append(var_to_bytes([trc.history, trc.best_times]))
+			kept = trc.export_best()
+		t.check(hist_cap[0] == hist_cap[1] and tops[0] == tops[1] and tops[0][0] > 40.0 and tops[0][1] > 29.0 and tops[0][1] < 33.0,
+			"a run held to 30 m/s after a free one: at most %.1f and %.1f m/s, the same generation on both paths" % [tops[0][1], tops[0][0]])
+		t.check(Array(kept.trainedOn) == ["rookie-oval", "rookie-oval"] and kept.settings.speedCaps == [null, 30.0], "its file says so, run by run")
 		# 1 thread = 4 threads (the cars are split over the threads; every result the same)
 		var hist := []
 		var bests := []

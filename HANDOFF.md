@@ -1720,7 +1720,8 @@ wall and 5.1 touches for every minute of racing, hardly any braking. Two changes
   opponents on the 11 tracks without walls and the players' own networks are what they were. Training wakes the new input
   up.
 - **FleetSim** ("trackrush-native 8") does both; `Trainer.track_data(track, laps, spec)` hands it the plan. The same as GDScript bit
-  for bit (the lockstep tests; they count the scores that walls reduced).
+  for bit (the lockstep tests; they count the scores that walls reduced). `Trainer`'s option `speed_caps` holds a run to a
+  speed on both paths (`Sensors.govern`, the governor of the opponents' levels); only the opponents' training uses it.
 
 **Training opponents since** (`tools/opponents.gd --tune`; do this for a new track or car after `--train`):
 - `crowd()`: a run starts from the networks of all nine cars on that track and mutated copies of them (its own twice). What one
@@ -1735,6 +1736,13 @@ wall and 5.1 touches for every minute of racing, hardly any braking. Two changes
   the outside wall of the Mulsanne corner (from 270-300 km/h down to 80, the hardest braking of all), the one hit of their
   race. A network that brakes a little late is quicker in every other corner, and those that braked in time lost 1-7 s
   elsewhere at first, more than the hit cost. Two passes with 4 made all nine clean.
+- **The slower levels train too** (`SLOW_LEVELS`): a level below Elite is the same network held to a speed cap, and one that had
+  only ever driven flat out leaned on the inside wall when the cap took the speed it had learned to steer for: up to 31 s in
+  a race on the two ovals and Lighthouse Bay. Now each car of a tuning run drives a track with walls three times: flat out,
+  at the Pro's cap and at the Rookie's (`slow_caps()` estimates them from the flat-out race), and the race that is kept also
+  answers for the walls of all four slower levels' races (`trial()`, `slow_cost`). 40-60 generations made the worst four clean
+  at every level, 0.2-2.5 s slower flat out. A file says so run by run (`trainedOn` three times the track, `settings.speedCaps`).
+  `--flat-out` leaves these runs out: a third of the work, enough for the first passes.
 - What was run for v7.5.0: `--pass=1` (60 generations) and `--pass=2` (80) on the 12 tracks, a third for the Quadra, the Vortex and
   the Racer on Monaco, then two on Le Mans with `--walls-cost=4`: about four hours in all, four processes on four cores.
 - The levels then keep off the walls too: a speed cap at which the car touches one is moved up to 2 % when it doesn't there,

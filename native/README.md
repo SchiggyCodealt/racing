@@ -111,7 +111,8 @@ throttle, handbrake, nitro) and returns 10 numbers a step (x, y, z, yaw, vx, vz,
 rate, progress, slip); `tests/test_ai.gd` compares that with `sim/car.gd` for every car on the
 dirt and snow tracks, bit for bit.
 
-Version 8 (v7.5.0): walls cost points (`set_rules`' `wall_second` and `wall_hit`, see
+Version 8 (v7.5.0): `set_rules`' `speed_cap` holds every car to a speed (m/s, none by default:
+`Sensors.govern`, the AI opponents' levels). Walls cost points (`wall_second` and `wall_hit`, see
 `Trainer.wall_seconds`; both 0 when walls end a run), so an agent keeps the speed walls took from it
 (`wall_speed`); and the network has a 20th input, the braking margin, from `set_track`'s `speed_plan`
 (`Sensors.speed_plan` of the trained car: one speed a sample; without one the input stays 0).
