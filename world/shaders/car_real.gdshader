@@ -163,7 +163,8 @@ void fragment() {
 	float dusty = 1.0;
 	if (k <= 2) {
 		// paint under clear lacquer: the colour, the flakes, what is printed on it
-		alb *= k == 0 ? body_paint(p) : k == 1 ? accent : stripe;
+		// (the film curve makes bright colours paler: a red would turn pink, so the paint is mixed deeper; white stays white)
+		alb *= pow(k == 0 ? body_paint(p) : k == 1 ? accent : stripe, vec3(1.45));
 		metal = k == 2 ? 0.05 : 0.35;
 		rough = 0.42;
 		coat = 1.0;
