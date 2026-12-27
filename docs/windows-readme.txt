@@ -1,4 +1,4 @@
-Track Rush 7.5.0 for Windows (64-bit)
+Track Rush 7.6.0 for Windows (64-bit)
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
@@ -10,15 +10,20 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 7.5.0: the AI brakes. The AI drivers used to take many corners off the
-outside wall, because a wall slows a car faster than its brakes and cost them
-nothing. Now it costs them points while they learn, and they sense in time how
-fast they can still be to make every corner ahead. All the drivers on the
-twelve tracks with walls learned to drive again: hardly one of them touches a
-wall any more. An AI you train yourself learns to brake the same way. One you
-have already drives as it did until you train it further.
+New in 7.6.0: you decide how your AI learns. On the training page pick a
+driving style (Safe, Balanced, Fast), and under Advanced, Scoring and Rules
+set every number: how far a change goes, how many of the best are kept, new
+random cars, mixing two parents, what walls, cones, checkpoints and a quick
+finish are worth, and when a car is taken out of a round. Changes that grow
+smaller as it improves, a little variety, and stopping by itself after so
+many rounds are there too. While it trains, T opens a Tune panel for how it
+breeds. Back to usual puts everything back; the AI's file keeps it all.
 
 Earlier versions, newest first:
+7.5.0   the AI brakes. The AI drivers used to take many corners off the
+        outside wall; now it costs them points while they learn, and they
+        sense in time how fast they can still be to make every corner ahead.
+        Hardly one of them touches a wall any more.
 7.4.0   the newer upgrades show on the car. The supercharger, the aero tune,
         the brakes, the suspension, the wing and the nitro tune each have a
         piece of their own, on all nine cars, and it grows with every level:

@@ -124,7 +124,7 @@ tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed sn
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
 
-## Status: v7.5.0, round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
+## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
 Round 11 (asked on 2026-12-26): the MIT licence (done), presets (v7.3.0, done), the newer upgrade parts on the garage's car
 (v7.4.0, done), an AI that brakes instead of leaning on the walls (v7.5.0, done): see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on).
@@ -1681,6 +1681,60 @@ rpm the frames logged, spectrograms with the firing frequency drawn over them).
   author); car balance, nitro and points were tuned with autopilots, not people; tracks can't cross themselves (no
   bridges). See web/HANDOFF.md for the full list. (The AI that used walls as brakes is gone since v7.5.0; the medal
   autopilot, a simple centre-line driver, still brushes them on the snow and in the tightest corners.)
+
+## Training controls (v7.6.0)
+
+Asked on 2026-12-27 (thread "Add more AI training controls", a /grill-me interview): give the player more control over the
+AI's training, the choice of what to my judgement. What the owner picked, card by card:
+
+- A **driving style** (Safe / Balanced / Fast) on Basics and the raw **scoring** numbers on a Scoring part.
+- All four **breeding** numbers: how far a change goes (`mutation_size`, 0.5), the best kept (`elite_share`, 5 %), new random
+  cars (`fresh_share`, 3 %), two parents mixed (`crossover`, 70 %).
+- All **six cut-off rules** as their own settings (not one "patience"): `stall_time`, `backwards`, `min_pace`, `gate_slack`,
+  `time_slack`, `finish_cutoff` (`finish_slack` and `ref_speed` stay fixed).
+- **Stopping by itself** (`stop_after` rounds, `stop_stale` rounds without a new best; both off) and **cooling** (`cooling`:
+  ×0.85 after a new best, ×1.3 every 5 rounds without one, between ¼ and 2× the player's share), off by default. On a stop: pause
+  and keep the best.
+- **Variety** (`variety`, off): start up to 1.5 m aside and 0.06 rad turned, distance sensors up to 4 % off.
+- Breeding is changed **live** (a Tune panel, T, from the next round on, a mark on the chart); scoring, rules and variety only
+  before it starts. Only the player's own AI: the opponents and their networks are untouched.
+- Everything **saved in the AI's file**, and a **Back to usual** button.
+- Sliders with exact values for the new numbers; four parts **Basics / Advanced / Scoring / Rules**; one version.
+
+How it is built:
+
+- `ai/trainer.gd`: the settings are keys of `DEFAULT_TRAINING`; `RANGES` (least, most, step) clamps them, `STYLES` holds the three
+  styles, `SCORING` / `RULE_KEYS` / `EVOLUTION` group them. The six rules live in the instance's `rules` (the const `RULES` is the
+  usual set). `set_evolution(d)` (any thread, under a mutex) is applied in `end_generation` before breeding; that round's history
+  entry gets `changed` ({key: [old, new]}), `rate` (the share used) and, when it stops, `stop`. `step_many` returns at the start of
+  the round after a stop (`stop_reason`); the caller clears it to go on. `task()` / `saved_task(meta)`: a saved score counts as the
+  best so far only with the same scoring, rules and variety. File keys are the names in camelCase (`file_key`);
+  `saved_settings(meta)` reads them back (AiLink.status_of hands them to the page as `settings`).
+- Variety's noise is `Trainer.noise(seed, car, step, k)`, an integer hash that native/ computes bit for bit the same, seeded by
+  `generation * 256 + track_pos`; each Agent counts its `steps`.
+- `native/`: `Rules` has the scoring, the cone cost and variety; `car_init` takes a shift and a turn; version
+  "trackrush-native 9" (`Trainer.NATIVE_VERSION`; an older library is not used: training falls back to GDScript). All four
+  libraries rebuilt.
+- `ai/genetic.gd`: `mutation_size`, `elite_share`, `fresh_share`, `crossover` (the usual values give the same random sequence
+  as before).
+- `ui/kit/num_slider.gd` (UiNumSlider): a captioned slider with a mark at the usual value; at an end one more press moves on.
+- `ui/pages/train_page.gd`: `USUAL`, `STYLES`, `SLIDERS` repeat the trainer's (the page shows without the AI scripts too;
+  test_ai checks they agree). The parts sit in a ScrollContainer as high as there is room above the tracks; up and down go row
+  by row through it (`_rows`), "More below" under it. BACK TO USUAL stands beside START TRAINING.
+- `ui/pages/train_run_page.gd`: the Tune panel (`TUNE`, signal `tuned`), over the cars' part, above the bar; the chart's `side`
+  line (how much changes) and `marks` (`ui/kit/chart.gd`). `modes/train_mode.gd`: `carry_on(form)` (the kept session goes on with
+  another breeding: `goes_on` no longer compares it), `_on_tuned`, the stop (`session.stopped`, pause, `_save_rest`).
+
+### How v7.6.0 was checked
+
+- Headless: `menu`, `ai`, `game`, `ui`, `race_ui`, `world` all pass (`sim` not run here: it touches none of this; CI runs it). New in
+  `test_ai.gd`: the page's tables against the trainer's, the clamps, breeding with other numbers, both simulations step for step
+  with every scoring and rule changed and variety on (Rookie Oval, and Pine Ridge with cones), the noise, cooling, changes between
+  rounds, stopping by itself, the file and its score, and the training screen's Tune panel and stop at Max. In `test_menu.gd`:
+  the four parts, styles, sliders, Back to usual, the settings an AI comes with, and every stop reached with the arrows.
+- The real game (`tests/e2e/game_e2e.gd`, llvmpipe): `training`, `menu` and `cars` pass.
+- `tests/visual/ui_preview.gd`: the four parts and the Tune panel (`training-tune`) at 1280x720, no layout problems.
+- Not checked: Windows, a real graphics card, a real gamepad; how well an AI learns with odd settings (no long training runs).
 
 ## Round 11: presets, garage parts, a braking AI (v7.3.0 on)
 

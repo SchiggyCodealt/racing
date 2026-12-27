@@ -703,11 +703,12 @@ func training() -> void:
 	await frames(3)
 	await click_option(form.crowd_c, 40)
 	await shot("train_form")
-	await key(KEY_TAB)
+	for i in 3: # (v7.6.0: Tab goes on through Scoring and Rules)
+		await key(KEY_TAB)
 	check(ticked != before and (ticked.has("coastal-gp") or before.has("coastal-gp")) and form.text_l.text.begins_with("40 cars start together") and form.basics.is_visible_in_tree(),
-		"clicks tick tracks (%s) and pick a crowd of 40; Tab: the basics again" % [ticked])
+		"clicks tick tracks (%s) and pick a crowd of 40; Tab three times: Scoring, Rules, the basics again" % [ticked])
 	# with the keys: down to the tracks, Enter ticks there; up again, Enter starts
-	for i in 4:
+	for i in 6: # (v7.6.0: the basics have the driving style too)
 		if form.at == form.strip:
 			break
 		await key(KEY_DOWN)

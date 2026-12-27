@@ -649,6 +649,7 @@ func start_training(form: Dictionary) -> void:
 		refuse("AI not ready", AiLink.not_ready_text())
 		return
 	if s.call("goes_on", form):
+		s.call("carry_on", form) # (v7.6.0: how it breeds, from its next round on)
 		s.get("session").paused = false
 		train()
 		return

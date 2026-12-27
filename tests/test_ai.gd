@@ -80,12 +80,14 @@ func run(checker: Variant) -> bool:
 	_braking_margin()
 	_rules()
 	_fleet_parity()
+	_settings()
 	_fleet_cars()
 	_fleet_surfaces()
 	_fleet_upgrades()
 	_training()
 	_training_cars()
 	_train_screen()
+	_train_tune()
 	_train_screen_cars()
 	_opponents()
 	_field_races()
@@ -601,15 +603,20 @@ func _fleet_parity() -> void:
 
 
 ## Both simulations side by side, step by step: every car's state and inputs compared every
-## 15 steps, then each car's fitness and reason, the generation and the best times.
-func _lockstep(tid: String, walls: String, n: int, seed: int, car: String = "racer", spec: CarSpec = null) -> void:
+## 15 steps, then each car's fitness and reason, the generation and the best times. `more`: more settings for both.
+func _lockstep(tid: String, walls: String, n: int, seed: int, car: String = "racer", spec: CarSpec = null, more: Dictionary = {}) -> void:
 	var nets := mutated_fixture(n, seed)
-	var gd := Trainer.new({tracks = [Tracks.build(tid)], population = population_of(nets), walls = walls, native = false, car_id = car, spec = spec})
+	var o1 := {tracks = [Tracks.build(tid)], population = population_of(nets), walls = walls, native = false, car_id = car, spec = spec}
+	o1.merge(more, true)
+	var gd := Trainer.new(o1)
 	var nets2: Array = []
 	for x: NeuralNetwork in nets:
 		nets2.append(x.clone())
-	var nat := Trainer.new({tracks = [Tracks.build(tid)], population = population_of(nets2), walls = walls, native = true, threads = 1,
-		car_id = car, spec = spec})
+	var o2 := {tracks = [Tracks.build(tid)], population = population_of(nets2), walls = walls, native = true, threads = 1, car_id = car, spec = spec}
+	o2.merge(more, true)
+	var nat := Trainer.new(o2)
+	if not more.is_empty():
+		tid += " (%s)" % ", ".join(PackedStringArray(more.keys()))
 	tid = "%s, %s" % [tid, Cars.get_car(car).name] if car != "racer" or spec != null else tid
 	if spec != null:
 		tid += " (upgraded)"
@@ -672,6 +679,144 @@ func _lockstep(tid: String, walls: String, n: int, seed: int, car: String = "rac
 	t.check(runs_same, "%s: each car's fitness (bit for bit) and reason, the outs and the wall count are the same" % tid)
 	t.check(var_to_bytes(gd.history) == var_to_bytes(nat.history) and var_to_bytes(gd.best_times) == var_to_bytes(nat.best_times),
 		"%s: the same generation best / average and best times (%s)" % [tid, str(gd.history)])
+
+
+# ================================================================= the player's settings (v7.6.0)
+
+func _settings() -> void:
+	t.section("the player's training settings (v7.6.0)")
+	# the page's names, usual values and ranges are the trainer's
+	var page_ok := TrainPage.STYLES.size() == Trainer.STYLES.size()
+	for id: String in TrainPage.STYLES:
+		for k: String in TrainPage.STYLES[id]:
+			page_ok = page_ok and is_equal_approx(float(TrainPage.STYLES[id][k]), float(Trainer.STYLES[id][k]))
+		page_ok = page_ok and TrainPage.STYLES[id].size() == Trainer.SCORING.size()
+	for k: String in TrainPage.STYLES.balanced:
+		page_ok = page_ok and is_equal_approx(float(TrainPage.STYLES.balanced[k]), float(Trainer.DEFAULT_TRAINING[k]))
+	var bad: Array = []
+	for k: String in TrainPage.SLIDERS:
+		var d: Array = TrainPage.SLIDERS[k]
+		var r: Array = Trainer.RANGES.get(k, [])
+		if r.size() != 3 or not (is_equal_approx(float(d[2]), r[0]) and is_equal_approx(float(d[3]), r[1]) and is_equal_approx(float(d[4]), r[2])) or not is_equal_approx(float(TrainPage.USUAL[k]), float(Trainer.DEFAULT_TRAINING[k])):
+			bad.append(k)
+	for k: String in TrainRunPage.TUNE:
+		var d: Array = TrainRunPage.TUNE[k]
+		var r: Array = Trainer.RANGES[k]
+		if not (is_equal_approx(float(d[1]), r[0]) and is_equal_approx(float(d[2]), r[1]) and is_equal_approx(float(d[3]), r[2])) or not Trainer.EVOLUTION.has(k):
+			bad.append(k)
+	t.check(page_ok and bad.is_empty() and Trainer.RANGES.keys().all(func(k: String) -> bool: return TrainPage.SLIDERS.has(k) or TrainRunPage.TUNE.has(k)),
+		"the training page and the Tune panel use the trainer's settings, usual values, ranges and styles%s" % ("" if bad.is_empty() else ": " + str(bad)))
+	var tr0 := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false})
+	t.check(tr0.rules == Trainer.RULES and tr0.cfg.score_finish == 500.0 and tr0.cfg.cone_cost == Cones.PENALTY and not tr0.cfg.variety and tr0.population.elite_share == 0.05,
+		"with nothing set they are the usual ones (the cone cost is Cones.PENALTY)")
+	var odd := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false, min_pace = 500.0, score_gates = -3.0, stop_after = "x", walls = "crash", wall_second = 9.0})
+	t.check(odd.rules.min_pace == 30.0 and odd.cfg.score_gates == 0.0 and odd.cfg.stop_after == 0 and odd.cfg.wall_second == 0.0, "out of range: held to the range; walls that put a car out cost nothing")
+	# breeding
+	NeuralNetwork.rng.seed = 5
+	var pop := Population.new({size = 40, sizes = [Sensors.INPUT_COUNT, 6, Sensors.OUTPUT_COUNT], elite_share = 0.25, fresh_share = 0.0, crossover = 0.0, mutation_rate = 0.0})
+	for i in pop.size():
+		pop.genomes[i].fitness = float(i)
+	var orig: Array = pop.genomes.map(func(g: Population.Genome) -> PackedFloat32Array: return g.net.params())
+	var best10: Array = orig.slice(30)
+	best10.reverse()
+	pop.evolve()
+	var copies := 0
+	for g: Population.Genome in pop.genomes.slice(10):
+		copies += 1 if orig.has(g.net.params()) else 0
+	t.check(pop.genomes.slice(0, 10).map(func(g: Population.Genome) -> PackedFloat32Array: return g.net.params()) == best10 and copies == 30,
+		"25 %% kept: the 10 best of 40 go on unchanged; no mixing, no changes and no new ones: the other 30 are copies of parents (%d)" % copies)
+	NeuralNetwork.rng.seed = 6
+	var a := NeuralNetwork.new(PackedInt32Array([4, 3, 2]))
+	var b1 := a.clone().mutate(1.0, 0.05)
+	NeuralNetwork.rng.seed = 6
+	NeuralNetwork.new(PackedInt32Array([4, 3, 2]))
+	var b2 := a.clone().mutate(1.0, 1.5)
+	var d1 := 0.0
+	var d2 := 0.0
+	var pa := a.params()
+	for k in pa.size():
+		d1 += absf(b1.params()[k] - pa[k])
+		d2 += absf(b2.params()[k] - pa[k])
+	t.check(d2 > d1 * 5.0, "how far a change goes: 1.5 moves the weights much further than 0.05 (%.2f, %.2f)" % [d2, d1])
+	# the same on both simulation paths, with every setting changed
+	if Trainer.native_available():
+		var more := {score_distance = 700.0, score_gates = 350.0, score_finish = 900.0, score_speed = 120.0, cone_cost = 1.5, wall_second = 6.0, wall_hit = 0.5,
+			stall_time = 2.0, backwards = 12.0, min_pace = 10.0, gate_slack = 6.0, time_slack = 12.0, finish_cutoff = 1.1, variety = true}
+		_wall_costs_seen = 0
+		_lockstep("rookie-oval", "ride", 6, 41, "racer", null, more)
+		_lockstep("pine-ridge", "ride", 6, 42, "quadra", null, more)
+		t.check(_wall_costs_seen > 0, "the walls' own costs on both paths alike")
+	# variety: the start and the sensors
+	var tv := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false, variety = true})
+	var plain := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false})
+	var starts := tv.agents.map(func(ag: Trainer.Agent) -> float: return snappedf(ag.car.lat, 0.001))
+	var turned := tv.agents.any(func(ag: Trainer.Agent) -> bool: return absf(ag.car.yaw - plain.agents[0].car.yaw) > 1e-4)
+	var ns := PackedFloat64Array()
+	for k in 2000:
+		ns.append(Trainer.noise(3, k % 7, k, k % 9))
+	var lo := 1.0
+	var hi := -1.0
+	var mean := 0.0
+	for v in ns:
+		lo = minf(lo, v)
+		hi = maxf(hi, v)
+		mean += v / ns.size()
+	t.check(starts.size() == 6 and starts.reduce(func(m: Dictionary, v: float) -> Dictionary:
+		m[v] = true
+		return m, {}).size() == 6 and starts.all(func(v: float) -> bool: return absf(v - plain.agents[0].car.lat) <= 1.5 + 1e-6) and turned,
+		"variety: the six start up to 1.5 m aside, each its own way, and a little turned (%s)" % [starts])
+	t.check(lo < -0.95 and hi > 0.95 and absf(mean) < 0.05 and Trainer.noise(3, 1, 2, 3) == Trainer.noise(3, 1, 2, 3) and Trainer.noise(3, 1, 2, 3) != Trainer.noise(4, 1, 2, 3),
+		"its noise: -1..1, even, the same for the same numbers (%.3f..%.3f, mean %.3f)" % [lo, hi, mean])
+	# cooling, changes between rounds, stopping by itself
+	NeuralNetwork.rng.seed = 8
+	var tc := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 20, native = Trainer.native_available(), threads = 1, cooling = true, mutation_rate = 0.2, stop_stale = 0, stop_after = 3})
+	var gens: Array = []
+	tc.on_generation = func(e: Dictionary) -> void: gens.append(e)
+	var guard := 0
+	while gens.size() < 2 and guard < 100:
+		tc.step_many(600)
+		guard += 1
+	tc.set_evolution({mutation_size = 0.9, elite_share = 0.2, cooling = true, nothing = 1})
+	t.check(gens.size() == 2 and gens[0].rate == 0.2 and gens[1].rate < 0.2 and tc.population.mutation_size == 0.5, "cooling: after a new best the next round changes less (%s, %s)" % [gens[0].rate, gens[1].rate if gens.size() > 1 else "-"])
+	while gens.size() < 3 and guard < 200:
+		tc.step_many(600)
+		guard += 1
+	var at3: int = tc.generation
+	t.check(gens[2].get("changed", {}) == {mutation_size = [0.5, 0.9], elite_share = [0.05, 0.2]} and tc.population.mutation_size == 0.9 and tc.population.elite_share == 0.2,
+		"set while it ran: from the next round on, and that round says what changed (%s)" % [gens[2].get("changed")])
+	t.check(gens[2].get("stop") == "after 3 rounds" and tc.stop_reason == "after 3 rounds" and at3 == 3 and tc.sim_time == 0.0,
+		"stop after 3 rounds: it says so and step_many stops at the start of the next round")
+	tc.stop_reason = ""
+	tc.cfg.stop_after = 0
+	tc.cfg.stop_stale = 2
+	tc.stale = 1
+	tc.cool(false)
+	tc.stale = 5
+	var r5 := tc.cool_rate
+	tc.cool(false)
+	t.check(tc.cool_rate > r5 * 1.2 and tc.cool_rate <= 0.4, "cooling: %d rounds without a new best change more again, at most twice the player's share" % Trainer.COOL_WAIT)
+	tc.stale = 1
+	tc.rounds = 10
+	t.check(tc._stop_now() == "" and (func() -> String:
+		tc.stale = 2
+		return tc._stop_now()).call() == "no new best for 2 rounds", "stop with no new best for 2 rounds: on the second, not before")
+	# saved with the AI
+	var tf := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false, score_finish = 650.0, min_pace = 6.0, variety = true, cooling = true, stop_after = 100, mutation_size = 0.8})
+	var file := tf.export_best()
+	var back := Trainer.saved_settings(file)
+	t.check(file.settings.scoreFinish == 650.0 and file.settings.minPace == 6.0 and file.settings.variety == true and file.settings.stopAfter == 100 and
+		back.score_finish == 650.0 and back.min_pace == 6.0 and back.variety == true and back.cooling == true and back.stop_after == 100.0 and back.mutation_size == 0.8 and back.get("walls") == null,
+		"the AI's file keeps every setting (camelCase, the web game's way) and they read back: %s" % [back])
+	var parsed := Trainer.parse_network_file(file)
+	parsed.meta.fitness = 1234.0
+	var same := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false, score_finish = 650.0, min_pace = 6.0, variety = true, seed = parsed.net, seed_meta = parsed.meta})
+	var other := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false, score_finish = 600.0, min_pace = 6.0, variety = true, seed = parsed.net, seed_meta = parsed.meta})
+	var old_file: Dictionary = parsed.meta.duplicate(true)
+	for k: String in ["scoreDistance", "scoreGates", "scoreFinish", "scoreSpeed", "coneCost", "stallTime", "backwards", "minPace", "gateSlack", "timeSlack", "finishCutoff", "variety"]:
+		old_file.settings.erase(k)
+	var older := Trainer.new({tracks = [Tracks.build("rookie-oval")], population_size = 6, native = false, seed = parsed.net, seed_meta = old_file})
+	t.check(same.best_fitness == 1234.0 and other.population.best_ever == null and older.best_fitness == 1234.0,
+		"its score counts as the best so far only with the same scoring, rules and variety (a file from before: the usual ones)")
 
 
 ## A track run's results (exact numbers) for comparing two simulations.
@@ -905,6 +1050,71 @@ func _train_screen() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ai_save.json"))
 
 
+## (v7.6.0) The Tune panel, the chart's marks and stopping by itself, at Max and at 6×.
+func _train_tune() -> void:
+	t.section("tuning while it trains, and stopping by itself (v7.6.0)")
+	var prev_save := SaveData.path
+	SaveData.use_file("user://test_ai_save.json")
+	var app := FakeApp.new()
+	t.tree.root.add_child(app)
+	var heard: Array = []
+	TrainModeScript.session = null
+	var m: Node = _train(app, heard, _form({"stop_after": 2, "cooling": true, "mutation_rate": 0.2}))
+	var p: TrainRunPage = m.page
+	var s: Object = TrainModeScript.session
+	var tr: Trainer = s.trainer
+	t.check(not p.tune_box.visible and _keys_of(p).has("Tune") and is_equal_approx(p.tune_sliders.mutation_rate.value, 0.2) and p.tune_sliders.stop_after.value == 0.0 and tr.cfg.stop_after == 2 and p.cool_c.value == true,
+		"the Tune panel waits behind T, with the settings it trains with (its slider steps by 10: 2 rounds shows as 0)")
+	_press(app, m, "KeyT")
+	var open_ok: bool = p.tune_box.visible and p.at == p.tune_sliders.mutation_rate and _keys_of(p).has("Close tune") and p.view_rect().grow(2.0).encloses(p.tune_box.get_global_rect().grow(-1.0))
+	p.show_focus(true)
+	for k in 3:
+		_sort(p.tune_box) # (laid out, as after a frame)
+	p.move("right")
+	p.move("down")
+	p.move("right")
+	t.check(open_ok and is_equal_approx(tr._evo_next.get("mutation_rate", 0.0), 0.21) and is_equal_approx(tr._evo_next.get("mutation_size", 0.0), 0.55) and is_equal_approx(s.form.mutation_size, 0.55),
+		"T opens it over the cars; the arrows move its sliders: from the next round on (%s)" % [tr._evo_next])
+	_press(app, m, "Escape")
+	t.check(not p.tune_box.visible and m.get("_active") == true, "Esc closes the panel first")
+	# Max, until it stops by itself after two rounds
+	_press(app, m, "Digit3")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 60000 and not s.paused:
+		OS.delay_msec(30)
+		m.update(0.05)
+	m.update(0.05)
+	var h: Array = s.history
+	t.check(s.paused and s.stopped == "after 2 rounds" and m.get("_max") == null and h.size() == 2 and tr.generation == 2 and tr.sim_time == 0.0 and p.speed_c.value == "pause",
+		"stop after 2 rounds: at Max it pauses at the start of the third (%d rounds)" % h.size())
+	m.call("_show_numbers")
+	t.check(p.note_l.text.begins_with("It stopped by itself: after 2 rounds. The best is saved.") and SaveData.load_network() is Dictionary and float(SaveData.load_network().get("fitness", -1.0)) == tr.best_fitness,
+		"the page says why, and the best is saved (%s)" % p.note_l.text)
+	t.check(h[0].has("changed") and p.chart.marks == [1] and not p.chart.side.is_empty() and (p.chart.side.values as Array).size() == 2,
+		"the chart marks the round where it was tuned, and shows how much changes (cooling is on)")
+	var at := tr.steps_done()
+	for k in 5:
+		m.update(1.0 / 60.0)
+	t.check(tr.steps_done() == at, "paused: it stays there")
+	_press(app, m, "Digit2")
+	for k in 5:
+		m.update(1.0 / 60.0)
+	t.check(s.stopped == "" and tr.stop_reason == "" and tr.steps_done() > at and not s.paused, "2, 6×: it goes on")
+	m.exit()
+	m.queue_free()
+	app.queue_free()
+	TrainModeScript.session = null
+	SaveData.use_file(prev_save)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ai_save.json"))
+
+
+static func _sort(n: Node) -> void:
+	if n is Container:
+		n.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	for c in n.get_children():
+		_sort(c)
+
+
 ## The words of the keys at the bottom.
 func _keys_of(p: TrainRunPage) -> Array:
 	return p.prompts().map(func(d: Dictionary) -> String: return d.text)
@@ -915,11 +1125,21 @@ func _train_kept(app: FakeApp, tr: Trainer) -> void:
 	var s: Object = TrainModeScript.session
 	var on := _form({"fresh": false})
 	t.check(TrainModeScript.goes_on(on), "the same settings, going on with its AI: the kept session goes on")
-	var others: Array = [{"car": "kestrel"}, {"tracks": ["rookie-oval", "ramp-rally"]}, {"walls": "crash"}, {"population_size": 80}, {"laps": 2}, {"mutation_rate": 0.2}, {"fresh": true}]
+	var others: Array = [{"car": "kestrel"}, {"tracks": ["rookie-oval", "ramp-rally"]}, {"walls": "crash"}, {"population_size": 80}, {"laps": 2}, {"fresh": true},
+		{"score_finish": 600.0}, {"min_pace": 9.0}, {"variety": true}]
 	t.check(others.all(func(o: Dictionary) -> bool:
 		var f := on.duplicate()
 		f.merge(o, true)
-		return not TrainModeScript.goes_on(f)), "another car, track, rule, crowd, number of laps, size of change or beginners: a new one")
+		return not TrainModeScript.goes_on(f)), "another car, track, rule, crowd, number of laps, beginners, (v7.6.0) scoring, cut-off rule or variety: a new one")
+	var bred := on.duplicate()
+	bred.merge({"mutation_rate": 0.2, "elite_share": 0.1}, true)
+	var going: bool = TrainModeScript.goes_on(bred)
+	TrainModeScript.carry_on(bred)
+	t.check(going and tr._evo_next == {"mutation_rate": 0.2, "elite_share": 0.1} and s.form.mutation_rate == 0.2,
+		"(v7.6.0) another size of change or share kept: it goes on, with them from its next round")
+	tr._evo_next = {}
+	s.form.mutation_rate = 0.1
+	s.form.erase("elite_share")
 	SaveData.set_upgrades("racer", PackedInt32Array([1]))
 	t.check(not TrainModeScript.goes_on(on), "an upgrade bought since: a new one, with it")
 	SaveData.set_upgrades("racer", PackedInt32Array([0]))
@@ -1211,7 +1431,7 @@ func _fleet_cars() -> void:
 	t.check(all_same, "every car's spec reaches FleetSim as data, every number the same (%d keys; not read: %s)%s%s" % [
 		Trainer.spec_data(Cars.default_spec()).size() - NOT_READ.size(), ", ".join(NOT_READ),
 		"" if missing.is_empty() else "; missing: " + ", ".join(missing), "" if differ.is_empty() else "; differ: " + ", ".join(differ)])
-	t.check(String(ClassDB.instantiate("FleetSim").call("version")) == "trackrush-native 8", "the native library is version 8 (v7.5.0: walls cost points, the braking margin)")
+	t.check(String(ClassDB.instantiate("FleetSim").call("version")) == Trainer.NATIVE_VERSION and Trainer.NATIVE_VERSION == "trackrush-native 9", "the native library is version 9 (v7.6.0: the player's scoring, cone cost and variety)")
 	# lockstep, the other five cars on different tracks and rules
 	for c: Array in [["kestrel", "hairpin-valley", "crash"], ["thunder", "banked-speedway", "crash"], ["drifter", "ramp-rally", "crash"],
 			["dune", "rookie-oval", "ride"], ["vortex", "seaside-stunts", "crash"]]:

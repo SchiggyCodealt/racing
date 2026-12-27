@@ -40,6 +40,19 @@ constexpr double CLEAN_LAP = 2000.0, POINTS_PER_TANK = 16000.0;
 // (v6.27) Trainer.OFF_LINE (Cones.EDGE + Cones.RADIUS) and Cones.PENALTY
 constexpr double OFF_LINE = 0.45 + 0.25;
 constexpr double CONE_PENALTY = 0.5;
+// (v7.6.0) Trainer.VARIETY: the start shifted up to 1.5 m and turned up to 0.06 rad, the distance sensors
+// off by up to 4 %; the noise's k for the start's two numbers
+constexpr double VARIETY_SHIFT = 1.5, VARIETY_TURN = 0.06, VARIETY_SENSE = 0.04;
+constexpr int VARIETY_K_SHIFT = 100, VARIETY_K_TURN = 101;
+
+// (v7.6.0) Trainer.noise(): a number in -1..1 from four whole numbers, the same in GDScript
+inline double noise(int64_t seed, int64_t car, int64_t step, int64_t k) {
+	uint32_t h = (uint32_t)seed * 0x9E3779B1u + (uint32_t)car * 0x85EBCA77u + (uint32_t)step * 0xC2B2AE3Du + (uint32_t)k * 0x27D4EB2Fu;
+	h = (h ^ (h >> 15)) * 0x2C1B3C6Du;
+	h = (h ^ (h >> 12)) * 0x297A2D39u;
+	h = h ^ (h >> 15);
+	return (double)h / 2147483647.5 - 1.0;
+}
 constexpr double SENSOR_ANGLES[NR] = { 90, 60, 35, 15, 0, -15, -35, -60, -90 };
 constexpr double SENSOR_RANGE = 100.0;
 constexpr double AIM_BASE = 10.0, AIM_TIME = 0.6, AIM_FAR = 2.5;
@@ -403,6 +416,13 @@ void FleetSim::set_rules(const Dictionary &d) {
 	r.laps = (int)(int64_t)d.get("laps", 1);
 	r.nitro = (bool)d.get("nitro", true);
 	r.speed_cap = num(d, "speed_cap", INFINITY);
+	r.score_distance = num(d, "score_distance", 1000.0);
+	r.score_gates = num(d, "score_gates", 200.0);
+	r.score_finish = num(d, "score_finish", 500.0);
+	r.score_speed = num(d, "score_speed", 50.0);
+	r.cone_cost = num(d, "cone_cost", CONE_PENALTY);
+	r.variety = (bool)d.get("variety", false);
+	r.variety_seed = (int64_t)d.get("variety_seed", 0);
 }
 
 // The networks of the population: layer sizes and every network's weights and biases,
@@ -466,7 +486,12 @@ void FleetSim::begin_run() {
 	agents.resize(net_count);
 	for (int k = 0; k < net_count; k++) {
 		Agent &a = agents[k];
-		car_init(a.car, spec, track, track.start_idx);
+		if (rules.variety) {
+			car_init(a.car, spec, track, track.start_idx, VARIETY_SHIFT * noise(rules.variety_seed, k, 0, VARIETY_K_SHIFT),
+					VARIETY_TURN * noise(rules.variety_seed, k, 0, VARIETY_K_TURN));
+		} else {
+			car_init(a.car, spec, track, track.start_idx);
+		}
 		if (!rules.nitro) {
 			a.car.nitro = 0.0; // (a run without nitro)
 		}
@@ -494,16 +519,16 @@ double FleetSim::gate_deadline_for(const Agent &a, double from_prog, double now)
 double FleetSim::score(const Agent &a, double now) const {
 	double metres = maxf(0.0, (maxf(a.car.prog, a.max_prog - 3.0) - a.start_prog) * track.seg_len);
 	double frac = minf(1.0, metres / race_len);
-	double f = 1000.0 * frac + (200.0 * a.next_gate) / (int)track.gate_prog.size();
+	double f = rules.score_distance * frac + (rules.score_gates * a.next_gate) / (int)track.gate_prog.size();
 	if (a.race_finished) {
-		f += 500.0 * minf(1.5, ref_time / a.finish_time);
+		f += rules.score_finish * minf(1.5, ref_time / a.finish_time);
 	} else if (now > 1.0) {
-		f += 50.0 * minf(1.0, metres / now / rules.ref_speed);
+		f += rules.score_speed * minf(1.0, metres / now / rules.ref_speed);
 	}
 	if (a.car.wall_hits > 0) {
 		// (v7.5.0) Trainer.wall_seconds(): walls cost points, never more than the run earned
 		double lost = rules.wall_second * a.car.wall_hits / 60.0 + rules.wall_hit * a.wall_speed;
-		f = maxf(0.0, f - 500.0 * lost / ref_time);
+		f = maxf(0.0, f - rules.score_finish * lost / ref_time);
 	}
 	return f;
 }
@@ -651,13 +676,21 @@ void FleetSim::step_agent(Agent &a, int k, double dt, double now, double cutoff,
 	a.prev_z = car.z;
 	a.prev_yaw = car.yaw;
 	sense(a);
+	if (rules.variety) {
+		// (v7.6.0) Trainer.step: the distance sensors a little off
+		for (int r = 0; r < NR; r++) {
+			double v = (double)a.inputs[r] * (1.0 + VARIETY_SENSE * noise(rules.variety_seed, k, a.steps, r));
+			a.inputs[r] = (float)(v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v));
+		}
+	}
+	a.steps += 1;
 	drive(k, a);
 	car_step(car, spec, track, a.ctrl, dt);
 	if (track.open_edges) {
 		// (v6.27) Trainer.step: out over the cone line costs one cone's penalty (RaceState.penalize)
 		bool off_now = std::fabs(car.lat) - car.hw > OFF_LINE - spec.radius;
 		if (off_now && !a.off && !a.race_finished) {
-			a.race_time += CONE_PENALTY;
+			a.race_time += rules.cone_cost;
 		}
 		a.off = off_now;
 	}
@@ -1066,7 +1099,7 @@ PackedFloat64Array FleetSim::debug_drive(int start_idx, const PackedFloat64Array
 }
 
 String FleetSim::version() const {
-	return "trackrush-native 8";
+	return "trackrush-native 9";
 }
 
 void FleetSim::_bind_methods() {

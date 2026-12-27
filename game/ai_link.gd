@@ -76,6 +76,13 @@ static func saved_wall_rule(meta: Variant) -> String:
 	return str(_trainer().call("saved_wall_rule", meta)) if ready() else ""
 
 
+## (v7.6.0) Every training setting a network file was trained with, by the trainer's names (Trainer.saved_settings:
+## those it has; older files have only some).
+static func saved_settings(meta: Variant) -> Dictionary:
+	var r: Variant = _trainer().call("saved_settings", meta) if ready() else {}
+	return r if r is Dictionary else {}
+
+
 ## The car (sim/cars.gd id) a network file was trained with: its "car"; files without one (older
 ## ones, the browser version's, bare networks) are Racer networks.
 static func network_car(meta: Variant) -> String:
@@ -174,4 +181,5 @@ static func status_of(network: Dictionary, car_id: String = Cars.DEFAULT_CAR) ->
 		"laps": int(num.call("laps")),
 		"population": int(num.call("populationSize")),
 		"mutation": num.call("mutationRate"),
+		"settings": saved_settings(meta), # (v7.6.0: the page opens with them again)
 	}

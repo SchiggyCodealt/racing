@@ -8,6 +8,9 @@ extends Control
 ##   lines    [{name, color}]
 ##   rows     [[round, the first line's value, the second one's ...], ...], oldest first
 ##   empty    what stands there before the first round is over
+##   side     (v7.6.0) one more line on its own scale, thin, in its colour: {name, color, values [one per row],
+##            fmt (value -> words)}; {} none. Its name and latest value stand in the plot's top left corner.
+##   marks    (v7.6.0) rounds where something was changed: a thin line through the plot at each
 
 const W := preload("res://ui/widgets.gd")
 
@@ -20,6 +23,14 @@ var title := ""
 var step := ""
 var lines: Array = []
 var empty := ""
+var side: Dictionary = {}:
+	set(v):
+		side = v
+		queue_redraw()
+var marks: Array = []:
+	set(v):
+		marks = v
+		queue_redraw()
 var rows: Array = []:
 	set(v):
 		rows = v
@@ -103,6 +114,8 @@ func _draw() -> void:
 		draw_line(Vector2(r.position.x, y), Vector2(size.x, y), Color(1, 1, 1, 0.10 if k > 0 else 0.22), 1.0)
 		W.mid(self, _font(), UiStyle.T_TINY, r.position.x - 8.0, y, UiFormat.points(s * k), UiStyle.TEXT_3, HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_rounds(r)
+	_draw_marks(r)
+	_draw_side(r)
 	# the lines, the first one on top, each ending in a dot
 	for k in range(lines.size() - 1, -1, -1):
 		var pts := points_of(k, r, s * n)
@@ -127,6 +140,46 @@ func points_of(k: int, r: Rect2, top: float) -> PackedVector2Array:
 		out.append(Vector2(_x_of(r, to - 1), r.end.y - r.size.y * clampf(v / top, 0.0, 1.0)))
 		i = to
 	return out
+
+
+## (v7.6.0) A thin line where something was changed.
+func _draw_marks(r: Rect2) -> void:
+	if rows.size() < 2:
+		return
+	var a := float(rows[0][0])
+	var b := float(rows[-1][0])
+	for m: Variant in marks:
+		var v := float(m)
+		if v < a or v > b:
+			continue
+		var x := roundf(r.position.x + r.size.x * (v - a) / (b - a)) + 0.5
+		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(UiStyle.ACCENT, 0.55), 1.0)
+
+
+## (v7.6.0) The side line, on its own scale (its highest value a little under the top).
+func _draw_side(r: Rect2) -> void:
+	if side.is_empty() or rows.is_empty():
+		return
+	var vals: Array = side.values
+	var top := 0.0
+	for v: Variant in vals:
+		top = maxf(top, float(v))
+	if top <= 0.0 or vals.size() != rows.size():
+		return
+	top *= 1.15
+	var pts := PackedVector2Array()
+	var per := maxi(1, ceili(rows.size() / maxf(1.0, r.size.x)))
+	var i := 0
+	while i < rows.size():
+		var to := mini(rows.size(), i + per)
+		pts.append(Vector2(_x_of(r, to - 1), r.end.y - r.size.y * clampf(float(vals[to - 1]) / top, 0.0, 1.0)))
+		i = to
+	if pts.size() > 1:
+		draw_polyline(pts, side.color, 1.5, true)
+	# its name and latest value in the plot's top left corner
+	var x := r.position.x + 8.0
+	x += W.mid(self, UiStyle.font("text", UiStyle.T_TINY), UiStyle.T_TINY, x, r.position.y + 8.0, String(side.name), UiStyle.TEXT_2) + 5.0
+	W.mid(self, UiStyle.font("display_bold", UiStyle.T_SMALL, 0.0, true), UiStyle.T_SMALL, x, r.position.y + 8.0, String(side.fmt.call(float(vals[-1]))), side.color)
 
 
 func _dot(p: Vector2, c: Color) -> void:

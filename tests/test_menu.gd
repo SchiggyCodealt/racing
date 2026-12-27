@@ -249,9 +249,20 @@ func _wrong(menu: MainMenu, id: String) -> String:
 				return "%s over %s (%s, %s)" % [c, o[0], r, o[1]]
 		seen.append([c, r])
 	for c: Control in (menu.pages[id] as UiPage).live():
-		if not room.encloses(c.get_global_rect()):
+		var sc := _scrolled_in(c) # (v7.6.0: in a panel that scrolls, the panel must be inside)
+		if not room.encloses(sc.get_global_rect() if sc != null else c.get_global_rect()):
 			return "%s (to press) sticks out" % c
 	return ""
+
+
+## The ScrollContainer `c` is in, or null.
+static func _scrolled_in(c: Control) -> ScrollContainer:
+	var n := c.get_parent()
+	while n != null:
+		if n is ScrollContainer:
+			return n
+		n = n.get_parent()
+	return null
 
 
 ## Every page in windows of several shapes: the frame is never smaller than 1280 x 720 (the project's stretch),
@@ -320,7 +331,7 @@ func _fit(t) -> void:
 		# (the longest there is to say: its AI from another car and other tracks, on all the tracks)
 		UiData.store.network.car = "thunder"
 		menu.link("train")
-		for part: String in ["basics", "advanced"]:
+		for part: String in ["basics", "advanced", "scoring", "rules"]:
 			menu.train.part_c.pick(menu.train.part_c.index_of(part))
 			for ticks: Array in [[7], [21, 22], range(UiData.track_count())]:
 				menu.train.strip.tick(ticks)
@@ -1326,7 +1337,8 @@ func _train(t) -> void:
 		"as this AI trained last: %s" % p.tracks_l.text)
 	_keys(menu, ["Enter"])
 	var f: Dictionary = starts[0]
-	t.check(starts.size() == 1 and f.car == "racer" and f.tracks == st.trained_on and f.fresh == false and f.walls == st.walls and f.keys() == ["car", "tracks", "fresh", "walls", "population_size", "laps", "mutation_rate", "hidden"],
+	t.check(starts.size() == 1 and f.car == "racer" and f.tracks == st.trained_on and f.fresh == false and f.walls == st.walls and f.keys().slice(0, 8) == ["car", "tracks", "fresh", "walls", "population_size", "laps", "mutation_rate", "hidden"] and
+		TrainPage.SLIDERS.keys().all(func(k: String) -> bool: return f.has(k)) and f.cooling == false and f.variety == false,
 		"Enter starts at once: %s" % [f])
 	# the tracks: the frame moves, Enter ticks, and starts no training there
 	_keys(menu, ["ArrowDown"])
@@ -1358,8 +1370,43 @@ func _train(t) -> void:
 	p.strip.tick([0])
 	p.refresh()
 	t.check(sprint and not p.laps_c.disabled, "laps only with a circuit")
-	# beginners in its place
+	# (v7.6.0) scoring and rules: Tab goes on through the four parts
 	_keys(menu, ["Tab"])
+	var on_scoring: bool = p.scoring.visible and not p.advanced.visible and p.part_c.value == "scoring"
+	_keys(menu, ["Tab"])
+	t.check(on_scoring and p.rules_box.visible and p.part_c.value == "rules" and p.sliders.stall_time.is_visible_in_tree() and not p.sliders.score_finish.is_visible_in_tree(),
+		"Tab: the scoring, then the rules")
+	_keys(menu, ["Tab"])
+	t.check(p.basics.visible and p.part_c.value == "basics" and p.style_c.value == "balanced" and p.usual_btn.disabled == false, "and round to the basics; the usual scoring is Balanced (the crowd and changes aren't the usual ones: BACK TO USUAL can be pressed)")
+	p.style_c.pick(p.style_c.index_of("safe"))
+	f = p.form()
+	t.check(f.wall_second == 8.0 and f.wall_hit == 0.4 and f.score_finish == 400.0 and f.cone_cost == 1.0 and p.sliders.wall_second.value == 8.0, "Safe: walls and cones cost more, a smaller finish bonus")
+	p.sliders.score_gates.set_value(300.0)
+	t.check(p.style_c.value == "own" and p.form().score_gates == 300.0, "a slider moved on Scoring: its own style")
+	p.part_c.pick(p.part_c.index_of("rules"))
+	p.show_focus(true)
+	p.set_at(p.sliders.min_pace)
+	_keys(menu, ["ArrowRight"])
+	t.check(p.form().min_pace == 9.0 and p.sliders.min_pace.text() == "32 km/h", "on the rules the arrows step a slider: slowest pace 9 m/s (%s)" % p.sliders.min_pace.text())
+	p.part_c.pick(p.part_c.index_of("advanced"))
+	p.set_at(p.sliders.stop_stale)
+	var seen: bool = p.scroll.get_global_rect().encloses(p.sliders.stop_stale.get_global_rect().grow(-1.0)) or p.scroll.get_v_scroll_bar().max_value <= p.scroll.size.y
+	p.variety_c.pick(1)
+	p.cool_c.pick(1)
+	p.sliders.stop_stale.set_value(30.0)
+	f = p.form()
+	t.check(seen and f.variety and f.cooling and f.stop_stale == 30 and f.stop_after == 0, "advanced: variety, cooling, stop with no new best for 30 rounds (the panel scrolls to the highlight)")
+	p.part_c.pick(p.part_c.index_of("scoring"))
+	p.walls_c.pick(p.walls_c.index_of("crash"))
+	t.check(p.sliders.wall_second.disabled and p.sliders.wall_hit.disabled and not p.live().has(p.sliders.wall_hit), "walls put a car out: their costs can't be set")
+	p.walls_c.pick(p.walls_c.index_of("ride"))
+	p.back_to_usual()
+	f = p.form()
+	t.check(p.usual_btn.disabled and f.population_size == 80 and f.mutation_rate == 0.1 and f.score_gates == 200.0 and f.min_pace == 8.0 and not f.variety and not f.cooling and f.stop_stale == 0 and p.style_c.value == "balanced",
+		"BACK TO USUAL: every setting as usual again")
+	p.crowd_c.pick(p.crowd_c.index_of(160))
+	# beginners in its place
+	p.part_c.pick(p.part_c.index_of("basics"))
 	p.from_c.pick(1)
 	t.check(p.form().fresh and p.notes_l.text.begins_with("The beginners take the place of its AI of generation 60.") and p.text_l.text.begins_with("160 beginners start together"), "beginners: they take its place (%s)" % p.notes_l.text)
 	_keys(menu, ["PadX"], true)
@@ -1377,14 +1424,20 @@ func _train(t) -> void:
 	UiData.store.network.laps = 2
 	UiData.store.network.population = 45
 	UiData.store.network.mutation = 0.06
+	UiData.store.network.settings = {"score_finish": 650.0, "min_pace": 6.0, "variety": true, "mutation_size": 0.8, "stop_after": 100.0}
 	menu.link("train")
 	f = p.form()
+	t.check(f.score_finish == 650.0 and f.min_pace == 6.0 and f.variety and f.mutation_size == 0.8 and f.stop_after == 100 and f.score_gates == 200.0 and p.style_c.value == "own",
+		"(v7.6.0) and with the exact settings it trained with: %s" % [f])
 	t.check(p.stamp.text == "Generation 75 so far" and f.tracks == ["monaco"] and not f.fresh and f.walls == "crash" and f.laps == 2 and f.population_size == 40 and is_equal_approx(f.mutation_rate, 0.05), "after more training: how it trained last (a crowd of 45 is 40 here, 6 %% is 5 %%): %s" % [f])
 	# the next car has none: the menu's track, the usual settings, beginners
 	UiData.store.network = null
 	_keys(menu, ["KeyC"])
 	f = p.form()
-	t.check(p.name_l.text == "Train the Kestrel" and p.stamp.text == "Its first AI" and f == {"car": "kestrel", "tracks": [UiData.track_id(9)], "fresh": true, "walls": "ride", "population_size": 80, "laps": 1, "mutation_rate": 0.1, "hidden": [12]}
+	var usual := {"car": "kestrel", "tracks": [UiData.track_id(9)], "fresh": true, "walls": "ride", "population_size": 80, "laps": 1, "mutation_rate": 0.1, "hidden": [12], "cooling": false, "variety": false}
+	for k: String in TrainPage.SLIDERS:
+		usual[k] = int(TrainPage.USUAL[k]) if k.begins_with("stop_") else TrainPage.USUAL[k]
+	t.check(p.name_l.text == "Train the Kestrel" and p.stamp.text == "Its first AI" and f == usual
 		and p.from_c.options[0].off, "C: the next car, its first AI: beginners on the menu's track with the usual settings")
 	hm[0].free()
 	TrainPage._for = ""
@@ -1417,7 +1470,7 @@ func _reach(t) -> void:
 			for c: Control in p.live():
 				all[c] = true
 			seen[p.at] = true
-			if seen.size() == p.live().size() and i > 200:
+			if i > 200 and p.live().all(func(c: Control) -> bool: return seen.has(c)) and all.keys().all(func(c: Control) -> bool: return seen.has(c)):
 				break
 			p.move(["left", "right", "up", "down"][rng.randi() % 4])
 		found[0] += 1
@@ -1461,13 +1514,13 @@ func _reach(t) -> void:
 		menu.go_tab(id)
 		walk.call(id)
 	menu.link("train")
-	for i in 2:
+	for i in 4:
 		var part := menu.train.part_c
 		part.pick(i)
 		walk.call("training, " + String(part.value), func() -> void:
 			if part.index_of(part.value) != i:
 				part.pick(i))
-	t.check(lost.is_empty() and found[0] == 13 and found[1] >= 50, "%d stops on %d pages%s" % [found[1], found[0], "" if lost.is_empty() else ", not reached: " + "; ".join(lost)])
+	t.check(lost.is_empty() and found[0] == 15 and found[1] >= 50, "%d stops on %d pages%s" % [found[1], found[0], "" if lost.is_empty() else ", not reached: " + "; ".join(lost)])
 	hm[0].free()
 	RacePage.kind = "trial"
 	RacePage.laps = 0

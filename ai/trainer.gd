@@ -78,7 +78,60 @@ const DEFAULT_TRAINING: Dictionary = {
 	wall_hit = 0.2, # ... and each m/s of speed a wall takes (a brush 2-5 m/s, using one as a brake 20-45)
 	car_id = "racer",
 	nitro = true, # (v6.15) false: every car runs with an empty tank and no refills (the AI opponents' races have no nitro)
+	# (v7.6.0) the player's settings, from the training page (ui/pages/train_page.gd); see SCORING, the RULES
+	# below, EVOLUTION and the header
+	score_distance = 1000.0, # points for the whole race distance
+	score_gates = 200.0, # ... for all its checkpoints
+	score_finish = 500.0, # ... for finishing at the reference time (up to 1.5 times as many when quicker); walls cost from it
+	score_speed = 50.0, # ... for an unfinished run's average speed at 50 m/s
+	cone_cost = 0.5, # s on the clock for each time out over the cone line (Cones.PENALTY)
+	stall_time = 3.0, # the six rules that take a car out of the run (RULES)
+	backwards = 20.0,
+	min_pace = 8.0,
+	gate_slack = 10.0,
+	time_slack = 20.0,
+	finish_cutoff = 1.25,
+	mutation_size = 0.5, # breeding (Population; may change between two rounds: set_evolution)
+	elite_share = 0.05,
+	fresh_share = 0.03,
+	crossover = 0.7,
+	cooling = false, # the share that changes follows the progress (see cool())
+	stop_after = 0, # rounds of this session after which it stops by itself (0 = never)
+	stop_stale = 0, # ... or rounds without a new best (0 = never)
+	variety = false, # starts a little aside, sensors a little off (VARIETY)
 }
+
+## (v7.6.0) The scoring settings and the rules a saved score depends on: a network file's score only counts as
+## the best so far when they are the same (with the tracks, the laps and the wall rule).
+const SCORING: PackedStringArray = ["score_distance", "score_gates", "score_finish", "score_speed", "cone_cost", "wall_second", "wall_hit"]
+const RULE_KEYS: PackedStringArray = ["stall_time", "backwards", "min_pace", "gate_slack", "time_slack", "finish_cutoff"]
+## (v7.6.0) What can change while it trains (from the next round on): Population's settings and the trainer's own.
+const EVOLUTION: PackedStringArray = ["mutation_rate", "mutation_size", "elite_share", "fresh_share", "crossover", "cooling", "stop_after", "stop_stale"]
+## (v7.6.0) Each setting's range on the page: [least, most, step].
+const RANGES: Dictionary = {
+	score_distance = [0.0, 2000.0, 50.0], score_gates = [0.0, 1000.0, 25.0], score_finish = [0.0, 1500.0, 25.0], score_speed = [0.0, 200.0, 5.0],
+	cone_cost = [0.0, 3.0, 0.05], wall_second = [0.0, 20.0, 0.5], wall_hit = [0.0, 1.0, 0.05],
+	stall_time = [1.0, 10.0, 0.5], backwards = [5.0, 100.0, 5.0], min_pace = [2.0, 30.0, 1.0], gate_slack = [2.0, 40.0, 1.0],
+	time_slack = [5.0, 120.0, 5.0], finish_cutoff = [1.05, 3.0, 0.05],
+	mutation_rate = [0.01, 0.5, 0.01], mutation_size = [0.05, 2.0, 0.05], elite_share = [0.01, 0.3, 0.01], fresh_share = [0.0, 0.2, 0.01],
+	crossover = [0.0, 1.0, 0.05], stop_after = [0.0, 1000.0, 10.0], stop_stale = [0.0, 200.0, 5.0],
+}
+## (v7.6.0) The page's driving styles: the scoring each sets (Balanced: the usual one).
+const STYLES: Dictionary = {
+	safe = {score_distance = 1000.0, score_gates = 200.0, score_finish = 400.0, score_speed = 50.0, cone_cost = 1.0, wall_second = 8.0, wall_hit = 0.4},
+	balanced = {score_distance = 1000.0, score_gates = 200.0, score_finish = 500.0, score_speed = 50.0, cone_cost = 0.5, wall_second = 4.0, wall_hit = 0.2},
+	fast = {score_distance = 1000.0, score_gates = 200.0, score_finish = 700.0, score_speed = 50.0, cone_cost = 0.25, wall_second = 2.0, wall_hit = 0.1},
+}
+## (v7.6.0) Variety: how far aside a car may start (m), how far turned (rad), how far off its distance sensors
+## may be (a share); the noise's k for the start's two numbers. The same in native/src/fleet_sim.cpp.
+const VARIETY: Dictionary = {shift = 1.5, turn = 0.06, sense = 0.04, k_shift = 100, k_turn = 101}
+## (v7.6.0) Cooling: the share that changes goes down this much after a new best, and up this much each
+## COOL_WAIT rounds without one, between a quarter and twice the player's.
+const COOL_DOWN: float = 0.85
+const COOL_UP: float = 1.3
+const COOL_WAIT: int = 5
+## (v7.6.0) The native library this script needs (FleetSim.version()); an older one is not used.
+const NATIVE_VERSION: String = "trackrush-native 9"
 
 ## Training wall rules (see the header): value -> label in the training form's Walls menu.
 const WALL_RULES: Dictionary = {ride = "Ride them (car keeps going)", crash = "Crash out (car is out)"}
@@ -94,6 +147,16 @@ const RULES: Dictionary = {
 	finish_slack = 5.0,
 	ref_speed = 50.0, # m/s: finishing at this average speed earns the full 500 bonus
 }
+## (v7.6.0) The rules of this trainer: RULES with the player's six (cfg).
+var rules: Dictionary = RULES.duplicate()
+## (v7.6.0) The share that changes now (cooling moves it; else the player's), rounds without a new best, rounds
+## of this session, and why it stopped by itself ("" not): the training mode pauses on it.
+var cool_rate: float = 0.1
+var stale: int = 0
+var rounds: int = 0
+var stop_reason: String = ""
+var _evo_mutex := Mutex.new()
+var _evo_next: Dictionary = {}
 
 ## Format identifier and version of saved network files.
 const NETWORK_FORMAT: String = "trackmania-lite-network"
@@ -133,6 +196,8 @@ class Agent:
 	var off: bool = false
 	## (v6.15) the nitro tank's refills from clean gates (Sensors.NitroRefill)
 	var refills := Sensors.NitroRefill.new()
+	## (v7.6.0) steps driven this run: the sensor noise's clock (variety)
+	var steps: int = 0
 
 
 var cfg: Dictionary = {}
@@ -209,6 +274,19 @@ func _init(opts: Dictionary) -> void:
 	cfg.mutation_rate = float(cfg.mutation_rate)
 	cfg.car_id = String(cfg.car_id)
 	cfg.nitro = bool(cfg.nitro)
+	for k: String in RANGES:
+		var r: Array = RANGES[k]
+		cfg[k] = clampf(float(cfg[k]), r[0], r[1]) if _is_num(cfg[k]) else float(DEFAULT_TRAINING[k])
+	if cfg.walls != "ride":
+		cfg.wall_second = 0.0
+		cfg.wall_hit = 0.0
+	for k: String in ["cooling", "variety"]:
+		cfg[k] = bool(cfg[k])
+	for k: String in ["stop_after", "stop_stale"]:
+		cfg[k] = int(cfg[k])
+	for k: String in RULE_KEYS:
+		rules[k] = float(cfg[k])
+	cool_rate = cfg.mutation_rate
 	if not Cars.has_car(cfg.car_id):
 		cfg.car_id = Cars.DEFAULT_CAR
 	for t: Variant in opts.tracks:
@@ -245,7 +323,7 @@ func _init(opts: Dictionary) -> void:
 		var settings: Variant = meta.get("settings")
 		var laps: Variant = settings.get("laps", 1) if settings is Dictionary else 1
 		same_task = same_car and ",".join(on) == ",".join(ids) and JsMath.same(laps, cfg.laps) and saved_wall_rule(meta) == cfg.walls \
-			and saved_wall_cost(meta) == {wall_second = cfg.wall_second, wall_hit = cfg.wall_hit}
+			and saved_wall_cost(meta) == {wall_second = cfg.wall_second, wall_hit = cfg.wall_hit} and saved_task(meta) == task()
 	var seed_fitness: Variant = null
 	if same_task and _is_num(meta.get("fitness")):
 		seed_fitness = float(meta.fitness)
@@ -257,7 +335,8 @@ func _init(opts: Dictionary) -> void:
 		cfg.population_size = population.size()
 	else:
 		population = Population.new({size = cfg.population_size, sizes = sizes, mutation_rate = cfg.mutation_rate,
-			seed = seed, seed_fitness = seed_fitness, silent_outputs = PackedInt32Array([Sensors.NITRO_OUTPUT])})
+			seed = seed, seed_fitness = seed_fitness, silent_outputs = PackedInt32Array([Sensors.NITRO_OUTPUT]),
+			mutation_size = cfg.mutation_size, elite_share = cfg.elite_share, fresh_share = cfg.fresh_share, crossover = cfg.crossover})
 	if meta is Dictionary and same_car:
 		generation = int(meta.get("generation", 0)) if _is_num(meta.get("generation")) else 0
 		if meta.get("history") is Array:
@@ -298,6 +377,10 @@ func _start_native(threads: int, cls: String = "FleetSim") -> void:
 	if fleet == null:
 		native_note = "The fast training extension could not start: training runs in GDScript, which is much slower."
 		return
+	if cls == "FleetSim" and String(fleet.call("version")) != NATIVE_VERSION:
+		fleet = null # (an older library would ignore the newer settings)
+		native_note = "The fast training extension is an older one: training runs in GDScript, which is much slower."
+		return
 	fleet.call("set_spec", Trainer.spec_data(spec))
 	fleet.call("set_rules", rules_data())
 	_fleet_cap = speed_caps[track_pos]
@@ -329,7 +412,11 @@ func car_steps() -> int:
 ## The numbers FleetSim needs from the rules and settings (the sensors' speed scale is the
 ## car's own top speed, part of its spec).
 func rules_data() -> Dictionary:
-	var d: Dictionary = RULES.duplicate()
+	var d: Dictionary = rules.duplicate()
+	for k: String in ["score_distance", "score_gates", "score_finish", "score_speed", "cone_cost"]:
+		d[k] = cfg[k]
+	d.variety = cfg.variety
+	d.variety_seed = variety_seed()
 	d.walls_crash = cfg.walls == "crash"
 	d.wall_second = cfg.wall_second
 	d.wall_hit = cfg.wall_hit
@@ -440,8 +527,8 @@ func begin_track_run() -> void:
 		if _fleet_track != t:
 			fleet.call("set_track", Trainer.track_data(t, cfg.laps, spec))
 			_fleet_track = t
-		if _fleet_cap != speed_caps[track_pos]:
-			fleet.call("set_rules", rules_data())
+		if _fleet_cap != speed_caps[track_pos] or cfg.variety:
+			fleet.call("set_rules", rules_data()) # (with variety every run has its own noise)
 			_fleet_cap = speed_caps[track_pos]
 		if _fleet_nets_gen != generation:
 			fleet.call("set_networks", sizes, population.all_params(), population.size())
@@ -459,8 +546,8 @@ func begin_track_run() -> void:
 func use_track(t: BuiltTrack) -> BuiltTrack:
 	track = t
 	race_len = TrackBuilder.race_length(t, cfg.laps if t.closed else 1)
-	ref_time = race_len / RULES.ref_speed
-	time_limit = race_len / RULES.min_pace + RULES.time_slack
+	ref_time = race_len / rules.ref_speed
+	time_limit = race_len / rules.min_pace + rules.time_slack
 	return t
 
 
@@ -468,6 +555,14 @@ func use_track(t: BuiltTrack) -> BuiltTrack:
 func new_agent(g: Population.Genome, i: int) -> Agent:
 	var a := Agent.new()
 	var car := Car.new(track, -1, spec)
+	if cfg.variety:
+		# (v7.6.0) a little aside and turned (FleetSim: car_init with shift and turn)
+		var seed := variety_seed()
+		var si: int = maxi(0, mini(track.count - 1, track.start_idx))
+		var yaw: float = atan2(track.tx[si], track.tz[si])
+		var shift: float = VARIETY.shift * noise(seed, i, 0, VARIETY.k_shift)
+		car.place(track, track.start_idx, {x = track.px[si] + cos(yaw) * shift, z = track.pz[si] - sin(yaw) * shift,
+			yaw = yaw + VARIETY.turn * noise(seed, i, 0, VARIETY.k_turn), vx = 0.0, vz = 0.0, idx = mini(si, track.seg_count - 1), laps = 0})
 	if not cfg.nitro:
 		car.nitro = 0.0 # (v6.15: a run without nitro)
 	a.index = i
@@ -486,14 +581,17 @@ func new_agent(g: Population.Genome, i: int) -> Agent:
 func gate_deadline(a: Agent, from_prog: float, now: float) -> float:
 	var g: Dictionary = a.race.gates[mini(a.race.next_gate, a.race.gates.size() - 1)]
 	var metres: float = maxf(0.0, (float(g.prog) - from_prog) * track.seg_len)
-	return now + metres / RULES.min_pace + RULES.gate_slack
+	return now + metres / rules.min_pace + rules.gate_slack
 
 
 ## Advance `n` fixed steps (1/60 s), crossing run and generation ends as needed.
 func step_many(n: int) -> void:
+	var go_on: bool = stop_reason == ""
 	if fleet == null:
 		for k in n:
 			step(STEP)
+			if go_on and stop_reason != "":
+				return # (v7.6.0: it stopped by itself, at the start of a round)
 		return
 	while n > 0:
 		var done: int = int(fleet.call("step", n, STEP))
@@ -502,6 +600,8 @@ func step_many(n: int) -> void:
 		if bool(fleet.call("is_run_over")):
 			_merge_native_times()
 			_end_native_run()
+			if go_on and stop_reason != "":
+				return
 		elif done == 0:
 			break
 
@@ -518,7 +618,7 @@ func step(dt: float) -> void:
 	var t: BuiltTrack = track
 	sim_time += dt
 	var now: float = sim_time
-	var cutoff: float = first_finish * RULES.finish_cutoff + RULES.finish_slack if first_finish != INF else INF
+	var cutoff: float = first_finish * rules.finish_cutoff + rules.finish_slack if first_finish != INF else INF
 	var any_alive: bool = false
 	var seg_len: float = t.seg_len
 	var crash: bool = cfg.walls == "crash"
@@ -533,6 +633,12 @@ func step(dt: float) -> void:
 		p.yaw = car.yaw
 		_gd_car_steps += 1
 		Sensors.sense(t, car, a.inputs, a.rays)
+		if cfg.variety:
+			# (v7.6.0) the distance sensors a little off (FleetSim the same)
+			var seed := variety_seed()
+			for r in Sensors.NR:
+				a.inputs[r] = clampf(a.inputs[r] * (1.0 + VARIETY.sense * noise(seed, a.index, a.steps, r)), 0.0, 1.0)
+		a.steps += 1
 		Sensors.drive_network(a.net, a.inputs, _mirrored, _ctrl)
 		Sensors.govern(_ctrl, car, speed_caps[track_pos])
 		car.step(t, _ctrl, dt)
@@ -541,7 +647,7 @@ func step(dt: float) -> void:
 			# cone's penalty (Cones.PENALTY s on its clock), so the AI learns to stay on the road
 			var off_now: bool = absf(car.lat) - car._hw > OFF_LINE - car.spec.radius
 			if off_now and not a.off:
-				a.race.penalize(Cones.PENALTY)
+				a.race.penalize(cfg.cone_cost) # (v7.6.0: the player's cone cost, Cones.PENALTY as usual)
 			a.off = off_now
 		var events: Array[Dictionary] = a.race.update(car, dt)
 		if cfg.nitro:
@@ -569,9 +675,9 @@ func step(dt: float) -> void:
 				first_finish = a.race.finish_time
 		elif car.hit_wall and crash:
 			reason = "wall"
-		elif (a.max_prog - car.prog) * seg_len > RULES.backwards:
+		elif (a.max_prog - car.prog) * seg_len > rules.backwards:
 			reason = "backwards"
-		elif now - a.last_improve > RULES.stall_time:
+		elif now - a.last_improve > rules.stall_time:
 			reason = "stalled"
 		elif now > a.gate_deadline:
 			reason = "too slow"
@@ -597,14 +703,14 @@ func step(dt: float) -> void:
 func score(a: Agent) -> float:
 	var metres: float = maxf(0.0, (maxf(a.car.prog, a.max_prog - 3.0) - a.start_prog) * track.seg_len)
 	var frac: float = minf(1.0, metres / race_len)
-	var f: float = 1000.0 * frac + (200.0 * a.race.next_gate) / a.race.total_gates()
+	var f: float = cfg.score_distance * frac + (cfg.score_gates * a.race.next_gate) / a.race.total_gates()
 	if a.race.finished:
-		f += 500.0 * minf(1.5, ref_time / a.race.finish_time)
+		f += cfg.score_finish * minf(1.5, ref_time / a.race.finish_time)
 	elif sim_time > 1.0:
-		f += 50.0 * minf(1.0, metres / sim_time / RULES.ref_speed)
+		f += cfg.score_speed * minf(1.0, metres / sim_time / rules.ref_speed)
 	if a.car.wall_hits > 0:
 		# (v7.5.0) walls cost points, never more than the run earned
-		f = maxf(0.0, f - 500.0 * wall_seconds(a.car.wall_hits, a.wall_speed, cfg.wall_second, cfg.wall_hit) / ref_time)
+		f = maxf(0.0, f - cfg.score_finish * wall_seconds(a.car.wall_hits, a.wall_speed, cfg.wall_second, cfg.wall_hit) / ref_time)
 	return f
 
 
@@ -642,13 +748,166 @@ func end_generation() -> void:
 	var genomes: Array[Population.Genome] = population.genomes
 	for i in genomes.size():
 		genomes[i].fitness = gen_scores[i] / tracks.size()
+	var changed: Dictionary = _take_evolution() # (v7.6.0: what the player changed while it ran)
+	var before: float = best_fitness if population.best_ever != null else -INF
 	var stats: Dictionary = population.evolve()
-	var entry: Dictionary = {gen = generation, best = float(stats.best), avg = float(stats.avg)}
+	var improved: bool = population.best_ever.fitness > before
+	var entry: Dictionary = {gen = generation, best = float(stats.best), avg = float(stats.avg), rate = population.mutation_rate}
+	if not changed.is_empty():
+		entry.changed = changed
+	rounds += 1
+	stale = 0 if improved else stale + 1
+	cool(improved)
+	stop_reason = _stop_now()
+	if stop_reason != "":
+		entry.stop = stop_reason
 	history.append(entry)
 	generation += 1
 	if on_generation.is_valid():
 		on_generation.call(entry)
 	begin_generation()
+
+
+## (v7.6.0) After a round with cooling: a new best makes the changes smaller, COOL_WAIT rounds without one
+## make them bigger, between a quarter and twice the player's share. Without it: the player's.
+func cool(improved: bool) -> void:
+	var base: float = cfg.mutation_rate
+	if not cfg.cooling:
+		cool_rate = base
+	elif improved:
+		cool_rate = maxf(base * 0.25, cool_rate * COOL_DOWN)
+	elif stale > 0 and stale % COOL_WAIT == 0:
+		cool_rate = minf(base * 2.0, cool_rate * COOL_UP)
+	population.mutation_rate = cool_rate
+
+
+## (v7.6.0) Why it stops by itself after this round, "" it goes on. Each only once: going on after it, it
+## doesn't stop again at once.
+func _stop_now() -> String:
+	if int(cfg.stop_after) > 0 and rounds == int(cfg.stop_after):
+		return "after %d rounds" % rounds
+	if int(cfg.stop_stale) > 0 and stale == int(cfg.stop_stale):
+		return "no new best for %d rounds" % stale
+	return ""
+
+
+## (v7.6.0) The breeding settings now: {mutation_rate (the player's), mutation_size, elite_share, fresh_share,
+## crossover, cooling, stop_after, stop_stale}.
+func evolution() -> Dictionary:
+	var d: Dictionary = {}
+	for k: String in EVOLUTION:
+		d[k] = cfg[k]
+	return d
+
+
+## (v7.6.0) Change the breeding settings (keys of EVOLUTION) from the next round on. Safe from another thread
+## while the Max thread runs the trainer.
+func set_evolution(d: Dictionary) -> void:
+	_evo_mutex.lock()
+	for k: String in d:
+		if EVOLUTION.has(k):
+			_evo_next[k] = d[k]
+	_evo_mutex.unlock()
+
+
+## The changes set_evolution() left, applied: {key: [old, new]} of those that changed.
+func _take_evolution() -> Dictionary:
+	_evo_mutex.lock()
+	var next := _evo_next
+	_evo_next = {}
+	_evo_mutex.unlock()
+	var out: Dictionary = {}
+	for k: String in next:
+		var v: Variant = next[k]
+		if k in ["cooling"]:
+			v = bool(v)
+		elif k in ["stop_after", "stop_stale"]:
+			v = int(clampf(float(v), RANGES[k][0], RANGES[k][1]))
+		else:
+			v = clampf(float(v), RANGES[k][0], RANGES[k][1])
+		if v != cfg[k]:
+			out[k] = [cfg[k], v]
+			cfg[k] = v
+	if out.has("mutation_rate") or out.has("cooling"):
+		cool_rate = cfg.mutation_rate
+		population.mutation_rate = cool_rate
+	population.mutation_size = cfg.mutation_size
+	population.elite_share = cfg.elite_share
+	population.fresh_share = cfg.fresh_share
+	population.crossover = cfg.crossover
+	if out.has("stop_after"):
+		rounds = 0 # (counted again from the change)
+	return out
+
+
+## (v7.6.0) A number in -1..1 from four whole numbers (>= 0): the noise of variety, the same in FleetSim.
+static func noise(seed: int, car: int, step: int, k: int) -> float:
+	var h: int = (seed * 0x9E3779B1 + car * 0x85EBCA77 + step * 0xC2B2AE3D + k * 0x27D4EB2F) & 0xFFFFFFFF
+	h = ((h ^ (h >> 15)) * 0x2C1B3C6D) & 0xFFFFFFFF
+	h = ((h ^ (h >> 12)) * 0x297A2D39) & 0xFFFFFFFF
+	h = h ^ (h >> 15)
+	return h / 2147483647.5 - 1.0
+
+
+## (v7.6.0) The noise's seed of the run in progress: each round and track its own.
+func variety_seed() -> int:
+	return generation * 256 + track_pos
+
+
+## (v7.6.0) The settings a score depends on beyond the tracks, laps and walls: the scoring (without the wall
+## cost, see saved_wall_cost), the rules and variety.
+func task() -> Dictionary:
+	var d: Dictionary = {}
+	for k: String in SCORING:
+		if not k.begins_with("wall_"):
+			d[k] = float(cfg[k])
+	for k: String in RULE_KEYS:
+		d[k] = float(cfg[k])
+	d.variety = bool(cfg.variety)
+	return d
+
+
+## (v7.6.0) task() of a saved network file: files from before had the usual ones.
+static func saved_task(meta: Variant) -> Dictionary:
+	var settings: Variant = (meta as Dictionary).get("settings") if meta is Dictionary else null
+	var d: Dictionary = {}
+	for k: String in SCORING:
+		if not k.begins_with("wall_"):
+			d[k] = float(DEFAULT_TRAINING[k])
+	for k: String in RULE_KEYS:
+		d[k] = float(DEFAULT_TRAINING[k])
+	d.variety = false
+	if settings is Dictionary:
+		for k: String in d:
+			var v: Variant = settings.get(file_key(k))
+			if k == "variety":
+				d[k] = v == true
+			elif _is_num(v):
+				d[k] = float(v)
+	return d
+
+
+## (v7.6.0) A setting's name in network files (their names are the web game's: camelCase).
+static func file_key(k: String) -> String:
+	return k.to_camel_case()
+
+
+## (v7.6.0) Every setting of the page a saved network file trained with, by DEFAULT_TRAINING's names (those
+## it has: older files have only some).
+static func saved_settings(meta: Variant) -> Dictionary:
+	var settings: Variant = (meta as Dictionary).get("settings") if meta is Dictionary else null
+	var out: Dictionary = {}
+	if not (settings is Dictionary):
+		return out
+	for k: String in DEFAULT_TRAINING:
+		var v: Variant = settings.get(file_key(k))
+		if v == null:
+			continue
+		if DEFAULT_TRAINING[k] is bool:
+			out[k] = v == true
+		elif _is_num(v) and _is_num(DEFAULT_TRAINING[k]):
+			out[k] = float(v)
+	return out
 
 
 # ---- native run bookkeeping ---------------------------------------------------------------
@@ -825,6 +1084,10 @@ func export_network(net: NeuralNetwork, fitness: float) -> Dictionary:
 		hist.append(h.duplicate())
 	var settings: Dictionary = {populationSize = cfg.population_size, mutationRate = cfg.mutation_rate, laps = cfg.laps, walls = cfg.walls,
 		wallSecond = cfg.wall_second, wallHit = cfg.wall_hit}
+	# (v7.6.0) the player's other settings, so its page opens with them again
+	for k: String in Array(SCORING) + Array(RULE_KEYS) + Array(EVOLUTION) + ["variety"]:
+		if not settings.has(file_key(k)):
+			settings[file_key(k)] = cfg[k]
 	if speed_caps.count(INF) < speed_caps.size():
 		settings.speedCaps = Array(speed_caps).map(func(cap: float) -> Variant: return cap if cap < INF else null)
 	return {

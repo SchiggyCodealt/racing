@@ -277,7 +277,13 @@ static func training(p: TrainRunPage, state: String) -> void:
 	for k in 0 if first else (300 if most else 60):
 		var best := (98765.4 if most else 1417.0) * (1.0 - exp(-k / 14.0)) * (0.94 + 0.06 * sin(k * 1.7))
 		history.append({"gen": k + (12044 if most else 0), "best": best, "avg": best * (0.42 + 0.1 * sin(k * 0.6))})
-	p.set_history(history)
+		if state == "tune": # (v7.6.0: changes that follow progress, tuned in round 31)
+			history[-1].rate = 0.1 * pow(0.97, k) + (0.03 if k > 40 else 0.0)
+			if k == 30:
+				history[-1].changed = {"mutation_size": [0.5, 0.8]}
+	p.set_history(history, state == "tune")
+	p.tune_box.visible = state == "tune"
+	p.set_tune({"mutation_rate": 0.1, "mutation_size": 0.8, "elite_share": 0.05, "fresh_share": 0.03, "crossover": 0.7, "stop_after": 0, "stop_stale": 40, "cooling": true})
 	p.sync("max" if state == "max" else "1", false, "overview" if state == "above" else "chase")
 	p.rest(state == "max", 1234, true)
 	p.set_race(locked)
@@ -411,6 +417,10 @@ static func training_fits(p: TrainRunPage, room: Rect2) -> String:
 		w = "the car's panel is %d wide: its line is too long" % roundi(p.car_box.size.x)
 	if w == "" and p.bar.get_combined_minimum_size().x > room.size.x - 2.0 * UiStyle.EDGE:
 		w = "the bar needs %d" % roundi(p.bar.get_combined_minimum_size().x)
+	if w == "" and p.tune_box.visible:
+		w = apart(room, [p.tune_box, p.table, p.car_box, p.chart_box, p.bar])
+		if w == "" and not p.view_rect().grow(1.0).encloses(p.tune_box.get_global_rect()):
+			w = "the Tune panel leaves the cars' part"
 	if w == "" and p.view_rect().size.x < 440.0:
 		w = "only %d are left for the cars" % roundi(p.view_rect().size.x)
 	return w

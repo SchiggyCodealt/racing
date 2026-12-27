@@ -1460,7 +1460,7 @@ void attitude(CarState &c, const Track &track, const Loc &loc, double dt) {
 
 // Car._init + Car.place(track, sample_idx) without a snapshot: a car standing on the
 // sample, facing along the track, with a full nitro tank.
-void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx) {
+void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx, double shift, double turn) {
 	car = CarState();
 	CarState &c = car;
 	c.rpm = P.idle_rpm;
@@ -1469,6 +1469,12 @@ void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx) 
 	c.x = track.px[i];
 	c.z = track.pz[i];
 	c.yaw = std::atan2(track.tx[i], track.tz[i]);
+	if (shift != 0.0 || turn != 0.0) {
+		// (v7.6.0) Trainer.new_agent with variety: to the left by `shift`, turned by `turn`
+		c.x = c.x + std::cos(c.yaw) * shift;
+		c.z = c.z - std::sin(c.yaw) * shift;
+		c.yaw = c.yaw + turn;
+	}
 	c.vx = 0.0;
 	c.vz = 0.0;
 	c.vy = 0.0;

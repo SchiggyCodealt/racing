@@ -25,7 +25,8 @@ bool collide_capsule(const Track &track, double p0x, double p0z, double p1x, dou
 		double max_behind = 1.6);
 
 // Car.new(track, sample_idx, spec) / Car.place(track, sample_idx) without a snapshot.
-void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx);
+// (v7.6.0) shift: metres to the left of the line, turn: radians added to the heading (Car.place with a state)
+void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx, double shift = 0.0, double turn = 0.0);
 // Car.step(track, ctrl, dt)
 void car_step(CarState &car, const Spec &P, const Track &track, const Controls &ctrl, double dt);
 

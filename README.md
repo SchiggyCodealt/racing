@@ -195,6 +195,12 @@ as before. In a [grid race](#grid-races) the six cars together spend 2 seconds a
 by side keep more apart: a third of the hard knocks. An AI you train yourself learns to brake the same way
 (see [Training the AI](#training-the-ai)); one you have already drives as it did until you train it further.
 
+Version 7.6.0 hands you **the AI's training**: a driving style (Safe, Balanced, Fast), every number of its scoring and of
+the rules that take a car out of a round, how it breeds (how far a change goes, how many of the best are kept, new random
+cars, how often two parents are mixed), changes that grow smaller as it improves, a little variety at the start and in what
+it senses, and stopping by itself after so many rounds. A **Tune** panel (T) changes how it breeds while it trains, and the
+AI's file keeps every setting (see [Training the AI](#training-the-ai)).
+
 ![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
 
 | Driving at night | After a grid race |
@@ -207,7 +213,7 @@ by side keep more apart: a third of the hard knocks. An AI you train yourself le
 
 ### The ready-made game (no installation)
 
-1. Get `TrackRush-7.5.0-windows.zip`. It is made with the export steps in
+1. Get `TrackRush-7.6.0-windows.zip`. It is made with the export steps in
    [Making the game files](#making-the-game-files-export); it is not stored in the repository
    itself (it is about 40 MB), so it is shared separately, for example attached to a release on
    the repository's GitHub **Releases** page.
@@ -1692,11 +1698,30 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
    - **A car that hits a wall**: **Drives on** goes on racing, but loses points for every touch, more the harder it hits
      and the longer it scrapes along, so the AI learns to brake. **Is out** takes the car out of the round the moment it
      touches a wall, or a cone where there are no walls.
-   - **Advanced** (**Tab**, X on the gamepad) has the rest. **Cars at once**: 20 to 400, normally 80; more find the way in
-     fewer rounds, but each round takes longer. **Laps of a circuit**: 1 is quickest; an AI trained on one lap can still
-     race three. **How much changes** from round to round: the chance that each connection in a brain is nudged,
-     normally 10 %. **Brain cells**: how many sit between what it senses and what it does, 12 or for example two layers
-     of 16 and 8. An AI keeps the brain it has.
+   - **Driving style** (version 7.6.0): **Safe** makes walls and cones cost twice as much and the bonus for a quick finish
+     smaller, **Balanced** is the usual scoring, **Fast** makes walls and cones cost half and the finish bonus bigger. Move
+     any number on **Scoring** and it is **Your own**.
+   - **Advanced** (**Tab**, X on the gamepad; Tab goes on through all four parts) has the rest. **Cars at once**: 20 to 400,
+     normally 80; more find the way in fewer rounds, but each round takes longer. **Laps of a circuit**: 1 is quickest; an AI
+     trained on one lap can still race three. **How much changes** from round to round: the chance that each connection in
+     a brain is nudged, normally 10 %. **Brain cells**: how many sit between what it senses and what it does, 12 or for
+     example two layers of 16 and 8. An AI keeps the brain it has. Since version 7.6.0 also, each a slider:
+     **How far a change goes** (0.50: how far a nudged connection moves), **Best kept as they are** (5 %), **New random
+     cars** (3 %), **Two parents mixed** (70 %: how often a new car mixes two good ones instead of copying one), **Stop
+     after** so many rounds and **Stop with no new best for** so many rounds (both Never at first: it then pauses by
+     itself and keeps the best), **Changes follow progress** (off: when on, a new best makes the next changes smaller and
+     five rounds without one bigger, between a quarter and twice How much changes) and **Variety** (off: when on, each car
+     starts up to 1.5 m aside and a little turned, and its distance sensors are up to 4 % off, so it copes with more, but
+     learns slower).
+   - **Scoring** (version 7.6.0): the points for getting far (1000 for the whole distance), for the checkpoints (200), for
+     finishing quickly (500 at 180 km/h on average, up to half as much again when quicker) and for the speed of a car that
+     doesn't finish (50); what each second against a wall (4 s) and each m/s of speed a wall takes (0.2 s) cost, and the
+     seconds for going out over the cones (0.5 s).
+   - **Rules** (version 7.6.0): when a car is out of the round: stuck for 3 s, 20 m the wrong way, slower than 29 km/h
+     from checkpoint to checkpoint with 10 s extra for each and 20 s for the race, or still driving when the winner's time
+     has gone by 1.25 times (and 5 s).
+   - Every slider has a white mark at its usual value, its number turns white when it differs, and the panel scrolls where
+     they don't all fit (the arrows go row by row). **BACK TO USUAL**, beside START TRAINING, puts every setting back.
 3. The crowd sets off, and the page around it shows how it goes. What you can do:
 
 | Key | Gamepad | |
@@ -1708,6 +1733,7 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
 | F | View | Back to the car in the lead |
 | Enter | A | **Watch it**: the best one so far drives alone |
 | N | X | **Race it**: you race it, on a track that is open to you |
+| T | | (version 7.6.0) **Tune**: how it breeds, changed while it trains (below) |
 | O | | The settings |
 | Esc | B | **Done**: back to the AI lab. The training waits, and **Train more** with the same settings goes on where it was |
 
@@ -1716,6 +1742,14 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
 | The advanced settings | From above |
 | --- | --- |
 | ![The same page with Advanced picked: how many cars at once, the laps of a circuit, how much changes from round to round, and the brain cells, greyed out with the note that its AI keeps the 12 it has](docs/screenshots/training-advanced.png) | ![An AI training on Silverstone seen from above: the whole circuit as a line, with white dots for the cars strung out along it, a yellow one for the car in the lead and a grey one for a car that got stuck](docs/screenshots/training-above.png) |
+
+**Tune** (version 7.6.0) opens a panel over the cars with How much changes, How far a change goes, Best kept as they are,
+New random cars, Two parents mixed, Stop after, Stop with no new best for and Changes follow progress. What you set counts
+from the next round on, and a thin yellow line on the score chart marks the round. The scoring, the rules and variety stay as
+they were when it started: a score is only worth comparing with scores earned by the same rules. When **Changes follow
+progress** is on (or you changed How much changes) the chart also shows how much changes, round by round, as a thin yellow
+line of its own scale. When it **stops by itself** it pauses at the start of the next round, the best is saved and the line
+under the generation says why; pick a speed to go on.
 
 **Max** draws none of the 3D view: the track's photo stands there, with how many times faster than real time it goes. It runs on
 a background thread with the native trainer (FleetSim, a small C++ library in `bin/` that steps the whole crowd on
@@ -1796,13 +1830,15 @@ in generation 17, Monaco in generation 70, against generation 1 with **Drives on
   - The network is also run on the mirror image of its inputs and the two answers are combined, so it
     drives left and right corners the same way.
 - **Evolution** (`ai/genetic.gd`): the top 5 % survive unchanged, parents are picked by tournament
-  selection, children mix their parents neuron by neuron and are then mutated. A few random newcomers keep diversity up.
+  selection, children mix their parents neuron by neuron (70 % of them; the others copy one parent) and are then mutated.
+  A few random newcomers (3 %) keep diversity up. Since version 7.6.0 each of these numbers is a setting.
 - **Fitness** (`ai/trainer.gd`; the game calls it the **score**): 1000 × share of the race distance covered, + 200 × share of checkpoints reached,
   + a bonus for finishing that grows the faster the car finishes, - (version 7.5.0) what walls cost: every second against one
   counts like 4 s lost on the finish, every 1 m/s of speed a wall takes like 0.2 s (cars that drive on; 0 at the least).
   A car is out of the round when it touches a wall
   (only when a car that hits one **is out**), stalls, drives backwards, is too slow to reach the next checkpoint, falls far
-  behind the first car to finish, or runs out of time. Time limits scale with the length of the track.
+  behind the first car to finish, or runs out of time. Time limits scale with the length of the track. Since version
+  7.6.0 every number here is a setting (Scoring and Rules on the training page).
 
 ### Saving and loading a network
 
@@ -1824,7 +1860,9 @@ trained further. A score from before version 7.5.0 was earned while walls cost n
 training sets a new one. The file contains the weights, the layer sizes, the sensor version,
 the car it was trained with (`"car": "thunder"`; a file without it, like every browser file and those of versions
 6.0-6.1, is a Racer network), the generation count, the fitness history, the tracks and wall rule it was trained
-with and the AI's best times. Networks from version 1 of the game (11 inputs) can't be used with these sensors
+with and the AI's best times. Since version 7.6.0 it keeps every setting of the training page too (`"settings"`, for
+example `"scoreFinish": 650`), and the page opens with them again; its score only counts as the best so far when the
+scoring, the rules and variety are the same as now (a file from before had the usual ones). Networks from version 1 of the game (11 inputs) can't be used with these sensors
 and are refused with a message.
 
 ### Watching and racing the AI
@@ -2023,7 +2061,7 @@ In the Godot editor:
 2. **Project → Export…**, pick **Windows Desktop**, click **Export Project…**, untick **Export With Debug**,
    and save as `build/windows/TrackRush.exe`.
 3. For a zip to share: put `TrackRush.exe` and `libtrackrush.windows.template_release.x86_64.dll` (plus a short
-   README) in a zip, like `TrackRush-7.5.0-windows.zip`.
+   README) in a zip, like `TrackRush-7.6.0-windows.zip`.
 
 From the command line (the same presets; delete the `.godot` folder first for a clean build):
 
@@ -2033,8 +2071,8 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/Track
 godot --headless --path . --export-release "Linux" build/linux/TrackRush.x86_64
 ```
 
-`tools/release.sh 7.5.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
-project and writes `build/TrackRush-7.5.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
+`tools/release.sh 7.6.0` (bash; `GODOT=/path/to/godot` picks the binary) does all of it from a clean copy of the
+project and writes `build/TrackRush-7.6.0-windows.zip` with `docs/windows-readme.txt` as its `README.txt`.
 
 The Windows build can be made on Linux and the other way round. The Linux build's training library needs a
 recent Linux (glibc 2.38, as in Ubuntu 24.04 or newer); on an older one the game runs and trains in GDScript.

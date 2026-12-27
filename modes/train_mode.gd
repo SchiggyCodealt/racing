@@ -21,6 +21,10 @@ extends Node
 ## the car's own from then on (SaveData.save_network, one per car) whenever it improves; leaving saves what
 ## isn't saved yet.
 ##
+## (v7.6.0) The page's Tune panel changes how it breeds from the next round on (Trainer.set_evolution). When the
+## trainer stops by itself (Trainer stop_after / stop_stale: a round's history entry has "stop"), the session
+## pauses there, what isn't saved yet is saved, and the page says why; a speed picked goes on.
+##
 ## Upgrades (v6.11.0): the crowd drives the car with the upgrades the player bought for it
 ## (sim/upgrades.gd), fixed for the session.
 ##
@@ -76,6 +80,7 @@ class Session:
 	var best_round := 0          # the generation (from 1) the best network came in
 	var last_saved := -INF       # the score of the network saved last
 	var save_failed := false     # the last write of the session's network failed
+	var stopped := ""            # (v7.6.0) why it stopped by itself ("" it didn't), until it goes on
 
 
 ## Max speed: the session's Trainer stepped on a background thread. The thread owns the
@@ -109,6 +114,8 @@ class MaxRun:
 				break
 			var t0 := Time.get_ticks_usec()
 			trainer.step_many(_slice)
+			if trainer.stop_reason != "":
+				break # (v7.6.0: it stopped by itself; the page pauses the session)
 			var took := maxi(1, Time.get_ticks_usec() - t0)
 			_slice = clampi(int(_slice * clampf(float(SLICE_USEC) / took, 0.5, 2.0)), 1, 20000)
 			if Time.get_ticks_usec() - last_snap > int(STATS_EVERY * 1e6):
@@ -242,13 +249,29 @@ static func goes_on(form: Dictionary) -> bool:
 	var s := session
 	if s == null or s.trainer == null or SaveData.get_upgrades(s.car) != s.levels:
 		return false
-	for k: String in ["car", "tracks", "walls", "population_size", "laps", "mutation_rate"]:
+	# (v7.6.0) how it breeds can change while it goes on (carry_on); the scoring, the rules and variety can't
+	for k: String in ["car", "tracks", "walls", "population_size", "laps"] + Array(Trainer.SCORING) + Array(Trainer.RULE_KEYS) + ["variety"]:
+		if k.begins_with("wall_") and form.get(k) == null:
+			continue
 		if form.get(k) != s.form.get(k):
 			return false
 	var learned := s.trainer.best_net != null
 	if bool(form.get("fresh", false)):
 		return bool(s.form.get("fresh", false)) and not learned and form.get("hidden") == s.form.get("hidden")
 	return learned or not bool(s.form.get("fresh", false))
+
+
+## (v7.6.0) The kept session goes on (goes_on) with how `form` breeds: from its next round on.
+static func carry_on(form: Dictionary) -> void:
+	var s := session
+	if s == null or s.trainer == null:
+		return
+	var d := {}
+	for k: String in Trainer.EVOLUTION:
+		if form.has(k):
+			d[k] = form[k]
+			s.form[k] = form[k]
+	s.trainer.set_evolution(d)
 
 
 ## Called by the app before the mode joins the tree. A session has begun (begin).
@@ -276,6 +299,8 @@ func enter() -> void:
 	world.add_child(fleet)
 	page = RunPage.new()
 	page.chosen.connect(_on_chosen)
+	page.tuned.connect(_on_tuned)
+	page.set_tune(tr.evolution())
 	tr.sync_agents()
 	_attach_track(tr.track)
 	_sync_page()
@@ -382,9 +407,11 @@ func _drain_events() -> void:
 	_ev_mutex.unlock()
 	var s := session
 	var best: Variant = null
+	var stop := ""
 	for ev: Array in evs:
 		if ev[0] == "generation":
 			s.history.append(ev[1])
+			stop = String(ev[1].get("stop", stop))
 			s.selected = -1
 			if _max != null:
 				_max.set_selected(-1)
@@ -396,6 +423,16 @@ func _drain_events() -> void:
 			_attach_track(ev[1])
 	if best != null: # (the last of them: at Max several can come in one frame)
 		_keep_network(best)
+	if stop != "" and s.trainer != null:
+		# (v7.6.0) it stopped by itself: pause there and keep the best (the Max thread ends on its own and is
+		# taken back on the next _sync_max)
+		s.stopped = stop
+		s.paused = true
+		_stats_timer = 0.0
+		if page != null:
+			_sync_page()
+		if _max == null:
+			_save_rest()
 
 
 ## `data` (a network file) is the session's car's network from now on: written to the save file, and the game
@@ -417,6 +454,9 @@ func update(dt: float) -> void:
 		return # (it was left)
 	_told_for = maxf(0.0, _told_for - dt)
 	_drain_events()
+	if not session.paused and session.stopped != "" and _max == null:
+		session.stopped = "" # (v7.6.0: it goes on after stopping by itself)
+		session.trainer.stop_reason = ""
 	_sync_max()
 	if _max != null:
 		_update_max(dt)
@@ -437,7 +477,7 @@ func update(dt: float) -> void:
 			# fixed 60 Hz steps; agent.prev is each car's pose before its last step, so the
 			# fleet is drawn in between for smooth motion
 			_acc += minf(dt, 0.1)
-			while _acc >= STEP:
+			while _acc >= STEP and tr.stop_reason == "":
 				_acc -= STEP
 				tr.step(STEP)
 				steps += 1
@@ -528,6 +568,8 @@ func _stop_max() -> void:
 	_max.finish()
 	_max = null
 	_drain_events()
+	if session != null and session.stopped != "":
+		_save_rest() # (v7.6.0: it stopped by itself at Max)
 	_acc = 0.0
 	if not _active or page == null:
 		return
@@ -558,7 +600,7 @@ func _show_round(stats: Dictionary, shown: Dictionary) -> void:
 	page.set_shown(shown)
 	if _chart_dirty:
 		_chart_dirty = false
-		page.set_history(session.history)
+		page.set_history(session.history, bool(tr.cfg.cooling))
 	_say()
 
 
@@ -567,6 +609,8 @@ func _say() -> void:
 	var s := session
 	if _told_for > 0.0:
 		page.set_note(_told, UiStyle.BAD)
+	elif s.stopped != "":
+		page.set_note("It stopped by itself: %s. The best is saved. Pick a speed to go on." % s.stopped, UiStyle.GOOD)
 	elif s.save_failed:
 		page.set_note("It can't be saved: the save file can't be written.", UiStyle.BAD)
 	elif s.history.size() == s.before:
@@ -672,6 +716,10 @@ func _on_chosen(id: String) -> void:
 				_acc = 0.0
 			s.speed = id.trim_prefix("speed_")
 			s.paused = false
+			if s.stopped != "":
+				_stop_max() # (the thread that stopped by itself)
+				s.stopped = ""
+				s.trainer.stop_reason = "" # (v7.6.0: it goes on after stopping by itself)
 			_set_pace()
 		"cam_chase", "cam_overview":
 			s.cam = id.trim_prefix("cam_")
@@ -688,6 +736,13 @@ func _set_pace() -> void:
 	_stats_timer = 0.0 # (the numbers follow on the next frame)
 	if _pending_track == null:
 		_name_track(shown_track) # (its words differ at Max)
+
+
+## (v7.6.0) A setting of the Tune panel moved: from the next round on.
+func _on_tuned(key: String, value: Variant) -> void:
+	session.trainer.set_evolution({key: value})
+	session.form[key] = value
+	_chart_dirty = key == "cooling" or _chart_dirty
 
 
 ## Look at car `k` (-1: whichever is in the lead).

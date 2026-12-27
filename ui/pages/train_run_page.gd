@@ -7,13 +7,19 @@ extends UiPage
 ## - Right: the car that is shown, with its brain at work, and the score from round to round.
 ## - Bottom: the speed (at Max the picture rests), the camera, and what you can do: done, race it, watch it.
 ## Space pauses, 1 2 3 are the speeds, V turns the camera, Tab takes the next car and F the best one again.
+## (v7.6.0) T (or TUNE) opens the Tune panel over the cars: how it breeds, changed while it trains, from the next
+## round on (ai/trainer.gd set_evolution); a thin yellow line on the chart marks each round where that happened.
+## The chart also shows how much changes from round to round (thin yellow, its own scale) when that can move
+## (changes follow progress) or was moved.
 ## At Max the cars aren't drawn: the track's photo stands there, with how many times faster it goes. From above
 ## they are specks: each has a dot on the track's line, white while it drives, grey where it went out, yellow
 ## for the one shown.
 ##   signal chosen(id)   "watch", "race", "done", "next", "prev", "best", "pause", "speed_1", "speed_6",
 ##                       "speed_max", "cam_chase", "cam_overview"
+##   signal tuned(key, value)   (v7.6.0) a setting of the Tune panel moved: a key of TUNE or "cooling"
 
 signal chosen(id: String)
+signal tuned(key: String, value: Variant)
 
 const W := preload("res://ui/widgets.gd")
 const NetworkView := preload("res://ui/network_view.gd")
@@ -31,6 +37,17 @@ const ROW_H := 30.0
 const HEAD_H := 28.0
 const GUARD := 0.6             # s in which Enter (it started the training a moment ago) presses nothing
 const SPEED_NOTES := {"pause": "it stands still", "1": "real time", "6": "six times as fast", "max": "as fast as this PC can"}
+## (v7.6.0) The Tune panel's sliders: key -> [caption, least, most, step, how it reads] (ai/trainer.gd RANGES).
+const TUNE := {
+	"mutation_rate": ["How much changes", 0.01, 0.5, 0.01, "pct"],
+	"mutation_size": ["How far a change goes", 0.05, 2.0, 0.05, "x"],
+	"elite_share": ["Best kept as they are", 0.01, 0.3, 0.01, "pct"],
+	"fresh_share": ["New random cars", 0.0, 0.2, 0.01, "pct0"],
+	"crossover": ["Two parents mixed", 0.0, 1.0, 0.05, "pct"],
+	"stop_after": ["Stop after", 0.0, 1000.0, 10.0, "rounds"],
+	"stop_stale": ["Stop with no new best for", 0.0, 200.0, 5.0, "rounds"],
+}
+const TUNE_W := 470.0
 ## Why a car is out (ai/trainer.gd's REASONS), in the table's words.
 const OUT := {"stalled": "stuck", "backwards": "wrong way", "wall": "hit a wall", "too slow": "too slow", "cut off": "too far behind", "time": "out of time"}
 
@@ -52,6 +69,10 @@ var cam_c: UiChoice
 var done_btn: UiSlab
 var race_btn: UiSlab
 var watch_btn: UiSlab
+var tune_btn: UiSlab
+var tune_box: PanelContainer
+var tune_sliders := {}        # key -> UiNumSlider
+var cool_c: UiChoice
 var rest_box: Resting
 var dots: Dots
 ## Racing it is possible here ("" yes, else why not).
@@ -176,7 +197,7 @@ func _init() -> void:
 	bar = UiStyle.panel(UiStyle.box(UiStyle.PANEL, false, [20, 12, 26, 14]))
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bar)
-	var row := UiStyle.hbox(26)
+	var row := UiStyle.hbox(18)
 	bar.add_child(row)
 	speed_c = UiChoice.make("Speed", [{"id": "pause", "text": "Pause"}, {"id": "1", "text": "1×"}, {"id": "6", "text": "6×"}, {"id": "max", "text": "Max"}], "1")
 	speed_c.pad_x = 13.0
@@ -195,8 +216,11 @@ func _init() -> void:
 	var gap := UiStyle.gap(0)
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)
-	var br := UiStyle.hbox(12)
+	var br := UiStyle.hbox(8)
 	row.add_child(br)
+	tune_btn = UiSlab.make("Tune", "plain", ["KeyT"])
+	tune_btn.pressed.connect(toggle_tune)
+	br.add_child(tune_btn)
 	done_btn = UiSlab.make("Done", "plain", ["Escape", "PadB"])
 	done_btn.pressed.connect(func() -> void: chosen.emit("done"))
 	br.add_child(done_btn)
@@ -206,14 +230,69 @@ func _init() -> void:
 	watch_btn = UiSlab.make("Watch it", "main", ["Enter", "PadA"])
 	watch_btn.pressed.connect(go_on)
 	br.add_child(watch_btn)
-	for b: UiSlab in [done_btn, race_btn]:
+	for b: UiSlab in [tune_btn, done_btn, race_btn]:
 		b.pad_x = 20.0
 	watch_btn.pad_x = 28.0
-	for c: Control in [speed_c, cam_c, done_btn, race_btn, watch_btn]:
+	_make_tune()
+	for c: Control in [speed_c, cam_c, tune_btn, done_btn, race_btn, watch_btn]:
 		add_stop(c)
 	at = speed_c
 	resized.connect(_layout)
 	_layout()
+
+
+## (v7.6.0) The Tune panel: hidden until T.
+func _make_tune() -> void:
+	tune_box = UiStyle.panel(UiStyle.box(UiStyle.PANEL, false, [16, 12, 16, 14]))
+	tune_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	tune_box.visible = false
+	add_child(tune_box)
+	var v := UiStyle.vbox(6)
+	tune_box.add_child(v)
+	var head := UiStyle.hbox(10)
+	v.add_child(head)
+	head.add_child(UiStyle.label("TUNE", "display_bold", 22, UiStyle.TEXT, 0.03, true))
+	var n := UiStyle.label("from the next round on", "text", UiStyle.T_SMALL, UiStyle.TEXT_2)
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(n)
+	for k: String in TUNE:
+		var d: Array = TUNE[k]
+		var sl := UiNumSlider.make(String(d[0]), float(d[1]), float(d[2]), float(d[3]), TrainPage._reads(String(d[4])))
+		sl.custom_minimum_size.y = 30.0
+		sl.changed.connect(func(val: float) -> void:
+			set_at(sl, false)
+			tuned.emit(k, int(val) if k.begins_with("stop_") else val))
+		v.add_child(sl)
+		tune_sliders[k] = sl
+		add_stop(sl)
+	cool_c = UiChoice.make("Changes follow progress", [{"id": false, "text": "Off"}, {"id": true, "text": "On"}], false)
+	cool_c.item_h = 34.0
+	cool_c.stretch = true
+	cool_c.changed.connect(func(val: Variant) -> void:
+		set_at(cool_c, false)
+		tuned.emit("cooling", bool(val)))
+	v.add_child(cool_c)
+	add_stop(cool_c)
+
+
+## (v7.6.0) Open or close the Tune panel (T).
+func toggle_tune() -> void:
+	tune_box.visible = not tune_box.visible
+	UiSound.play("ui_move")
+	if tune_box.visible:
+		set_at(tune_sliders.mutation_rate, false)
+	elif tune_box.is_ancestor_of(at):
+		set_at(tune_btn, false)
+	_layout()
+
+
+## (v7.6.0) The Tune panel's values: the trainer's evolution() (plus what was set and waits for the next round).
+func set_tune(values: Dictionary) -> void:
+	for k: String in tune_sliders:
+		if values.has(k):
+			(tune_sliders[k] as UiNumSlider).value = float(values[k])
+	if values.has("cooling"):
+		cool_c.value = bool(values.cooling)
 
 
 ## The panels at the right share the height there is; the table gets the rows that fit.
@@ -225,7 +304,10 @@ func _layout() -> void:
 	var x := -UiStyle.EDGE - RIGHT_W
 	UiStyle.place(car_box, [1, 0, 1, 0], [x, TOP, -UiStyle.EDGE, TOP + net_h])
 	UiStyle.place(chart_box, [1, 0, 1, 0], [x, TOP + net_h + 10.0, -UiStyle.EDGE, TOP + net_h + 10.0 + minf(CHART_MOST, room - net_h - 10.0)])
-	rest_box.mid = view_rect().get_center()
+	var vr := view_rect()
+	UiStyle.place(tune_box, [0, 0, 0, 0], [vr.position.x + 14.0, by - BAR_GAP, vr.position.x + 14.0 + minf(TUNE_W, vr.size.x - 28.0), by - BAR_GAP])
+	tune_box.grow_vertical = Control.GROW_DIRECTION_BEGIN # (as high as it needs, up from over the bar)
+	rest_box.mid = vr.get_center()
 	rest_box.queue_redraw()
 	_fill_table()
 
@@ -349,9 +431,15 @@ func set_dots(at_px: PackedVector2Array, out: PackedByteArray = PackedByteArray(
 	dots.queue_redraw()
 
 
-## The score after every round: [{gen, best, avg}].
-func set_history(history: Array) -> void:
+## The score after every round: [{gen, best, avg, and since v7.6.0 rate (the share that changed), changed (the
+## Tune panel's changes), stop}]. `rate_line`: show how much changes as a thin line (cooling moves it).
+func set_history(history: Array, rate_line: bool = false) -> void:
 	chart.rows = history.map(func(h: Dictionary) -> Array: return [int(h.gen) + 1, float(h.best), float(h.avg)])
+	var rates: Array = history.map(func(h: Dictionary) -> float: return float(h.get("rate", NAN)))
+	var moved := rates.any(func(r: float) -> bool: return not is_nan(r) and not is_nan(float(rates[-1])) and not is_equal_approx(r, float(rates[-1])))
+	chart.side = {"name": "changes", "color": UiStyle.ACCENT, "values": rates.map(func(r: float) -> float: return 0.0 if is_nan(r) else r),
+		"fmt": func(r: float) -> String: return "%d %%" % roundi(r * 100.0)} if (rate_line or moved) and not rates.is_empty() and not rates.any(func(r: float) -> bool: return is_nan(r)) else {}
+	chart.marks = history.filter(func(h: Dictionary) -> bool: return h.has("changed")).map(func(h: Dictionary) -> int: return int(h.gen) + 1)
 
 
 ## Light the speed and the camera in use.
@@ -389,6 +477,9 @@ func go_on() -> void:
 
 
 func go_back() -> void:
+	if tune_box.visible:
+		toggle_tune() # (Esc closes the Tune panel first)
+		return
 	chosen.emit("done")
 
 
@@ -404,6 +495,9 @@ func keys(inp: Object) -> bool:
 			return true
 	if inp.consume(["KeyN", "PadX"]):
 		chosen.emit("race")
+		return true
+	if inp.consume(["KeyT"]):
+		toggle_tune()
 		return true
 	if rest_box.visible:
 		return false # (no cars to look at)
@@ -427,6 +521,7 @@ func prompts() -> Array:
 		out.append({"keys": ["Tab"], "pad": ["PadRB"], "text": "Next car"})
 	if _picked and not rest_box.visible:
 		out.append({"keys": ["KeyF"], "pad": ["PadBack"], "text": "Best car"})
+	out.append({"keys": ["KeyT"], "pad": [], "text": "Close tune" if tune_box.visible else "Tune"})
 	out.append({"keys": ["KeyO"], "pad": [], "text": "Settings"})
-	out.append({"keys": ["Escape"], "pad": ["PadB"], "text": "Done"})
+	out.append({"keys": ["Escape"], "pad": ["PadB"], "text": "Close tune" if tune_box.visible else "Done"})
 	return out

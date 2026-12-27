@@ -41,6 +41,14 @@ class Best:
 
 var sizes: PackedInt32Array = PackedInt32Array()
 var mutation_rate: float = 0.1
+## (v7.6.0) the breeding settings, the player's to change (ai/trainer.gd EVOLUTION; also between two rounds):
+## how far a changed weight moves (the spread of its random nudge), the share of the best kept unchanged (at
+## least one), the share of brand-new random networks (0 = none; only in a crowd of 20 or more) and the chance
+## that a child mixes two parents instead of copying one.
+var mutation_size: float = 0.5
+var elite_share: float = 0.05
+var fresh_share: float = 0.03
+var crossover: float = 0.7
 ## (v6.15) output neurons that start silent in every new random network (NeuralNetwork.silence_output:
 ## weights and bias 0); the trainer names the nitro output, so new drivers start without nitro and
 ## mutation brings it in where it pays. Drawn after the random weights: the random sequence is the same.
@@ -56,6 +64,10 @@ var best_ever: Best = null
 func _init(cfg: Dictionary = {}) -> void:
 	sizes = PackedInt32Array(cfg.get("sizes", []))
 	mutation_rate = float(cfg.get("mutation_rate", 0.1))
+	mutation_size = float(cfg.get("mutation_size", mutation_size))
+	elite_share = float(cfg.get("elite_share", elite_share))
+	fresh_share = float(cfg.get("fresh_share", fresh_share))
+	crossover = float(cfg.get("crossover", crossover))
 	silent_outputs = PackedInt32Array(cfg.get("silent_outputs", []))
 	var size: int = int(cfg.get("size", 0))
 	var seed: NeuralNetwork = cfg.get("seed")
@@ -65,7 +77,7 @@ func _init(cfg: Dictionary = {}) -> void:
 			# Continue from a saved network: keep it, plus mutated copies of it.
 			net = seed.clone()
 			if k > 0:
-				net.mutate(mutation_rate if k < size * 0.5 else mutation_rate * 2.0)
+				net.mutate(mutation_rate if k < size * 0.5 else mutation_rate * 2.0, mutation_size)
 		else:
 			net = _random_net()
 		genomes.append(Genome.new(net))
@@ -89,7 +101,8 @@ func _random_net() -> NeuralNetwork:
 
 ## A deep copy (every network cloned); draws no random numbers.
 func copy() -> Population:
-	var p := Population.new({sizes = sizes, mutation_rate = mutation_rate, silent_outputs = silent_outputs})
+	var p := Population.new({sizes = sizes, mutation_rate = mutation_rate, silent_outputs = silent_outputs, mutation_size = mutation_size,
+		elite_share = elite_share, fresh_share = fresh_share, crossover = crossover})
 	for g in genomes:
 		p.genomes.append(Genome.new(g.net.clone(), g.fitness))
 	if best_ever != null:
@@ -112,8 +125,8 @@ func evolve() -> Dictionary:
 
 	var n: int = genomes.size()
 	var rate: float = mutation_rate
-	var elite_count: int = maxi(1, JsMath.roundi(n * 0.05))
-	var random_count: int = maxi(1, JsMath.roundi(n * 0.03)) if n >= 20 else 0
+	var elite_count: int = clampi(JsMath.roundi(n * elite_share), 1, n)
+	var random_count: int = mini(n - elite_count, maxi(1, JsMath.roundi(n * fresh_share))) if n >= 20 and fresh_share > 0.0 else 0
 	var next: Array[Genome] = []
 	for k in elite_count:
 		next.append(Genome.new(sorted[k].net.clone()))
@@ -122,11 +135,11 @@ func evolve() -> Dictionary:
 	while next.size() < n:
 		var a: Genome = _tournament(sorted)
 		var child: NeuralNetwork
-		if NeuralNetwork.rng.randf() < 0.7:
+		if NeuralNetwork.rng.randf() < crossover:
 			child = NeuralNetwork.crossover(a.net, _tournament(sorted).net)
 		else:
 			child = a.net.clone()
-		child.mutate(rate)
+		child.mutate(rate, mutation_size)
 		next.append(Genome.new(child))
 	genomes = next
 	return {best = best.fitness, avg = avg}

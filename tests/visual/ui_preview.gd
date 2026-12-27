@@ -159,6 +159,8 @@ func _menu_pages(menu: MainMenu, prefix: String) -> void:
 				menu.train.strip.tick([7, 9, 10, 11] if prefix == "menu" else range(UiData.track_count()))
 				menu.train.refresh()],
 			["train-advanced", func() -> void: menu.train.part_c.pick(1)],
+			["train-scoring", func() -> void: menu.train.part_c.pick(2)],
+			["train-rules", func() -> void: menu.train.part_c.pick(3)],
 			["settings", func() -> void: menu.show_settings(true)],
 			["controls", func() -> void: menu.show_controls(true)]]:
 		var name := "%s-%s" % [prefix, s[0]]
@@ -272,7 +274,7 @@ func _race_screens() -> void:
 			_check_page(race, "%s-%s" % [name, d.id], Fx.results_fit(race.results, room))
 	var training := TrainRunPage.new()
 	race.open_page(training)
-	for state: String in ["first", "usual", "above", "most", "max"]:
+	for state: String in ["first", "usual", "above", "most", "max", "tune"]:
 		if _want("training-" + state):
 			Fx.training(training, state)
 			race.show_prompts()
