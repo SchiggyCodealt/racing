@@ -365,7 +365,7 @@ for f in layer('infrastructure'):
 print('pontoons',len(PON))
 json.dump([list(map(list,g.exterior.coords)) for g in PON],open(f'{TMP}/pontoons.json','w'))
 # ---- chunks ----------------------------------------------------------------------------------------------------
-CH=240.;out=[];blob=b''
+CH=360.;out=[];blob=b''
 import struct
 for nm,m in(('ground',G),('walls',WL)):
     p,nn,uv,cc,ii=m.arrays();ii=ii.astype(int);ce=p[ii].mean(1);k=np.floor(ce[:,[0,2]]/CH).astype(int)
