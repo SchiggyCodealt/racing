@@ -156,13 +156,20 @@ Surf glazing(vec2 g, vec2 size, vec3 k, vec2 pz, vec2 w, vec4 s1, vec3 frame_col
 	return mixs(r, f, bars);
 }
 
+// What is inside the 32 shops of tr_citysign (SIGNS in textures.py): the back wall (shelves, clothes, pictures, bar) and the
+// display (0 dresses, 1 stands, 2 flowers, 3 tables, 4 none); and the eight that can stand on a terrace.
+const int SHOP_WALL[32] = {0, 0, 3, 0, 3, 1, 2, 0, 3, 2, 2, 3, 3, 2, 2, 2, 0, 3, 0, 1, 3, 1, 3, 0, 2, 0, 0, 3, 0, 2, 1, 2};
+const int SHOP_SHOW[32] = {1, 1, 3, 4, 3, 0, 2, 4, 3, 1, 4, 3, 3, 1, 4, 2, 1, 1, 4, 0, 1, 4, 3, 1, 2, 4, 1, 3, 1, 1, 0, 4};
+const int CAFES[8] = {2, 4, 8, 11, 12, 17, 22, 27};
+
 // A shop window: the lit room 4 m behind it, its display just behind the glass. x from the unit's middle, y from the floor.
-Surf shopfront(vec2 g, float wide, float high, float tall, float unit, vec3 k, vec2 pz, vec2 w, vec3 frame_col, bool door, bool cafe) {
+Surf shopfront(vec2 g, float wide, float high, float tall, float unit, vec3 k, vec2 pz, vec2 w, vec3 frame_col, bool door, int id) {
 	Surf r;
 	const float deep = 4.0;
 	vec2 b = g - pz * deep;
 	float hw = max(unit * 0.5, 2.0);
-	float pic = cafe ? 3.0 : floor(k.x * 2.999);
+	float pic = float(SHOP_WALL[id]);
+	int show = SHOP_SHOW[id];
 	vec3 rc;
 	float z = deep;
 	if (b.x > -hw && b.x < hw && b.y > 0.0 && b.y < tall) {
@@ -186,12 +193,12 @@ Surf shopfront(vec2 g, float wide, float high, float tall, float unit, vec3 k, v
 	float day = 0.45 / (1.0 + 0.35 * z * z);
 	r.alb = rc * (day + 0.06);
 	r.em = rc * vec3(1.0, 0.86, 0.66) * (0.12 + 0.12 * k.y);
-	if (!door) {
+	if (!door && show < 4) {
 		vec2 d = g - pz * 0.4;
-		float dh = cafe ? 1.9 : 1.75;
+		float dh = show == 3 ? 1.9 : 1.75;
 		vec2 t = vec2(fract(d.x / 1.9 + k.x), 1.0 - (d.y - 0.32) / dh);
 		if (t.y > 0.01 && t.y < 0.99) {
-			vec4 dc = textureGrad(tex_shop, (vec2(cafe ? 3.0 : (pic > 0.5 && pic < 1.5 ? 0.0 : (k.z < 0.75 ? 1.0 : 2.0)), 1.0) + t) / vec2(4.0, 2.0), vec2(w.x / 7.6, 0.0), vec2(0.0, w.y / (dh * 2.0)));
+			vec4 dc = textureGrad(tex_shop, (vec2(float(show), 1.0) + t) / vec2(4.0, 2.0), vec2(w.x / 7.6, 0.0), vec2(0.0, w.y / (dh * 2.0)));
 			r.alb = mix(r.alb, dc.rgb * 0.55, dc.a);
 			r.em = mix(r.em, dc.rgb * 0.1, dc.a);
 		}
@@ -566,6 +573,7 @@ void fragment() {
 			vec3 fc = k.x < 0.3 ? vec3(0.035, 0.038, 0.04) : (k.x < 0.5 ? vec3(0.03, 0.07, 0.05) : (k.x < 0.62 ? vec3(0.16, 0.03, 0.03) : (k.x < 0.8 ? vec3(0.6, 0.58, 0.54) : vec3(0.19, 0.1, 0.05))));
 			bool shop = gk < 1.5 || gk > 4.5;
 			bool door = false;
+			int id = gk > 4.5 ? CAFES[int(k.x * 7.99)] : int(k.x * 31.99);
 			float ww = bw * s11.x;
 			if (shop) {
 				door = mod(b, 2.0) > 0.5 || gk > 4.5 && k.y < 0.6;
@@ -598,8 +606,7 @@ void fragment() {
 					float on = inside(ux, -uw + 0.14, uw - 0.14, w.x) * inside(fy, 0.06, 1.0, w.y / 0.5);
 					float bh = max(fascia * 0.8, 0.3);
 					vec2 st = vec2(ux / (bh * 8.0) + 0.5, 1.0 - fy);
-					float id = floor(k.x * 31.99);
-					vec2 cell = vec2(mod(id, 2.0), floor(id / 2.0));
+					vec2 cell = vec2(float(id % 2), float(id / 2));
 					vec2 sc = vec2(2.0, 16.0);
 					vec3 sg = textureGrad(tex_sign, (cell + clamp(st, vec2(0.01, 0.06), vec2(0.99, 0.94))) / sc, vec2(w.x / (bh * 16.0), 0.0), vec2(0.0, w.y / (bh * 16.0))).rgb;
 					if (gk > 4.5 && mod(b, 2.0) > 0.5) sg = textureGrad(tex_sign, (cell + vec2(0.02, 0.5)) / sc, vec2(0.0), vec2(0.0)).rgb;
@@ -635,7 +642,7 @@ void fragment() {
 						float low_ = max(H.z, 0.0);
 						float off = gk < 1.5 && unit * 2.0 + 1.0 < nb - 0.5 ? (mod(b, 2.0) - 0.5) * bw : 0.0;
 						vec2 g = vec2(h.x, h.y - low_);
-						r = shopfront(vec2(h.x + off, h.y), ww, H.w, max(full - 0.5, 2.6), off == 0.0 ? bw : bw * 2.0, k, pz, w, fc, door, gk > 4.5);
+						r = shopfront(vec2(h.x + off, h.y), ww, H.w, max(full - 0.5, 2.6), off == 0.0 ? bw : bw * 2.0, k, pz, w, fc, door, id);
 						Surf fr = r;
 						float pn = max(1.0, floor(ww / 1.5));
 						float px = fract((h.x + ww * 0.5) / (ww / pn)) * (ww / pn);

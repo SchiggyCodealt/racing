@@ -20,7 +20,8 @@ into two texture arrays, with their colour taken out and their relief changed:
 | 8 | roof_slates_02 | slate and zinc mansards |
 
 Our own work, drawn by the same script: the noise, the railings (`tr_cityrail`), the shop signs with 32 invented names
-(`tr_citysign`), the shop interiors (`tr_cityshop`) and the leaves (`tr_cityleaf`).
+(`tr_citysign`, lettered with the free DejaVu, GNU FreeFont and Liberation fonts; only the picture is in the game),
+the shop interiors (`tr_cityshop`) and the leaves (`tr_cityleaf`).
 
 ## Outlines and heights
 
