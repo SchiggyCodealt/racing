@@ -154,9 +154,19 @@ light, haze, weather, tunnel and reflections. Everything that made the data and 
   No graphics card here: the frame rate on a real one is the owner's to tell.
 - **Closing** goes through `game/leave.gd`: Godot 4.7.2 can hang while it closes with shaders still in its queue; every picture and e2e script uses it too.
 - **Saves**: `SaveData._start_fresh` puts what a rebuilt track (`Tracks.rebuilt`) had paid into `career.paid_before`, once, after a copy of the file.
+- **Starting a race while its track is still being built** (a click right after picking Monaco) used to freeze the game: the main thread waited for the
+  builder, which waited for the renderer. `GameApp._finish_build_task` keeps answering the renderer (`RenderingServer.force_sync`) until it is done.
 - **The tunnel's reflections** need about 150 drawn frames after they come in sight: pictures taken sooner show a blue road.
 - Known to be weak: heights of most houses are estimated; Low still draws about 520,000 triangles at the Casino; nobody walks; the ghost Racer shows
   some of its inside; rain does not wet the road yet.
+
+**Where it stands (2026-12-27):** the sample is finished and **the work is stopped there at the owner's request** ("stop and await further
+instructions. Keep previous instructions saved."). Start step 2 only when they say so; the decisions above stay as they are. Nothing of this is
+on `main` (still v7.6.0): it is on `claude/project-thread-p8omi0`, pull request 1, which waits for the owner's verdict on the look.
+
+Checked: the unit tests (menu, ui, race_ui, world, game, sim, ai); in the real game a whole race on Monaco with the Racer, every way of racing
+there and the menus; the pages for text that doesn't fit; the Windows build's data under Linux (three places on Monaco, the menus). Not checked:
+the .exe on Windows, a graphics card's frame rate, how crowds, flags and wind look in motion, a six-car race on Monaco from start to finish.
 
 ## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
