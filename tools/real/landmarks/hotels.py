@@ -46,11 +46,11 @@ def grand_hotel():
     with A.wall(front[4],front[5],0):                          # the middle: gable with sculpture, name, glass canopy
         L=A.L; y=H+0.8
         A.box(3.4,L-3.4,y,y+3.4,-3.0,0.05,'stone',TRIM,'bd'); P=[(L/2+(L/2-3.0)*math.cos(math.pi*i/12),y+3.4+3.1*math.sin(math.pi*i/12)) for i in range(13)]; A.poly([(x,yy,0.3) for x,yy in P],'stone',TRIM)
-        for i in range(12): A.poly([(P[i][0],P[i][1],0.3),(P[i][0],P[i][1],-3),(P[i+1][0],P[i+1][1],-3),(P[i+1][0],P[i+1][1],0.3)],'slate' if False else 'stone',TRIM)
+        for i in range(12): A.poly([(P[i][0],P[i][1],0.3),(P[i][0],P[i][1],-3),(P[i+1][0],P[i+1][1],-3),(P[i+1][0],P[i+1][1],0.3)],'stone',TRIM)
         A.sweep([(x,0.3) for x in(3.2,L-3.2)],y+3.1,GENERAL,'stone',TRIM,False); A.sign(L/2,y+1.0,0.12,8.6,1.75,'HOTEL',0.06,(0.75,0.58,0.3))
         A.poly([(L/2-3.4,y+3.9,0.33),(L/2+3.4,y+3.9,0.33),(L/2+2.2,y+5.4,0.33),(L/2-2.2,y+5.4,0.33)],'ornament',TRIM,[(0,.495),(.5,.495),(.42,.255),(.08,.255)])
         V,T,NN=figure('sit')
-        for x in(4.6,L-4.6): A.stamp(V,T,NN,(x,y+3.5,-0.4) if False else (x,y+3.6+0.9,-0.3),1.5,'stone',TRIM)
+        for x in(4.6,L-4.6): A.stamp(V,T,NN,(x,y+3.6+0.9,-0.3),1.5,'stone',TRIM)
         V,T,NN=figure('stand')
         for i in(1,2,3,4,5):                                   # figures carrying the upper balconies
             A.stamp(V,T,NN,(L*i/6,6.3,0.35),1.35,'stone',TRIM)
@@ -112,7 +112,7 @@ def cafe():
     with A.wall(a,b,0):
         L=A.L; D=5.2; IR=GR; n=12; A.box(0.6,L-1.0,0,0.45,0.05,D,'stone',TR,'bd')
         for i in range(n):
-            u0,u1=0.6+(L-1.6)*i/n,0.6+(L-1.6)*(i+1)/n; e=0.004; A.poly([(u0,0.45,D-0.05),(u1,0.45,D-0.05),(u1,3.35,D-0.05),(u0,3.35,D-0.05)],'win_c',(1.0,1.15,1.05),[(0.5+e,0.5-e),(1-e,0.5-e),(1-e,0+e),(0.5+e,0+e)] if False else [(0+e,1-e),(.5-e,1-e),(.5-e,.5+e),(0+e,.5+e)])
+            u0,u1=0.6+(L-1.6)*i/n,0.6+(L-1.6)*(i+1)/n; e=0.004; A.poly([(u0,0.45,D-0.05),(u1,0.45,D-0.05),(u1,3.35,D-0.05),(u0,3.35,D-0.05)],'win_c',(1.0,1.15,1.05),[(0+e,1-e),(.5-e,1-e),(.5-e,.5+e),(0+e,.5+e)])
             Q=[(D,3.75),(D*0.82,4.45),(D*0.5,4.95),(0.05,5.2)]
             for k in range(3): A.poly([(u0,Q[k][1],Q[k][0]),(u1,Q[k][1],Q[k][0]),(u1,Q[k+1][1],Q[k+1][0]),(u0,Q[k+1][1],Q[k+1][0])],'curtain',(0.9,1.25,1.15),[(u0/3,.2+.25*k),(u1/3,.2+.25*k),(u1/3,.45+.25*k),(u0/3,.45+.25*k)])
             for u in((u0,) if i<n-1 else (u0,u1)): A.box(u-0.08,u+0.08,0.45,3.8,D-0.12,D+0.08,'gelcoat',IR,'bdu'); [A.tube((u,Q[k][1]+0.03,Q[k][0]),(u,Q[k+1][1]+0.03,Q[k+1][0]),0.06,'gelcoat',IR,4) for k in range(3)]
@@ -133,7 +133,7 @@ def cafe():
     with A.wall(a,b,0):
         L=A.L; k=round(L/4.2)
         for i in range(k): u=L*(i+.5)/k; A.poly([(u-1.55,3.9,1.15),(u+1.55,3.9,1.15),(u+1.55,4.9,0.16),(u-1.55,4.9,0.16)],'canvas',(1.12,0.20,0.17)); A.poly([(u-1.55,3.6,1.17),(u+1.55,3.6,1.17),(u+1.55,3.92,1.17),(u-1.55,3.92,1.17)],'stone',W,[(0,.997),(.4,.997),(.4,.88),(0,.88)],mat='cut')
-        A.sign(L*0.62,H-9.0+0.05,0.75,5.2,1.0,'CAFE',0.1,(0.62,0.5,0.26)) if False else A.sign(L*0.5,5.62,0.30,5.0,1.1,'CAFE',0.1,(0.62,0.5,0.26))
+        A.sign(L*0.5,5.62,0.30,5.0,1.1,'CAFE',0.1,(0.62,0.5,0.26))
     check('cafe',[A,T],42.8); return save(OUT+'cafe.glb',[A,T],(322,-318))
 
 def hermitage():

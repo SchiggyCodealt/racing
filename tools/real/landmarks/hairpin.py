@@ -40,7 +40,7 @@ def hairpin_hotel():
     y=top+0.16
     # the roof: pool, decks, shades, a restaurant pavilion, plant rooms
     with C.yaw((478,y,-232.0),-55):
-        C.box(-15,15,0,0.25,-9,7,'teak',(1.3,1.25,1.2),'d'); C.box(-9,9,0.25,0.55,-4,4,'stone',(1.1,1.08,1.02),'bd') if False else C.sweep([(-8,3.2),(8,3.2),(8,-3.2),(-8,-3.2)],0.25,[(0.5,0),(0.5,0.18),(0,0.18),(0,0)],'stone',(1.1,1.08,1.02)); C.poly([(-8,0.32,3.2),(8,0.32,3.2),(8,0.32,-3.2),(-8,0.32,-3.2)],'stone',(1.1,1.2,1.2),[(0,0),(8,0),(8,3.2),(0,3.2)],mat='water')
+        C.box(-15,15,0,0.25,-9,7,'teak',(1.3,1.25,1.2),'d'); C.sweep([(-8,3.2),(8,3.2),(8,-3.2),(-8,-3.2)],0.25,[(0.5,0),(0.5,0.18),(0,0.18),(0,0)],'stone',(1.1,1.08,1.02)); C.poly([(-8,0.32,3.2),(8,0.32,3.2),(8,0.32,-3.2),(-8,0.32,-3.2)],'stone',(1.1,1.2,1.2),[(0,0),(8,0),(8,3.2),(0,3.2)],mat='water')
         for i in range(9):
             for s in(-1,1): C.box(-12+i*3-0.3,-12+i*3+0.3,0.45,0.55,s*5.4-0.9,s*5.4+0.9,'canvas',(1.2,1.18,1.12),'d')
             if i%2==0: parasol2(C,(-12+i*3+1.3,0.25,5.4))
@@ -90,7 +90,7 @@ def star():
         if nz>0 or nx<0 and nz>-abs(nx)*0.3 and a[0]<330: steps[i]=1.6 if nz>0 else 1.0
     land=[i for i in range(n) if steps[i]==0]
     R,y=terraced(A,ring,0.8,4,3.3,4.4,0,2.2,(1.2,1.18,1.12),rail='glass',steps=steps,fins=True,skip=[i for i in land if i in()])
-    A.sweep(R,y,[(-2.2,-0.3),(0.5,-0.3),(0.5,0.2),(0,0.25)],'stone',(1.2,1.18,1.12)); A.flat(offset(R,0.1),y+0.22,'gravel',(1.1,1.05,0.98)); I=offset(R,-6); A.prism(I,y+0.2,y+3.4,'curtain',W,'gravel'); A.sweep(I,y+3.3,[(0,0),(1.5,0.05),(1.5,0.35),(0,0.4)],'stone',(1.2,1.18,1.12)); A.balustrade(offset(R,-0.3),y+0.22,1.0,CON,post=8) if False else [A.card(R[i],R[(i+1)%n],y+0.22,1.0,'glass') for i in range(n)]
+    A.sweep(R,y,[(-2.2,-0.3),(0.5,-0.3),(0.5,0.2),(0,0.25)],'stone',(1.2,1.18,1.12)); A.flat(offset(R,0.1),y+0.22,'gravel',(1.1,1.05,0.98)); I=offset(R,-6); A.prism(I,y+0.2,y+3.4,'curtain',W,'gravel'); A.sweep(I,y+3.3,[(0,0),(1.5,0.05),(1.5,0.35),(0,0.4)],'stone',(1.2,1.18,1.12)); [A.card(R[i],R[(i+1)%n],y+0.22,1.0,'glass') for i in range(n)]
     def landw(m,r): m.prism(r,-9.5,0.02,'blocks',(1.3,1.2,1.05))
     def seaw(m,r):
         m.sweep(r,-9.5,[(0,0),(0,1.0)],'blocks',(1.3,1.2,1.05)); k=len(r)

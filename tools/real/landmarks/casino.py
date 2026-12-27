@@ -36,7 +36,7 @@ def towers(m,c,yaw,w,y0,y1,k=1.0):
         for sx,sz in((-1,1),(1,1),(1,-1),(-1,-1)):
             for i in range(len(P)-1): m.tube((sx*r*P[i][0],y+P[i][1]*r*0.95,sz*r*P[i][0]),(sx*r*P[i+1][0],y+P[i+1][1]*r*0.95,sz*r*P[i+1][0]),0.12,'copper',(0.8,0.85,0.8),5)
         for i in range(4):                                     # oval windows in the dome
-            with m.yaw((0,y,0),90*i): m.lathe((0,r*0.42,r*0.97),[(0,0)],4,'gold') if False else m.box(-0.5,0.5,r*0.18,r*0.18+1.1,r*0.9,r*1.06,'stone',TRIM); m.poly([(-0.3,r*0.18+0.15,r*1.07),(0.3,r*0.18+0.15,r*1.07),(0.3,r*0.18+0.8,r*1.07),(0,r*0.18+0.98,r*1.07),(-0.3,r*0.18+0.8,r*1.07)],'ship_glass')
+            with m.yaw((0,y,0),90*i): m.box(-0.5,0.5,r*0.18,r*0.18+1.1,r*0.9,r*1.06,'stone',TRIM); m.poly([(-0.3,r*0.18+0.15,r*1.07),(0.3,r*0.18+0.15,r*1.07),(0.3,r*0.18+0.8,r*1.07),(0,r*0.18+0.98,r*1.07),(-0.3,r*0.18+0.8,r*1.07)],'ship_glass')
         y+=1.72*r*0.95; q=0.26*r
         for i in range(6): t=math.pi*i/3; m.tube((q*0.9*math.cos(t),y,q*0.9*math.sin(t)),(q*0.9*math.cos(t),y+1.3,q*0.9*math.sin(t)),0.09,'stone',TRIM,5)
         m.lathe((0,y+1.3,0),[(q*1.25,0),(q*1.25,0.12),(q*1.05,0.35),(q*0.55,0.8),(0.1,1.1),(0.0,1.1)],10,'copper'); m.finial((0,y+2.3,0),1.1)
@@ -156,7 +156,7 @@ def casino():
     for m,c in((F,at(0,-6)),(N,(430,-300))): pass
     for u in(wl+0.6,wr-0.6): x,z=at(u,-2.6); F.flag((x,14.9,z),7.0,2.6)
     x,z=Q(16,-13); S.flag((x,25,z),9,3.2)
-    return save(OUT+'casino.glb',[F,S,N],(345,-245))
+    check('casino',[F,S,N],43.9); return save(OUT+'casino.glb',[F,S,N],(345,-245))
 
 def square():
     """the round lawn: kerb, grass, a low ring of clipped box, a stone basin with a tiered fountain"""
@@ -168,11 +168,11 @@ def square():
     for i in range(8):
         a=2*math.pi*(i+0.5)/8; m.lathe((8.1*math.cos(a),0.18,8.1*math.sin(a)),[(0.95,0),(0.75,0.22),(0.3,0.34),(0,0.36)],10,'canvas',((1.15,0.30,0.34),(1.2,1.15,1.05))[i%2],smooth=False)
         m.lathe((8.1*math.cos(a),0.14,8.1*math.sin(a)),[(1.25,0),(1.2,0.14),(0.9,0.18)],10,'grass',(0.7,0.9,0.6))
-    m.sweep(ring(4.3),0.0,[(0.45,0),(0.42,0.5),(0.55,0.62),(0.55,0.78),(-0.1,0.78),(-0.1,0.3)],'stone',(1.06,1.0,0.9)); m.flat(ring(4.3,48),0.45,'mosaic',(0.6,0.9,1.0)) if False else m.poly([(x,0.60,z) for x,z in ring(4.25,48)],'stone',W,[(x/2,z/2) for x,z in ring(4.25,48)],mat='water')
+    m.sweep(ring(4.3),0.0,[(0.45,0),(0.42,0.5),(0.55,0.62),(0.55,0.78),(-0.1,0.78),(-0.1,0.3)],'stone',(1.06,1.0,0.9)); m.poly([(x,0.60,z) for x,z in ring(4.25,48)],'stone',W,[(x/2,z/2) for x,z in ring(4.25,48)],mat='water')
     m.lathe((0,0.2,0),[(0.9,0),(0.8,0.5),(0.35,0.8),(0.3,1.5),(0.5,1.65),(1.75,1.95),(1.85,2.1),(1.7,2.12),(0.3,1.95),(0.22,2.7),(0.35,2.8),(0.95,3.0),(1.0,3.12),(0.9,3.13),(0.15,3.0),(0.12,3.5),(0,3.7)],16,'stone',(1.04,0.99,0.9))
     for i in range(12):                                         # jets: thin arcs of water
         a=2*math.pi*i/12; P=[(3.6-2.2*t,0.6+4.4*t*(1-t)*1.25+0.9*t) for t in(0,.2,.4,.6,.8,1)]
-        for k in range(5): m.tube((P[k][0]*math.cos(a),P[k][1],P[k][0]*math.sin(a)),(P[k+1][0]*math.cos(a),P[k+1][1],P[k+1][0]*math.sin(a)),0.028+0.006*k,'stone',(1.0,1.05,1.1),4,0.034+0.006*k) if False else m.tube((P[k][0]*math.cos(a),P[k][1],P[k][0]*math.sin(a)),(P[k+1][0]*math.cos(a),P[k+1][1],P[k+1][0]*math.sin(a)),0.035+0.012*k,'stone',(1.7,1.8,1.9),5,0.047+0.012*k) if False else m.jet(P[k],P[k+1],a,0.016+0.009*k)
+        for k in range(5): m.jet(P[k],P[k+1],a,0.016+0.009*k)
     m.jet((0,3.6),(0.01,5.4),0,0.05)
-    return save(OUT+'casino_square.glb',[m],(0,0))
+    check('casino_square',[m],43.9,at=(285,-265)); return save(OUT+'casino_square.glb',[m],(0,0))
 if __name__=='__main__': square(); casino()

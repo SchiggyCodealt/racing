@@ -428,7 +428,7 @@ def figure(kind,cache={}):
     ev=ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); m=ev.to_mesh(); m.calc_loop_triangles()
     V=[(v.co.x,v.co.z,-v.co.y) for v in m.vertices]; N=[(v.normal.x,v.normal.z,-v.normal.y) for v in m.vertices]; T=[tuple(t.vertices) for t in m.loop_triangles]
     cache[kind]=(V,T,N); return cache[kind]
-def check(name,meshes,y0,extra=2.95,clear=9.0):
+def check(name,meshes,y0,extra=2.95,clear=9.0,at=(0,0)):
     """nothing within 3 m of the road's edge and less than 9 m above it; y0 = the zero level's height above the sea"""
     from shapely.geometry import Point
     from shapely.prepared import prep
@@ -437,6 +437,7 @@ def check(name,meshes,y0,extra=2.95,clear=9.0):
         for k in MATS:
             for t in m.t[k]:
                 for p in t[0]:
+                    p=(p[0]+at[0],p[1],p[2]+at[1])
                     if R.contains(Point(p[0],p[2])):
                         i=int(np.argmin((A[:,0]-p[0])**2+(A[:,1]-p[2])**2)); dy=p[1]+y0-A[i,2]
                         if -1.0<dy<clear: bad.append((round(p[0],1),round(dy,1),round(p[2],1),m.name))
