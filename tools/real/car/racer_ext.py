@@ -238,13 +238,13 @@ def _tail(m, s):
 	pth = np.stack([xs, y, np.full(41, z0 - .012)], 1)
 	ends = lambda sx: spline([(sx * .90, .628, z0 - .012), (sx * .955, .632, z0 - .012), (sx * .972, .66, z0 - .012), (sx * .945, .715, z0 - .012), (sx * .90, .762, z0 - .012)], 14)
 	full = np.concatenate([ends(-1)[::-1], pth[1:-1], ends(1)])
-	m.add(tube(full, .0085, 8, kind=TAIL, col=0x500404, name="tail.blade", up=(0, 0, 1)))
-	m.add(tube(full + [0, 0, .008], .0145, 8, kind=GLOSS, col=0x0a0a0c, name="tail.bladeback", up=(0, 0, 1)))
+	m.add(tube(full, .0125, 8, kind=TAIL, col=0x500404, name="tail.blade", up=(0, 0, 1)))
+	m.add(tube(full + [0, 0, .010], .0185, 8, kind=GLOSS, col=0x0a0a0c, name="tail.bladeback", up=(0, 0, 1)))
 	# brake lights: two blocks of diodes a side, in a dark pocket
 	for sx in (1, -1):
 		for i in range(3):
 			for j in range(2):
-				m.add(rbox(.052, .024, .010, .004, 1, kind=TAIL, col=0x500404, name="tail.block").move(sx * (.725 + i * .064), .705 + j * .034, z0 - .008))
+				m.add(rbox(.056, .029, .014, .004, 1, kind=TAIL, col=0x500404, name="tail.block").move(sx * (.725 + i * .064), .705 + j * .034, z0 - .008))
 		m.add(rbox(.205, .078, .008, .004, 1, kind=GLOSS, col=0x0a0a0c, name="tail.pocket").move(sx * .789, .722, z0 - .0045))
 	# exhausts: two pipes through the mesh, thin-walled, blued at the end
 	for sx in (1, -1):

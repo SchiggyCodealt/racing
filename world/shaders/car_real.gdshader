@@ -244,7 +244,7 @@ void fragment() {
 		alb = vec3(0.06, 0.002, 0.002);
 		rough = 0.25;
 		coat = 1.0;
-		emit = vec3(1.0, -0.084, -0.034) * tail_glow;
+		emit = vec3(1.0, -0.084, -0.034) * tail_glow * 1.5; // (as car.gdshader: a little negative green keeps it red)
 	} else if (k == 10) {
 		// rubber: the tread scrubbed and grained, the sides smoother and a little greyer
 		float r = p.z > 0.0 ? length(p.zy - axles.xy) / axles.y : length(p.zy - axles.zw) / axles.w;

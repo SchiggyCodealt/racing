@@ -36,7 +36,7 @@ def build(parts=("ext", "wheels", "cockpit", "driver")):
 	if "driver" in parts:
 		driver.driver(m, rg)
 	for p in m.parts:
-		if p.name.startswith(THIN):
+		if p.name.startswith(THIN) and p.kind != TAIL:
 			p.lod |= 2
 	return m, s, c, rg
 

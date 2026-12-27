@@ -5,7 +5,6 @@
 ## look from world/car_shapes.gd (CarBuild and CarModel ask has() first).
 ##
 ##   CarReal.has("racer")              # true: it comes from a resource
-##   CarReal.warm("racer")             # starts loading it on another thread (so a race's start doesn't wait)
 ##   CarReal.mesh("racer", "opaque")   # the ArrayMesh: "opaque" (150k triangles, its levels of detail inside), "mid"
 ##                                     # (rivals and ghosts), "low" (low graphics), "glass", "low_glass", "shadow"
 ##   CarReal.rig("racer")              # CarBuild.rig's fields, and eye (the driver's eyes), lamps, stripe
@@ -26,26 +25,15 @@ const ATLAS := "res://assets/real/cars/car_atlas.png"
 
 static var _data: Dictionary = {}
 static var _kits: Dictionary = {}
-static var _asked: Dictionary = {}
 
 
 static func has(id: String) -> bool:
 	return CARS.has(id)
 
 
-## Starts loading car `id` (or all of them) in the background.
-static func warm(id := "") -> void:
-	for c: String in CARS:
-		if (id == "" or id == c) and not _data.has(c) and not _asked.has(c):
-			_asked[c] = true
-			ResourceLoader.load_threaded_request(PATH % c)
-			ResourceLoader.load_threaded_request(ATLAS)
-
-
 static func data(id: String) -> Resource:
-	if not _data.has(id):
-		var path := PATH % id
-		_data[id] = ResourceLoader.load_threaded_get(path) if _asked.has(id) else load(path)
+	if not _data.has(id): # (about 0.1 s, once: the menu's side views ask for it first)
+		_data[id] = load(PATH % id)
 	return _data[id]
 
 
