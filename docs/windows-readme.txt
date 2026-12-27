@@ -1,4 +1,4 @@
-Track Rush 7.6.0 for Windows (64-bit)
+Track Rush 8.0.0 for Windows (64-bit), a first look at the new 3D
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
@@ -10,16 +10,23 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 7.6.0: you decide how your AI learns. On the training page pick a
-driving style (Safe, Balanced, Fast), and under Advanced, Scoring and Rules
-set every number: how far a change goes, how many of the best are kept, new
-random cars, mixing two parents, what walls, cones, checkpoints and a quick
-finish are worth, and when a car is taken out of a round. Changes that grow
-smaller as it improves, a little variety, and stopping by itself after so
-many rounds are there too. While it trains, T opens a Tune panel for how it
-breeds. Back to usual puts everything back; the AI's file keeps it all.
+New in 8.0.0: a first look at the new, realistic 3D. Only Monaco and the
+Racer are done; the other 22 tracks and eight cars look as before. Monaco's
+road follows the real one, with its real hills (2 to 44 m above the sea), and
+round it stand the real town's houses, the Casino, the hairpin hotel, the
+tunnel, the harbour with 300 boats and the Rock. There are crowds, marshals,
+flags, trees and a helicopter. The Racer has a new body, a real cockpit and a
+driver. Monaco starts fresh: your old times there are put away, its medals pay
+again, and its AI drivers are trained anew. Everything else you have stays;
+your save file is copied first (trackrush_save.before-8.json). To see it at
+once, even if Monaco isn't open yet: open the terminal (`) and type
+"unlock tracks" (that opens all of them). Settings, Display has a new graphics level, Ultra; if the
+game is slow, go down a level. Closing the game no longer hangs.
 
 Earlier versions, newest first:
+7.6.0   you decide how your AI learns: a driving style, and under Advanced,
+        Scoring and Rules every number of its training; T opens a Tune panel
+        while it trains, and it can stop by itself after so many rounds.
 7.5.0   the AI brakes. The AI drivers used to take many corners off the
         outside wall; now it costs them points while they learn, and they
         sense in time how fast they can still be to make every corner ahead.
@@ -247,5 +254,13 @@ The Barlow fonts are Copyright 2017 The Barlow Project Authors
 (github.com/jpt/barlow), SIL Open Font License 1.1 (openfontlicense.org).
 Portions of this software are copyright (c) The FreeType Project
 (www.freetype.org). All rights reserved.
+
+The 3D world of 8.0.0: map data (c) OpenStreetMap contributors, Overture Maps
+Foundation (ODbL 1.0, openstreetmap.org/copyright). Heights: Produced using
+Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space
+GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all
+rights reserved. Photographs of surfaces, plants and skies: Poly Haven (CC0).
+The people's bodies: MakeHuman (CC0). CREDITS.txt has the full list. Every
+brand, team, shop and boat name in the game is invented.
 
 More: README.md in the game's repository.

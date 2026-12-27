@@ -113,6 +113,7 @@ extends RefCounted
 ## none; version 5 stays. A reset career drops them.)
 ## (looks, v6.41.0: a car's paint, livery and underglow (sim/looks.gd indices), only what isn't factory;
 ## absent = every car as it comes; version 5 stays. A reset career drops them.)
+## (fresh and paid_before, v8.0: _start_fresh; version 5 stays.)
 ## (cups, v6.14.0: absent in older files = no trophies, nothing paid, no cup in progress; version 5 stays.
 ## A reset career keeps the trophies (like the records) but not the cup payouts or the cup in progress.)
 ## (tracks_unlocked, v6.7.0: true when the terminal opened every track; absent = false, so version 4
@@ -200,6 +201,7 @@ static func _all() -> Dictionary:
 		if new_career:
 			_start_career(_data)
 		_repair_career(_data)
+		_start_fresh(_data)
 		if not (_data.career.get("tracks_open") is Array):
 			_data.career.tracks_open = Array(Unlocks.from_records(_data))
 		# (v6.23) the game has more tracks than when this save last ran (four rally stages came after
@@ -274,6 +276,29 @@ static func _archive_stale(d: Dictionary) -> void:
 					arch[section][track][car] = {}
 				arch[section][track][car][sig] = e
 				cars.erase(car)
+
+
+## (v8.0) A track built anew for the realistic look (Tracks.rebuilt) starts from nothing: its records are in the archive
+## already (another signature), and its medals and wins pay again. career.fresh = {track: signature} says which are done;
+## what was paid on the old road is kept in career.paid_before. Money, cars and open tracks stay. The file as it was before
+## the first of these goes to a copy beside it (trackrush_save.before-8.json).
+static func _start_fresh(d: Dictionary) -> void:
+	var c: Dictionary = d.career
+	var done: Dictionary = c.fresh if c.get("fresh") is Dictionary else {}
+	for id: String in Tracks.ids():
+		if not Tracks.rebuilt(id) or str(done.get(id, "")) == Tracks.signature(id):
+			continue
+		if c.paid.get(id) is Dictionary and not (c.paid[id] as Dictionary).is_empty():
+			var copy := path.get_basename() + ".before-8." + path.get_extension()
+			if FileAccess.file_exists(path) and not FileAccess.file_exists(copy):
+				DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(copy))
+			if not (c.get("paid_before") is Dictionary):
+				c.paid_before = {}
+			if not c.paid_before.has(id):
+				c.paid_before[id] = c.paid[id]
+			c.paid.erase(id)
+		done[id] = Tracks.signature(id)
+	c.fresh = done
 
 
 ## Version 4: a new career ({money, points, cars, paid}) with the starting cars, paid for the
@@ -1059,6 +1084,7 @@ static func reset_everything() -> Dictionary:
 	var fresh: Dictionary = {version = VERSION, records = {}, ghosts = {}, scores = {}, settings = settings, networks = {}, archive = {}, sectors = {}, tops = {}, tops_seeded = true}
 	_start_career(fresh)
 	_repair_career(fresh)
+	_start_fresh(fresh)
 	fresh.career.tracks_open = Array(Unlocks.from_records(fresh))
 	_data = fresh
 	_write()
@@ -1075,7 +1101,8 @@ static func reset_career() -> void:
 	_mutex.lock()
 	var open: Array = (_career().tracks_open as Array).duplicate()
 	var tro: Variant = _cups().get("trophies", {})
-	_all().career = {money = 0, points = 0, cars = Array(_starting_cars()), paid = {}, tracks_open = open, upgrades = {}}
+	var fresh: Variant = _career().get("fresh", {}) # (these tracks have started anew already)
+	_all().career = {fresh = fresh, money = 0, points = 0, cars = Array(_starting_cars()), paid = {}, tracks_open = open, upgrades = {}}
 	if tro is Dictionary and not (tro as Dictionary).is_empty():
 		_all().career.cups = {paid = [], trophies = (tro as Dictionary).duplicate(true)}
 	_write()

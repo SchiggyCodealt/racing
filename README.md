@@ -5,6 +5,9 @@ neuroevolution and can watch learn in real time. Pick one of 9 cars, chase the m
 23 tracks, fire the nitro, score points for clean driving, race the ghost of your own best run,
 and play with a keyboard or a gamepad.
 
+**Version 8.0.0 is a first look at the new, realistic 3D**: Monaco (its real road, hills, houses, Casino, tunnel, harbour, crowds) and the Racer
+are done, everything else looks as before (see [HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on) and [docs/3d-redesign.md](docs/3d-redesign.md)).
+
 Version 6.0.0 is the game rebuilt in the [Godot](https://godotengine.org) game engine (version
 4.7.2). It plays the same as the browser version 5 it was ported from: the same tracks, cars,
 physics, points, medals and AI. The browser version is still in the [`web/`](web/) folder and

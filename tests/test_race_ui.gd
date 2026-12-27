@@ -700,7 +700,7 @@ func _fit(t) -> void:
 			if w != "":
 				bad.append("pause: %s" % w)
 		race.open_settings("display")
-		for id: String in ["display", "sound", "controls", "game"]:
+		for id: String in ["display", "sound", "controls", "game", "about"]:
 			race.settings.show_part(id)
 			_settle(rr[0])
 			var w := Fx.apart(room, [race.settings.list, race.settings.panel])

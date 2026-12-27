@@ -256,7 +256,7 @@ func _race_screens() -> void:
 		race.open_pause(Fx.pause())
 		await _shot("pause")
 		_check_page(race, "pause", Fx.pause_fits(race.pause, room))
-	for part: String in ["display", "sound", "controls", "game"]:
+	for part: String in ["display", "sound", "controls", "game", "about"]:
 		if _want("pause-settings"):
 			race.open_settings(part)
 			race.settings.show_part(part)

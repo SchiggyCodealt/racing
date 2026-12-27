@@ -182,6 +182,12 @@ static func signature(id: String) -> String:
 	return sig
 
 
+## (v8.0) Was track `id` built anew for the realistic look (its `site` in data/tracks.json)? Those start fresh
+## in the save file (SaveData._start_fresh).
+static func rebuilt(id: String) -> bool:
+	return String(def(id).get("site", "")) != ""
+
+
 ## The signature track `id` had up to v6.2 (LEGACY_SIGS), "" when unknown: what data saved
 ## without a signature was made on.
 static func legacy_signature(id: String) -> String:

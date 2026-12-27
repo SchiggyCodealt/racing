@@ -166,6 +166,7 @@ func run(checker: Variant) -> bool:
 	_top_lists()
 	_open_edges()
 	_reset_everything()
+	_fresh_start()
 	t.section("formatters")
 	t.check(RaceState.format_time(119.9996) == "2:00.000" and RaceState.format_time(61.5) == "1:01.500" and RaceState.format_time(INF) == "--:--.---",
 		"format_time rounds correctly (119.9996 s -> 2:00.000; no time -> --:--.---)")
@@ -2480,6 +2481,44 @@ func _save() -> void:
 	for f: String in [p, p + ".bad", p + ".tmp"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+
+
+## v8.0: a track built anew (Tracks.rebuilt: Monaco) starts from nothing in an older save file, once: its medals and wins
+## pay again; money, points, cars, open tracks and the other tracks stay; the old file is copied first.
+func _fresh_start() -> void:
+	t.section("rebuilt tracks start fresh (v8.0)")
+	var p := "user://test_fresh.json"
+	var copy := "user://test_fresh.before-8.json"
+	var gone := func() -> void:
+		for f: String in [p, copy]:
+			if FileAccess.file_exists(f):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	gone.call()
+	t.check(Tracks.rebuilt("monaco") and not Tracks.rebuilt("rookie-oval") and not Tracks.rebuilt("no-such-track"), "Monaco is a rebuilt track, Rookie Oval isn't")
+	var pv: int = Car.PHYSICS_VERSION
+	var old := JSON.stringify({version = 5, records = {monaco = {racer = {time = 150.0, splits = [], physics = pv, sig = "1:2"}},
+		"rookie-oval": {racer = {time = 60.0, splits = [], physics = pv, sig = Tracks.signature("rookie-oval")}}},
+		career = {money = 1234, points = 77, cars = ["racer", "dune"], paid = {monaco = {racer = ["bronze", "silver"]}, "rookie-oval": {racer = ["bronze"]}},
+		tracks_open = ["rookie-oval", "monaco"], upgrades = {racer = [2, 0, 0, 0, 0]}}})
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string(old)
+	f.close()
+	SaveData.use_file(p)
+	t.check(SaveData.get_record("monaco").is_empty() and SaveData.paid_rewards("monaco", "racer").is_empty() and
+		float(SaveData.get_archived("records", "monaco", "racer")["1:2"].time) == 150.0, "the old time is in the archive and Monaco's rewards pay again")
+	t.check(SaveData.get_record("rookie-oval").time == 60.0 and SaveData.paid_rewards("rookie-oval", "racer") == PackedStringArray(["bronze"]) and
+		SaveData.get_money() == 1234 and SaveData.owns_car("dune") and SaveData.get_upgrades("racer")[0] == 2 and Unlocks.is_open("monaco"),
+		"the other tracks, money, cars, upgrades and open tracks stay")
+	t.check(FileAccess.file_exists(copy) and FileAccess.get_file_as_string(copy) == old, "the file as it was is copied beside it")
+	SaveData.pay_rewards("monaco", "racer", PackedStringArray(["bronze"]), 100, 10)
+	SaveData.use_file(p)
+	t.check(SaveData.paid_rewards("monaco", "racer") == PackedStringArray(["bronze"]) and SaveData.get_money() == 1334, "only once: what the new road paid stays paid")
+	SaveData.reset_career()
+	SaveData.pay_rewards("monaco", "racer", PackedStringArray(["bronze"]), 100, 10)
+	SaveData.use_file(p)
+	t.check(SaveData.paid_rewards("monaco", "racer") == PackedStringArray(["bronze"]), "after a career reset too")
+	SaveData.use_file(SaveData.DEFAULT_PATH)
+	gone.call()
 
 
 # ---- money and points (v6.5.0: sim/economy.gd, the career in sim/save.gd) ------------------

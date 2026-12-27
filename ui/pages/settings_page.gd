@@ -36,6 +36,15 @@ const PARTS := [
 		{"key": "terminal", "label": "Terminal", "type": "action", "button": "Open", "codes": ["Backquote"], "hint": "Change your money, points and cars by typing. Type help for the list."},
 		{"key": "reset", "label": "Start over", "type": "action", "button": "Reset", "hint": "Money, cars, times, medals and tracks go back to the start. It asks twice and keeps a backup."},
 	]},
+	{"id": "about", "name": "About", "rows": []},
+]
+## (v8.0) Whose work is in the game: the licences of the heights and of the map ask for this in the game itself.
+const ABOUT := [
+	["The game", "Track Rush %s by SchiggyCodealt, under the MIT License. Made with Godot Engine (godotengine.org/license)."],
+	["The map of Monaco", "Map data © OpenStreetMap contributors, Overture Maps Foundation (ODbL, openstreetmap.org/copyright). The line of the circuits: Tomislav Bacinger's f1-circuits (MIT)."],
+	["Its heights", "Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Changed for the game."],
+	["Photographs and people", "Surfaces, plants and skies from Poly Haven, the people's bodies from MakeHuman (both CC0). Lettering: Barlow (SIL Open Font License)."],
+	["Not real", "Every brand, team, shop and boat name is invented. The game has nothing to do with any racing series, circuit, hotel or car maker. The full list is in CREDITS.txt beside the game."],
 ]
 ## Every control: [what, the keyboard's codes, the gamepad's]; a String in the pad's place is shown as text.
 const DRIVING := [
@@ -122,7 +131,7 @@ func open() -> void:
 	super()
 
 
-## Show part `id` ("display", "sound", "controls", "game").
+## Show part `id` ("display", "sound", "controls", "game", "about").
 func show_part(id: String) -> void:
 	part = id
 	for c in _box.get_children():
@@ -135,6 +144,8 @@ func show_part(id: String) -> void:
 	list.at = k
 	if id == "controls":
 		_build_controls()
+	elif id == "about":
+		_build_about()
 	else:
 		var rows: Array = (PARTS[k].rows as Array).filter(func(r: Dictionary) -> bool: return not in_race or String(r.type) != "action")
 		for i in rows.size():
@@ -245,6 +256,18 @@ func _build_controls() -> void:
 		var l := body_text(PANEL_W - 52.0, UiStyle.T_SMALL)
 		l.text = tip
 		_box.add_child(l)
+
+
+func _build_about() -> void:
+	for i in ABOUT.size():
+		if i > 0:
+			_box.add_child(_rule())
+		_box.add_child(UiStyle.gap(0, 8))
+		_box.add_child(UiStyle.label(String(ABOUT[i][0]), "text_semi", 19, UiStyle.TEXT))
+		var l := body_text(PANEL_W - 52.0, UiStyle.T_SMALL)
+		l.text = String(ABOUT[i][1]).replace("%s", str(ProjectSettings.get_setting("application/config/version")))
+		_box.add_child(l)
+		_box.add_child(UiStyle.gap(0, 8))
 
 
 ## A list of keys (DRIVING, MENUS) under its name, `w` px wide (also the pause menu's).

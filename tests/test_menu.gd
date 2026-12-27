@@ -346,7 +346,7 @@ func _fit(t) -> void:
 		look.call("training its first AI")
 		menu.back()
 		menu.show_settings(true)
-		for id: String in ["display", "sound", "controls", "game"]:
+		for id: String in ["display", "sound", "controls", "game", "about"]:
 			menu.settings.show_part(id)
 			look.call("settings " + id)
 		# what lies over a page

@@ -4,7 +4,11 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-27 (v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
+_Last updated: 2026-12-27 (v8.0.0, **a sample on the branch `claude/project-thread-p8omi0`, not on main**: step 1 of the 3D redesign,
+Monaco and the Racer; see [The 3D redesign](#the-3d-redesign-v800-on). The owner looks at it before anything else is built: don't start
+step 2 and don't merge until they say so.
+v7.6.0: more settings for an AI's training; see [Training controls](#training-controls-v760).
+v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
 points in the training, a 20th sense, the braking margin (`Sensors.speed_plan`, sensor version 4, FleetSim 8), and the 108
 opponents on the 12 tracks with walls trained again (`tools/opponents.gd --tune`); see
 [An AI that brakes](#an-ai-that-brakes-v750).
@@ -123,6 +127,36 @@ and unlocks; v6.6.0: feature 6, the tightest corners of five old tracks made mor
 tracks on three new themes; v6.3.0: feature 3, road surfaces: dirt and packed snow; v6.2.0: feature 2, AI training
 with every car; v6.1.0: feature 1, two more cars and detailed car models with a moving driver; v6.0.0 was the port
 from the browser to the Godot 4.7 engine)._
+
+## The 3D redesign (v8.0.0 on)
+
+Asked 2026-12-27: realistic cars, tracks and towns from the ground up. The brief every part was built to, with the budgets, the
+contracts and who owns which file, is [docs/3d-redesign.md](docs/3d-redesign.md). The owner's decisions:
+
+- **Look** realistic; own models (Blender scripts, numpy) and CC0 photographs. Mid-range PC (RTX 3060 class) for High; Low light; a new Ultra.
+- **Real tracks**: true heights, real building outlines, landmarks. **Invented tracks**: the roads are reshaped too, "same idea, better road".
+- **Off-road** (step 2): about 60 m of open land without a wall, further out the car is put back on the road. A red `+` number beside the time
+  counts up while the whole car is off the road (1.0 s a second, the first 0.3 s free, jumps don't count). Cones cost nothing and stand only at
+  sharp corners. Barriers on the asphalt parts. All loose ground grips better (dirt 70 to 85 % of asphalt, the others in step). Big trees,
+  rocks and houses are solid, the first 10 m beside the road are clear.
+- **Cars**: new bodies for all nine; names, handling, prices and upgrades stay. Cockpit and bonnet cameras. **Life** everywhere, weather as a look.
+- Changed tracks start fresh and pay again; money, cars and open tracks stay. Download up to about 400 MB.
+- Order: 1 the sample (this), 2 off-road rules, 3 the other eight cars and the cameras, 4 Silverstone, Spielberg, Le Mans, 5 the invented
+  tracks, life and weather there. After each step a playable version and a question about usage.
+
+What is there (step 1): a track whose definition has `site` is built by `world/real/real_track.gd` in layers (`land road trackside city
+landmarks plants life`, each a script with `build` and, if it needs one, `apply_quality`) from `data/sites/<id>/`; `world/real/air.gd` makes its
+light, haze, weather, tunnel and reflections. Everything that made the data and models is in `tools/site/` and `tools/real/<area>/`, their sources in
+`assets/real/CREDITS.<area>.md` (the settings' About page and the zip's CREDITS.txt show them). The Racer is `assets/real/cars/racer.res`, made by
+`tools/real/car/` (README there); `CarModel` uses such a file where a car has one. `tests/visual/real_shots.gd` takes pictures from named places.
+
+- **Load at High** (camera and shadows): 1.5 to 2.9 M triangles and 650 to 1,430 draw calls from the chase camera, 3.2 M sideways at the hairpin.
+  No graphics card here: the frame rate on a real one is the owner's to tell.
+- **Closing** goes through `game/leave.gd`: Godot 4.7.2 can hang while it closes with shaders still in its queue; every picture and e2e script uses it too.
+- **Saves**: `SaveData._start_fresh` puts what a rebuilt track (`Tracks.rebuilt`) had paid into `career.paid_before`, once, after a copy of the file.
+- **The tunnel's reflections** need about 150 drawn frames after they come in sight: pictures taken sooner show a blue road.
+- Known to be weak: heights of most houses are estimated; Low still draws about 520,000 triangles at the Casino; nobody walks; the ghost Racer shows
+  some of its inside; rain does not wet the road yet.
 
 ## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
