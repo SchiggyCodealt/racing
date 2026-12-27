@@ -86,4 +86,6 @@ func _initialize() -> void:
 		get_root().get_texture().get_image().save_png(file)
 		var r := world.render_stats()
 		print("%s: %d calls, %d triangles (seen %d / %d, shadows %d / %d)" % [file, r.calls, r.primitives, r.visible_calls, r.visible_primitives, r.shadow_calls, r.shadow_primitives])
+	print("graphics memory: %d MB (textures %d, meshes %d)" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576])
 	Leave.now(self)
