@@ -19,6 +19,7 @@ uniform float from = 0.0;
 uniform float to = 60.0;
 uniform float fade = 8.0;
 uniform float sway = 1.0;        // how far this species gives way
+uniform vec3 tone : source_color = vec3(1.0); // its leaves' colour against their picture
 uniform float glow_through = 0.55; // light coming through leaves
 uniform float cut = 0.42;
 uniform float thicken = 0.08;    // how much fuller leaves get, a mipmap
@@ -31,14 +32,12 @@ varying flat vec2 v_tint;
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float d = distance(at, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-	// (in the sun's shadow map the light model also stands for the full one)
-	float first = PROJECTION_MATRIX[3][3] > 0.5 ? 0.0 : from;
 	v_fade = to > 0.0 ? 1.0 - smoothstep(to - fade, to, d) : 1.0;
-	if (first > 0.0) {
-		float q = smoothstep(first - fade, first, d);
+	if (from > 0.0) {
+		float q = smoothstep(from - fade, from, d);
 		if (q < 1.0) { v_fade = -q; }
 	}
-	if ((to > 0.0 && d > to) || (first > 0.0 && d < first - fade)) {
+	if ((to > 0.0 && d > to) || (from > 0.0 && d < from - fade)) {
 		VERTEX = vec3(0.0);
 	} else {
 		// the wind: the whole plant leans and rocks, its branches beat on their own, the leaves tremble
@@ -81,6 +80,7 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = cut + 0.1;
 	ALPHA_TEXTURE_COORDINATE = vec2(0.0);
 	vec3 col = c.rgb * mix(0.72, 1.22, v_tint.r);
+	if (v_layer != 14.0) { col *= tone; } // (not the stone and the agaves)
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	col = mix(col, lum * vec3(1.45, 1.05, 0.45), v_tint.g * v_leaf);
 	ALBEDO = col * (1.0 - 0.25 * real_wet * (1.0 - v_leaf));

@@ -1,15 +1,16 @@
 ## plants_view.gd (v8.0): the plants around the camera (made and filled by world/real/plants.gd).
 ## ------------------------------------------------------------------
-## Every model of the kit has one MultiMesh for its near and one for its middle form. All plants wait in small cells
+## Every model of the kit has one MultiMesh for its near and one for its middle form, and one that only throws the
+## shadows of the plants close by (its middle form; farther off the far pictures throw them). All plants wait in small cells
 ## as ready numbers; when the camera has moved or turned a little, the cells in reach are strung together into those
 ## MultiMeshes again (well under a millisecond). So the number of draw calls is that of the models in sight, and nothing
 ## is drawn for plants that are out of reach or behind the camera. The exact distances are the shader's work.
 extends Node3D
 
 const CELL := {"tree": 32.0, "bush": 24.0, "grass": 12.0}
-const STEP := {"near": 5.0, "mid": 12.0}   # m the camera moves until a set is filled again
+const STEP := {"near": 5.0, "mid": 12.0, "shade": 8.0}   # m the camera moves until a set is filled again
 const TURN := 0.3                          # rad it turns until then
-const BEHIND := 34.0                       # m: middle plants behind the camera up to here (their shadows fall into view)
+const BEHIND := {"near": 6.0, "mid": 0.0, "shade": 30.0}   # m: how far behind the camera (shadows fall into view)
 
 var _cells := {}   # {what: {cell: {"lo": y, "hi": y, model: PackedFloat32Array}}}
 var _names := {}   # {what: {model: true}}
@@ -56,21 +57,19 @@ func model(what: String, lod: String, key: String, mesh: Mesh, mat: Material, en
 	mi.multimesh = mm
 	mi.material_override = mat
 	mi.visible = false
+	mi.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if lod == "shade"
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	set_.mis[key] = mi
 	add_child(mi)
 
 
-## ends: {"treenear": [from, to], ...}; share: how much of what is shown; shadow: what throws one (its middle form does).
-func set_up(ends: Dictionary, share: Dictionary, shadow: Dictionary) -> void:
+## ends: {"treenear": [from, to], ...}, to <= from: not shown; share: how much of what is shown.
+func set_up(ends: Dictionary, share: Dictionary) -> void:
 	_share = share
 	for s: Dictionary in _sets:
 		var e: Array = ends[s.ends]
 		s.to = float(e[1]) if e[1] > e[0] else 0.0
 		s.at = Vector3(INF, 0.0, 0.0)
-		for key: String in s.mis:
-			var mi: MultiMeshInstance3D = s.mis[key]
-			mi.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s.lod == "mid" and shadow[s.what]
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 
 func _init() -> void:
@@ -105,7 +104,7 @@ func _fill(s: Dictionary, p: Vector3, dir: Vector2, step: float) -> void:
 	var lo := INF
 	var hi := -INF
 	if s.to > 0.0:
-		var behind := -(BEHIND if s.lod == "mid" else 8.0) - cell * 0.71 - step
+		var behind: float = -BEHIND[s.lod] - cell * 0.71 - step
 		for i in range(floori((p.x - reach) / cell), floori((p.x + reach) / cell) + 1):
 			for k in range(floori((p.z - reach) / cell), floori((p.z + reach) / cell) + 1):
 				var c := Vector2i(i, k)

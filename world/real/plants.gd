@@ -6,8 +6,8 @@
 ##
 ## A plant shows one of three things by its own distance to the camera, dissolving from one to the next in the shaders:
 ##   near     the full model                   up to q.real.plant_near
-##   middle   a light model                    up to q.real.plant_far; it also throws the shadow of the near one
-##   far      a picture that faces the camera  beyond, all species of a FAR_CELL chunk in one draw call
+##   middle   a light model                    up to q.real.plant_far; it also throws the shadows up to SHADE
+##   far      a picture that faces the camera  beyond (shadows: from SHADE), a FAR_CELL chunk in one draw call
 ## Near and middle plants stand in one MultiMesh a model, filled with what is around the camera while it moves
 ## (world/real/plants_view.gd): some forty draw calls wherever one looks, however many plants the map has.
 ## Bushes change earlier than trees (BUSH), hedges and flower beds have no picture and end at LOW_END, grass blades
@@ -24,18 +24,22 @@ const View = preload("res://world/real/plants_view.gd")
 const Trackside = preload("res://world/real/trackside.gd")
 const FAR_CELL := {"tree": 384.0, "bush": 768.0}
 const FADE := 7.0          # m over which one model dissolves into the next
+const SHADE := 0.4         # shadows: from the light model up to this share of the way from plant_near to plant_far, then the card
 const BUSH := 0.62         # bushes use this share of the trees' distances
 const LOW_END := 150.0     # m: hedges, flowers and agaves are drawn up to here (at quality high)
 const STEEP := 1.9         # no tree on ground steeper than this (rise over run)
 ## How far a species gives way to the wind (1 = a palm's fronds).
-const SWAY := {"cypress": 0.55, "hedge": 0.12, "agave": 0.05, "umbrella_pine": 0.6, "pine": 0.6, "olive": 0.7, "evergreen": 0.6, "lawn": 0.5,
+const SWAY := {"cypress": 0.55, "hedge": 0.12, "planter": 0.1, "agave": 0.05, "umbrella_pine": 0.6, "pine": 0.6, "olive": 0.7, "evergreen": 0.6, "lawn": 0.5,
 	"date_palm": 0.9, "palm_slim": 1.15, "fan_palm": 1.0, "wild_grass": 0.9, "plane": 0.75}
 ## How much fuller its leaves get with every mipmap (far off the edge of a thin leaf would fall under the cut).
 const THICKEN := {"umbrella_pine": 0.07, "pine": 0.08, "plane": 0.02, "cypress": 0.12, "olive": 0.42, "evergreen": 0.24, "feather": 0.3,
 	"date_palm": 0.2, "palm_slim": 0.16, "fan_palm": 0.05, "dwarf_palm": 0.05, "scrub": 0.36, "oleander": 0.3, "bush": 0.26,
-	"bougainvillea": 0.24, "hedge": 0.24}
+	"bougainvillea": 0.24, "hedge": 0.24, "planter": 0.24}
+## Its colour against the pictures of its leaves (tools/real/plants/far.gd bakes it into the far ones).
+const TONE := {"hedge": Color(0.60, 0.66, 0.62), "evergreen": Color(0.84, 0.82, 0.86), "bush": Color(0.86, 0.86, 0.88), "plane": Color(0.86, 0.88, 0.80),
+	"planter": Color(0.70, 0.74, 0.70), "cypress": Color(0.86, 0.90, 0.88), "feather": Color(0.92, 0.94, 0.92)}
 ## These lie on the ground: they lean with it.
-const FLAT := {"hedge": true, "lawn": true, "wild_grass": true, "flowers_pink": true, "flowers_red": true, "flowers_white": true,
+const FLAT := {"hedge": true, "planter": true, "lawn": true, "wild_grass": true, "flowers_pink": true, "flowers_red": true, "flowers_white": true,
 	"flowers_orange": true}
 
 static var _kit: Dictionary = {}
@@ -116,7 +120,7 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 		for key: String in view.models(what):
 			var id := key.get_slice("|", 0)
 			var v := int(key.get_slice("|", 1))
-			for lod: String in ["near", "mid"] if what != "grass" else ["near"]:
+			for lod: String in ["near", "mid", "shade"] if what != "grass" else ["near"]:
 				var ends := what + lod + ("_only" if lod == "mid" and not k[id][v].has("far") else "")
 				var mat := _mat(mats, ends, lod, id)
 				view.model(what, lod, key, mesh(id, v, 0 if lod == "near" else 1), mat, ends)
@@ -144,21 +148,25 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 		# (these have no picture: the light model stays to the end)
 		ends[what + "mid_only"] = [near * f, maxf(LOW_END * far / 130.0, far * f)]
 	ends["grassnear"] = [0.0, float(r["grass"])]
+	# shadows: trees always (without them they float), small things not on low, grass never
+	var shade := lerpf(near, far, SHADE)
+	ends["treeshade"] = [0.0, shade]
+	ends["bushshade"] = [0.0, 0.0 if low else shade * BUSH]
 	var mats: Dictionary = root.get_meta("mats")
 	for key: String in mats:
 		var e: Array = ends[key.get_slice("|", 0)]
 		var m: ShaderMaterial = mats[key]
 		m.set_shader_parameter("from", e[0])
 		m.set_shader_parameter("to", e[1])
+		if m.shader == FAR_SHADER:
+			m.set_shader_parameter("shade_from", shade)
 		m.set_shader_parameter("fade", minf(FADE, maxf(e[1] if e[1] > 0.0 else 99.0, 1.0) * 0.4))
-	# shadows: trees always (without them they float), small things not on low, grass never
-	var view: View = root.get_node("view")
-	view.set_up(ends, {"tree": 1.0, "bush": share, "grass": 1.0}, {"tree": true, "bush": not low, "grass": false})
+	(root.get_node("view") as View).set_up(ends, {"tree": 1.0, "bush": share, "grass": 1.0})
 	for mi: GeometryInstance3D in root.get_children().filter(func(n: Node) -> bool: return n is MultiMeshInstance3D):
 		var what: String = mi.get_meta("what")
 		var e: Array = ends[what + "far"]
 		var reach: float = mi.get_meta("reach")
-		mi.visibility_range_begin = maxf(0.0, float(e[0]) - FADE - reach)
+		mi.visibility_range_begin = maxf(0.0, (shade if what == "tree" else float(e[0])) - FADE - reach)
 		mi.visibility_range_end = 0.0 if e[1] == 0.0 else float(e[1]) + reach
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if what == "tree" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -203,6 +211,7 @@ static func _mat(mats: Dictionary, ends: String, lod: String, id := "") -> Shade
 		else:
 			_leaves(m)
 			m.set_shader_parameter("sway", float(SWAY.get(id, 0.8)))
+			m.set_shader_parameter("tone", TONE.get(id, Color.WHITE))
 			m.set_shader_parameter("thicken", float(THICKEN.get(id, 0.12)))
 		mats[key] = m
 	return mats[key]

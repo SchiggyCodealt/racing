@@ -4,6 +4,7 @@ extends SceneTree
 ## (after pack.gd) -> assets/real/models/plants/far_albedo.png, far_normal.png and "far" in kit.json: {i: the model's number,
 ## w, h: the picture's size in metres}. Four sides of each model of kind tree, palm and column, 128 px each, 16 in a row.
 
+const Plants = preload("res://world/real/plants.gd")
 const DIR := "res://assets/real/models/plants/"
 const CELL := 128
 const FINE := 4   # drawn four times as large and averaged
@@ -22,7 +23,7 @@ func _initialize() -> void:
 			for p: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				r = maxf(r, Vector2(p.x, p.z).length())
 			kit[id][v]["far"] = {"i": jobs.size(), "w": snappedf(r * 2.0 + 0.1, 0.01), "h": snappedf(m.get_aabb().end.y + 0.1, 0.01)}
-			jobs.append([m, kit[id][v].far])
+			jobs.append([m, kit[id][v].far, Plants.TONE.get(id, Color.WHITE)])
 	var down := ceili(jobs.size() * 4.0 / ACROSS)
 	var vp := SubViewport.new()
 	vp.size = Vector2i(CELL * FINE, CELL * FINE)
@@ -50,6 +51,7 @@ func _initialize() -> void:
 		for j: Array in jobs:
 			var f: Dictionary = j[1]
 			mi.mesh = j[0]
+			mat.set_shader_parameter("tone", j[2])
 			# the square picture is stretched to the card's w x h: the model is drawn squeezed the other way
 			mi.scale = Vector3(1.0, 1.0, 1.0)
 			for side in 4:
