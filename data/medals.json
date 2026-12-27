@@ -213,16 +213,16 @@
     "quadra": {"author": 103.133, "gold": 110, "silver": 124, "bronze": 135, "run": {"aLat": 14, "lookK": 1, "steps": 5768, "wallSteps": 0}},
     "sarthe": {"author": 118.517, "gold": 126, "silver": 143, "bronze": 155, "run": {"aLat": 14, "lookK": 1.3, "steps": 6871, "wallSteps": 0}}
   }},
-  "monaco": {"name": "Monaco", "laps": 2, "sig": "1674:3348", "cars": {
-    "racer": {"author": 200.017, "gold": 213, "silver": 241, "bronze": 261, "run": {"aLat": 28, "lookK": 0.75, "steps": 12001, "wallSteps": 118}},
-    "kestrel": {"author": 198.717, "gold": 211, "silver": 239, "bronze": 259, "run": {"aLat": 28, "lookK": 0.75, "steps": 11923, "wallSteps": 120}},
-    "thunder": {"author": 201.483, "gold": 214, "silver": 242, "bronze": 262, "run": {"aLat": 40, "lookK": 1, "steps": 12089, "wallSteps": 408}},
-    "drifter": {"author": 199.917, "gold": 212, "silver": 240, "bronze": 260, "run": {"aLat": 28, "lookK": 0.75, "steps": 11995, "wallSteps": 165}},
-    "dune": {"author": 204.083, "gold": 217, "silver": 245, "bronze": 266, "run": {"aLat": 24, "lookK": 0.75, "steps": 12245, "wallSteps": 113}},
-    "vortex": {"author": 187.983, "gold": 200, "silver": 226, "bronze": 245, "run": {"aLat": 32, "lookK": 0.75, "steps": 11279, "wallSteps": 287}},
-    "apex": {"author": 184.533, "gold": 196, "silver": 222, "bronze": 240, "run": {"aLat": 40, "lookK": 0.75, "steps": 11072, "wallSteps": 295}},
-    "quadra": {"author": 198.183, "gold": 211, "silver": 238, "bronze": 258, "run": {"aLat": 26, "lookK": 0.75, "steps": 11891, "wallSteps": 228}},
-    "sarthe": {"author": 181.55, "gold": 193, "silver": 218, "bronze": 237, "run": {"aLat": 40, "lookK": 0.75, "steps": 10893, "wallSteps": 298}}
+  "monaco": {"name": "Monaco", "laps": 2, "sig": "1654:3308", "cars": {
+    "racer": {"author": 202.317, "gold": 215, "silver": 243, "bronze": 264, "run": {"aLat": 22, "lookK": 0.75, "steps": 12139, "wallSteps": 161}},
+    "kestrel": {"author": 200.467, "gold": 213, "silver": 241, "bronze": 261, "run": {"aLat": 22, "lookK": 0.75, "steps": 12028, "wallSteps": 262}},
+    "thunder": {"author": 206.7, "gold": 220, "silver": 249, "bronze": 269, "run": {"aLat": 20, "lookK": 0.75, "steps": 12402, "wallSteps": 424}},
+    "drifter": {"author": 202.233, "gold": 215, "silver": 243, "bronze": 263, "run": {"aLat": 22, "lookK": 0.75, "steps": 12134, "wallSteps": 365}},
+    "dune": {"author": 205.383, "gold": 218, "silver": 247, "bronze": 267, "run": {"aLat": 20, "lookK": 0.75, "steps": 12323, "wallSteps": 426}},
+    "vortex": {"author": 192.133, "gold": 204, "silver": 231, "bronze": 250, "run": {"aLat": 22, "lookK": 0.75, "steps": 11528, "wallSteps": 338}},
+    "apex": {"author": 188.083, "gold": 200, "silver": 226, "bronze": 245, "run": {"aLat": 26, "lookK": 0.75, "steps": 11285, "wallSteps": 201}},
+    "quadra": {"author": 203.717, "gold": 216, "silver": 245, "bronze": 265, "run": {"aLat": 20, "lookK": 0.75, "steps": 12223, "wallSteps": 389}},
+    "sarthe": {"author": 186.05, "gold": 198, "silver": 224, "bronze": 242, "run": {"aLat": 24, "lookK": 0.75, "steps": 11163, "wallSteps": 199}}
   }},
   "silverstone": {"name": "Silverstone", "laps": 2, "sig": "2923:5846", "cars": {
     "racer": {"author": 265.533, "gold": 282, "silver": 319, "bronze": 346, "run": {"aLat": 20, "lookK": 1, "steps": 15932, "wallSteps": 74}},
