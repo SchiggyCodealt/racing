@@ -8,6 +8,11 @@ const float GRIME = 21.0;
 varying flat float layer;
 varying vec3 wpos;
 
+#ifdef AFLOAT
+instance uniform vec4 paint : source_color = vec4(1.0);
+instance uniform float sway = 1.0;
+#endif
+
 float slot(float a) {
 	return floor(a * 255.0 + 0.5);
 }
