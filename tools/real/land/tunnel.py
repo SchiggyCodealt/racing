@@ -99,7 +99,7 @@ for m in(1535.,1600.,1665.,1730.):
 PV=[];PN=[];PU=[];PC=[];PI=[]
 def pq(p,nm,uv,c):
     k=len(PV);PV.extend(p);PN.extend([nm]*4);PU.extend(uv);PC.extend([c]*4);f=np.cross(p[1]-p[0],p[2]-p[0]);PI.extend([(k,k+1,k+2),(k,k+2,k+3)] if f@nm<0 else [(k,k+2,k+1),(k,k+3,k+2)])
-CF=(7*16,132,110,26);CT=(7*16,146,60,18)
+CF=(7*16,142,50,26);CT=(7*16,152,30,18)
 for m,sg in((TUNNEL[0],-1.),(TUNNEL[1],1.)):
     c,N,t,h,hw=at(m);nm=np.array([t[0]*sg,0,t[1]*sg]);W=hw+3.4+.5;top=DECK+1.0;q=prof(hw);out=.45;g=lambda lat,y,d:np.array([c[0]+N[0]*lat+nm[0]*d,h+y,c[1]+N[1]*lat+nm[2]*d])
     lip=[(a*1.0,b) for a,b in q]

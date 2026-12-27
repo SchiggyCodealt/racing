@@ -259,7 +259,7 @@ for k in range(tr.i(1100),tr.i(1262)):
 # ---- coping on the walls: a stone cap, 35 cm high, 40 cm deep ---------------------------------------------------
 for a,b,ya,yb,out in wall_top:
     A,B=np.array(a),np.array(b);l=np.hypot(*(B-A))
-    if l<.05: continue
+    if l<.05 or abs(ya-yb)>.7*l+.1: continue
     t=(B-A)/l;o=np.array([-t[1],t[0]])
     if o@np.asarray(out)<0: A,B=B,A;ya,yb=yb,ya;t=-t;o=-o
     c_=wc('blocks',138,60,24);h_=.55;f0=o*.08;f1=-o*.34

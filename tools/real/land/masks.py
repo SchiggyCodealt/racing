@@ -36,20 +36,23 @@ def wild_share(x,z):
     return map_coordinates(_w[0],[(np.asarray(z)-Z0)/_w[1],(np.asarray(x)-X0)/_w[1]],order=1,mode='nearest')
 if __name__=='__main__':
     import shapely
-    s=.5;nx,nz=int((X1-X0)/s),int((Z1-Z0)/s);kw=dict(x0=X0+s/2,z0=Z0+s/2,step=s,nx=nx,nz=nz)
-    tr=Track();lap=raster([Polygon([tr.pt(k,tr.hw[k]+.7),tr.pt(k+1,tr.hw[(k+1)%tr.n]+.7),tr.pt(k+1,-tr.hw[(k+1)%tr.n]-.7),tr.pt(k,-tr.hw[k]-.7)]).buffer(.01) for k in range(tr.n) if not TUNNEL[0]<tr.s[k]<TUNNEL[1]],**kw)
+    from scipy.spatial import cKDTree
+    s=1.;nx,nz=int((X1-X0)/s),int((Z1-Z0)/s);xx,zz=np.meshgrid(X0+s/2+s*np.arange(nx),Z0+s/2+s*np.arange(nz));kw=dict(x0=X0+s/2,z0=Z0+s/2,step=s,nx=nx,nz=nz)
+    U=lambda l:unary_union([q for q in l if not q.is_empty]).buffer(0);near=box(X0,Z0,X1,Z1).buffer(20)
+    tr=Track();lap=U([Polygon([tr.pt(k,tr.hw[k]+.7),tr.pt(k+1,tr.hw[(k+1)%tr.n]+.7),tr.pt(k+1,-tr.hw[(k+1)%tr.n]-.7),tr.pt(k,-tr.hw[k]-.7)]).buffer(.01) for k in range(tr.n) if not TUNNEL[0]<tr.s[k]<TUNNEL[1]])
     seg=layer('segment')
-    st=[p.buffer(WID[cls(f)]/2) for f in seg if cls(f) in WID for l in lines(f) for p in open_parts(f,l)]
-    st+=[q for f in layer('infrastructure') if cls(f) in('parking','parking_space') for q in polys(f)]
-    A=raster(st,**kw)
-    pv=[p.buffer(PAVE[cls(f)]/2) for f in seg if cls(f) in PAVE for l in lines(f) for p in open_parts(f,l)]
-    pv+=[q for f in layer('land_use') if cls(f) in('pedestrian','plaza') for q in polys(f)]
-    P=raster(pv,**kw)&~A
-    B=raster([q for f in layer('building') for q in polys(f)],**kw)
-    Gn=raster([q for n in('land_use','land') for f in layer(n) if cls(f) in GREEN for q in polys(f)],**kw)&~A&~P&~B
-    def sd(m): d=(distance_transform_edt(m)-distance_transform_edt(~m))*s;d-=np.sign(d)*s/2;return d.reshape(nz//2,2,nx//2,2).mean((1,3))
-    im=np.stack([np.clip(128+16*sd(m),0,255) for m in(A|lap,P,Gn,B)],-1).round().astype('u1')
-    p=f'{ROOT}/data/sites/monaco/land_mask.png';Image.fromarray(im).save(p,optimize=True);print(im.shape,os.path.getsize(p)//1024,'KB',[m.mean().round(3) for m in(A,P,Gn,B)])
+    A=U([p.buffer(WID[cls(f)]/2) for f in seg if cls(f) in WID for l in lines(f) for p in open_parts(f,l)]+[q for f in layer('infrastructure') if cls(f) in('parking','parking_space') for q in polys(f)]).intersection(near)
+    A=A.buffer(1.6).buffer(-3.2).buffer(1.6).union(A.buffer(-.4).buffer(.4)).buffer(0)          # round the corners off
+    P=U([p.buffer(PAVE[cls(f)]/2) for f in seg if cls(f) in PAVE for l in lines(f) for p in open_parts(f,l)]+[q for f in layer('land_use') if cls(f) in('pedestrian','plaza') for q in polys(f)]).intersection(near).difference(A)
+    B=U([q for f in layer('building') for q in polys(f)]).intersection(near)
+    Gn=U([q for n in('land_use','land') for f in layer(n) if cls(f) in GREEN for q in polys(f)]).intersection(near).difference(U([A,P,B]).buffer(.05))
+    def sd(g):
+        """Metres into the shape at every pixel, exact near its edge."""
+        m=raster([g],**kw);d=(distance_transform_edt(m)-distance_transform_edt(~m))*s;q=abs(d)<9;x,z=xx[q],zz[q]
+        r=[x_ for p in flat(g) for x_ in[p.exterior]+list(p.interiors)];e=np.concatenate([shapely.get_coordinates(shapely.segmentize(x_,.2)) for x_ in r]);shapely.prepare(g)
+        d[q]=cKDTree(e).query(np.c_[x,z],workers=4)[0]*np.where(shapely.contains_xy(g,x,z),1,-1);return d
+    im=np.stack([np.clip(128+16*sd(m),0,255) for m in(A.union(lap),P,Gn,B)],-1).round().astype('u1')
+    p=f'{ROOT}/data/sites/monaco/land_mask.png';Image.fromarray(im).save(p,optimize=True);print(im.shape,os.path.getsize(p)//1024,'KB')
     S=raster([sea()],x0=-1100,z0=-1300,step=4.,nx=576,nz=676);d=(distance_transform_edt(S)-distance_transform_edt(~S))*4
     q=f'{ROOT}/data/sites/monaco/land_shore.png';
     # G: how open the water is (0 in the harbour, 1 at sea)

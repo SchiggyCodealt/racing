@@ -50,6 +50,7 @@ void fragment() {
 	float w_pv = max(max(smoothstep(-aa, aa, m.g), smoothstep(-2.3 - aa, -2.3 + aa, m.r) * (1.0 - smoothstep(-0.25 - aa, -0.25 + aa, m.r))), COLOR.r);
 	float w_kerb = smoothstep(-0.26 - aa, -0.26 + aa, m.r) * (1.0 - w_as) * (1.0 - COLOR.r);
 	float w_gr = smoothstep(-aa, aa, m.b) * (1.0 - w_as) * (1.0 - w_pv);
+	wild = max(wild, smoothstep(0.045, 0.085, slope + (mac2 - 0.5) * 0.05) * (1.0 - steep) * smoothstep(0.6, 1.4, -m.a)); // planted banks between the terraces
 	float w_wild = wild * (1.0 - w_as) * (1.0 - w_pv) * (1.0 - w_gr);
 	float natural = max(w_wild, w_gr);
 	steep *= 1.0 - w_as;
@@ -81,6 +82,7 @@ void fragment() {
 		l1 = SCRUB;
 		t1 = 31.0;
 		nk = 1.4;
+		tint = mix(vec3(0.46, 0.56, 0.34), vec3(0.92, 0.90, 0.72), mac * 0.5 + mac2 * 0.5);
 	} else {
 		tint = mix(vec3(0.58, 0.575, 0.57), vec3(0.88, 0.86, 0.825), mac2 * 0.7 + mac * 0.3);
 	}
@@ -125,6 +127,13 @@ void fragment() {
 		a *= mix(vec3(1.0), vec3(1.12, 1.10, 1.06), COLOR.a);
 	}
 	a = mix(a, vec3(0.55, 0.49, 0.38) * (0.8 + 0.4 * mac2), COLOR.b * (1.0 - w_as));
+	// soft edges: where two photos meet inside a pixel, the other one counts with its mean colour
+	if (l1 == ASPHALT) {
+		a = mix(vec3(0.34, 0.31, 0.27), a, clamp(w_as * 1.02, 0.0, 1.0));
+	} else {
+		a = mix(a, vec3(0.125, 0.122, 0.118), w_as);
+		a = l1 == GRASS ? mix(vec3(0.30, 0.27, 0.23), a, w_gr) : mix(a, vec3(0.075, 0.085, 0.032), w_gr);
+	}
 	// the foot of the houses: dirt and less light
 	float wall = smoothstep(-3.2, -0.1, m.a);
 	a *= 1.0 - 0.34 * wall * wall;

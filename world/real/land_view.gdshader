@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled;
 // (by the direction one looks in), whatever really stands outside.
 uniform vec3 haze_color : source_color = vec3(0.74, 0.83, 0.92);
 uniform vec3 sky_color : source_color = vec3(0.30, 0.55, 0.88);
-uniform vec3 sea_color : source_color = vec3(0.05, 0.24, 0.40);
+uniform vec3 sea_color : source_color = vec3(0.13, 0.31, 0.42);
 uniform float energy = 1.1;
 
 varying vec3 wp;
