@@ -172,7 +172,7 @@ im=Image.new('RGB',(N*2,N*2),(205,196,172)); d=ImageDraw.Draw(im); C=N//2
 d.ellipse((6,6,N-6,N-6),fill=(238,234,220),outline=(60,48,30),width=16); f=ImageFont.truetype(FONT,58)
 for i,t in enumerate(['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI']):
     a=math.radians(i*30-90); d.text((C+math.cos(a)*180,C+math.sin(a)*180),t,fill=(30,28,26),font=f,anchor='mm')
-for a,l,w in((math.radians(97-90+30*3.55),120,18),(math.radians(33*6-90),175,11)): d.line((C,C,C+math.cos(a)*l,C+math.sin(a)*l),fill=(25,22,20),width=w)
+for a,l,w in((math.radians(30*(4+10/60)-90),112,18),(math.radians(10*6-90),165,11)): d.line((C,C,C+math.cos(a)*l,C+math.sin(a)*l),fill=(25,22,20),width=w)
 def plate(x,y,w,h,t,bg,fg,size,sp=0):
     d.rectangle((x,y,x+w,y+h),fill=bg); f=ImageFont.truetype(FONT,size); t=(' '*0).join(t) if not sp else t
     tw=sum(d.textlength(c,font=f)+sp for c in t)-sp; cx=x+w/2-tw/2
@@ -187,7 +187,7 @@ assert set(A)==set(LAYERS),(set(A)^set(LAYERS))
 for n,i in LAYERS.items():
     x,y=(i%cols)*N,(i//cols)*N; ga[y:y+N,x:x+N]=A[n]; gn[y:y+N,x:x+N]=NR[n]
 Image.fromarray((ga*255+0.5).astype(np.uint8)).save(OUT+'albedo.png'); Image.fromarray((gn*255+0.5).astype(np.uint8)).save(OUT+'nr.png')
-for f,hq in(('albedo','false'),('nr','true')):
+for f,hq in(('albedo','false'),('nr','false')):
     open(OUT+f+'.png.import','w').write(f'''[remap]
 
 importer="2d_array_texture"

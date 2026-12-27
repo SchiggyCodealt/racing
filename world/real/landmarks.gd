@@ -26,10 +26,14 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 
 
 static func apply_quality(node: Node3D, q: Dictionary) -> void:
-	var low: bool = String(q.get("id", q.get("name", ""))) == "low"
-	for n in node.get_node("landmarks").get_children():
+	var low: bool = float(q.get("scenery", 1.0)) < 0.5
+	var shade: bool = q.get("scenery_shadows", true)
+	for n: GeometryInstance3D in node.get_node(^"landmarks").get_children():
 		if n.has_meta("near"):
 			n.visible = not low
+		else:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(mat("arch") as ShaderMaterial).set_shader_parameter("rooms", not low)
 
 
 static func _model(root: Node3D, site: Site, m: Dictionary) -> void:

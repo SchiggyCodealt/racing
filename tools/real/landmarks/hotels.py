@@ -36,8 +36,11 @@ def grand_hotel():
         A.facade(front[i],front[i+1],0,fl,bay=3.5,wall='plaster',tint=WHITE,trim_tint=TRIM,seed=i*13,n={4:6,8:2}.get(i))
     v=0
     for x in F[:-1]: v+=x['H']; A.sweep(front,v-0.32,[(0,0),(0.09,0.05),(0.20,0.2),(0.20,0.32),(0,0.36)],'stone',TRIM,False)
-    H=sum(x['H'] for x in F); A.sweep(front,H-0.65,CORNICE,'stone',TRIM,False,band=(1,1)); 
-    back=[body[i] for i in list(range(len(front)-1,n))+[0]]
+    H=sum(x['H'] for x in F); A.sweep(front,H-0.65,CORNICE,'stone',TRIM,False,band=(1,1));
+    end=[(286.6,-197.3),front[0]]                              # the end towards the climb, seen by everyone who comes up the hill
+    A.sweep(end,-6,[(0.1,0),(0.1,6.6),(0,6.7)],'ashlar',WHITE,False); A.facade(end[0],end[1],0,F,n=3,wall='plaster',tint=WHITE,trim_tint=TRIM,seed=5,quoin=0.7); A.sweep(end,H-0.65,CORNICE,'stone',TRIM,False,band=(1,1)); v=0
+    for x in F[:-1]: v+=x['H']; A.sweep(end,v-0.32,[(0,0),(0.09,0.05),(0.20,0.2),(0.20,0.32),(0,0.36)],'stone',TRIM,False)
+    back=[body[i] for i in range(len(front)-1,n)]
     belle(C,back,0,[dict(x,balcony=None,frame=0,hood=None,key=False,arch=False,win=('win_a',None),w=1.4,h=min(x['h'],2.8)) for x in F],plain=range(len(back)),bay=4.0,closed=False,flat=False,band=None)
     A.flat(offset(body,0.1),H+0.78,'gravel')
     # roofs: a slate mansard all round, higher over the pavilions, with domes at both ends of the front

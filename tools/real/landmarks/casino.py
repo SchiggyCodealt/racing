@@ -80,7 +80,7 @@ def casino():
         F.poly([(x,yy,-0.7) for x,yy in A[::-1]],'stone',TRIM); F.box(L/2-2.8,L/2+2.8,y+4.75,y+5.05,-1.6,0.7,'stone',TRIM,'b')
         cy=y+3.15; r=1.45; K=20
         ring_=lambda rr,w:[(L/2+rr*math.cos(2*math.pi*i/K),cy+rr*math.sin(2*math.pi*i/K),w) for i in range(K)]
-        F.poly(ring_(r,0.42),'signs',W,[(.25+.246*math.cos(2*math.pi*i/K),.25-.246*math.sin(2*math.pi*i/K)) for i in range(K)])
+        F.poly(ring_(r+0.03,0.635),'signs',W,[(.25+.246*math.cos(2*math.pi*i/K),.25-.246*math.sin(2*math.pi*i/K)) for i in range(K)])
         O,I=ring_(r+0.28,0.62),ring_(r,0.62); I2=ring_(r,0.42); O2=ring_(r+0.28,0.3)
         for i in range(K): j=(i+1)%K; F.poly([I[i],O[i],O[j],I[j]],'gold',GILT); F.poly([I2[i],I[i],I[j],I2[j]],'gold',GILT); F.poly([O[i],O2[i],O2[j],O[j]],'gold',GILT)
         V,T,NN=figure('lie'); BR=(0.62,0.80,0.68)
@@ -160,7 +160,10 @@ def casino():
 def square():
     """the round lawn: kerb, grass, a low ring of clipped box, a stone basin with a tiered fountain"""
     m=Mesh('casino_square'); ring=lambda r,n=48:[(r*math.cos(-2*math.pi*j/n),r*math.sin(-2*math.pi*j/n)) for j in range(n)]
-    m.sweep(ring(11.0),-1.0,[(0.18,0),(0.18,1.16),(-0.18,1.16),(-0.18,1.0)],'stone',(1.0,0.97,0.9))
+    m.sweep(ring(11.0),0.0,[(0.18,-0.1),(0.18,0.16),(-0.18,0.16),(-0.18,0.0)],'stone',(1.0,0.97,0.9))
+    # the ground falls 2 m from one side to the other: a planted bank carries the lower half, with two rows of clipped box and flowers
+    for (r0,y0),(r1,y1),t in(((11.18,0.0),(11.75,-0.25),(1.5,1.6,1.2)),((12.35,-0.28),(13.0,-1.05),(1.5,1.6,1.2)),((13.55,-1.08),(14.1,-2.4),(1.5,1.6,1.2))): m.loft([[(x,y1,z) for x,z in ring(r1)],[(x,y0,z) for x,z in ring(r0)]],'grass',t,False)
+    for r,y,t in((11.75,-0.75,(0.8,1.05,0.65)),(13.0,-1.55,(0.8,1.05,0.65))): m.sweep(ring(r),y,[(0.60,0),(0.60,0.72),(0.52,0.82),(0.06,0.82),(0,0.72),(0,0.45)],'grass',t)
     g=[(10.9,0.10),(9,0.20),(6.6,0.30),(5.2,0.32)]; m.lathe((0,0,0),g,48,'grass',(1.7,1.75,1.4))
     for r,h,w,t in((10.2,0.45,0.35,(0.55,0.75,0.5)),(5.6,0.42,0.3,(0.55,0.75,0.5))): m.lathe((0,0.1,0),[(r+w,0),(r+w+0.04,h),(r+w-0.08,h+0.10),(r-w+0.08,h+0.10),(r-w,h),(r-w,0)],48,'grass',(1.0,1.2,0.9),smooth=False)
     # flower beds between: white and red, low mounds
@@ -173,5 +176,5 @@ def square():
         a=2*math.pi*i/12; P=[(3.6-2.2*t,0.6+4.4*t*(1-t)*1.25+0.9*t) for t in(0,.2,.4,.6,.8,1)]
         for k in range(5): m.jet(P[k],P[k+1],a,0.016+0.009*k)
     m.jet((0,3.6),(0.01,5.4),0,0.05)
-    check('casino_square',[m],43.9,at=(285,-265)); return save(OUT+'casino_square.glb',[m],(0,0))
+    check('casino_square',[m],43.5,at=(285,-265)); return save(OUT+'casino_square.glb',[m],(0,0))
 if __name__=='__main__': square(); casino()

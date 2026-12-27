@@ -4,6 +4,7 @@
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray nr_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float normal_depth = 1.0;
+uniform bool rooms = true;             // rooms behind the windows (off at the lowest quality)
 const float GRIME = 21.0;
 varying flat float layer;
 varying vec3 wpos;
@@ -65,6 +66,7 @@ Pane pane(vec2 uv, float seed, vec3 v, vec3 n, vec3 view, vec3 tex) {
 	float lv = max(length(gv), 0.02);
 	vec2 cell = floor(uv * 2.0);
 	vec2 c = fract(uv * 2.0);
+	seed = floor(seed * 1000.0 + 0.5) * 0.001;                // interpolation leaves a trace that rnd() would blow up
 	seed += dot(cell, vec2(0.37, 0.61)) + 0.013;
 	float k1 = rnd(seed);
 	float k2 = rnd(seed + 1.7);
@@ -86,7 +88,7 @@ Pane pane(vec2 uv, float seed, vec3 v, vec3 n, vec3 view, vec3 tex) {
 	float back = step(room.z, t);
 	rc *= mix(1.0, 0.45, back * step(abs(h.x - (k3 - 0.5)), 0.55) * step(1.3, h.y) * step(h.y, 2.3));
 	rc *= mix(1.0, 0.4, step(room.z * 0.6, t) * step(abs(h.x + (k2 - 0.5) * room.x), 0.7) * step(h.y, 0.9));
-	r.alb = rc * 0.62 / (1.0 + 0.40 * t * t);
+	r.alb = rc * 0.80 / (1.0 + 0.26 * t * t);
 	// four rooms in ten have a lamp on
 	float on = smoothstep(0.60, 0.66, k1);
 	vec2 g = (vec2(x0, at.y) + rd * 2.2 - vec2(0.0, room.y - 0.75)) / vec2(0.42, 0.30);
@@ -96,6 +98,7 @@ Pane pane(vec2 uv, float seed, vec3 v, vec3 n, vec3 view, vec3 tex) {
 	float side = abs(c.x - 0.5) * 2.0 - (at.x > 0.0 ? 1.0 : -1.0) * rd.x * 0.1 / size.x;
 	float drape = smoothstep(0.0, 0.03, side - 0.60 - 0.35 * k3) * step(0.45, k2);
 	float fold = 0.5 + 0.5 * sin(c.x * size.x * 40.0 + sin(c.x * 23.0 + k1 * 9.0) * 1.5);
+	fold = mix(fold, 0.5, smoothstep(0.02, 0.05, fwidth(uv.x) / lu));
 	vec3 stuff = mix(vec3(0.74, 0.71, 0.64), k1 < 0.3 ? vec3(0.42, 0.15, 0.12) : vec3(0.66, 0.55, 0.38), step(0.55, k2));
 	r.alb = mix(r.alb, stuff * (0.42 + 0.5 * fold), drape);
 	r.alb = mix(r.alb, tex * 1.55, cloth);

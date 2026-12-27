@@ -35,7 +35,7 @@ MODELS=[
  dict(file='rascasse',x=-65,z=494,road=[-46,480],dy=0.05),
  dict(file='auditorium',x=446,z=-146,road=[425,-157],dy=0.1),
  dict(file='devote',x=-225,z=-45,y=10.0),
- dict(file='casino_square',x=285,z=-265,road=[272,-255]),
+ dict(file='casino_square',x=285,z=-265,ground=[285,-265],dy=1.1),
 ]
 # Ground the models count on, for the land: [what, level above the sea, [[x, z], ...]]
 LEVELS=[

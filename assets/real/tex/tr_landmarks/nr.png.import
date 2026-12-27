@@ -3,7 +3,7 @@
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://b54xufiv8ai45"
-path.bptc="res://.godot/imported/nr.png-84b64e30205578894a9f0c6781f6e07f.bptc.ctexarray"
+path.s3tc="res://.godot/imported/nr.png-84b64e30205578894a9f0c6781f6e07f.s3tc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://assets/real/tex/tr_landmarks/nr.png"
-dest_files=["res://.godot/imported/nr.png-84b64e30205578894a9f0c6781f6e07f.bptc.ctexarray"]
+dest_files=["res://.godot/imported/nr.png-84b64e30205578894a9f0c6781f6e07f.s3tc.ctexarray"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

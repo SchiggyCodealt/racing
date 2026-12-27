@@ -18,7 +18,9 @@ def car(name,L,stations,belt,roof,yb,yr,wheels,rw):
     def plan(q,y): x0,x1,a,b=q; return [(x0-h+.10,y,a*0.9),(x0-h,y,a*0.6),(x0-h,y,-a*0.6),(x0-h+.10,y,-a*0.9),((x0+x1)/2-h,y,-(a+b)/2),(x1-h-.12,y,-b*0.9),(x1-h,y,-b*0.55),(x1-h,y,b*0.55),(x1-h-.12,y,b*0.9),((x0+x1)/2-h,y,(a+b)/2)]
     B,R=plan(belt,yb),plan(roof,yr); f=lambda P: P if area2([(q[0],q[2]) for q in P])<0 else P[::-1]
     B,R=f(B),f(R); m.loft([B,R],'ship_glass',W,True); C=[((q[0]-(roof[0]+roof[1])/2+h)*0.8+(roof[0]+roof[1])/2-h,yr+0.05,q[2]*0.8) for q in R]; m.loft([R,C],'gelcoat',W,True,paint=1.0); m.poly(C,'gelcoat',W,paint=1.0)
+    m.paint=1.0
     for i in(0,3,5,8): m.tube(B[i],R[i],0.045,'gelcoat',W,4)     # pillars
+    m.paint=0.0
     for x in wheels:
         for s in(-1,1):
             z=s*(stations[len(stations)//2][1]-0.10); K=12; c=lambda r,zz:[(x-h+r*math.cos(2*math.pi*i/K),rw+r*math.sin(2*math.pi*i/K),zz) for i in range(K)]
@@ -49,7 +51,7 @@ def places():
         if y is None and (R.buffer(free).contains(p) or any(b.buffer(free).contains(p) for b in B)): print('!! no room for',k,x,z); return
         P[k].append([round(x,2),round(z,2),round(a,1),*COL.get(c,(1,1,1))]+([y] if y is not None else []))
     for i,(k,c) in enumerate((('saloon','black'),('sport','red'),('sport','silver'),('saloon','white'),('sport','yellow'),('sport','black'),('saloon','blue'),('sport','orange'),('saloon','grey'))):
-        a=math.radians(-72+18.5*i); put(k,285+15.0*math.cos(a),-265+15.0*math.sin(a),180-math.degrees(a)+14,c)       # noses to the lawn
+        a=math.radians(-72+18.5*i); put(k,285+16.9*math.cos(a),-265+16.9*math.sin(a),180-math.degrees(a)+14,c)       # noses to the lawn
     C=(315.77,-239.82); d=(-0.6033,0.7975); n=(-0.7975,-0.6033); yaw=math.degrees(math.atan2(-d[1],d[0]))
     for u,w,k,c in((-17.5,4.2,'saloon','black'),(-11.5,4.4,'sport','blue')): put(k,C[0]+d[0]*u+n[0]*w,C[1]+d[1]*u+n[1]*w,yaw,c)
     for u in(-7.6,7.6): put('ball',C[0]+d[0]*u+n[0]*7.0,C[1]+d[1]*u+n[1]*7.0,0,'x')

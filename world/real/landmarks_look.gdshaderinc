@@ -26,11 +26,11 @@ void fragment() {
 	vec3 g = texture(albedo_tex, vec3(wn.y > 0.7 ? wpos.xz * 0.045 : wall * vec2(0.055, 0.03), GRIME)).rgb;
 	float glass = step(nr.b, 0.12);
 #ifndef AFLOAT
-	bool window = layer > 9.5 && layer < 12.5;
+	bool window = rooms && layer > 8.5 && layer < 12.5;
 	Pane w;
 	if (window) {
 		glass = 1.0 - smoothstep(0.12, 0.40, nr.b);
-		w = pane(UV, UV2.y, VERTEX, NORMAL, VIEW, a.rgb);
+		w = pane(layer < 9.5 ? UV * vec2(1.0, 0.5) : UV, UV2.y, VERTEX, NORMAL, VIEW, a.rgb);
 		a.rgb = mix(a.rgb * tint, w.alb, glass) / max(tint, vec3(0.01));
 	}
 #endif
