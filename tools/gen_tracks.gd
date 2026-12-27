@@ -160,6 +160,34 @@ func _sprint(meta: Dictionary, make: Callable, req: Dictionary = {}) -> void:
 	designs.append({kind = "sprint", meta = meta, make = make, close = {}, req = req})
 
 
+## (v8.0) A real circuit's road, traced from map data: data/sites/<id>/road.json (points [x, z, y, bank, width]
+## in the site's own frame: x = east, z = south, y = metres above the sea; world/site.gd). meta.cps:
+## the checkpoints (m from the line); req.rules: design rules this road is excused from.
+func _traced(meta: Dictionary, req: Dictionary = {}) -> void:
+	designs.append({kind = "circuit", traced = true, meta = meta, make = Callable(), close = {}, req = req})
+
+
+## A traced design's finish() result: its points, length and the control points nearest its checkpoints.
+static func _trace(meta: Dictionary) -> Dictionary:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sites/%s/road.json" % meta.id))
+	if not (d is Dictionary):
+		return {}
+	var pts: Array = d.points
+	var at: Array[float] = [0.0]
+	for i in range(1, pts.size() + 1):
+		var a: Array = pts[i - 1]
+		var b: Array = pts[i % pts.size()]
+		at.append(at[i - 1] + JsMath.hypot2(float(b[0]) - float(a[0]), float(b[1]) - float(a[1])))
+	var cps: Array = []
+	for s: float in meta.cps:
+		var best: int = 0
+		for i in pts.size():
+			if absf(at[i] - s) < absf(at[best] - s):
+				best = i
+		cps.append(best)
+	return {points = pts, checkpoints = cps, surfaces = [], length = at[pts.size()], closure = 0.0}
+
+
 func _define() -> void:
 	# 1 - Rookie Oval: a wide, flowing beginner circuit with gentle slopes.
 	_circuit({id = "rookie-oval", name = "Rookie Oval", difficulty = 1, width = 22, theme = "meadow",
@@ -720,44 +748,13 @@ func _define() -> void:
 	# one (within about 10 m on average). The start heading is the real one, so north is up on
 	# the minimap. Heights are scaled down into the 0-18 m the physics allows; names are places.
 	# Real lap lengths make long laps, so these three run two laps each (about 3-4.5 min).
-	# 20 - Monaco: the harbour streets, walls on both sides and the slowest hairpin of all.
-	_circuit({id = "monaco", name = "Monaco", difficulty = 5, width = 12, theme = "riviera",
+	# 20 - Monaco (v8.0: the real road, see _traced()): the harbour streets, walls on both sides, 42 m up
+	# to the Casino and down again, and the slowest hairpin of all.
+	_traced({id = "monaco", name = "Monaco", difficulty = 5, width = 12, theme = "riviera",
 		description = "The real harbour street circuit: walls on both sides, the Casino climb, the tightest hairpin, the quayside.",
-		laps = 2},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 12, y = 2, yaw = deg_to_rad(-154.0)})
-			.S(a, {y = 2})                           # the pit straight
-			.R(43, 280)
-			.L(14, 82).R(66, 15, {bank = 2})         # Sainte Devote
-			.R(15, 42)
-			.L(11, 338, {y = 5})                     # up Beau Rivage
-			.R(10, 541, {y = 10})
-			.L(19, 92, {y = 12}).R(17, 211, {y = 15})
-			.L(126, 67, {bank = 4, y = 17})          # Massenet
-			.S(16, {y = 17})
-			.R(80, 30, {bank = 2, y = 17})           # Casino Square
-			.S(161, {y = 15})
-			.R(136, 23, {y = 14})                    # Mirabeau
-			.L(24, 34).S(38, {y = 12})
-			.L(184, 10.5, {y = 11})                  # the Grand Hotel hairpin
-			.S(13).R(11, 73).R(92, 15, {y = 8})      # Mirabeau Bas
-			.S(36, {y = 7})
-			.R(114, 23, {y = 5})                     # Portier
-			.R(80, 370, {bank = 3, y = 5})           # the tunnel bend (no roof drawn)
-			.L(49, 15).R(73, 16).L(21, 44, {y = 3})  # the harbour chicane
-			.S(b, {y = 2})                           # along the quay
-			.L(53, 20)                               # Tabac
-			.L(32, 123)
-			.L(46, 25).R(38, 29)                     # the swimming pool
-			.S(109)
-			.R(51, 14).S(6).L(55, 17)
-			.L(48, 109)
-			.R(126, 20)                              # Rascasse
-			.R(30, 50)
-			.R(68, 15)                               # Antony Noghes
-			.L(19, 52).R(11, 136)
-			.S(42, {y = 2})),
-		{a0 = 89, b0 = 218, minA = 86, minB = 100},
-		{minLength = 3000, kickers = 0})
+		laps = 2, cps = [400.0, 790.0, 1100.0, 1400.0, 1780.0, 2150.0, 2560.0, 2960.0]},
+		{minLength = 3200, kickers = 0, width = [9.4, 13.0],
+		rules = {maxHeight = 50.0, clearance = 3.0, startStraight = 45.0, straightTol = 6.0, minCrestRadius = 250.0, finishStraight = 30.0}})
 
 	# 21 - Silverstone: the old airfield, two long straights and the fast sweepers.
 	_circuit({id = "silverstone", name = "Silverstone", difficulty = 3, width = 16, theme = "parkland",
@@ -873,8 +870,10 @@ func _define() -> void:
 func _realise(d: Dictionary) -> Dictionary:
 	var meta: Dictionary = d.meta
 	var req: Dictionary = d.req
-	var t: Turtle
-	if d.kind == "circuit":
+	var t: Turtle = null
+	if d.get("traced", false):
+		pass
+	elif d.kind == "circuit":
 		var solved: Dictionary = Turtle.close_loop(d.make, d.close)
 		if solved.is_empty():
 			return {}
@@ -885,7 +884,7 @@ func _realise(d: Dictionary) -> Dictionary:
 	if d.kind == "sprint":
 		fo.startAt = RUN_IN
 		fo.runOff = RUN_OFF
-	var f: Dictionary = t.finish(fo)
+	var f: Dictionary = t.finish(fo) if t != null else _trace(meta)
 	if f.is_empty():
 		return {}
 	# the same keys, in the same order, as generateTracks.mjs writes them
@@ -900,6 +899,8 @@ func _realise(d: Dictionary) -> Dictionary:
 		def.runOff = RUN_OFF
 	if not (f.surfaces as Array).is_empty():
 		def.surfaces = f.surfaces # (v6.3; all-asphalt tracks have no key, as before)
+	if d.get("traced", false):
+		def.site = meta.id # (v8.0: the real place around it, world/site.gd)
 	def.checkpoints = f.checkpoints
 	def.points = f.points
 	return {def = def, f = f, turtle = t, req = req}
@@ -916,6 +917,7 @@ func _validate(e: Dictionary) -> Dictionary:
 	var def: Dictionary = e.def
 	var f: Dictionary = e.f
 	var req: Dictionary = e.req
+	var RU: Dictionary = RULES.merged(req.get("rules", {}), true)
 	var turtle: Turtle = e.turtle
 	var tr: BuiltTrack = TrackBuilder.build_track(def)
 	var issues: Array[String] = []
@@ -950,7 +952,7 @@ func _validate(e: Dictionary) -> Dictionary:
 
 	# closure (turtle end vs start) and spline agreement
 	var closure: float = float(f.closure) if closed else 0.0
-	if closed and closure > RULES.closure:
+	if closed and closure > RU.closure:
 		issues.append("does not close: end is %.2f m from the start" % closure)
 	var len_err: float = absf(L_ - float(f.length))
 	if len_err > 0.002 * L_:
@@ -973,8 +975,8 @@ func _validate(e: Dictionary) -> Dictionary:
 		if r - hw[i] < min_margin:
 			min_margin = r - hw[i]
 			min_r_at = i
-	if min_margin < RULES.radiusMargin:
-		issues.append("corner too tight at %.0f m: radius %.1f m < half width %.1f + %s m" % [min_r_at * seg_len, min_margin + hw[min_r_at], hw[min_r_at], RULES.radiusMargin])
+	if min_margin < RU.radiusMargin:
+		issues.append("corner too tight at %.0f m: radius %.1f m < half width %.1f + %s m" % [min_r_at * seg_len, min_margin + hw[min_r_at], hw[min_r_at], RU.radiusMargin])
 
 	# separation between different parts of the track
 	var min_clear: float = INF
@@ -1002,7 +1004,7 @@ func _validate(e: Dictionary) -> Dictionary:
 					var d: int = j - i
 					if closed:
 						d = mini(d, N - d)
-					var C: float = hw[i] + hw[j] + RULES.clearance
+					var C: float = hw[i] + hw[j] + RU.clearance
 					if d * seg_len < maxf(40.0, 1.6 * C):
 						continue
 					var dist: float = JsMath.hypot2(px[i] - px[j], pz[i] - pz[j])
@@ -1047,21 +1049,21 @@ func _validate(e: Dictionary) -> Dictionary:
 			land_min = minf(land_min, grade.call(i))
 		var land_len: float = land_span.size() * seg_len
 		# straight landing zone: no heading change from the ramp foot to lip + 120 m
-		var zone_end: int = lip + int(ceil(RULES.landingZone / seg_len))
+		var zone_end: int = lip + int(ceil(RU.landingZone / seg_len))
 		var max_turn: float = 0.0
 		for i in range(foot, zone_end + 1):
 			max_turn = maxf(max_turn, absf(_ang_diff(heading.call(i), heading.call(lip))))
 		if not closed and zone_end > count - 1:
 			issues.append("kicker at %.0f m: the track ends inside the landing zone" % (lip * seg_len))
 		var at: String = "kicker at %.0f m" % (lip * seg_len)
-		if ramp_max > RULES.maxKickerGrade + 1e-3:
-			issues.append("%s: ramp grade %.1f %% > %s %%" % [at, ramp_max * 100.0, RULES.maxKickerGrade * 100.0])
-		if -land_min > RULES.maxLandingGrade + 1e-3:
-			issues.append("%s: landing slope %.1f %% > %s %%" % [at, -land_min * 100.0, RULES.maxLandingGrade * 100.0])
-		if land_len > RULES.landingZone:
+		if ramp_max > RU.maxKickerGrade + 1e-3:
+			issues.append("%s: ramp grade %.1f %% > %s %%" % [at, ramp_max * 100.0, RU.maxKickerGrade * 100.0])
+		if -land_min > RU.maxLandingGrade + 1e-3:
+			issues.append("%s: landing slope %.1f %% > %s %%" % [at, -land_min * 100.0, RU.maxLandingGrade * 100.0])
+		if land_len > RU.landingZone:
 			issues.append("%s: landing slope (%.0f m) longer than the landing zone" % [at, land_len])
-		if max_turn > RULES.straightTol * DEGR:
-			issues.append("%s: ramp/landing zone not straight (%.1f° heading change within %s m)" % [at, max_turn / DEGR, RULES.landingZone])
+		if max_turn > RU.straightTol * DEGR:
+			issues.append("%s: ramp/landing zone not straight (%.1f° heading change within %s m)" % [at, max_turn / DEGR, RU.landingZone])
 		var hr: Array = req.get("kickerHeight", [2.0, 7.5])
 		if float(k.height) < float(hr[0]) - 0.05 or float(k.height) > float(hr[1]) + 0.05:
 			issues.append("%s: height %.1f m outside %s-%s m" % [at, k.height, hr[0], hr[1]])
@@ -1086,7 +1088,7 @@ func _validate(e: Dictionary) -> Dictionary:
 		if zone[i] == 0 and absf(g) > max_grade:
 			max_grade = absf(g)
 			max_grade_at = i
-		if zone[i] == 2 and g > RULES.maxGrade + 1e-3:
+		if zone[i] == 2 and g > RU.maxGrade + 1e-3:
 			issues.append("climb of %.1f %% inside the landing at %.0f m" % [g * 100.0, i * seg_len])
 		if not closed and (i < 4 or i > count - 5):
 			continue
@@ -1105,11 +1107,11 @@ func _validate(e: Dictionary) -> Dictionary:
 		if ypp < 0.0 and -1.0 / ypp < min_crest:
 			min_crest = -1.0 / ypp
 			crest_at = i
-	var grade_limit: float = float(req.get("maxGrade", RULES.maxGrade))
+	var grade_limit: float = float(req.get("maxGrade", RU.maxGrade))
 	if max_grade > grade_limit + 1e-3:
 		issues.append("grade %.1f %% at %.0f m > %.0f %%" % [max_grade * 100.0, max_grade_at * seg_len, grade_limit * 100.0])
-	if min_crest < RULES.minCrestRadius:
-		issues.append("crest at %.0f m too sharp: vertical radius %.0f m < %s m" % [crest_at * seg_len, min_crest, RULES.minCrestRadius])
+	if min_crest < RU.minCrestRadius:
+		issues.append("crest at %.0f m too sharp: vertical radius %.0f m < %s m" % [crest_at * seg_len, min_crest, RU.minCrestRadius])
 
 	# heights (and how well the spline reproduced the designed profile)
 	var min_y: float = INF
@@ -1118,9 +1120,9 @@ func _validate(e: Dictionary) -> Dictionary:
 	for i in count:
 		min_y = minf(min_y, py[i])
 		max_y = maxf(max_y, py[i])
-		prof = maxf(prof, absf(py[i] - turtle.profile_at((i * seg_len * float(f.length)) / L_, closed)))
-	if min_y < RULES.minHeight - 0.01 or max_y > RULES.maxHeight + 0.01:
-		issues.append("heights %.1f-%.1f m outside %s-%s m" % [min_y, max_y, RULES.minHeight, RULES.maxHeight])
+		prof = maxf(prof, absf(py[i] - turtle.profile_at((i * seg_len * float(f.length)) / L_, closed)) if turtle != null else 0.0)
+	if min_y < RU.minHeight - 0.01 or max_y > RU.maxHeight + 0.01:
+		issues.append("heights %.1f-%.1f m outside %s-%s m" % [min_y, max_y, RU.minHeight, RU.maxHeight])
 	if prof > 0.15:
 		issues.append("built heights differ from the design by up to %.2f m (banking lift or too few points)" % prof)
 	if req.has("minClimb") and max_y - min_y < float(req.minClimb):
@@ -1139,15 +1141,15 @@ func _validate(e: Dictionary) -> Dictionary:
 		issues.append("width %.1f-%.1f m outside %s-%s m" % [w_min, w_max, req.width[0], req.width[1]])
 	if req.has("widthSpread") and w_max - w_min < float(req.widthSpread) - 0.05:
 		issues.append("width should vary by >= %s m (is %.1f-%.1f m)" % [req.widthSpread, w_min, w_max])
-	if taper > RULES.maxTaper:
+	if taper > RU.maxTaper:
 		issues.append("road width changes too abruptly (%.2f m per m)" % taper)
 
 	# banking
 	var max_bank: float = 0.0
 	for i in count:
 		max_bank = maxf(max_bank, absf(bank[i]) / DEGR)
-	if max_bank > RULES.maxBank + 0.5:
-		issues.append("banking %.1f° > %s°" % [max_bank, RULES.maxBank])
+	if max_bank > RU.maxBank + 0.5:
+		issues.append("banking %.1f° > %s°" % [max_bank, RU.maxBank])
 	if req.has("bank") and (max_bank < float(req.bank[0]) - 0.5 or max_bank > float(req.bank[1]) + 0.5):
 		issues.append("max banking %.1f° outside %s-%s°" % [max_bank, req.bank[0], req.bank[1]])
 
@@ -1177,14 +1179,14 @@ func _validate(e: Dictionary) -> Dictionary:
 	for k in range(1, gates.size()):
 		var g: float = gates[k] - gates[k - 1]
 		gaps.append(g)
-		if g < float(RULES.cpGap[0]) or g > float(RULES.cpGap[1]):
-			issues.append("gap %d between gates is %.0f m (allowed %s-%s m)" % [k, g, RULES.cpGap[0], RULES.cpGap[1]])
+		if g < float(RU.cpGap[0]) or g > float(RU.cpGap[1]):
+			issues.append("gap %d between gates is %.0f m (allowed %s-%s m)" % [k, g, RU.cpGap[0], RU.cpGap[1]])
 	for c in cps:
 		for k in kick:
 			var d: float = c - int(k.foot)
 			if closed:
 				d = fmod(fmod(d, N) + N + N / 2.0, N) - N / 2.0
-			if d * seg_len >= -20.0 and d * seg_len <= posmod(int(k.lip) - int(k.foot), N) * seg_len + RULES.landingZone:
+			if d * seg_len >= -20.0 and d * seg_len <= posmod(int(k.lip) - int(k.foot), N) * seg_len + RU.landingZone:
 				issues.append("checkpoint at %.0f m is on the jump at %.0f m" % [c * seg_len, k.s])
 
 	# surfaces: known ids, no short patches, the start grid on asphalt
@@ -1207,15 +1209,15 @@ func _validate(e: Dictionary) -> Dictionary:
 		var share: Dictionary = {}
 		for r: Array in runs:
 			share[r[0]] = int(share.get(r[0], 0)) + int(r[2])
-			if int(r[0]) != Surfaces.ASPHALT and int(r[2]) * seg_len < RULES.surfaceMin:
-				issues.append("%s stretch at %.0f m is only %.0f m long (at least %s m)" % [Surfaces.id(r[0]), int(r[1]) * seg_len, int(r[2]) * seg_len, RULES.surfaceMin])
+			if int(r[0]) != Surfaces.ASPHALT and int(r[2]) * seg_len < RU.surfaceMin:
+				issues.append("%s stretch at %.0f m is only %.0f m long (at least %s m)" % [Surfaces.id(r[0]), int(r[1]) * seg_len, int(r[2]) * seg_len, RU.surfaceMin])
 		for k: int in share:
 			if k != Surfaces.ASPHALT:
 				surf_txt.append("%s %.0f%%" % [Surfaces.id(k), 100.0 * share[k] / count])
 		if surf_txt.size() > 2:
 			issues.append("%d surfaces besides asphalt: the road's look carries two (Surfaces.slots)" % surf_txt.size())
-		var a_s: int = tr.start_line - JsMath.roundi(RULES.startAsphalt / seg_len)
-		var b_s: int = tr.start_idx + JsMath.roundi(RULES.startAsphalt / seg_len)
+		var a_s: int = tr.start_line - JsMath.roundi(RU.startAsphalt / seg_len)
+		var b_s: int = tr.start_idx + JsMath.roundi(RU.startAsphalt / seg_len)
 		for i in range(a_s, b_s + 1):
 			if tr.surface[tr.wrap(i)] != Surfaces.ASPHALT:
 				issues.append("the start grid is not on asphalt (%s at %.0f m)" % [Surfaces.id(tr.surface[tr.wrap(i)]), tr.wrap(i) * seg_len])
@@ -1230,28 +1232,28 @@ func _validate(e: Dictionary) -> Dictionary:
 			var i: int = from + dir * k
 			if not closed and (i < 0 or i > count - 1):
 				break
-			if absf(_ang_diff(heading.call(i), h0)) > RULES.straightTol * DEGR:
+			if absf(_ang_diff(heading.call(i), h0)) > RU.straightTol * DEGR:
 				break
 			m = k * seg_len
 			k += 1
 		return m
 	var start_run: float = straight_run.call(tr.start_idx, 1, 400.0)
-	if start_run < RULES.startStraight:
-		issues.append("only %.0f m of straight after the start (need %s)" % [start_run, RULES.startStraight])
+	if start_run < RU.startStraight:
+		issues.append("only %.0f m of straight after the start (need %s)" % [start_run, RU.startStraight])
 	var start_flat: float = 0.0
 	var i_s: int = tr.start_idx - 6
-	while i_s <= tr.start_idx + RULES.startStraight / seg_len:
+	while i_s <= tr.start_idx + RU.startStraight / seg_len:
 		start_flat = maxf(start_flat, absf(grade.call(tr.wrap(i_s))))
 		i_s += 1
 	if start_flat > 0.04:
 		issues.append("start area not flat (grade %.1f %%)" % (start_flat * 100.0))
 	if closed:
-		var back: float = straight_run.call(0, -1, RULES.finishStraight)
-		if back < RULES.finishStraight - seg_len:
+		var back: float = straight_run.call(0, -1, RU.finishStraight)
+		if back < RU.finishStraight - seg_len:
 			issues.append("start/finish line not on a straight (%.0f m straight before it)" % back)
 	else:
-		var back: float = straight_run.call(tr.finish_idx, -1, RULES.finishStraight)
-		if back < RULES.finishStraight - seg_len:
+		var back: float = straight_run.call(tr.finish_idx, -1, RU.finishStraight)
+		if back < RU.finishStraight - seg_len:
 			issues.append("finish not on a straight (%.0f m straight before it)" % back)
 		if float(def.startAt) != RUN_IN or float(def.runOff) != RUN_OFF:
 			issues.append("sprint needs startAt %s and runOff %s (has %s / %s)" % [RUN_IN, RUN_OFF, def.startAt, def.runOff])

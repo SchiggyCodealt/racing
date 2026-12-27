@@ -44,6 +44,7 @@ const Tex = preload("res://world/textures.gd")
 const TrackCtx = preload("res://world/track_ctx.gd")
 const Terrain = preload("res://world/track_terrain.gd")
 const Scenery = preload("res://world/track_scenery.gd")
+const RealTrack = preload("res://world/real/real_track.gd")
 const PAINT_SHADER = preload("res://world/shaders/road_paint.gdshader")
 const SURFACE_SHADER = preload("res://world/shaders/road_surface.gdshader")
 const GRIME_SHADER = preload("res://world/shaders/barrier_grime.gdshader")
@@ -112,6 +113,12 @@ static func build(track: BuiltTrack) -> TrackMesh:
 	node.ctx = TrackCtx.analyse(track, node.theme)
 	var c := node.ctx
 	var t1 := Time.get_ticks_usec()
+	var site := Site.of(track)
+	if site != null:
+		# (v8.0) a real place: the realistic world, layer by layer
+		RealTrack.build(node, site, c)
+		node.stats["build_ms"] = (Time.get_ticks_usec() - t0) / 1000
+		return node
 	node.terrain = Terrain.new()
 	node.terrain.build(c)
 	c.terrain = node.terrain
@@ -174,6 +181,7 @@ func set_checkpoint_state(k: int, state: String) -> void:
 
 ## Thin the scenery, drop the grass and the scenery shadows, switch the lamp lights for the quality.
 func apply_quality(q: Dictionary) -> void:
+	RealTrack.apply_quality(self, q)
 	for d in detail_nodes:
 		var mmi: MultiMeshInstance3D = d["node"]
 		if d["kind"] == "tuft":
