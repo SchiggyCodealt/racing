@@ -364,6 +364,8 @@ def build():
         base_y=0.
         if on: 
             ys=[P[np.argmin(np.hypot(P[:,0]-q[0],P[:,1]-q[1])),2] for q in c]; base_y=max(ys)+9.
+        elif s is not None:                                      # its door is on the road, whatever the slope beside it does
+            pt=RL.interpolate(s); on=2; base_y=P[np.argmin(np.hypot(P[:,0]-pt.x,P[:,1]-pt.y)),2]+.1
         bal=kd['balcony']; rail=rng.choice(bal['rail'])
         if style in('rivi_b',): rail=-2
         elif style in('rivi_a','tower_a','glass_a','glass_b') and rail>=0: rail=-1

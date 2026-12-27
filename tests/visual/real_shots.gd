@@ -85,4 +85,8 @@ func _initialize() -> void:
 		get_root().get_texture().get_image().save_png(file)
 		var r := world.render_stats()
 		print("%s: %d calls, %d triangles (seen %d / %d, shadows %d / %d)" % [file, r.calls, r.primitives, r.visible_calls, r.visible_primitives, r.shadow_calls, r.shadow_primitives])
+	# let the last shader pipelines finish on an empty screen: quitting while they compile can hang the engine
+	world.visible = false
+	for f in 60:
+		await process_frame
 	quit(0)

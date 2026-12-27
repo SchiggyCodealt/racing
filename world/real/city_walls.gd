@@ -105,6 +105,7 @@ func building(at: int) -> void:
 	_rail_kind = int(b[o + 24])
 	_deep = b[o + 28]
 	var sh := b[o + 5]
+	# column 15: 1 stands on the tunnel's roof, 2 has its door at the road's height
 	var y0 := b[o + 16] if b[o + 15] > 0.5 else maxf(site.height(b[o + 2], b[o + 3]), 1.2) + 0.03
 	var y1 := y0 + b[o + 4]                    # where the storeys begin at the front door
 	var top := y1
@@ -114,7 +115,7 @@ func building(at: int) -> void:
 		var f1 := int(plan.v[w + 1])
 		top = y1 + (f1 - 1) * sh
 		if plan.v[w + 3] > 0.5:
-			var bottom := NAN if f0 == 0 and b[o + 15] < 0.5 else (y0 if f0 == 0 else y1 + (f0 - 1) * sh)
+			var bottom := NAN if f0 == 0 and absf(b[o + 15] - 1.0) > 0.5 else (y0 if f0 == 0 else y1 + (f0 - 1) * sh)
 			_volume(o, w, f0, y0, y1, bottom, top, sh)
 		_roof(o, w, top)
 	if plan.items.has(at):
