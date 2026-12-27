@@ -48,8 +48,8 @@ const SIGS: Dictionary = {
 	"pine-ridge": "1820:3638|gravel78-1624", "dune-sea": "2104:4207|sand74-812,gravel813-1216,sand1217-1902",
 	"frozen-lake": "1751:3501|snow74-168,ice169-673,snow674-1092,ice1093-1525,snow1526-1555",
 	"monsoon-trail": "1747:3493|mud68-471,gravel472-781,mud782-1550",
-	# v6.28: the three grand-prix circuits
-	"monaco": "1674:3348", "silverstone": "2923:5846", "spielberg": "2142:4283",
+	# v6.28: the three grand-prix circuits (v8.0: Monaco traced from the real road)
+	"monaco": "1654:3308", "silverstone": "2923:5846", "spielberg": "2142:4283",
 	# v6.33: Le Mans
 	"le-mans": "6813:13627",
 }
@@ -2496,10 +2496,11 @@ func _fresh_start() -> void:
 	gone.call()
 	t.check(Tracks.rebuilt("monaco") and not Tracks.rebuilt("rookie-oval") and not Tracks.rebuilt("no-such-track"), "Monaco is a rebuilt track, Rookie Oval isn't")
 	var pv: int = Car.PHYSICS_VERSION
-	var old := JSON.stringify({version = 5, records = {monaco = {racer = {time = 150.0, splits = [], physics = pv, sig = "1:2"}},
-		"rookie-oval": {racer = {time = 60.0, splits = [], physics = pv, sig = Tracks.signature("rookie-oval")}}},
-		career = {money = 1234, points = 77, cars = ["racer", "dune"], paid = {monaco = {racer = ["bronze", "silver"]}, "rookie-oval": {racer = ["bronze"]}},
-		tracks_open = ["rookie-oval", "monaco"], upgrades = {racer = [2, 0, 0, 0, 0]}}})
+	var run := func(time: float, sig: String) -> Dictionary: return {time = time, splits = [], physics = pv, sig = sig}
+	var old := JSON.stringify({version = 5,
+		records = {"monaco": {racer = run.call(150.0, "1:2")}, "rookie-oval": {racer = run.call(60.0, Tracks.signature("rookie-oval"))}},
+		career = {money = 1234, points = 77, cars = ["racer", "dune"], paid = {"monaco": {racer = ["bronze", "silver"]}, "rookie-oval": {racer = ["bronze"]}},
+			tracks_open = ["rookie-oval", "monaco"], upgrades = {racer = [2, 0, 0, 0, 0]}}})
 	var f := FileAccess.open(p, FileAccess.WRITE)
 	f.store_string(old)
 	f.close()
