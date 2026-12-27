@@ -4,6 +4,7 @@ uniform sampler2D cut_tex : source_color, filter_linear_mipmap_anisotropic, repe
 #ifdef AFLOAT
 instance uniform vec4 paint : source_color = vec4(1.0);
 instance uniform float sway = 1.0;
+instance uniform vec4 accent : source_color = vec4(0.1, 0.15, 0.3, 1.0);
 
 void vertex() {
 	afloat(VERTEX, NORMAL, MODEL_MATRIX[3].xyz, sway);

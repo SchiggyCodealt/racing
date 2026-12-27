@@ -5,7 +5,8 @@
 ##   models     [{file, x, z, y | road | ground, dy}]: a .glb of assets/real/models/<id>/ standing at (x, z). Its zero
 ##              level is y, or the road's level nearest to the point `road`, or the ground's at the point `ground`
 ##   props      {kind: [[x, z, turn in degrees, r, g, b, (height)], ...]}: prop_<kind>.glb, on the ground or at the height
-##   boats      {kind: [[x, z, turn in degrees, paint], ...]}: boat_<kind>.glb, its stern at (x, z); paints: hull colours (sRGB)
+##   boats      {kind: [[x, z, turn in degrees, paint], ...]}: boat_<kind>.glb, its stern at (x, z); paints: hull colours (sRGB),
+##              accents: colours of cushions and awnings. A second mesh "<kind>_near" is what stands on the decks.
 ## Every surface uses one of four shared materials, by its name in the .glb: arch (a texture array: a whole building is
 ## one draw call), cut (railings), glass (canopies), water (pools). Mesh nodes named "..._near" are details that go away
 ## with the distance; "..._far" are their stand-ins.
@@ -102,32 +103,55 @@ static func _slope(site: Site, x: float, z: float) -> Vector3:
 
 ## The harbour's boats: one node each (the renderer draws the same mesh in one go), so that every boat has its own LOD.
 static func _boats(root: Node3D, site: Site, d: Dictionary) -> void:
-	var paints: Array = d.get("paints", [[1.0, 1.0, 1.0]])
 	var boats: Dictionary = d.get("boats", {})
 	for kind: String in boats:
 		var path := "res://assets/real/models/%s/boat_%s.glb" % [site.id, kind]
 		if not ResourceLoader.exists(path):
 			continue
 		var scene: Node = (load(path) as PackedScene).instantiate()
-		var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		var mesh: Mesh = null
+		var near: Mesh = null
+		for n: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			if String(n.name).ends_with("_near"):
+				near = n.mesh
+			else:
+				mesh = n.mesh
 		scene.free()
 		var length := mesh.get_aabb().size.x
 		for b: Array in boats[kind]:
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.position = Vector3(b[0], 0.0, b[1])
-			mi.rotation.y = deg_to_rad(b[2])
-			for i in mesh.get_surface_count():
-				var cut := mesh.surface_get_material(i) != null and mesh.surface_get_material(i).resource_name == "cut"
-				mi.set_surface_override_material(i, mat("boat_cut" if cut else "boat"))
-			var p: Array = paints[int(b[3]) % paints.size()]
-			mi.set_instance_shader_parameter("paint", Color(p[0], p[1], p[2]))
-			mi.set_instance_shader_parameter("sway", clampf(30.0 / length, 0.35, 2.2))
-			mi.extra_cull_margin = 0.5
+			var mi := _boat(mesh, b, length, d)
 			mi.visibility_range_end = clampf(length * 60.0, 500.0, 6000.0)
 			if length < 20.0:
-				mi.set_meta("near", true)
+				if absi(int(b[0]) + int(b[1])) % 2 == 1:
+					mi.set_meta("near", true)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
+			if near != null:
+				mi = _boat(near, b, length, d)
+				mi.set_meta("near", true)
+				mi.visibility_range_end = 130.0 + length * 0.5
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(mi)
+
+
+## One boat (or what is on its decks), at its berth and in its colours.
+static func _boat(mesh: Mesh, b: Array, length: float, d: Dictionary) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = Vector3(b[0], 0.0, b[1])
+	mi.rotation.y = deg_to_rad(b[2])
+	for i in mesh.get_surface_count():
+		var cut := mesh.surface_get_material(i) != null and mesh.surface_get_material(i).resource_name == "cut"
+		mi.set_surface_override_material(i, mat("boat_cut" if cut else "boat"))
+	var paints: Array = d.get("paints", [[1.0, 1.0, 1.0]])
+	var accents: Array = d.get("accents", [[0.1, 0.15, 0.3]])
+	var p: Array = paints[int(b[3]) % paints.size()]
+	var a: Array = accents[absi(int(b[0] * 3.0) + int(b[1])) % accents.size()]
+	mi.set_instance_shader_parameter("paint", Color(p[0], p[1], p[2]))
+	mi.set_instance_shader_parameter("accent", Color(a[0], a[1], a[2]))
+	mi.set_instance_shader_parameter("sway", clampf(30.0 / length, 0.35, 2.2))
+	mi.extra_cull_margin = 0.5
+	return mi
 
 
 ## The height a model's zero level stands at.

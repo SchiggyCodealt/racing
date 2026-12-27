@@ -36,6 +36,15 @@ MODELS=[
  dict(file='auditorium',x=446,z=-146,road=[425,-157],dy=0.1),
  dict(file='devote',x=-225,z=-45,y=10.0),
  dict(file='casino_square',x=285,z=-265,ground=[285,-265],dy=1.1),
+ # the Rock and the harbour (rock.py, harbour.py)
+ dict(file='palace',x=-303,z=625,y=59.3),
+ dict(file='cathedral',x=-103,z=740,y=66.4),
+ dict(file='museum',x=124,z=692,y=46.2),
+ dict(file='fort',x=316,z=437,y=2.6),
+ dict(file='old_town',x=-50,z=660,y=0.0),
+ dict(file='ramparts',x=-80,z=580,y=0.0),
+ dict(file='quayside',x=60,z=200,y=0.0,near=200),
+ dict(file='lights',x=264,z=129,y=0.0),
 ]
 # Ground the models count on, for the land: [what, level above the sea, [[x, z], ...]]
 LEVELS=[

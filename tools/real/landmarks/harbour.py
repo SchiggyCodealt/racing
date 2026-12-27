@@ -1,4 +1,5 @@
-"""The harbour front: yacht club, swimming stadium, the restaurant at Rascasse, the hexagonal hall by the tunnel's end.
+"""The harbour front: the quays with their marquees, the light towers, yacht club, swimming stadium, the restaurant at Rascasse, the hexagonal hall by the tunnel's end,
+and Sainte-Dévote under its viaduct.
    PYTHONPATH=<folder with bpy> python3 tools/real/landmarks/harbour.py [name ...]      (from the project's root)"""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
@@ -9,7 +10,8 @@ WHITE=(1.24,1.23,1.20); STEEL=(1.05,1.07,1.08); DARK=(0.24,0.26,0.28)
 
 def yacht_club():
     """200 m of white decks, stepped like a ship's; masts, booms and canvas on the harbour side. y = 0 is the quay"""
-    A=Mesh('yacht_club'); D=Mesh('yacht_club_near')
+    from boats import plant
+    RL=road_line(1.0); A=Mesh('yacht_club'); D=Mesh('yacht_club_near')
     # the outline, straightened: a long body with a round bow in the west
     p=Polygon([(243.0,-42.6),(238.6,-40.6),(235.6,-36.6),(234.9,-32.2),(236.0,-28.4),(238.4,-25.4),(242.0,-23.6),(246.3,-22.9),(399.6,-67.0),(392.4,-73.6)]); p=p.difference(road_line(4.6)); r=orient(list(max(getattr(p,'geoms',[p]),key=lambda g:g.area).simplify(0.4).exterior.coords)[:-1])
     dx,dz=(399.6-246.3)/159.5,(-67.0+22.9)/159.5; ax=(dx,dz); q=lambda u,w:(246.3+dx*u-dz*w,-22.9+dz*u+dx*w)       # u along the harbour side to the east, w out over the quay
@@ -22,6 +24,19 @@ def yacht_club():
             for i in range(len(I)):                             # glazing with slim posts
                 a,b=I[i],I[(i+1)%len(I)]; L=math.hypot(b[0]-a[0],b[1]-a[1])
                 if L<0.3: continue
+                if -(b[1]-a[1])*-dz+(b[0]-a[0])*dx<0 and L>6:         # the side to the road: bays between slim columns, louvres, timber, panes
+                    with A.wall(a,b,H[k]):
+                        n=max(1,round(L/6.4)); w=L/n; WD=(1.05,.66,.42)
+                        for i_ in range(n):
+                            u=i_*w; v=(i_*5+k*3)%4; A.poly([(u,0,0),(u+w,0,0),(u+w,h,0),(u,h,0)],'curtain',(1.35,1.22,.98) if v%2 else (1.0,1.03,1.05),[(i_*2,1),(i_*2+2,1),(i_*2+2,0),(i_*2,0)]); A.box(u-.14,u+.14,0,h,-.1,.55,'gelcoat',WHITE,'bud')
+                            for j in(1,2,3): A.box(u+w*j/4-.035,u+w*j/4+.035,0,h-.5,-.02,.09,'gelcoat',DARK,'bud')
+                            if k==0:
+                                if v==1: A.box(u+.3,u+w-.3,2.75,2.87,0,1.5,'canvas',(1.22,1.2,1.12),''); A.box(u+w/2-1.1,u+w/2+1.1,0,2.6,.02,.12,'gelcoat',(.75,.78,.82),'bd')
+                                elif v==2: A.box(u+.14,u+w-.14,0,h-.5,.02,.16,'teak',WD,'b')
+                                o_=A.f.p((u+.75,0,.6)); plant(D,o_[0],H[0]+.02,o_[2],1.0,(1.2,.3,.45)) if v!=1 and not RL.contains(Point(o_[0],o_[2])) else None
+                            elif v in(0,3): [A.box(u+.4+j*.43-.04,u+.4+j*.43+.04,.12,h-.62,.14,.46,'gelcoat',WHITE if v else WD,'b') for j in range(int((w-.5)/.43))]
+                            elif v==2 and k==2: A.box(u+.14,u+w-.14,0,h-.5,.02,.14,'teak',WD,'b')
+                    continue
                 with A.wall(a,b,H[k]):
                     n=max(1,round(L/3.2)); A.poly([(0,0,0),(L,0,0),(L,h,0),(0,h,0)],'curtain',(1.05,1.05,1.02),[(0,1),(n,1),(n,0),(0,0)])
             # the slab above, thin and wide, tapering to its edge
@@ -57,6 +72,127 @@ def yacht_club():
         if i%3==0: t=q(u+1,-5.6); parasol(D,(t[0],H[3]+0.02,t[1]),1.6,(1.2,1.19,1.12))
     check('yacht_club',[A,D],5.0); return save(OUT+'yacht_club.glb',[A,D],(315,-50),rays=16)
 
+# ---- the quays ---------------------------------------------------------------------------------------------------------
+def letters(m,text,h,f,tint,layer='gelcoat'):
+    """raised letters: text h metres high, centred; f(u, v) -> a point (u to the right for the reader, v up from the middle)"""
+    import bpy
+    c=bpy.data.curves.new('t','FONT'); c.body=text; c.align_x='CENTER'; c.align_y='CENTER'; c.size=h*1.38; c.resolution_u=2; c.space_character=1.12; ob=bpy.data.objects.new('t',c); bpy.context.scene.collection.objects.link(ob); me=ob.to_mesh(); me.calc_loop_triangles(); V=[v.co for v in me.vertices]
+    for t in me.loop_triangles:
+        q=[V[i] for i in t.vertices]; q=q if (q[1].x-q[0].x)*(q[2].y-q[0].y)-(q[1].y-q[0].y)*(q[2].x-q[0].x)>0 else q[::-1]; m.poly([f(p.x,p.y) for p in q],layer,tint)
+    bpy.data.objects.remove(ob)
+NAMES=['ALBA','MISTRAL','SOLENNE','LADY MARGAUX','VENTO','AMARANTE','BLUE HOUR','LIBECCIO','ONDINE','STELLA MARE','PETREL','AZURELLE','NORDWIND','SEREIN','GOLDEN WAKE','TRAMONTANE','ISOLDE','MERIDIAN','FJORD','CAPELLA']
+PORTS=['MONACO','VALLETTA','GEORGE TOWN','MONACO','HAMILTON','DOUGLAS','MADEIRA']
+def pagoda(m,n,x,y,z,yaw,s=5.0,trim=(1.24,1.24,1.22),kind=0):
+    """a white marquee with a pointed roof, open to the front, the back waist high or (behind a bar) closed"""
+    with m.yaw((x,y,z),yaw):
+        e=s/2; q=lambda k,h:[(-e*k,h,e*k),(e*k,h,e*k),(e*k,h,-e*k),(-e*k,h,-e*k)]; R=[q(1.02,2.55),q(1.03,2.32+.5),q(.70,3.25),q(.36,3.95),q(.12,4.75),q(.015,5.3)]
+        m.loft(R[:2],'canvas',trim,False); m.loft(R[1:],'canvas',(1.25,1.25,1.23),False); m.loft([r[::-1] for r in(R[1],q(.55,3.6),q(.05,4.6))],'canvas',(.95,.95,.94),False)
+        for a in(-1,1):
+            for b in(-1,1): m.box(a*e-.05,a*e+.05,0,2.6,b*e-.05,b*e+.05,'gelcoat',(1.1,1.1,1.1),'ud')
+        hw=2.55 if kind==1 else 0.95; w=[(-e,0,-e+.03),(e,0,-e+.03),(e,hw,-e+.03),(-e,hw,-e+.03)];  m.poly(w,'canvas',(1.2,1.2,1.18)); m.poly(w[::-1],'canvas',(1.15,1.15,1.13)); m.box(-e,e,0,.10,-e,e,'teak',(.75,.72,.68),'d')
+    with n.yaw((x,y+.10,z),yaw):
+        if kind==0:                                             # a lounge
+            for u in(-1.1,1.1): couch(n,u,0,-.6,2.4,.85,-1 if u>0 else 1); n.box(-.35,.35,.05,.40,-1.2,0,'teak',(.8,.7,.6),'d'); plant(n,-e+.4,0,e-.4,1.1,(1.2,.3,.4)); plant(n,e-.4,0,e-.4,1.1,(1.2,1.1,1.0))
+        elif kind==1:                                           # a bar with its shelf, high tables
+            n.box(-1.7,1.7,0,1.05,-1.0,-.45,'gelcoat',(.22,.24,.30),'d'); n.box(-1.8,1.8,1.05,1.12,-1.1,-.35,'teak',(.85,.6,.42),'d'); n.box(-1.5,1.5,.3,2.0,-2.3,-2.0,'gelcoat',(1.0,.98,.94),'d'); [n.lathe((-1.35+i*.19,1.45 if i%2 else 1.02,-1.95),[(.04,0),(.04,.2),(.015,.26),(.015,.34)],5,'gelcoat',((.2,.4,.2),(.5,.25,.1),(1.0,1.0,.9),(.15,.2,.35))[i%4]) for i in range(15)]
+            for u in(-1.4,.1,1.5): n.lathe((u,0,1.1),[(.26,0),(.04,.05),(.04,1.02),(.34,1.04),(.34,1.08)],9,'gelcoat',(1.1,1.1,1.1)); n.lathe((u+.05,1.08,1.1),[(.05,0),(.09,.1),(0,.24)],6,'canvas',(1.15,.6,.7))
+        else:                                                   # laid tables
+            for u,w_ in((-1.2,-.9),(1.2,-.9),(-1.2,1.1),(1.2,1.1)): table(n,(u,0,w_),(1.15,1.14,1.1),4,u+w_)
+def buoy(n,x,y,z,yaw):
+    """a life ring on its post"""
+    with n.yaw((x,y,z),yaw):
+        n.box(-.04,.04,0,1.7,-.04,.04,'gelcoat',(1.1,1.1,1.1),'d'); n.box(-.42,.42,.78,1.62,.04,.08,'gelcoat',(1.1,.18,.12),'')
+        for i in range(12): a,b=2*math.pi*i/12,2*math.pi*(i+1)/12; n.tube((.29*math.cos(a),1.2+.29*math.sin(a),.13),(.29*math.cos(b),1.2+.29*math.sin(b),.13),.065,'canvas',(1.2,.35,.12) if i%3==0 else (1.25,1.25,1.22),6)
+def pedestal(n,x,y,z,yaw):
+    """water and power for a berth, its hose coiled beside it"""
+    with n.yaw((x,y,z),yaw):
+        n.box(-.16,.16,0,1.05,-.13,.13,'gelcoat',(1.12,1.12,1.10),'d'); n.box(-.18,.18,1.05,1.20,-.15,.15,'gelcoat',(.35,.62,1.1),'d'); n.box(-.10,.10,.55,.85,.13,.15,'gelcoat',(.2,.25,.32),'b')
+        for k in range(2): [n.tube((.55+.24*math.cos(a),.05+.07*k,.24*math.sin(a)),(.55+.24*math.cos(a+.785),.05+.07*k,.24*math.sin(a+.785)),.035,'canvas',(.2,.45,1.0),4) for a in [i*.785 for i in range(8)]]
+def banner(n,x,y,z,yaw,tint):
+    """a feather flag, plain"""
+    with n.yaw((x,y,z),yaw):
+        n.lathe((0,0,0),[(.28,0),(.28,.05),(.05,.08)],8,'gelcoat',DARK); n.tube((0,0,0),(0,3.6,0),.025,'gelcoat',STEEL,4,.015); P=[(.02,.75),(.62,.95),(.66,2.6),(.52,3.35),(.25,3.68),(.02,3.7)]; T=lambda u,v:(u,v,.05*math.sin(v*2.2)*u*2)
+        for i in range(1,len(P)-1): t=[T(*P[0]),T(*P[i]),T(*P[i+1])]; n.poly(t,'canvas',tint); n.poly(t[::-1],'canvas',tint)
+        for i,v in enumerate((1.3,1.42,1.54)): q=[(.02,v,.03),(.64,v+.1,.03+.05*math.sin(v*2.2)*1.28),(.64,v+.16,.03+.05*math.sin(v*2.2)*1.28),(.02,v+.06,.03)]; n.poly(q,'canvas',(1.25,1.25,1.22))
+def quayside():
+    """what stands on the quays beside the track during the race weekend, and the names on the sterns next to the road"""
+    from rock import ground
+    from boats import couch,plant,rib,jetski,rope; globals().update(couch=couch,plant=plant)
+    import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)
+    hy=ground(); L=json.load(open(SITE+'landmarks.json')); rd=road_line(0.0); far=lambda x,z:rd.distance(Point(x,z)); ms=[]; k=0; NM={}
+    for kind in L['boats']:
+        t=L['transoms'].get(kind)
+        for x,z,deg,p in L['boats'][kind]:
+            a=math.radians(deg)
+            if not t or far(x,z)>34: continue
+            x0,y0,sl,yn,hw=t; dark=L['paints'][p][0]<.5; tint=(1.35,1.25,1.0) if dark else (.10,.13,.22)
+            M=NM.setdefault((int((x+400)//110),int((z+400)//90)),Mesh('names_%d_near'%len(NM)))      # in chunks: the distance counts from their middle
+            with M.push((x,0,z),(math.cos(a),0,-math.sin(a))):
+                nm=NAMES[k%len(NAMES)]; big=min(.50,hw*2*.64/(len(nm)*.72)); sn=1/math.hypot(1,sl); f=lambda c:lambda u,v:(x0+sl*(c+v*sn-y0)-.03,c+v*sn+.008,u-hw*.26); letters(M,nm,big,f(yn),tint); letters(M,PORTS[k%len(PORTS)],.17,f(yn-.55),tint)
+            k+=1
+    ms+=list(NM.values()); print(k,'names')
+    road=json.load(open(SITE+'road.json'))['points']; P=[(q[0],q[1]) for q in road]; S=[0.0]
+    for i in range(1,len(P)): S.append(S[-1]+math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]))
+    def lap(s,w):
+        """(x, z, yaw of the road) s m along the lap, w m left of its middle"""
+        i=max(1,int(np.searchsorted(S,s))); a,b=P[i-1],P[i]; l=S[i]-S[i-1]; t=(s-S[i-1])/l; d=((b[0]-a[0])/l,(b[1]-a[1])/l); return a[0]+d[0]*l*t+d[1]*w,a[1]+d[1]*l*t-d[0]*w,math.degrees(math.atan2(d[1],d[0]))
+    B=[Polygon(b['ring']) for b in buildings().values() if -200<b['ring'][0][0]<320 and -80<b['ring'][0][1]<520]
+    free=lambda x,z,r:far(x,z)>r+1.2 and min(b.distance(Point(x,z)) for b in B)>r*1.4+.8 and hy(x,z)>1.2 and max(hy(x+a*r,z+b*r) for a in(-1,1) for b in(-1,1))-min(hy(x+a*r,z+b*r) for a in(-1,1) for b in(-1,1))<.30
+    COL=[(.10,.18,.50),(1.15,.35,.12),(.08,.45,.48),(1.1,.85,.2)]
+    # the wide quay between the chicane and the yacht club, u from east to west, w in from the water's edge
+    A=Mesh('q_chicane'); N=Mesh('q_chicane_near'); a,b=(221.2,-19.8),(136,-8.3); l=math.hypot(b[0]-a[0],b[1]-a[1]); d=((b[0]-a[0])/l,(b[1]-a[1])/l); n=(-d[1],d[0]); q=lambda u,w:(a[0]+d[0]*u+n[0]*w,a[1]+d[1]*u+n[1]*w); yw=math.degrees(math.atan2(d[1],d[0]))
+    for i,u in enumerate((4,9.6,15.2,27,32.6,45,50.6,56.2,68,73.6,79.2)):
+        x,z=q(u,6.6)
+        if free(x,z,2.4): pagoda(A,N,x,hy(x,z),z,yw+180,5.0,(1.24,1.24,1.22) if i%4 else (.12,.20,.48),i%3)
+    for i,u in enumerate(range(2,86,7)):
+        x,z=q(u,.75); (pedestal if i%3 else buoy)(N,x,hy(x,z),z,yw)
+        x,z=q(u+3,4.6); 
+        if i%2: plant(N,x,hy(x,z),z,1.7,(1.2,.35,.45) if i%4==1 else (1.2,1.15,1.0))
+    for i,u in enumerate((1.0,21,39,62,84)): x,z=q(u,3.4); banner(N,x,hy(x,z),z,yw+180,COL[i%4])
+    ms+=[A,N]
+    # along the water from the pool to Rascasse
+    A=Mesh('q_pool'); N=Mesh('q_pool_near')
+    for i,(s,w) in enumerate(((2706,20),(2711.6,20),(2738,20),(2743.6,20),(2749.2,20),(2778,20),(2783.6,20),(2812,20),(2817.6,20),(2823.2,20))):
+        x,z,yy=lap(s,w)
+        if free(x,z,2.4): pagoda(A,N,x,hy(x,z),z,yy,5.0,(1.24,1.24,1.22) if i%3 else (.62,.10,.10),(i+1)%3)
+    for i,s in enumerate(range(2700,2850,9)):
+        x,z,yy=lap(s,27.5); 
+        for w in np.arange(29,12,-.5):                          # the water's edge
+            x,z,yy=lap(s,w)
+            if hy(x,z)>1.6 and hy(*lap(s,w+.8)[:2])>1.6: break
+        (pedestal if i%3 else buoy)(N,x,hy(x,z),z,yy+180)
+        x,z,yy=lap(s+4,13.0)
+        if i%2==0 and free(x,z,.5): plant(N,x,hy(x,z),z,1.8,(1.2,.35,.45) if i%4 else (1.2,1.15,1.0))
+        x,z,yy=lap(s+2,12.0)
+        if i%4==1 and free(x,z,.5): banner(N,x,hy(x,z),z,yy,COL[(i//4)%4])
+    x,z,yy=lap(2763,17); 
+    with A.yaw((x,hy(x,z),z),yy): rib(A,(-3,.55,0),6.0); A.box(-2.6,2.4,.35,.45,-.5,.5,'gelcoat',GREY_,''); [A.lathe((u,0,w_),[(0,0),(.3,.02),(.3,.6),(0,.62)],9,'canvas',DARK,sz=.35) for u in(-.6,.2) for w_ in(-.95,.95)]          # a tender on its trailer
+    with N.yaw((x,hy(x,z),z),yy): jetski(N,-7.5,.05,.4,12); jetski(N,-7.7,.05,2.2,4)
+    ms+=[A,N]
+    # the south quay, seen past the bend and from the Rock's side
+    A=Mesh('q_south'); N=Mesh('q_south_near'); a,b=(-10,467.5),(160,417.5); l=math.hypot(b[0]-a[0],b[1]-a[1]); d=((b[0]-a[0])/l,(b[1]-a[1])/l); n=(-d[1],d[0]); yw=math.degrees(math.atan2(d[1],d[0]))
+    for i in range(18):
+        u=6+i*9.2; x,z=q(u,9.5)
+        if i%5!=4 and free(x,z,2.4): pagoda(A,N,x,hy(x,z),z,yw+180,5.0,(1.24,1.24,1.22) if i%4 else (.08,.36,.40),i%3)
+        x,z=q(u,1.6); (pedestal if i%3 else buoy)(N,x,hy(x,z),z,yw+180) if hy(x,z)>1.4 else None
+    ms+=[A,N]; road_clear=[(m.name,round(min(far((t[0][j][0]),(t[0][j][2])) for t in m.t['arch'][::7] for j in(0,1)),1)) for m in ms]; print('metres to the road',road_clear,{m.name:m.count() for m in ms})
+    return save(OUT+'quayside.glb',ms,(60,200),rays=10)
+GREY_=(.80,.82,.84)
+def lights():
+    """the light towers: green on the north mole's head, red on the south one's, a slim one at the end of the outer dyke"""
+    from rock import ground
+    hy=ground(); A=Mesh('lights')
+    for x,z,h,c in((264.5,129.0,9.0,(.10,.62,.30)),(270.0,225.0,9.0,(1.05,.14,.12)),(641.0,72.0,13.0,(1.05,.14,.12))):
+        y=hy(x,z); K=10; T=(1.24,1.23,1.18)
+        with A.push((x,y,z)):
+            A.sweep([(2.6*math.cos(-2*math.pi*(j+.5)/8),2.6*math.sin(-2*math.pi*(j+.5)/8)) for j in range(8)],-1.0,[(0,0),(0,1.7),(-.15,1.85)],'blocks',(1.3,1.2,1.02)); A.flat([(2.46*math.cos(-2*math.pi*(j+.5)/8),2.46*math.sin(-2*math.pi*(j+.5)/8)) for j in range(8)],.85,'stone',(1.15,1.08,.96))
+            A.lathe((0,.85,0),[(1.45,0),(1.45,.5),(1.28,.62),(1.02,h-1.0)],K*2,'plaster',T); A.lathe((0,.85,0),[(1.13,h*.52),(1.09,h*.68)],K*2,'gelcoat',c)      # the band in its colour
+            A.lathe((0,h-.15,0),[(1.02,0),(1.2,.25),(1.65,.5),(1.65,.72),(1.0,.72)],K*2,'stone',(1.2,1.16,1.05)); o=[(1.58*math.cos(-2*math.pi*j/12),1.58*math.sin(-2*math.pi*j/12)) for j in range(12)]; A.railing(o,h+.57,.95,'rail',(1.1,1.1,1.1),True)
+            A.cyl((0,h+.57,0),.72,.55,12,'gelcoat',c); A.lathe((0,h+1.12,0),[(.62,0),(.62,1.0)],12,'ship_glass',(1.6,2.6,2.0) if c[1]>.5 else (3.0,1.4,1.2)); [A.tube((.66*math.cos(i*math.pi/3),h+1.12,.66*math.sin(i*math.pi/3)),(.66*math.cos(i*math.pi/3),h+2.12,.66*math.sin(i*math.pi/3)),.035,'gelcoat',c,4) for i in range(6)]
+            A.lathe((0,h+2.1,0),[(.60,-.02),(.86,0),(.86,.10),(.72,.42),(.38,.72),(.10,.84),(.10,1.05),(.04,1.1),(.03,2.3),(0,2.32)],12,'gelcoat',c)
+            A.push((0,.85,1.36),(1,0,0)); A.box(-.5,.5,0,2.1,-.3,.06,'stone',(1.1,1.05,.95),'bd'); A.box(-.38,.38,0,1.95,.0,.10,'shutter',mul(c,.7),'bd'); A.pop(); [A.box(-.18,.18,yy,yy+.75,.6,1.33-.02*yy,'ship_glass',W,'b') for yy in(3.4,h-1.9)]
+            for k in range(3): A.box(-.7,.7,-1,.85-.28*k-.28,2.3+.3*k,2.6+.3*k,'stone',(1.15,1.08,.96),'bd')
+    return save(OUT+'lights.glb',[A],(264,129),rays=12)
 def pool():
     """the swimming stadium between the track and the pit straight. y = 0 is the deck, about 2.4 m above the sea"""
     A=Mesh('pool'); P=[(-172.7,244.9),(-163.9,293.6),(-145.1,290.3),(-153.9,241.6)]; P=orient(P); BL=(0.95,1.05,1.15); TILE_=(1.15,1.13,1.06)
@@ -164,4 +300,4 @@ def auditorium():
     check('auditorium',[A],7.9); return save(OUT+'auditorium.glb',[A],(446,-146),rays=16)
 
 if __name__=='__main__':
-    for t in sys.argv[1:] or ['yacht_club','pool','rascasse','auditorium']: globals()[t]()
+    for t in sys.argv[1:] or ['yacht_club','pool','rascasse','auditorium','quayside','lights']: globals()[t]()
