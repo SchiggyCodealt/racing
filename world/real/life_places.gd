@@ -1,10 +1,10 @@
 ## life_places.gd (v8.0): where the people around a real track are, what they wear and what they do.
 ## ------------------------------------------------------------------
-##   Places.fill(crowd, site, c) -> {seats, ...}: how many of each kind; Places.lamps: heads of street lamps (for the gulls)
+##   Places.fill(crowd, site, c) -> {seats, ...}: how many of each kind
 ## The pieces to stand on are asked for, not copied: the trackside's own functions put theirs into a Recorder, the city's into a
 ## Finder, the boats' decks are found on their meshes. data/sites/<id>/life.json only has what no rule can know:
 ##   fans [side, from, to (m), density 0..1] along the barriers;  groups [x, z, radius, people, look at the road 0/1];
-##   sea [[x, z], ...]: rounds of the boats under way;  helicopter, gulls, pigeons [x, y, z, radius, how many]
+##   clear [x, z, radius]: no groups there;  sea {way: [[x, z], ...], kind, speed (m/s), boats}: courses of boats under way;  helicopter, gulls, pigeons [x, y, z, radius, n]
 extends RefCounted
 
 const Crowd = preload("res://world/real/life_crowd.gd")
@@ -12,6 +12,7 @@ const Trackside = preload("res://world/real/trackside.gd")
 const Road = preload("res://world/real/road.gd")
 const Kit = preload("res://world/real/kit.gd")
 const CityKit = preload("res://world/real/city_kit.gd")
+const Moving = preload("res://world/real/life_moving.gd")
 const Walls = preload("res://world/real/city_walls.gd")
 const DEEP := 0.9  # m the barrier takes
 ## Rows of colours.png: which tops are how frequent (a warm day at the sea: much white, some navy, some of everything)
@@ -34,6 +35,7 @@ var sex: Array
 
 
 static func fill(p_crowd: Crowd, site: Site, c: RefCounted) -> Dictionary:
+	var t0 := Time.get_ticks_msec()
 	var p := new()
 	p.crowd = p_crowd
 	p.rng.seed = 60 + int(c.seed)
@@ -45,6 +47,7 @@ static func fill(p_crowd: Crowd, site: Site, c: RefCounted) -> Dictionary:
 		p.clips[k.clips[i]] = i
 	p.site = site
 	p.life = site.json("life") if FileAccess.file_exists(site.path("life.json")) else {}
+	p._look_for()
 	var data := Road.site_data(site)
 	p.place = Trackside.Placer.new(site, c, data)
 	p.rec = Recorder.new(340.0)
@@ -55,8 +58,10 @@ static func fill(p_crowd: Crowd, site: Site, c: RefCounted) -> Dictionary:
 	for q: Array in data.get("posts", []):
 		Trackside._post(p.rec, p.place, q)
 	Trackside._along(p.rec, p.place)
+	p_crowd.lamps = p.rec.at.get("lamp", [])
 	p._obstacles()
-	var n := {}
+	p._poles()
+	var n := {"ready": Time.get_ticks_msec() - t0}
 	for what: String in ["seats", "pits", "posts", "photographers", "fences", "groups", "houses", "boats"]:
 		var before := p_crowd.who.size()
 		var t := Time.get_ticks_msec()
@@ -135,6 +140,24 @@ func _seats() -> void:
 			crowd.add(Transform3D(b, p), look, d, clip, up, i & 31, 0.0)
 			continue
 		crowd.add(Transform3D(b, p), look, d, clip, up, rng.randi_range(0, 31), rng.randf())
+
+
+## Flags along the backs of the stands and on the pits' roof.
+func _poles() -> void:
+	var nations := [0, 1, 2, 3, 4, 5, 6, 0, 9, 7]
+	var k := 0
+	for s: Dictionary in Trackside.plan(site):
+		if s.roof:
+			continue
+		for q: Array in Moving.poles_of(s):
+			crowd.pole(q[0], 4.6, 1.75, nations[k % 10])
+			k += 1
+	var i := 0
+	for x: Transform3D in rec.at.get("pit_bay", []):
+		i += 1
+		if i % 2:
+			crowd.pole(x * Vector3(0.0, 10.7, 7.6), 5.2, 2.0, nations[k % 10])
+			k += 1
 
 
 # ---- the rest of the town --------------------------------------------------------------
@@ -288,7 +311,7 @@ func _groups() -> void:
 			var a := rng.randf() * TAU
 			var r := float(g[2]) * sqrt(rng.randf())
 			var p := Vector2(float(g[0]) + cos(a) * r, float(g[1]) + sin(a) * r)
-			if not _free(p.x, p.y):
+			if not _free(p.x, p.y) or (life.get("clear", []) as Array).any(func(c: Array) -> bool: return p.distance_to(Vector2(c[0], c[1])) < float(c[2])):
 				continue
 			var n := site.near(p.x, p.y, 60.0)
 			var to := Vector3(cos(a * 7.0), 0.0, sin(a * 7.0))
@@ -373,10 +396,44 @@ func _photographers() -> void:
 				_things[Vector2i(floori(p.x), floori(p.z))] = true
 
 
-## The town looks on: from its balconies and roof terraces near the road.
-func _houses() -> void:
-	if not FileAccess.file_exists(site.path("city.bin")):
+var _finds := {}   # "houses" -> Finder, a boat's file -> its decks; made on other threads while the stands fill
+var _task := -1
+
+
+func _look_for() -> void:
+	var jobs := []
+	var faces := {}   # (loaded here: loading on several threads at once can lock up)
+	if FileAccess.file_exists(site.path("landmarks.json")):
+		var boats: Dictionary = site.json("landmarks").get("boats", {})
+		for kind: String in boats:
+			var path := "res://assets/real/models/%s/boat_%s.glb" % [site.id, kind]
+			if ResourceLoader.exists(path) and (boats[kind] as Array).any(func(b: Array) -> bool: return site.near(b[0], b[1], 60.0).d < 55.0):
+				jobs.append(path)
+				var scene: Node = (load(path) as PackedScene).instantiate()
+				var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+				faces[path] = [mesh.get_aabb(), mesh.get_faces()]
+				scene.free()
+	if FileAccess.file_exists(site.path("city.bin")):
+		site.json("city")
+		CityKit.kinds()
+		jobs.push_front("houses")
+	if jobs.is_empty():
 		return
+	var found := []
+	found.resize(jobs.size())
+	for i in jobs.size():
+		_finds[jobs[i]] = [found, i]
+	_task = WorkerThreadPool.add_group_task(func(i: int) -> void: found[i] = _find_houses() if jobs[i] == "houses" else _decks(faces[jobs[i]][0], faces[jobs[i]][1]), jobs.size(), -1, true, "life")
+
+
+func _found(what: String) -> Variant:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_task)
+		_task = -1
+	return _finds[what][0][_finds[what][1]] if _finds.has(what) else null
+
+
+func _find_houses() -> Finder:
 	var plan := Walls.Plan.new()
 	plan.load_from(site)
 	var gone := {}
@@ -387,6 +444,14 @@ func _houses() -> void:
 	for i in plan.ids.size():
 		if int(plan.b[i * Walls.Plan.WB + 7]) < 1 and not gone.has(String(plan.ids[i]).left(8)):
 			f.building(i)
+	return f
+
+
+## The town looks on: from its balconies and roof terraces near the road.
+func _houses() -> void:
+	var f: Finder = _found("houses")
+	if f == null:
+		return
 	for b: Array in f.balconies:
 		var p: Vector3 = b[0]
 		var out: Vector3 = b[1]
@@ -431,17 +496,15 @@ func _boats() -> void:
 	var boats: Dictionary = site.json("landmarks").get("boats", {})
 	for kind: String in boats:
 		var path := "res://assets/real/models/%s/boat_%s.glb" % [site.id, kind]
-		if not ResourceLoader.exists(path):
+		if not _finds.has(path):
 			continue
-		var decks: Array = []
+		var decks: Array = _found(path)
+		if decks.is_empty():
+			continue
 		for b: Array in boats[kind]:
 			var n := site.near(b[0], b[1], 60.0)
 			if n.i < 0 or n.d > 55.0:
 				continue
-			if decks.is_empty():
-				decks = _decks(path)
-				if decks.is_empty():
-					break
 			var x := Transform3D(Basis(Vector3.UP, deg_to_rad(b[2])), Vector3(b[0], 0.0, b[1]))
 			var to := Vector3(site.track.px[n.i] - x.origin.x, 0.0, site.track.pz[n.i] - x.origin.z)
 			var used := {}
@@ -454,16 +517,11 @@ func _boats() -> void:
 
 
 ## Places with a level floor, nothing overhead for 2 m and no edge near, on the after half of a boat (its frame).
-static func _decks(path: String) -> Array:
+static func _decks(box: AABB, f: PackedVector3Array) -> Array:
 	const C := 0.35
-	var scene: Node = (load(path) as PackedScene).instantiate()
-	var mesh: Mesh = (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	scene.free()
-	var box := mesh.get_aabb()
 	if box.size.x < 16.0:
 		return []
 	var hits := {}  # cell -> [height, 1 = looks up]
-	var f := mesh.get_faces()
 	for i in range(0, f.size(), 3):
 		var a := f[i]
 		var b := f[i + 1]
@@ -488,7 +546,7 @@ static func _decks(path: String) -> Array:
 	var out := []
 	for cell: Vector2i in hits:
 		for h: Vector2 in hits[cell]:
-			if h.y < 0.5 or h.x < 0.6:
+			if h.y < 0.5 or h.x < 0.6 or h.x > minf(8.0, box.end.y * 0.5):
 				continue
 			var ok := true
 			for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:

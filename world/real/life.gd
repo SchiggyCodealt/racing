@@ -9,6 +9,7 @@ extends RefCounted
 const RealTrack = preload("res://world/real/real_track.gd")
 const Themes = preload("res://world/themes.gd")
 const Crowd = preload("res://world/real/life_crowd.gd")
+const Moving = preload("res://world/real/life_moving.gd")
 const Places = preload("res://world/real/life_places.gd")
 
 
@@ -19,9 +20,14 @@ static func build(node: Node3D, site: Site, c: RefCounted) -> void:
 	node.stats["people"] = Places.fill(crowd, site, c)
 	crowd.done()
 	root.add_child(crowd)
+	var moving := Moving.new()
+	moving.name = "moving"
+	moving.build(site, crowd)
+	root.add_child(moving)
 
 
 static func apply_quality(node: Node3D, q: Dictionary) -> void:
 	var root: Node3D = node.get_node("life")
 	var level: Variant = Themes.QUALITY.find_key(q)
 	(root.get_node("crowd") as Crowd).set_level(String(level) if level != null else "high")
+	(root.get_node("moving") as Node3D).visible = level != "low"

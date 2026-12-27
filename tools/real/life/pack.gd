@@ -31,6 +31,23 @@ func _initialize() -> void:
 			var e := ResourceSaver.save(m, "%s%s_%d.res" % [OUT, id, lod], ResourceSaver.FLAG_COMPRESS)
 			if e != OK:
 				push_error(error_string(e))
+	# birds, helicopter ... (things.py)
+	for file in DirAccess.get_files_at(dir + "/things"):
+		var f := FileAccess.open(dir + "/things/" + file, FileAccess.READ)
+		var n := f.get_32()
+		var k := f.get_32()
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array()
+		a[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
+		var c := PackedColorArray()
+		for i in n:
+			c.append(Color8(f.get_8(), f.get_8(), f.get_8(), f.get_8()))
+		a[Mesh.ARRAY_COLOR] = c
+		a[Mesh.ARRAY_INDEX] = f.get_buffer(k * 4).to_int32_array()
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		ResourceSaver.save(m, OUT + file.get_basename() + ".res", ResourceSaver.FLAG_COMPRESS)
 	var b: Array = kit.bones
 	var img := Image.create_from_data(int(b[0]), int(b[1]), false, Image.FORMAT_RGBAH, FileAccess.get_file_as_bytes(dir + "/bones.bin"))
 	ResourceSaver.save(ImageTexture.create_from_image(img), OUT + "bones.res", ResourceSaver.FLAG_COMPRESS)

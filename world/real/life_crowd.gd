@@ -34,6 +34,7 @@ var rows := PackedFloat32Array()   # 16 numbers a person, as MultiMesh.buffer ha
 var who := PackedByteArray()       # the look
 var rank := PackedFloat32Array()   # 0..1: with a smaller share those above it stay at home
 var flags := PackedFloat32Array()
+var lamps := []                    # Transform3D of the street lamps, for the gulls (life_moving.gd)
 var _cells := {}                   # Vector2i -> [middle, radius, {look: rows}]
 var _live := {"near": [], "mid": []}
 var _room := {}
