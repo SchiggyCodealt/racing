@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled;
 uniform sampler2DArray leaf_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray leaf_normal : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform int mode = 0;
+uniform vec3 tone : source_color = vec3(1.0);
 varying flat float v_layer;
 varying float v_leaf;
 void vertex() { v_layer = UV2.x; v_leaf = COLOR.a; }
@@ -15,7 +16,7 @@ void fragment() {
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 	if (v_leaf > 0.5 && c.a * (1.0 + lod * 0.16) < 0.42) { discard; }
 	if (mode == 0) {
-		ALBEDO = c.rgb;
+		ALBEDO = c.rgb * mix(vec3(1.0), tone, v_leaf);
 	} else {
 		vec3 m = n.xyz * 2.0 - 1.0;
 		// (the crown's normal on both sides of a leaf: undo Godot's flip on back faces)

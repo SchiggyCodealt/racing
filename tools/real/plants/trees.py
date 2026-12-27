@@ -164,15 +164,21 @@ def column(sp,seed,lod):
     return m
 def hedge(sp,seed,lod):
     """Two metres of clipped hedge along x; plants.gd puts them end to end."""
-    r=np.random.default_rng(seed); m=Mesh(); L,H,D=sp['long']/2,sp['h'],sp['deep']/2; t=1.1; la=LA['hedge']
+    r=np.random.default_rng(seed); m=Mesh(); L,H,D=sp['long']/2,sp['h'],sp['deep']/2; t=1.1; la=LA['hedge']; box=sp.get('box',0)
+    def block(x,z,y0,y1,shade):
+        # (UV.x -1 in the layer 'blade': the shader paints it as pale stone)
+        for n,u,w,c in(((0,0,1),(1,0,0),x,(0,0,z)),((0,0,-1),(-1,0,0),x,(0,0,-z)),((1,0,0),(0,0,-1),z,(x,0,0)),((-1,0,0),(0,0,1),z,(-x,0,0))):
+            n,u,c=map(lambda q:np.array(q,float),(n,u,c)); m.add([c+u*w*a+np.array([0,b,0]) for b in(y0,y1) for a in(-1,1)],[n]*4,[(-1.,y) for y in(y0,y0,y1,y1)],LA['blade'],[(shade*(.6+.4*b),.1,0,0) for b in(0,0,1,1)],[0,2,1,1,2,3])
+        m.add([(-x,y1,z),(x,y1,z),(-x,y1,-z),(x,y1,-z)],[(0,1,0)]*4,[(-1.,y1)]*4,LA['blade'],[(shade,.1,0,0)]*4,[0,2,1,1,2,3])
+    if box: block(L,D,-.3,box-.07,.9); block(L+.03,D+.03,box-.07,box,1.0); L-=.09; D-=.07
     for n,u,w,h,c in(((0,0,1),(1,0,0),L,H,(0,0,D)),((0,0,-1),(-1,0,0),L,H,(0,0,-D)),((1,0,0),(0,0,-1),D,H,(L,0,0)),((-1,0,0),(0,0,1),D,H,(-L,0,0))):
-        n,u,c=map(lambda x:np.array(x,float),(n,u,c)); P=[c+u*w*a+np.array([0,H*b,0]) for b in(0,1) for a in(-1,1)]; m.add(P,[nz(n+[0,.25*b,0]) for b in(0,0,1,1)],[((a*w)/t,-H*b/t) for b in(0,1) for a in(-1,1)],la,[(.45+.4*b,.1,0,0) for b in(0,0,1,1)],[0,2,1,1,2,3])
-    m.add([(-L,H,D),(L,H,D),(-L,H,-D),(L,H,-D)],[(0,1,.2),(0,1,.2),(0,1,-.2),(0,1,-.2)],[(-L/t,D/t),(L/t,D/t),(-L/t,-D/t),(L/t,-D/t)],la,[(.95,.1,0,0)]*4,[0,2,1,1,2,3])
-    if lod==0:
-        for i in range(sp['cards']):
-            top=r.random()<.45; x=r.uniform(-L,L); s=.34+.2*r.random()
+        n,u,c=map(lambda x:np.array(x,float),(n,u,c)); P=[c+u*w*a+np.array([0,box+(H-box)*b,0]) for b in(0,1) for a in(-1,1)]; m.add(P,[nz(n+[0,.25*b,0]) for b in(0,0,1,1)],[((a*w)/t,-H*b/t) for b in(0,1) for a in(-1,1)],la,[(.30+.35*b,.1,0,0) for b in(0,0,1,1)],[0,2,1,1,2,3])
+    m.add([(-L,H,D),(L,H,D),(-L,H,-D),(L,H,-D)],[(0,1,.2),(0,1,.2),(0,1,-.2),(0,1,-.2)],[(-L/t,D/t),(L/t,D/t),(-L/t,-D/t),(L/t,-D/t)],la,[(.62,.1,0,0)]*4,[0,2,1,1,2,3])
+    if True:
+        for i in range(sp['cards'] if lod==0 else sp['cards']//5):
+            top=r.random()<.45; x=r.uniform(-L,L); s=(.34+.2*r.random())*(1 if lod==0 else 1.7)
             if top: p=np.array([x,H-.05,r.uniform(-D,D)]); d=nz(np.array([r.normal(0,.5),1,r.normal(0,.5)])); n=np.array([0,1.,0])
-            else: z=1 if r.random()<.5 else -1; p=np.array([x,r.uniform(.1,H-.05),z*(D-.04)]); n=np.array([0,0,float(z)]); d=nz(n+[r.normal(0,.6),r.normal(.2,.6),0])
+            else: z=1 if r.random()<.5 else -1; p=np.array([x,r.uniform(box+.1,H-.05),z*(D-.04)]); n=np.array([0,0,float(z)]); d=nz(n+[r.normal(0,.6),r.normal(.2,.6),0])
             m.card(p-d*s*.45,d,np.cross(d,r.normal(0,1,3)),s,s,LA[sp['leaf']],centre=p-n,round_=.8,ao=(.6,.75+.25*p[1]/H),flex=(.05,.25),phase=r.random(),seg=1)
     return m
 def rosette(sp,seed,lod):
@@ -219,12 +225,13 @@ SPECIES={
  'scrub':       dict(kind='tree',n=2,h=1.7,trunk=.12,low=.1,r=1.25,girth=.05,tips=36,gap=.42,limbs=7,limb_r=.55,limb_to=.4,inner=.5,card=.78,per=5,leaf='scrub',bark='bark_olive',up=.3,round=.72,skip=2,clear=.2),
  'bush':        dict(kind='tree',n=1,h=1.9,trunk=.15,low=.12,r=1.15,girth=.05,tips=38,gap=.42,limbs=7,limb_r=.55,limb_to=.4,inner=.55,card=.76,per=5,leaf='dark',bark='bark_olive',up=.25,round=.78,skip=2,clear=.2),
  'hedge':       dict(kind='hedge',n=1,long=2.0,h=1.05,deep=.75,cards=120,leaf='dark'),
+ 'planter':     dict(kind='hedge',n=1,long=2.4,h=1.25,deep=.80,box=.62,cards=110,leaf='dark'),
  'agave':       dict(kind='rosette',n=1,blades=30,long=1.15),
  'flowers_orange':dict(kind='patch',n=1,size=1.3,cards=15,h=.42,w=.62,leaf='flowers',uv=(.01,.03,.49,.485),lie=5,under='light'),
  'flowers_pink':dict(kind='patch',n=1,size=1.3,cards=15,h=.42,w=.62,leaf='flowers',uv=(.51,.03,.99,.485),lie=5,under='light'),
  'flowers_red': dict(kind='patch',n=1,size=1.3,cards=15,h=.42,w=.62,leaf='flowers',uv=(.01,.53,.49,.985),lie=5,under='light'),
  'flowers_white':dict(kind='patch',n=1,size=1.3,cards=15,h=.42,w=.62,leaf='flowers',uv=(.51,.53,.99,.985),lie=5,under='light'),
- 'lawn':        dict(kind='patch',n=1,size=1.6,cards=16,h=.15,w=.85,leaf='grass',uv=(0,.02,1,.49)),
+ 'lawn':        dict(kind='patch',n=1,size=.8,cards=9,h=.17,w=.36,leaf='grass',uv=(.02,.02,.5,.49)),
  'wild_grass':  dict(kind='patch',n=1,size=1.6,cards=12,h=.52,w=1.0,leaf='grass',uv=(0,.53,1,.995)),
 }
 KIND={'tree':tree,'palm':palm,'column':column,'hedge':hedge,'rosette':rosette,'patch':patch}

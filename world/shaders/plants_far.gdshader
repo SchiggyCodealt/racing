@@ -8,15 +8,14 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx, alpha_to_coverage;
 
-global uniform vec4 real_wind;
-
 uniform sampler2D far_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D far_normal : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 cells = vec2(16.0, 8.0);  // pictures across and down
 uniform float from = 130.0;
 uniform float to = 0.0;                // 0: as far as one can see
+uniform float shade_from = 70.0;       // where its shadow takes over from the light model's
 uniform float fade = 8.0;
-uniform float glow_through = 0.45;
+uniform float glow_through = 0.3;
 
 varying flat float v_fade;
 varying flat vec2 v_tint;
@@ -24,6 +23,7 @@ varying flat vec4 v_view;    // atlas cells: this side's, the next side's; > 100
 varying flat float v_mix;
 varying vec3 v_right;
 varying vec3 v_face;
+varying flat float v_round;   // m: how far the crown bulges towards the camera
 
 vec2 cell_of(float model, float side) {
 	float s = mod(side, 8.0);
@@ -34,20 +34,19 @@ vec2 cell_of(float model, float side) {
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float d = distance(at, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-	v_fade = -1.0;
-	if (from > 0.0) { v_fade = -smoothstep(from - fade, from, d); } else { v_fade = 1.0; }
+	bool ortho = PROJECTION_MATRIX[3][3] > 0.5;   // the sun's shadow map
+	float first = ortho ? shade_from : from;
+	v_fade = first > 0.0 ? -smoothstep(first - fade, first, d) : 1.0;
 	if (to > 0.0 && d > to - fade) { v_fade = 1.0 - smoothstep(to - fade, to, d); }
-	if ((from > 0.0 && d < from - fade) || (to > 0.0 && d > to)) {
+	if ((first > 0.0 && d < first - fade) || (to > 0.0 && d > to)) {
 		VERTEX = vec3(0.0);
 	} else {
-		bool ortho = PROJECTION_MATRIX[3][3] > 0.5;   // the sun's shadow map
 		vec3 face = ortho ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - at;
 		face.y = 0.0;
 		face = normalize(face + vec3(0.0001, 0.0, 0.0));
 		vec3 right = vec3(face.z, 0.0, -face.x);
 		vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
-		float lean = real_wind.z * 0.01 * sin(real_wind.w * 1.1 + INSTANCE_CUSTOM.b * 6.28);
-		vec3 w = at + right * (VERTEX.x + lean * UV.y * 0.0) * size.x + vec3(0.0, VERTEX.y * size.y, 0.0);
+		vec3 w = at + right * VERTEX.x * size.x + vec3(0.0, VERTEX.y * size.y, 0.0);
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 		float side = (atan(face.x, face.z) / TAU - INSTANCE_CUSTOM.b) * 8.0;
 		side = side - floor(side / 8.0) * 8.0;
@@ -57,6 +56,7 @@ void vertex() {
 		v_mix = smoothstep(0.35, 0.65, side - a);
 		v_right = right;
 		v_face = face;
+		v_round = size.x * 0.42;
 	}
 	v_tint = INSTANCE_CUSTOM.rg;
 }
@@ -74,27 +74,33 @@ void fragment() {
 	float mirror = v.x > 99.0 ? -1.0 : 1.0;
 	v.x -= mirror < 0.0 ? 100.0 : 0.0;
 	vec2 uv = (v + vec2(mirror < 0.0 ? 1.0 - UV.x : UV.x, UV.y)) / cells;
-	// (the mipmaps from the smooth UV of the card, not from the jumps between two cells)
-	vec2 dx = dFdx(UV) / cells;
-	vec2 dy = dFdy(UV) / cells;
+	// (the mipmaps from the smooth UV of the card, not from the jumps between two cells; no smaller ones than 16 px a
+	// picture: below that nothing but a faint square is left of a crown, and trees would vanish from the far hills)
+	vec2 px = UV * 128.0;
+	float lod = 0.5 * log2(max(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))), 0.0001));
+	float held = exp2(min(0.0, 2.6 - lod));
+	vec2 dx = dFdx(UV) / cells * held;
+	vec2 dy = dFdy(UV) / cells * held;
 	vec4 c = textureGrad(far_albedo, uv, dx, dy);
 	vec3 n = textureGrad(far_normal, uv, dx, dy).rgb;
-	vec2 px = UV * 128.0;
-	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	ALPHA = c.a * (1.0 + lod * 0.2);
+	ALPHA = c.a * (1.0 + max(lod, 0.0) * 0.12);
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 	ALPHA_ANTIALIASING_EDGE = 0.5;
-	ALPHA_TEXTURE_COORDINATE = px;
+	ALPHA_TEXTURE_COORDINATE = vec2(0.0);
 	vec3 col = c.rgb * mix(0.72, 1.22, v_tint.r);
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	col = mix(col, lum * vec3(1.45, 1.05, 0.45), v_tint.g * 0.8);
+	col *= 0.86;
 	ALBEDO = col;
 	vec2 q = (n.xy * 2.0 - 1.0) * vec2(mirror, 1.0);
 	vec3 w = v_right * q.x + vec3(0.0, 1.0, 0.0) * q.y + v_face * sqrt(max(0.05, 1.0 - dot(q, q)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(w, 0.0)).xyz);
+	// the shadow falls on the round crown, not on the flat card (which the sun's own card would cut in two)
+	float bow = UV.x * 2.0 - 1.0;
+	LIGHT_VERTEX = VERTEX + mat3(VIEW_MATRIX) * (v_face * (v_round * sqrt(max(0.0, 1.0 - bow * bow)) + 0.4));
 	AO = n.b;
-	AO_LIGHT_AFFECT = 0.45;
+	AO_LIGHT_AFFECT = 0.85; // (stands for the shadows inside the crown, which a card can't have)
 	ROUGHNESS = 0.8;
-	SPECULAR = 0.25;
+	SPECULAR = 0.12;
 	BACKLIGHT = col * vec3(1.05, 1.15, 0.6) * glow_through * n.b;
 }
