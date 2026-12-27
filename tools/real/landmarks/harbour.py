@@ -1,5 +1,4 @@
-"""The harbour front: the quays with their marquees, the light towers, yacht club, swimming stadium, the restaurant at Rascasse, the hexagonal hall by the tunnel's end,
-and Sainte-Dévote under its viaduct.
+"""The harbour front: the quays with their marquees, the light towers, yacht club, swimming stadium, the restaurant at Rascasse, the hexagonal hall by the tunnel's end.
    PYTHONPATH=<folder with bpy> python3 tools/real/landmarks/harbour.py [name ...]      (from the project's root)"""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
