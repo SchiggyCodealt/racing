@@ -25,7 +25,7 @@ PLACES={
 # ("road"), the ground's at a point ("ground") or a fixed one ("y"), plus dy.
 MODELS=[
  dict(file='casino',x=345,z=-245,road=[290,-232]),
- dict(file='hotel_paris',x=255,z=-205,road=[290,-232]),
+ dict(file='hotel_paris',x=255,z=-205,road=[290,-232],dy=0.6),
  dict(file='cafe',x=322,z=-318,road=[262,-296]),
  dict(file='hermitage',x=170,z=-130,road=[190,-100],dy=0.3),
  dict(file='hairpin_hotel',x=475,z=-285,road=[510,-340],dy=9.4),

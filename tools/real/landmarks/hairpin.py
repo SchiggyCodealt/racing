@@ -16,12 +16,7 @@ def under(m,poly,y0,y1,land,sea,tint=CON):
     """the parts beside the road under the building: plain walls on the land side, rooms and pillars on the sea side"""
     R=road_line(4.2); rest=poly.difference(R)
     for r in shapes(rest,40,0.3):
-        c=Polygon(r).representative_point(); (land if height0(c.x,c.y)>5.0 else sea)(m,r)
-def height0(x,z,H={}):
-    if not H:
-        g=json.load(open(SITE+'ground.json')); H['g']=g; H['h']=np.fromfile(SITE+'ground.bin','<f4').reshape(g['nz'],g['nx'])
-    g=H['g']; return float(H['h'][int(np.clip((z-g['z0'])/g['step'],0,g['nz']-1)),int(np.clip((x-g['x0'])/g['step'],0,g['nx']-1))])
-
+        c=Polygon(r).representative_point(); (land if ground(c.x,c.y)>5.0 else sea)(m,r)
 def hairpin_hotel():
     A=Mesh('hairpin_north'); B=Mesh('hairpin_sea'); C=Mesh('hairpin_roof'); N=7; FH=3.2
     ring=[(507.3,-376.1),(485.3,-350.4),(471.2,-332.05),(448.76,-334.1),(440.2,-321.8),(435.5,-312.8),(430.0,-288.4),(441.7,-264.4),(433.7,-245.4),(468.2,-241.1),(474.3,-225.9),(454.5,-200.0),(432.4,-202.7),(424.1,-224.0),(413.2,-209.2),(426.5,-181.8),(438.6,-182.5),(472.2,-179.0),(504.7,-224.0),(497.75,-242.25),(520.3,-270.4),(512.5,-288.6),(530.05,-310.8),(521.8,-328.5),(532.3,-343.3),(519.1,-371.7)]

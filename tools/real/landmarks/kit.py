@@ -413,6 +413,35 @@ def road_line(extra=3.0):
     from shapely.geometry import LineString
     p=json.load(open(SITE+'road.json'))['points']; l=[(q[0],q[1]) for q in p]; l.append(l[0]); return LineString(l).buffer(max(q[4] for q in p)/2+extra)
 
+def ground(x,z,H={}):
+    """the land's height above the sea (ground.bin), as site.height() gives it"""
+    if not H: g=json.load(open(SITE+'ground.json')); H['g']=g; H['h']=np.fromfile(SITE+'ground.bin','<f4').reshape(g['nz'],g['nx'])
+    g,h=H['g'],H['h']; a=min(max((x-g['x0'])/g['step'],0),g['nx']-1.001); b=min(max((z-g['z0'])/g['step'],0),g['nz']-1.001); i,k=int(a),int(b); a-=i; b-=k
+    return float((h[k,i]*(1-a)+h[k,i+1]*a)*(1-b)+(h[k+1,i]*(1-a)+h[k+1,i+1]*a)*b)
+def paving(m,area,y0,frame,layer='ashlar',tint=(1.10,1.05,0.96),lift=0.10,cell=1.5,T=2.4):
+    """a raised pavement laid over the ground: area (shapely, in the site's frame), y0 = the model's zero above the sea, frame = (u, w)
+    axes of the slabs; with a kerb all round"""
+    from shapely.geometry import box as sq
+    from shapely import affinity
+    (ux,uz),(wx,wz)=frame; inv=lambda x,z:(x*ux+z*uz,x*wx+z*wz); fwd=lambda u,w:(u*ux+w*wx,u*uz+w*wz); h=lambda x,z:ground(x,z)-y0+lift
+    for r in shapes(area,6,0.1):
+        P=Polygon_([inv(x,z) for x,z in r]).buffer(0); a,b,c,d=P.bounds
+        for i in range(int(math.floor(a/cell)),int(math.ceil(c/cell))):
+            for j in range(int(math.floor(b/cell)),int(math.ceil(d/cell))):
+                g=P.intersection(sq(i*cell,j*cell,(i+1)*cell,(j+1)*cell))
+                for q in (g.geoms if hasattr(g,'geoms') else [g]):
+                    if q.geom_type!='Polygon' or q.area<0.01: continue
+                    e=orient([fwd(*t) for t in list(q.exterior.coords)[:-1]]); k=[(x,h(x,z),z) for x,z in e]; 
+                    if len(k)>2 and norm(cross(sub(k[1],k[0]),sub(k[2],k[0])))[1]<0: k=k[::-1]
+                    m.poly(k,layer,tint,[(inv(x,z)[0]/T,inv(x,z)[1]/T) for x,_,z in k])
+        r=orient(r); n=len(r)
+        for i in range(n):
+            a_,b_=r[i],r[(i+1)%n]; L=math.hypot(b_[0]-a_[0],b_[1]-a_[1]); q=max(1,int(L/cell))
+            for t in range(q):
+                p=[(a_[0]+(b_[0]-a_[0])*v/q,a_[1]+(b_[1]-a_[1])*v/q) for v in(t,t+1)]; m.poly([(p[0][0],h(*p[0])-0.6,p[0][1]),(p[1][0],h(*p[1])-0.6,p[1][1]),(p[1][0],h(*p[1]),p[1][1]),(p[0][0],h(*p[0]),p[0][1])],'stone',(1.12,1.08,1.0))
+def Polygon_(p):
+    from shapely.geometry import Polygon
+    return Polygon(p)
 def figure(kind,cache={}):
     """a statue from a stick figure (Blender: skin modifier, smoothed, thinned): (vertices, triangles, normals), about 1.8 m tall"""
     if kind in cache: return cache[kind]

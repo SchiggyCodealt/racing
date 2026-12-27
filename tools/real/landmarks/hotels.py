@@ -4,6 +4,7 @@ import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from shapely.geometry import Polygon,Point
 OUT='assets/real/models/monaco/'
+Y0=44.6          # the grand hotel's zero above the sea: the road before it + dy in places.py
 WHITE=(1.13,1.08,0.97); TRIM=(1.20,1.17,1.09); SLATE=(0.86,0.90,0.96)
 
 def belle(m,ring,y,floors,tint=WHITE,trim=TRIM,wall='plaster',edges=None,plain=(),bay=3.5,roof=None,cornice=CORNICE,band=(1,1),foot=6.0,base='ashlar',seed=0,quoin=0.0,closed=True,flat=True):
@@ -88,17 +89,17 @@ def grand_hotel():
     B.lathe((c[0],HR+9.9,c[1]),[(2.6,0),(2.6,1.6),(3.0,1.7),(3.0,1.95),(1.6,2.9),(0.1,3.8)],12,'copper'); B.finial((c[0],HR+13.6,c[1]),1.4)
     for i in range(1,20,3):                                    # sun shades on the terrace
         a=math.radians(131-188*i/20); parasol(B,(c[0]+18.9*math.cos(a),HR+0.75,c[1]+18.9*math.sin(a)),1.5,(1.18,1.12,1.0))
-    D=forecourt(q,front,Polygon(body)); check('hotel_paris',[A,B,C,D],43.9); return save(OUT+'hotel_paris.glb',[A,B,C,D],(255,-205))
+    D=forecourt(q,front,Polygon(body)); check('hotel_paris',[A,B,C,D],Y0-0.1); return save(OUT+'hotel_paris.glb',[A,B,C,D],(255,-205))
 
 def forecourt(q,front,house):
     """what stands before the hotel's front: a step of pale paving, awnings over the arches, lanterns, tubs with clipped box, the carpet"""
     D=Mesh('hotel_paris_near'); BRASS=(0.95,0.72,0.35); CLOTH=(1.26,1.18,0.98)
-    ap=Polygon([q(-111.5,338),q(-111.5,350.6),q(-46,350.6),q(-46,338)]).difference(house).difference(road_line(3.0))
-    for r in shapes(ap,8,0.15): D.prism(r,-0.9,0.14,'stone',(1.02,0.98,0.90),'ashlar',(1.10,1.05,0.96))
+    ap=Polygon([q(-111.5,338),q(-111.5,350.4),q(-40,350.4),q(-40,338)]).difference(house).difference(road_line(3.0))
+    paving(D,ap,Y0,((-0.7986,-0.6018),(0.6018,-0.7986)))
     R=road_line(3.6)
     for i,n in((0,3),(2,4),(4,6),(6,4)):
-        with D.wall(front[i],front[i+1],0.14):
-            free=lambda u,w: not R.contains(Point(*[D.f.p((u,0,w))[t] for t in(0,2)])); L=D.L; mid=i==4; bay=L/n
+        with D.wall(front[i],front[i+1],0.0):
+            free=lambda u,w: not R.contains(Point(*[D.f.p((u,0,w))[t] for t in(0,2)])); L=D.L; mid=i==4; gy=lambda u,w: ground(*[D.f.p((u,0,w))[t] for t in(0,2)])-Y0+0.10; bay=L/n
             for j in range(n):
                 u=bay*(j+.5)
                 if (not mid or j in(0,n-1)) and free(u-1.3,1.4) and free(u+1.3,1.4):                     # an awning on brackets
@@ -107,11 +108,15 @@ def forecourt(q,front,house):
                     for s in(-1,1): t=[(u+s*1.25,y0,.05),(u+s*1.25,y1,o),(u+s*1.25,y1,.05)]; D.poly(t,'canvas',mul(CLOTH,.92)); D.poly(t[::-1],'canvas',mul(CLOTH,.92))
             for j in range(n+1):
                 u=min(max(bay*j,0.45),L-0.45); lantern(D,(u,2.75,0.34)); D.box(u-.04,u+.04,3.45,3.52,0.0,0.36,'gelcoat',(0.10,0.10,0.10),'')
-                if not (mid and j in(2,3,4)) and free(u,1.4): tub(D,(u,0,0.85))
+                if not (mid and j in(2,3,4)) and free(u,1.4): tub(D,(u,gy(u,.85)-.03,0.85))
             if mid:                                            # the carpet and its brass posts under the canopy
-                D.box(L/2-1.5,L/2+1.5,0,0.03,0,2.6,'canvas',(0.55,0.05,0.07),'bd')
-                for s in(-1,1): D.poly([(L/2+s*1.5-.09,.034,0),(L/2+s*1.5-.09,.034,2.6),(L/2+s*1.5+.09,.034,2.6),(L/2+s*1.5+.09,.034,0)],'canvas',BRASS); [D.lathe((L/2+s*1.85,0,w),[(.17,0),(.15,.04),(.025,.06),(.025,.92),(.05,.95),(.05,1.0),(0,1.04)],7,'gold') for w in(0.4,2.3)]; D.tube((L/2+s*1.85,.86,.4),(L/2+s*1.85,.72,1.35),.03,'canvas',(0.55,0.05,0.07),4); D.tube((L/2+s*1.85,.72,1.35),(L/2+s*1.85,.86,2.3),.03,'canvas',(0.55,0.05,0.07),4)
-                for s in(-1,1): tub(D,(L/2+s*3.2,0,1.0),1.25)
+                g0,g1=gy(L/2,0),gy(L/2,2.6); RED=(0.55,0.05,0.07); e=lambda u,w:(u,max(gy(u,w),0.0 if w<0.1 else -9)+0.03,w)
+                D.poly([e(L/2-1.5,2.6),e(L/2+1.5,2.6),e(L/2+1.5,0),e(L/2-1.5,0)],'canvas',RED)
+                for s in(-1,1):
+                    k=s*1.85; D.poly([(L/2+s*1.5+t,e(L/2+s*1.5+t,w)[1]+.006,w) for t,w in((-.09,2.6),(.09,2.6),(.09,0),(-.09,0))],'canvas',BRASS)
+                    for w in(0.4,2.3): D.lathe((L/2+k,gy(L/2+k,w),w),[(.17,0),(.15,.04),(.025,.06),(.025,.92),(.05,.95),(.05,1.0),(0,1.04)],7,'gold')
+                    a,b,c=[(L/2+k,gy(L/2+k,w)+h,w) for w,h in((.4,.86),(1.35,.70),(2.3,.86))]; D.tube(a,b,.03,'canvas',RED,4); D.tube(b,c,.03,'canvas',RED,4)
+                for s in(-1,1): tub(D,(L/2+s*3.2,gy(L/2+s*3.2,1.0)-.04,1.0),1.25)
     return D
 def lantern(m,c,k=1.0): m.lathe((c[0],c[1],c[2]),[(0,0),(.10*k,.05*k),(.17*k,.55*k)],6,'gelcoat',(1.9,1.55,0.95),smooth=False); m.lathe((c[0],c[1]+.55*k,c[2]),[(.20*k,0),(.11*k,.16*k),(.03*k,.22*k),(0,.32*k)],6,'gelcoat',(0.10,0.10,0.10),smooth=False)
 def tub(m,c,k=1.0): m.box(c[0]-.34*k,c[0]+.34*k,c[1],c[1]+.62*k,c[2]-.34*k,c[2]+.34*k,'stone',(1.12,1.06,0.95),'d'); m.lathe((c[0],c[1]+.60*k,c[2]),[(.10*k,0),(.36*k,.10*k),(.47*k,.36*k),(.44*k,.60*k),(.27*k,.82*k),(0,.92*k)],9,'grass',(0.95,1.25,0.75))
