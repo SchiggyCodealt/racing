@@ -80,7 +80,12 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = cut + 0.1;
 	ALPHA_TEXTURE_COORDINATE = vec2(0.0);
 	vec3 col = c.rgb * mix(0.72, 1.22, v_tint.r);
-	if (v_layer != 14.0) { col *= tone; } // (not the stone and the agaves)
+	if (v_layer != 14.0) {
+		col *= tone;
+	} else if (UV.x < -0.9) { // the stone of the tubs, a little dirty towards the ground
+		col = vec3(0.47, 0.43, 0.36) * mix(0.62, 1.0, smoothstep(-0.05, 0.5, UV.y)) * mix(0.9, 1.08, v_tint.r);
+		n = vec4(0.5, 0.5, 1.0, 1.0);
+	}
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	col = mix(col, lum * vec3(1.45, 1.05, 0.45), v_tint.g * v_leaf);
 	ALBEDO = col * (1.0 - 0.25 * real_wet * (1.0 - v_leaf));

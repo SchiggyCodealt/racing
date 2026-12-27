@@ -166,10 +166,10 @@ def hedge(sp,seed,lod):
     """Two metres of clipped hedge along x; plants.gd puts them end to end."""
     r=np.random.default_rng(seed); m=Mesh(); L,H,D=sp['long']/2,sp['h'],sp['deep']/2; t=1.1; la=LA['hedge']; box=sp.get('box',0)
     def block(x,z,y0,y1,shade):
-        # (the pale edge of the agave's layer is the stone: one colour)
+        # (UV.x -1 in the layer 'blade': the shader paints it as pale stone)
         for n,u,w,c in(((0,0,1),(1,0,0),x,(0,0,z)),((0,0,-1),(-1,0,0),x,(0,0,-z)),((1,0,0),(0,0,-1),z,(x,0,0)),((-1,0,0),(0,0,1),z,(-x,0,0))):
-            n,u,c=map(lambda q:np.array(q,float),(n,u,c)); m.add([c+u*w*a+np.array([0,b,0]) for b in(y0,y1) for a in(-1,1)],[n]*4,[(.012,.5+.2*b) for b in(0,0,1,1)],LA['blade'],[(shade*(.6+.4*b),.1,0,0) for b in(0,0,1,1)],[0,2,1,1,2,3])
-        m.add([(-x,y1,z),(x,y1,z),(-x,y1,-z),(x,y1,-z)],[(0,1,0)]*4,[(.012,.6)]*4,LA['blade'],[(shade,.1,0,0)]*4,[0,2,1,1,2,3])
+            n,u,c=map(lambda q:np.array(q,float),(n,u,c)); m.add([c+u*w*a+np.array([0,b,0]) for b in(y0,y1) for a in(-1,1)],[n]*4,[(-1.,y) for y in(y0,y0,y1,y1)],LA['blade'],[(shade*(.6+.4*b),.1,0,0) for b in(0,0,1,1)],[0,2,1,1,2,3])
+        m.add([(-x,y1,z),(x,y1,z),(-x,y1,-z),(x,y1,-z)],[(0,1,0)]*4,[(-1.,y1)]*4,LA['blade'],[(shade,.1,0,0)]*4,[0,2,1,1,2,3])
     if box: block(L,D,-.3,box-.07,.9); block(L+.03,D+.03,box-.07,box,1.0); L-=.09; D-=.07
     for n,u,w,h,c in(((0,0,1),(1,0,0),L,H,(0,0,D)),((0,0,-1),(-1,0,0),L,H,(0,0,-D)),((1,0,0),(0,0,-1),D,H,(L,0,0)),((-1,0,0),(0,0,1),D,H,(-L,0,0))):
         n,u,c=map(lambda x:np.array(x,float),(n,u,c)); P=[c+u*w*a+np.array([0,box+(H-box)*b,0]) for b in(0,1) for a in(-1,1)]; m.add(P,[nz(n+[0,.25*b,0]) for b in(0,0,1,1)],[((a*w)/t,-H*b/t) for b in(0,1) for a in(-1,1)],la,[(.30+.35*b,.1,0,0) for b in(0,0,1,1)],[0,2,1,1,2,3])

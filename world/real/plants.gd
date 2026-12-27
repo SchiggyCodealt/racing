@@ -22,7 +22,7 @@ const SHADER = preload("res://world/shaders/plants.gdshader")
 const FAR_SHADER = preload("res://world/shaders/plants_far.gdshader")
 const View = preload("res://world/real/plants_view.gd")
 const Trackside = preload("res://world/real/trackside.gd")
-const FAR_CELL := {"tree": 384.0, "bush": 768.0}
+const FAR_CELL := {"tree": 512.0, "bush": 1536.0}
 const FADE := 7.0          # m over which one model dissolves into the next
 const SHADE := 0.4         # shadows: from the light model up to this share of the way from plant_near to plant_far, then the card
 const BUSH := 0.62         # bushes use this share of the trees' distances
@@ -36,8 +36,8 @@ const THICKEN := {"umbrella_pine": 0.07, "pine": 0.08, "plane": 0.02, "cypress":
 	"date_palm": 0.2, "palm_slim": 0.16, "fan_palm": 0.05, "dwarf_palm": 0.05, "scrub": 0.36, "oleander": 0.3, "bush": 0.26,
 	"bougainvillea": 0.24, "hedge": 0.24, "planter": 0.24}
 ## Its colour against the pictures of its leaves (tools/real/plants/far.gd bakes it into the far ones).
-const TONE := {"hedge": Color(0.60, 0.66, 0.62), "evergreen": Color(0.84, 0.82, 0.86), "bush": Color(0.86, 0.86, 0.88), "plane": Color(0.86, 0.88, 0.80),
-	"planter": Color(0.70, 0.74, 0.70), "cypress": Color(0.86, 0.90, 0.88), "feather": Color(0.92, 0.94, 0.92)}
+const TONE := {"lawn": Color(0.80, 0.84, 0.74), "hedge": Color(0.60, 0.66, 0.62), "evergreen": Color(0.84, 0.82, 0.86), "bush": Color(0.86, 0.86, 0.88), "plane": Color(0.86, 0.88, 0.80),
+	"planter": Color(0.70, 0.74, 0.70), "cypress": Color(0.86, 0.90, 0.88), "feather": Color(0.80, 0.82, 0.76), "bougainvillea": Color(0.94, 0.92, 0.94)}
 ## These lie on the ground: they lean with it.
 const FLAT := {"hedge": true, "planter": true, "lawn": true, "wild_grass": true, "flowers_pink": true, "flowers_red": true, "flowers_white": true,
 	"flowers_orange": true}

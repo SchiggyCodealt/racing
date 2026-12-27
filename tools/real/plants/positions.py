@@ -46,8 +46,9 @@ SITES={'monaco':{
  'smaller':{'port hercule':.74,'condamine':.86},
  # along the lap: from, to (m from the line), side (1 left, -1 right), species, metres between, metres from the track's edge
  'rows':[(3040,3307,1,'palm_slim',15,3.0),(0,150,1,'palm_slim',15,3.0),(150,235,-1,'fan_palm',9,3.6),(255,640,-1,'fan_palm',17,3.2),(300,640,1,'olive',21,4.2),
-         (690,790,1,'date_palm',14,4.4),(1330,1440,-1,'fan_palm',13,3.4),(1890,2060,1,'fan_palm',12,3.4),(2060,2420,1,'fan_palm',13,2.9),(2080,2420,-1,'date_palm',16,3.4),
+         (690,790,1,'date_palm',14,4.4),(1330,1450,-1,'date_palm',13,3.4),(1330,1450,1,'fan_palm',13,3.4),(1890,2060,1,'fan_palm',12,3.4),(2060,2420,1,'fan_palm',13,2.9),(2080,2420,-1,'date_palm',16,3.4),
          (2430,2900,1,'palm_slim',16,3.2),(2430,2900,-1,'fan_palm',16,3.6),(2900,3040,1,'fan_palm',12,3.4)],
+ 'promenades':[(1890,2420,1),(1890,2420,-1),(2430,3040,1),(2430,3040,-1)],
  # hedges in stone tubs: from, to, side, how many together, metres free between the groups
  'tubs':[(20,140,1,3,9),(170,230,-1,4,5),(270,640,1,3,14),(700,800,1,3,6),(860,960,1,3,8),(1040,1100,1,3,6),(1290,1330,1,3,5),(1340,1440,1,4,6),(1350,1440,-1,3,8),(2080,2400,1,3,12),(2440,2900,1,3,15),(3060,3300,1,3,10)],
 }}
@@ -172,10 +173,20 @@ for a,b,side,many,free_ in S.get('tubs',[]):
             if no_low.contains(p) or h(x,z)<1.2 or not ok(x,z,'fillx') and mask(x,z)[0]>119 or mask(x,z)[3]>112 or any((x-q)**2+(z-w)**2<1.6 for q,w in taken): continue
             it=item('planter',x,z,scale=1.0,yaw=yaw); it[7]=2; out['fill'].append(it); taken.append((x,z)); tubs+=1
         m+=free_
+# the promenades by the harbour: single palms and pines on the wide paving
+prom=0
+for a,b,side in S.get('promenades',[]):
+    for m in np.arange(a,b,11):
+        for o in(9,20,31,42):
+            x,z,_=at(m+R.uniform(-3,3),side,o+R.uniform(-3,3)); q=mask(x,z); p=Point(x,z)
+            if R.random()>.62 or q[1]<150 or q[0]>84 or q[3]>80 or h(x,z)<1.4 or no_row.contains(p) or dist(p)<7: continue
+            prom+=add('trees',pick({'fan_palm':5,'date_palm':2,'umbrella_pine':2}),x,z,scale=R.uniform(.7,.95),gap=7)
+print('  promenades',prom)
 print('  rows',rows,'tubs',tubs,flush=True)
 # 2. filling by the kind of land
 def scatter(g,step):
     """Points about `step` apart in g, not in rows."""
+    if g.is_empty: return []
     x0,z0,x1,z1=g.bounds; shapely.prepare(g); nx,nz=int((x1-x0)/step)+1,int((z1-z0)/step)+1
     if nx*nz<1: return []
     a,b=np.meshgrid(np.arange(nx),np.arange(nz)); X=x0+(a+.5*(b%2)+R.uniform(.12,.88,a.shape))*step; Z=z0+(b+R.uniform(.12,.88,a.shape))*step; ok=shapely.contains_xy(g,X,Z); return np.column_stack([X[ok],Z[ok]])
@@ -202,6 +213,7 @@ print('  gaps between houses',k,flush=True)
 STEEP={'bougainvillea':4,'scrub':4,'agave':2,'oleander':2,'bush':2}
 for x,z in scatter(near.intersection(line.buffer(190)).difference(paved).difference(no_bush),3.4):
     sl=math.hypot(h(x+3,z)-h(x-3,z),h(x,z+3)-h(x,z-3))/6; d=dist(Point(x,z))
+    if sl<.2 and d<60 and mask(x,z)[2]<130: continue # (flat town ground looks paved: no bush without a bed)
     if h(x,z)>S['inland_from']-3 and R.random()<(.8 if d<70 else .4): add('fill',pick(STEEP if sl>.45 else LOWG),x,z,gap=2.0)
 # steep green ground near the lap (terraces, the slope inside the hairpin): thicker
 for x,z in scatter(near.intersection(line.buffer(75)).difference(hard).difference(no_bush),3.0):
@@ -217,6 +229,15 @@ for g in land.get('flowerbed',[]):
 for i in list(out['trees']):
     p=Point(i[2],i[3])
     if area(p)[0]=='casino square': bed(p.buffer(1.75).difference(p.buffer(.5)),C[:3])
+    elif area(p)[0] in('casino gardens','massenet') and SP[i[0]] in('date_palm','fan_palm') and dist(p)<90: bed(p.buffer(1.6).difference(p.buffer(.55)),[C[int(i[2]*.31)%4],C[int(i[2]*.31+1)%4]])
+# ribbons of flowers inside the lawns' edges near the lap, with gaps, a colour every few metres
+rib=0
+for g in [g for c in('garden','park','grass') for g in land.get(c,[])]:
+    if g.area<120 or g.distance(line)>60: continue
+    for x,z in scatter(g.buffer(-1.7).difference(g.buffer(-2.75)).intersection(line.buffer(hw+42)),1.0):
+        if math.sin(x*.21+z*.13)+math.sin(z*.17-x*.08)<.35 or no_low.contains(Point(x,z)) or mask(x,z)[2]<136: continue
+        out['fill'].append(item(C[int((x+z*.6)//5)%4],x,z,scale=R.uniform(.85,1.1))); rib+=1
+print('ribbons',rib)
 nb=len(out['fill'])
 # hedges along the gardens' edges that face the track, 2 m pieces end to end
 hedges=0
@@ -240,7 +261,7 @@ for x,z in scatter(lawn.difference(wild),.8):
     b_=mask(x,z)[2]
     if b_<136: continue
     edge=b_<146 or len(low.query(Point(x,z).buffer(1.5),predicate='intersects'))>0
-    if edge and R.random()<.7: out['grass'].append(item('lawn',x,z,scale=R.uniform(.7,1.3)))
+    if edge and R.random()<.3: out['grass'].append(item('lawn',x,z,scale=R.uniform(.7,1.3)))
 for x,z in scatter(wild,1.7):
     if ok(x,z,'fill'): out['grass'].append(item('wild_grass',x,z,scale=R.uniform(.55,1.15)))
 for k in('fill','grass'): R.shuffle(out[k])
