@@ -60,7 +60,6 @@ func _initialize() -> void:
 				mi.transform = Transform3D(Basis.from_scale(Vector3(1.0, squeeze, 1.0)), Vector3.ZERO)
 				cam.look_at_from_position(dir * 60.0 + Vector3(0.0, float(f.w) * 0.5, 0.0), Vector3(0.0, float(f.w) * 0.5, 0.0))
 				await process_frame
-				await process_frame
 				await RenderingServer.frame_post_draw
 				var im := vp.get_texture().get_image()
 				im.convert(Image.FORMAT_RGBA8)
@@ -72,37 +71,22 @@ func _initialize() -> void:
 		print(p, " ", atlas.get_size())
 	var out := FileAccess.open(DIR + "kit.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify(kit, "\t"))
+	out.close()
+	print("done")
 	quit()
 
 
 ## Averaged down with the cut-out as the weight, so that no background creeps into the edges.
 static func _shrink(im: Image) -> Image:
-	var d := im.get_data()
-	var o := PackedByteArray()
-	o.resize(CELL * CELL * 4)
-	var w := CELL * FINE
-	for y in CELL:
-		for x in CELL:
-			var r := 0
-			var g := 0
-			var b := 0
-			var a := 0
-			for v in FINE:
-				var i := ((y * FINE + v) * w + x * FINE) * 4
-				for u in FINE:
-					var al := d[i + 3]
-					if al > 127:
-						r += d[i]
-						g += d[i + 1]
-						b += d[i + 2]
-						a += 1
-					i += 4
-			var k := (y * CELL + x) * 4
-			if a > 0:
-				o[k] = r / a
-				o[k + 1] = g / a
-				o[k + 2] = b / a
-				o[k + 3] = a * 255 / (FINE * FINE)
+	im.premultiply_alpha()
+	for k in int(log(FINE) / log(2.0) + 0.5):
+		im.shrink_x2()
+	var o := im.get_data()
+	for i in range(0, CELL * CELL * 4, 4):
+		var a := o[i + 3]
+		if a > 0 and a < 255:
+			for c in 3:
+				o[i + c] = mini(255, o[i + c] * 255 / a)
 	return Image.create_from_data(CELL, CELL, false, Image.FORMAT_RGBA8, o)
 
 

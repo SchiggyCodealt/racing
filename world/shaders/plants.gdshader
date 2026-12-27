@@ -21,6 +21,7 @@ uniform float fade = 8.0;
 uniform float sway = 1.0;        // how far this species gives way
 uniform float glow_through = 0.55; // light coming through leaves
 uniform float cut = 0.42;
+uniform float thicken = 0.08;    // how much fuller leaves get, a mipmap
 
 varying flat float v_layer;
 varying flat float v_fade;       // -1..1: what the pixel pattern leaves of it (see fragment)
@@ -30,12 +31,14 @@ varying flat vec2 v_tint;
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float d = distance(at, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+	// (in the sun's shadow map the light model also stands for the full one)
+	float first = PROJECTION_MATRIX[3][3] > 0.5 ? 0.0 : from;
 	v_fade = to > 0.0 ? 1.0 - smoothstep(to - fade, to, d) : 1.0;
-	if (from > 0.0) {
-		float q = smoothstep(from - fade, from, d);
+	if (first > 0.0) {
+		float q = smoothstep(first - fade, first, d);
 		if (q < 1.0) { v_fade = -q; }
 	}
-	if ((to > 0.0 && d > to) || (from > 0.0 && d < from - fade)) {
+	if ((to > 0.0 && d > to) || (first > 0.0 && d < first - fade)) {
 		VERTEX = vec3(0.0);
 	} else {
 		// the wind: the whole plant leans and rocks, its branches beat on their own, the leaves tremble
@@ -68,27 +71,26 @@ void fragment() {
 			discard;
 		}
 	}
-	vec4 c = texture(leaf_albedo, vec3(UV, v_layer));
+	vec4 c = texture(leaf_albedo, vec3(UV, v_layer), -0.7 * v_leaf);
 	vec4 n = texture(leaf_normal, vec3(UV, v_layer));
-	// leaves far off keep their coverage: the averaged edge of a small leaf would fall under the cut and thin the crown
+	// leaves far off: a little more of them than the averaged edge, but the gaps between the needles stay open
 	vec2 px = UV * 512.0;
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	float a = mix(1.0, c.a * (1.0 + lod * 0.16), step(0.5, v_leaf));
-	ALPHA = a;
+	ALPHA = mix(1.0, c.a * (1.0 + lod * thicken), step(0.5, v_leaf));
 	ALPHA_SCISSOR_THRESHOLD = cut;
 	ALPHA_ANTIALIASING_EDGE = cut + 0.1;
-	ALPHA_TEXTURE_COORDINATE = px;
+	ALPHA_TEXTURE_COORDINATE = vec2(0.0);
 	vec3 col = c.rgb * mix(0.72, 1.22, v_tint.r);
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	col = mix(col, lum * vec3(1.45, 1.05, 0.45), v_tint.g * v_leaf);
 	ALBEDO = col * (1.0 - 0.25 * real_wet * (1.0 - v_leaf));
 	// the crown's own round normal on both sides of a leaf, roughened by the leaf's
-	vec3 nm = n.xyz * 2.0 - 1.0;
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	NORMAL_MAP = n.xyz;
 	NORMAL_MAP_DEPTH = mix(0.9, 0.55, v_leaf);
 	AO = COLOR.r * mix(1.0, n.a, 0.8);
 	AO_LIGHT_AFFECT = 0.45;
-	ROUGHNESS = mix(0.95, 0.62, v_leaf) - 0.25 * real_wet;
-	SPECULAR = mix(0.3, 0.35, v_leaf);
+	ROUGHNESS = mix(0.95, 0.68, v_leaf) - 0.25 * real_wet;
+	SPECULAR = mix(0.25, 0.16, v_leaf);
 	BACKLIGHT = col * vec3(1.05, 1.15, 0.6) * glow_through * v_leaf * COLOR.r;
 }

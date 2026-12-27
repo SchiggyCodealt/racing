@@ -4,13 +4,14 @@
 ## rules). The models, their textures and pictures: assets/real/models/plants/ (tools/real/plants/, a kit that every
 ## track can use: kit.json has its species). Heights come from site.height() here, so the ground may change.
 ##
-## Everything is drawn in MultiMeshes by chunk and species. A plant shows one of three things by its own distance to
-## the camera, dissolving from one to the next in the shaders:
-##   near     the full model                 up to q.real.plant_near  (chunks of 48 m)
-##   middle   a light model                  up to q.real.plant_far   (chunks of 128 m)
-##   far      a picture that faces the camera  beyond, all species of a 320 m chunk in one draw call
+## A plant shows one of three things by its own distance to the camera, dissolving from one to the next in the shaders:
+##   near     the full model                   up to q.real.plant_near
+##   middle   a light model                    up to q.real.plant_far; it also throws the shadow of the near one
+##   far      a picture that faces the camera  beyond, all species of a FAR_CELL chunk in one draw call
+## Near and middle plants stand in one MultiMesh a model, filled with what is around the camera while it moves
+## (world/real/plants_view.gd): some forty draw calls wherever one looks, however many plants the map has.
 ## Bushes change earlier than trees (BUSH), hedges and flower beds have no picture and end at LOW_END, grass blades
-## only grow up to q.real.grass from the camera. A chunk's visibility range only keeps far chunks from being drawn at all.
+## only grow up to q.real.grass from the camera.
 ##
 ## Another layer can keep plants off its things: node.set_meta("keep_clear", [[x, z, radius], ...]) before this one builds.
 extends RefCounted
@@ -19,7 +20,9 @@ const RealTrack = preload("res://world/real/real_track.gd")
 const DIR := "res://assets/real/models/plants/"
 const SHADER = preload("res://world/shaders/plants.gdshader")
 const FAR_SHADER = preload("res://world/shaders/plants_far.gdshader")
-const CELL := {"near": 48.0, "mid": 128.0, "far": 320.0, "grass": 32.0}
+const View = preload("res://world/real/plants_view.gd")
+const Trackside = preload("res://world/real/trackside.gd")
+const FAR_CELL := {"tree": 384.0, "bush": 768.0}
 const FADE := 7.0          # m over which one model dissolves into the next
 const BUSH := 0.62         # bushes use this share of the trees' distances
 const LOW_END := 150.0     # m: hedges, flowers and agaves are drawn up to here (at quality high)
@@ -27,6 +30,13 @@ const STEEP := 1.9         # no tree on ground steeper than this (rise over run)
 ## How far a species gives way to the wind (1 = a palm's fronds).
 const SWAY := {"cypress": 0.55, "hedge": 0.12, "agave": 0.05, "umbrella_pine": 0.6, "pine": 0.6, "olive": 0.7, "evergreen": 0.6, "lawn": 0.5,
 	"date_palm": 0.9, "palm_slim": 1.15, "fan_palm": 1.0, "wild_grass": 0.9, "plane": 0.75}
+## How much fuller its leaves get with every mipmap (far off the edge of a thin leaf would fall under the cut).
+const THICKEN := {"umbrella_pine": 0.07, "pine": 0.08, "plane": 0.02, "cypress": 0.12, "olive": 0.42, "evergreen": 0.24, "feather": 0.3,
+	"date_palm": 0.2, "palm_slim": 0.16, "fan_palm": 0.05, "dwarf_palm": 0.05, "scrub": 0.36, "oleander": 0.3, "bush": 0.26,
+	"bougainvillea": 0.24, "hedge": 0.24}
+## These lie on the ground: they lean with it.
+const FLAT := {"hedge": true, "lawn": true, "wild_grass": true, "flowers_pink": true, "flowers_red": true, "flowers_white": true,
+	"flowers_orange": true}
 
 static var _kit: Dictionary = {}
 static var _lock := Mutex.new()
@@ -41,51 +51,75 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var k := kit()
 	var mats := {}
 	var clear := _clear_grid(node.get_meta("keep_clear", []))
+	var taken := Trackside.areas(site)
+	var boxes: Array[Rect2] = []
+	for a in taken:
+		var box := Rect2(a[0], Vector2.ZERO)
+		for p in a:
+			box = box.expand(p)
+		boxes.append(box)
 	var counts := {"trees": 0, "fill": 0, "grass": 0}
+	var view := View.new()
+	view.name = "view"
+	root.add_child(view)
 	for layer: String in ["trees", "fill", "grass"]:
-		# cells[key] = PackedFloat32Array, 16 numbers an instance as MultiMesh.buffer has them
-		var near := {}
-		var mid := {}
+		var what := "tree" if layer == "trees" else "bush" if layer == "fill" else "grass"
+		# {[model, variant]: its numbers}, 16 an instance as MultiMesh.buffer has them
 		var far := {}
 		for it: Array in data.get(layer, []):
 			var x := float(it[2])
 			var z := float(it[3])
 			if not clear.is_empty() and _is_clear(clear, x, z):
 				continue
+			var on := false
+			for j in taken.size():
+				if boxes[j].has_point(Vector2(x, z)) and Geometry2D.is_point_in_polygon(Vector2(x, z), taken[j]):
+					on = true
+					break
+			if on:
+				continue
 			var id: String = names[int(it[0])]
 			var m: Dictionary = k[id][int(it[1])]
 			var y := site.height(x, z)
-			var tall := layer == "trees" and float(m.h) > 3.6
-			if tall:
-				var gx := absf(site.height(x + 2.0, z) - site.height(x - 2.0, z)) * 0.25
-				var gz := absf(site.height(x, z + 2.0) - site.height(x, z - 2.0)) * 0.25
-				if maxf(gx, gz) > STEEP:
+			var gx := (site.height(x + 1.5, z) - site.height(x - 1.5, z)) / 3.0
+			var gz := (site.height(x, z + 1.5) - site.height(x, z - 1.5)) / 3.0
+			var s := float(it[4])
+			var flat := FLAT.has(id)
+			if layer == "trees" and float(m.h) > 3.6:
+				if maxf(absf(gx), absf(gz)) > STEEP:
 					continue
-				y -= minf(0.3, (gx + gz) * 0.25)
+				y -= minf(0.35, (absf(gx) + absf(gz)) * 0.25)
+			elif not flat:
+				y -= minf(0.25, (absf(gx) + absf(gz)) * 0.18)
 			if y < 0.35:
 				continue # (the sea)
 			counts[layer] += 1
-			var s := float(it[4])
 			var yaw := deg_to_rad(float(it[5]))
 			var c := cos(yaw) * s
 			var n := sin(yaw) * s
 			var tint := float(it[6]) / 99.0
 			var dry := float(it[7]) / 99.0
-			var one := PackedFloat32Array([c, 0.0, n, x, 0.0, s, 0.0, y, -n, 0.0, c, z,
+			# what lies on the ground (hedges, beds, grass) leans with it: sheared, so that hedge pieces still meet
+			var ux := gx * c - gz * n if flat else 0.0
+			var uz := gx * n + gz * c if flat else 0.0
+			var one := PackedFloat32Array([c, 0.0, n, x, ux, s, uz, y, -n, 0.0, c, z,
 				tint, dry, fposmod(x * 0.137 + z * 0.291, 1.0), float(m.h) * s / 32.0])
-			if layer == "grass":
-				_put(near, [id, int(it[1]), floori(x / CELL.grass), floori(z / CELL.grass)], one)
-				continue
-			_put(near, [id, int(it[1]), floori(x / CELL.near), floori(z / CELL.near)], one)
-			_put(mid, [id, int(it[1]), floori(x / CELL.mid), floori(z / CELL.mid)], one)
-			if m.has("far"):
+			view.put(what, "%s|%d" % [id, int(it[1])], x, y, z, one)
+			if m.has("far") and layer != "grass":
 				var w := float(m.far.w) * s
-				_put(far, ["far", 0, floori(x / CELL.far), floori(z / CELL.far)], PackedFloat32Array([w, 0.0, 0.0, x,
-					0.0, float(m.far.h) * s, 0.0, y - 0.02, 0.0, 0.0, w, z, tint, dry, yaw / TAU, float(m.far.i) / 255.0]))
-		var what := "tree" if layer == "trees" else "bush" if layer == "fill" else "grass"
-		_make(root, near, what, "near", mats)
-		_make(root, mid, what, "mid", mats)
-		_make(root, far, what, "far", mats)
+				var cell := Vector2i(floori(x / FAR_CELL[what]), floori(z / FAR_CELL[what]))
+				if not far.has(cell):
+					far[cell] = PackedFloat32Array()
+				far[cell].append_array(PackedFloat32Array([w, 0.0, 0.0, x, 0.0, float(m.far.h) * s, 0.0, y - 0.02, 0.0, 0.0, w, z,
+					tint, dry, yaw / TAU, float(m.far.i) / 255.0]))
+		_far(root, far, what, mats)
+		for key: String in view.models(what):
+			var id := key.get_slice("|", 0)
+			var v := int(key.get_slice("|", 1))
+			for lod: String in ["near", "mid"] if what != "grass" else ["near"]:
+				var ends := what + lod + ("_only" if lod == "mid" and not k[id][v].has("far") else "")
+				var mat := _mat(mats, ends, lod, id)
+				view.model(what, lod, key, mesh(id, v, 0 if lod == "near" else 1), mat, ends)
 	root.set_meta("mats", mats)
 	node.stats["plants"] = counts
 	apply_quality(node, load("res://world/themes.gd").get_quality("high"))
@@ -94,13 +128,12 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 ## Distances, shares and shadows of a quality level (themes.gd: real.plants, plant_near, plant_far, grass).
 static func apply_quality(node: Node3D, q: Dictionary) -> void:
 	var root: Node3D = node.get_node_or_null("plants")
-	if root == null:
+	if root == null or not root.has_meta("mats"):
 		return
 	var r: Dictionary = q["real"]
 	var near := float(r["plant_near"])
 	var far := float(r["plant_far"])
 	var share := float(r["plants"])
-	var grass := float(r["grass"])
 	var low: bool = int(r["shadow"]) <= 2048
 	var ends := {}
 	for what: String in ["tree", "bush"]:
@@ -110,7 +143,7 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 		ends[what + "far"] = [far * f, 0.0 if what == "tree" else far * f + 260.0]
 		# (these have no picture: the light model stays to the end)
 		ends[what + "mid_only"] = [near * f, maxf(LOW_END * far / 130.0, far * f)]
-	ends["grassnear"] = [0.0, grass]
+	ends["grassnear"] = [0.0, float(r["grass"])]
 	var mats: Dictionary = root.get_meta("mats")
 	for key: String in mats:
 		var e: Array = ends[key.get_slice("|", 0)]
@@ -118,67 +151,47 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 		m.set_shader_parameter("from", e[0])
 		m.set_shader_parameter("to", e[1])
 		m.set_shader_parameter("fade", minf(FADE, maxf(e[1] if e[1] > 0.0 else 99.0, 1.0) * 0.4))
-	for mi: MultiMeshInstance3D in root.get_children():
-		var e: Array = ends[mi.get_meta("ends")]
+	# shadows: trees always (without them they float), small things not on low, grass never
+	var view: View = root.get_node("view")
+	view.set_up(ends, {"tree": 1.0, "bush": share, "grass": 1.0}, {"tree": true, "bush": not low, "grass": false})
+	for mi: GeometryInstance3D in root.get_children().filter(func(n: Node) -> bool: return n is MultiMeshInstance3D):
+		var what: String = mi.get_meta("what")
+		var e: Array = ends[what + "far"]
 		var reach: float = mi.get_meta("reach")
-		mi.visible = e[1] == 0.0 or e[1] > e[0]
 		mi.visibility_range_begin = maxf(0.0, float(e[0]) - FADE - reach)
 		mi.visibility_range_end = 0.0 if e[1] == 0.0 else float(e[1]) + reach
-		var what: String = mi.get_meta("what")
-		var mm := mi.multimesh
-		mm.visible_instance_count = -1 if what == "tree" or share >= 1.0 else ceili(mm.instance_count * share)
-		# shadows: trees always (without them they float), small things only near and not on low, grass never
-		var sh: bool = what == "tree" or (what == "bush" and not low and mi.get_meta("lod") != "far")
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if what == "tree" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-static func _put(cells: Dictionary, key: Array, one: PackedFloat32Array) -> void:
-	if not cells.has(key):
-		cells[key] = PackedFloat32Array()
-	(cells[key] as PackedFloat32Array).append_array(one)
-
-
-static func _make(root: Node3D, cells: Dictionary, what: String, lod: String, mats: Dictionary) -> void:
-	for key: Array in cells:
-		var b: PackedFloat32Array = cells[key]
-		var id: String = key[0]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = _card() if lod == "far" else mesh(id, key[1], 0 if lod == "near" else 1)
-		mm.instance_count = b.size() / 16
-		mm.buffer = b
+## The pictures of the plants far away, a chunk in one draw call.
+static func _far(root: Node3D, cells: Dictionary, what: String, mats: Dictionary) -> void:
+	for cell: Vector2i in cells:
+		var b: PackedFloat32Array = cells[cell]
 		var lo := Vector3(INF, INF, INF)
 		var hi := -lo
-		var grow := 0.0
 		for i in range(0, b.size(), 16):
 			var p := Vector3(b[i + 3], b[i + 7], b[i + 11])
 			lo = lo.min(p)
-			hi = hi.max(p)
-			grow = maxf(grow, b[i + 5])
-		var box := mm.mesh.get_aabb()
-		var side := maxf(Vector2(box.position.x, box.position.z).length(), Vector2(box.end.x, box.end.z).length()) * grow + 0.6
-		if lod == "far":
-			side = 8.0
-		var up := box.end.y * grow + 0.5
-		mm.custom_aabb = AABB(lo - Vector3(side, 0.6, side), hi - lo + Vector3(side * 2.0, up + 0.6, side * 2.0))
+			hi = hi.max(p + Vector3(0.0, b[i + 5], 0.0))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = _card()
+		mm.instance_count = b.size() / 16
+		mm.buffer = b
+		mm.custom_aabb = AABB(lo - Vector3(8.0, 1.0, 8.0), hi - lo + Vector3(16.0, 2.0, 16.0))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		var ends := what + lod
-		if lod == "mid" and not kit()[id][key[1]].has("far"):
-			ends += "_only"
-		mi.name = "%s_%s_%s_%d_%d" % [what, lod, id, key[2], key[3]]
-		mi.material_override = _mat(mats, ends, lod, float(SWAY.get(id, 0.8)))
-		mi.set_meta("ends", ends)
+		mi.name = "%s_far_%d_%d" % [what, cell.x, cell.y]
+		mi.material_override = _mat(mats, what + "far", "far")
 		mi.set_meta("what", what)
-		mi.set_meta("lod", lod)
-		mi.set_meta("reach", mm.custom_aabb.size.length() * 0.5)
+		mi.set_meta("reach", Vector2(mm.custom_aabb.size.x, mm.custom_aabb.size.z).length() * 0.5)
 		root.add_child(mi)
 
 
-## One material for all chunks that start and end at the same distances and sway alike.
-static func _mat(mats: Dictionary, ends: String, lod: String, sway: float) -> ShaderMaterial:
-	var key := "%s|%s" % [ends, "" if lod == "far" else str(sway)]
+## One material a species for all that starts and ends at the same distances.
+static func _mat(mats: Dictionary, ends: String, lod: String, id := "") -> ShaderMaterial:
+	var key := ends + "|" + id
 	if not mats.has(key):
 		var m := ShaderMaterial.new()
 		if lod == "far":
@@ -189,7 +202,8 @@ static func _mat(mats: Dictionary, ends: String, lod: String, sway: float) -> Sh
 			m.set_shader_parameter("cells", Vector2(tex.get_width() / 128.0, tex.get_height() / 128.0))
 		else:
 			_leaves(m)
-			m.set_shader_parameter("sway", sway)
+			m.set_shader_parameter("sway", float(SWAY.get(id, 0.8)))
+			m.set_shader_parameter("thicken", float(THICKEN.get(id, 0.12)))
 		mats[key] = m
 	return mats[key]
 
@@ -261,13 +275,13 @@ static func single(id: String, v := 0, lod := "0") -> MultiMeshInstance3D:
 		mm.instance_count = 1
 		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(m.far.w, m.far.h, m.far.w)), Vector3.ZERO))
 		mm.set_instance_custom_data(0, Color(0.5, 0.0, 0.0, float(m.far.i) / 255.0))
-		mi.material_override = _mat(mats, "", "far", 0.8)
+		mi.material_override = _mat(mats, "", "far")
 	else:
 		mm.mesh = mesh(id, v, 0 if lod == "far" else int(lod))
 		mm.instance_count = 1
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
 		mm.set_instance_custom_data(0, Color(0.5, 0.0, 0.3, float(m.h) / 32.0))
-		mi.material_override = _mat(mats, "", "near", 0.8)
+		mi.material_override = _mat(mats, "", "near", id)
 	(mi.material_override as ShaderMaterial).set_shader_parameter("from", 0.0)
 	(mi.material_override as ShaderMaterial).set_shader_parameter("to", 0.0)
 	mi.extra_cull_margin = 8.0

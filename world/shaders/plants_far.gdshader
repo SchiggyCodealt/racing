@@ -16,7 +16,7 @@ uniform vec2 cells = vec2(16.0, 8.0);  // pictures across and down
 uniform float from = 130.0;
 uniform float to = 0.0;                // 0: as far as one can see
 uniform float fade = 8.0;
-uniform float glow_through = 0.45;
+uniform float glow_through = 0.3;
 
 varying flat float v_fade;
 varying flat vec2 v_tint;
@@ -24,6 +24,7 @@ varying flat vec4 v_view;    // atlas cells: this side's, the next side's; > 100
 varying flat float v_mix;
 varying vec3 v_right;
 varying vec3 v_face;
+varying flat float v_round;   // m: how far the crown bulges towards the camera
 
 vec2 cell_of(float model, float side) {
 	float s = mod(side, 8.0);
@@ -57,6 +58,7 @@ void vertex() {
 		v_mix = smoothstep(0.35, 0.65, side - a);
 		v_right = right;
 		v_face = face;
+		v_round = size.x * 0.42;
 	}
 	v_tint = INSTANCE_CUSTOM.rg;
 }
@@ -81,20 +83,24 @@ void fragment() {
 	vec3 n = textureGrad(far_normal, uv, dx, dy).rgb;
 	vec2 px = UV * 128.0;
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	ALPHA = c.a * (1.0 + lod * 0.2);
+	ALPHA = c.a * (1.0 + lod * 0.12);
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 	ALPHA_ANTIALIASING_EDGE = 0.5;
-	ALPHA_TEXTURE_COORDINATE = px;
+	ALPHA_TEXTURE_COORDINATE = vec2(0.0);
 	vec3 col = c.rgb * mix(0.72, 1.22, v_tint.r);
 	float lum = dot(col, vec3(0.3, 0.59, 0.11));
 	col = mix(col, lum * vec3(1.45, 1.05, 0.45), v_tint.g * 0.8);
+	col *= 0.86;
 	ALBEDO = col;
 	vec2 q = (n.xy * 2.0 - 1.0) * vec2(mirror, 1.0);
 	vec3 w = v_right * q.x + vec3(0.0, 1.0, 0.0) * q.y + v_face * sqrt(max(0.05, 1.0 - dot(q, q)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(w, 0.0)).xyz);
+	// the shadow falls on the round crown, not on the flat card (which the sun's own card would cut in two)
+	float bow = UV.x * 2.0 - 1.0;
+	LIGHT_VERTEX = VERTEX + mat3(VIEW_MATRIX) * (v_face * (v_round * sqrt(max(0.0, 1.0 - bow * bow)) + 0.4));
 	AO = n.b;
-	AO_LIGHT_AFFECT = 0.45;
+	AO_LIGHT_AFFECT = 0.85; // (stands for the shadows inside the crown, which a card can't have)
 	ROUGHNESS = 0.8;
-	SPECULAR = 0.25;
+	SPECULAR = 0.12;
 	BACKLIGHT = col * vec3(1.05, 1.15, 0.6) * glow_through * n.b;
 }
