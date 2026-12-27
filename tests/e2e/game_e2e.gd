@@ -492,6 +492,8 @@ func stop_autopilot() -> void:
 func fast(on: bool) -> void:
 	Engine.time_scale = float(opts.get("speed", "12")) if on else 1.0
 	app.max_frame = 1.0 if on else 0.1
+	# (v8.0: drawn=0 draws nothing while the race is run fast, for a track with a real town, a second a frame here)
+	RenderingServer.render_loop_enabled = not on or str(opts.get("drawn", "1")) != "0"
 
 
 # ---------------------------------------------------------------- races

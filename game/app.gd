@@ -757,6 +757,11 @@ func _poll_build() -> void:
 func _finish_build_task() -> void:
 	if _build_task == -1:
 		return
+	# (v8.0) the build asks the renderer for things and waits for the answer, which only this thread gives: waiting
+	# for the build without answering would stop the game for good
+	while not WorkerThreadPool.is_task_completed(_build_task):
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
 	WorkerThreadPool.wait_for_task_completion(_build_task)
 	_build_task = -1
 	var node := _build_node
