@@ -26,11 +26,13 @@ class Edge:
 	var out := PackedVector3Array()  # away from the road
 	var m := PackedFloat32Array()
 
-	func _init(p_c: TrackCtx, p_side: float) -> void:
+	## by: m further out than the road's edge
+	func _init(p_c: TrackCtx, p_side: float, by := 0.0) -> void:
 		c = p_c
 		side = p_side
 		for k in c.segs + 1:
-			var p := c.P(c.wrap(k), side * c.track.hw[c.wrap(k)])
+			var i := c.wrap(k)
+			var p := Vector3(c.track.px[i], c.edge_y(i, side), c.track.pz[i]) + Vector3(c.track.nx[i], 0.0, c.track.nz[i]) * side * (c.track.hw[i] + by)
 			m.append(0.0 if k == 0 else m[k - 1] + pts[k - 1].distance_to(p))
 			pts.append(p)
 			out.append(Vector3(c.track.nx[c.wrap(k)], 0.0, c.track.nz[c.wrap(k)]) * side)
@@ -105,7 +107,7 @@ static func _run(b: Kit.Batch, e: Edge, i: int, j: int, kind: String, fence: boo
 		var p: Vector3 = r[0]
 		k = r[1]
 		var op: Vector3 = r[2]
-		var x := _place(a, p, e.side)
+		var x := place_piece(a, p, e.side)
 		var sharp := absf(e.c.kappa[e.c.wrap(k)]) > 0.012
 		var battered := clampf(0.25 + rng.randf() * 0.5 + (0.25 if sharp else 0.0), 0.02, 1.0)
 		if banners > 0.0 and left == 0 and bare == 0:
@@ -127,7 +129,7 @@ static func _run(b: Kit.Batch, e: Edge, i: int, j: int, kind: String, fence: boo
 					b.add("block_paint", x, RED if (q / 2) % 2 == 0 else WHITE, battered)
 			"tecpro":
 				b.add("tecpro", x, TECPRO[q % TECPRO.size()], battered)
-				b.add("armco_back", _place(a + oa * 0.6, p + op * 0.6, e.side), Color.WHITE, 0.2)
+				b.add("armco_back", place_piece(a + oa * 0.6, p + op * 0.6, e.side), Color.WHITE, 0.2)
 			"tyres":
 				b.add("tyres", x, RED if q % 2 == 0 else WHITE, battered)
 			_:
@@ -139,15 +141,15 @@ static func _run(b: Kit.Batch, e: Edge, i: int, j: int, kind: String, fence: boo
 					b.add("armco", x, Color.WHITE, battered)
 		if fence:
 			# (measured where the net hangs: no slits between the pieces on the outside of a corner)
-			b.add("fence_net", _place(a + oa * 0.545, p + op * 0.545, e.side).translated_local(Vector3(0.0, 0.0, -0.545)))
+			b.add("fence_net", place_piece(a + oa * 0.545, p + op * 0.545, e.side).translated_local(Vector3(0.0, 0.0, -0.545)))
 			if q % 2 == 0:
 				b.add("fence_post", x.translated_local(Vector3(-1.0, 0.0, 0.0)), Color.WHITE, 0.2)
 		a = p
 		oa = op
 
 
-## The frame of a 2 m piece between two points of the edge: x along it (outward = z), upright.
-static func _place(a: Vector3, p: Vector3, side: float) -> Transform3D:
-	var d := (a - p if side > 0.0 else p - a) / PIECE
+## The frame of a piece `length` m long between two points of the edge: x along it (outward = z), upright.
+static func place_piece(a: Vector3, p: Vector3, side: float, length := PIECE) -> Transform3D:
+	var d := (a - p if side > 0.0 else p - a) / length
 	var z := Vector3(d.x, 0.0, d.z).cross(Vector3.UP).normalized()
 	return Transform3D(d, Vector3.UP, z, (a + p) * 0.5)

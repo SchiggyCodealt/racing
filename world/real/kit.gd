@@ -11,7 +11,10 @@ extends RefCounted
 const Kit = preload("res://world/real/kit.gd")
 const FILE := "res://assets/real/models/trackside.glb"
 ## pieces that cast no shadow
-const NO_SHADOW := ["fence_net", "banner", "block_paint"]
+const NO_SHADOW := ["fence_net", "banner", "block_paint", "led_board", "bollard", "bench", "bin", "hydrant", "cone", "extinguishers", "sign_street", "stand_side", "stand_front", "stand_back", "pit_awning"]
+## how far away small things are still drawn (m); the rest always
+const FAR := {"bollard": 130.0, "bench": 160.0, "bin": 140.0, "hydrant": 120.0, "cone": 140.0, "extinguishers": 160.0, "sign": 220.0, "sign_street": 160.0, "signal": 260.0,
+	"stand_scaffold": 260.0, "stand_side": 260.0, "pit_perch": 300.0}
 
 static var _meshes := {}
 static var _mats := {}
@@ -23,17 +26,26 @@ static func mat(which: String) -> Material:
 	var m: ShaderMaterial = _mats.get(which)
 	if m == null:
 		m = ShaderMaterial.new()
-		m.shader = load("res://world/real/shaders/%s.gdshader" % {"kit": "kit", "thin": "kit_thin", "banner": "kit_banner", "net": "kit_net", "clean": "kit"}[which])
+		m.shader = load("res://world/real/shaders/%s.gdshader" % {"kit": "kit", "thin": "kit_thin", "banner": "kit_banner", "net": "kit_net", "clean": "kit",
+			"sign": "kit_sign", "led": "kit_sign", "screen": "kit_sign", "light": "kit_light", "glass": "kit_glass"}[which])
 		var tex := func(p: String) -> Texture2D: return load("res://assets/real/tex/" + p)
 		match which:
 			"banner":
 				m.set_shader_parameter("banner_tex", tex.call("tr_banners/albedo.jpg"))
 			"net":
 				m.set_shader_parameter("net_tex", tex.call("tr_fence/albedo.png"))
+			"sign", "led", "screen":
+				m.set_shader_parameter("sign_tex", tex.call("tr_signs/albedo.png"))
+				if which != "sign":
+					m.set_shader_parameter("glow", 1.8 if which == "led" else 1.1)
+				if which == "screen":
+					m.set_shader_parameter("cell", Vector2(0.0, 2.0))
+			"light", "glass":
+				pass
 			_:
 				for k: String in ["albedo", "normal", "arm"]:
 					m.set_shader_parameter(k + "_tex", tex.call("tr_trackside/%s.jpg" % k))
-		if which != "net":
+		if which in ["kit", "thin", "clean", "banner"]:
 			m.set_shader_parameter("macro_tex", tex.call("tr_road_macro/map.png"))
 		if which == "clean":
 			m.set_shader_parameter("scrapes", 0.0)
@@ -100,6 +112,8 @@ class Batch:
 				var mi := MultiMeshInstance3D.new()
 				mi.name = "%s-%s-%d" % [prefix, piece, n]
 				mi.multimesh = mm
+				if FAR.has(piece):
+					mi.visibility_range_end = FAR[piece] + cell * 0.5
 				if NO_SHADOW.has(piece):
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				root.add_child(mi)

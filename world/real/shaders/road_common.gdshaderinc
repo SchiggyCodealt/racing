@@ -58,7 +58,7 @@ float rubber(vec2 q, vec4 l) {
 	float tyre = exp(-t * t);
 	float s1 = texture(macro_tex, vec2(q.x / 6.0, q.y / 120.0)).g;
 	float s2 = texture(macro_tex, vec2(q.x / 1.7 + 0.37, q.y / 47.0)).g;
-	float a = 0.52 + 0.45 * l.y + 0.30 * l.z;
+	float a = 0.62 + 0.42 * l.y + 0.28 * l.z;
 	float r = a * (body * 0.62 + tyre * 0.55) * mix(0.55, 1.35, s1 * 0.6 + s2 * 0.4);
 	// single locked wheels and long black lines in the braking zones and out of the corners
 	float b = clamp(l.y * 1.1 + l.z * 0.7, 0.0, 1.0);
@@ -86,7 +86,7 @@ void asphalt(vec2 p, vec2 q, vec4 l, vec2 off, float size, float shade, float sm
 	c = mix(c, vec3(0.050, 0.045, 0.038), edge * 0.62);
 	c = mix(c, vec3(0.020, 0.0195, 0.020), r * 0.86);
 	albedo = c;
-	rough = mix(0.93 - 0.05 * fine, 0.60, r) + edge * 0.04;
+	rough = mix(0.93 - 0.05 * fine, 0.72, r) + edge * 0.04;
 	n = g.n * (1.0 - smoothness * 0.7) * mix(1.0, 0.45, r);
 }
 

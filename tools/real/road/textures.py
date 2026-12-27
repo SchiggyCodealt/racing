@@ -1,10 +1,11 @@
-"""Makes the road's and trackside's own textures: python3 tools/real/road/textures.py [macro|trim|decals|banners|net|all]
+"""Makes the road's and trackside's own textures: python3 tools/real/road/textures.py [macro|trim|decals|banners|net|signs|all]
 From Poly Haven photos (CC0: fetched into $SRC, default /tmp/road/src) and noise; writes assets/real/tex/tr_*/ with .import files.
   tr_road_macro  30 m of road, RGBA: R tone, old tyre marks and stains (aerial_asphalt_01), G rubber streaks (stretched along v),
                  B hairline cracks, A soft noise
   tr_trackside   the trim sheet of the trackside kit: strips that repeat along u (4 m), v from the top; see STRIPS
   tr_road_decals manhole covers, gratings, drains, cracks, oil (RGBA + normal), see DECALS
-  tr_banners     invented sponsors for barriers and stands, 8 m a row; and the LED panels
+  tr_banners     invented sponsors for barriers and stands, 8 m a row
+  tr_signs       road signs, street names, the LED boards over the line, the big screen's picture
   tr_fence       debris fence: 2 m x 2.8 m of wire mesh with cables (RGBA)"""
 import os, sys, json, io, urllib.request
 import numpy as np
@@ -71,12 +72,12 @@ def trim():
     # galvanised steel: spangle, dull patches, streaks of dirt, a touch of rust
     sp = noise(W, W, 7, 7, 31, 1); sp = np.round(sp * 9) / 9
     g = .60 + (sp - .5) * .10 + (grime - .5) * .22 + (worn - 1) * .5 - np.clip(drip - .66, 0, 1) * .5
-    rust = smooth(.84, 1.0, noise(W, W, 10, 7, 33, 5)) * .5
+    rust = smooth(.92, 1.0, noise(W, W, 6, 5, 33, 5)) * .35
     ga = np.dstack([g * 1.0, g * 1.005, g * 1.02]); ga = ga * (1 - rust[..., None]) + np.array([.34, .19, .10], np.float32) * rust[..., None] * (.7 + fine[..., None] * .6)
     put('galv', ga, worn * .8, np.clip(.60 + (grime - .5) * .35 + (sp - .5) * .12 + rust * .4, .35, 1), np.clip(.50 - rust - np.clip(grime - .55, 0, 1) * .8, 0, 1))
     # paint on steel or plastic: near white (tinted by the mesh), scuffs, chips down to primer
-    chip = smooth(.90, .94, noise(W, W, 4, 6, 41, 5)) * .7
-    p = .90 + (grime - .5) * .12 + (worn - 1) * .45 - np.clip(drip - .72, 0, 1) * .5
+    chip = smooth(.97, 1.0, noise(W, W, 3, 4, 41, 4)) * .6
+    p = .90 + (grime - .5) * .10 + (worn - 1) * .30 - np.clip(drip - .80, 0, 1) * .35
     put('paint', np.dstack([p, p, p * .99]) * (1 - chip[..., None]) + np.array([.30, .27, .25], np.float32) * chip[..., None], worn * .7 - chip * 1.6, np.clip(.42 + (grime - .5) * .3 + chip * .3, .2, 1))
     # concrete with formwork marks and pores
     c = layers * 1.12; c = c / np.maximum(nd.gaussian_filter(lum(c), 200, mode='wrap'), .01)[..., None] * .50
@@ -174,6 +175,39 @@ def banners():
     a = np.asarray(im).astype(np.float32) / 255; g = noise(H, W, 30, 90, 101, 6); dirt = np.clip(np.tile(np.linspace(0, 1, RH), 8) - .6, 0, 1)[:, None] * (.3 + g)
     a = a * (1 - .10 * (g[..., None] - .3)) * (1 - dirt[..., None] * .5) + dirt[..., None] * .05
     save(a, 'tr_banners', 'albedo.jpg')
+def signs():
+    """an atlas of 8 x 8 cells of 128 px (RGBA). Rows 0, 1: the LED boards over the line (8 cells); 2-4: the big screen (5 x 3 cells), beside it round and square road signs;
+    5, 6: direction boards (4 cells each); 7: street name plates (4 x half a row)"""
+    C = 128; K = 4; im = Image.new('RGBA', (1024 * K, 1024 * K), (0, 0, 0, 0)); d = ImageDraw.Draw(im); w = woff(FONT); F = lambda px: ImageFont.truetype(io.BytesIO(w), int(px * K)); r = lambda *v: [q * K for q in v]
+    T = lambda x, y, t, px, c, a='mm': d.text((x * K, y * K), t, font=F(px), fill=c, anchor=a)
+    for y, bg, fg, t in ((0, (4, 5, 8), (255, 176, 40), 'TRACK RUSH   GRAND PRIX'), (128, (4, 5, 8), (255, 255, 255), 'START  -  FINISH')):
+        d.rectangle(r(0, y, 1024, y + 128), fill=bg + (255,)); T(512, y + 66, t, 92, fg)
+        if y: [d.rectangle(r(x0 + i * 16, y + j * 16, x0 + i * 16 + 15, y + j * 16 + 15), fill=(240, 240, 240, 255)) for x0 in (0, 896) for i in range(8) for j in range(8) if (i + j) % 2]
+    # the big screen: the tower of names and a car's-eye strip of colour
+    d.rectangle(r(0, 256, 640, 640), fill=(10, 60, 92, 255)); [d.rectangle(r(0, 256 + i, 640, 257 + i), fill=(int(40 + i * .35), int(110 + i * .3), int(165 + i * .1), 255)) for i in range(210)]
+    d.polygon(r(180, 640, 330, 440, 420, 440, 640, 600, 640, 640), fill=(84, 84, 88, 255)); d.polygon(r(0, 466, 640, 440, 640, 470, 0, 520), fill=(196, 176, 150, 255)); d.polygon(r(330, 440, 180, 640, 150, 640, 318, 440), fill=(200, 40, 40, 255)); d.polygon(r(420, 440, 640, 600, 640, 570, 432, 440), fill=(225, 225, 225, 255))
+    d.polygon(r(340, 560, 372, 520, 428, 520, 470, 560, 470, 590, 340, 590), fill=(190, 20, 26, 255)); d.rectangle(r(330, 566, 352, 600), fill=(15, 15, 17, 255)); d.rectangle(r(458, 566, 480, 600), fill=(15, 15, 17, 255))
+    d.rectangle(r(14, 270, 170, 626), fill=(12, 14, 20, 235))
+    for k, (n, g) in enumerate((('RUSH', 'LAP 12'), ('NOVA', '+1.204'), ('ORSA', '+3.871'), ('KETO', '+5.310'), ('LUMI', '+9.042'), ('DARI', '+11.70'), ('VEGA', '+14.25'), ('SOLO', '+15.03'), ('PIKO', '+21.66'))): y = 296 + k * 37; T(24, y, str(k + 1), 24, (255, 200, 60), 'lm'); T(48, y, n, 26, (255, 255, 255), 'lm'); T(164, y, g, 20, (190, 200, 210), 'rm')
+    T(560, 290, 'LIVE', 34, (255, 80, 70)); T(330, 292, 'TRACK RUSH TV', 34, (255, 255, 255), 'lm')
+    cell = lambda x, y: (x * C + 64, y * C + 64)
+    def ring(x, y, fill, rim=(190, 16, 20), w=12): cx, cy = cell(x, y); d.ellipse(r(cx - 60, cy - 60, cx + 60, cy + 60), fill=rim + (255,)); d.ellipse(r(cx - 60 + w, cy - 60 + w, cx + 60 - w, cy + 60 - w), fill=fill + (255,)); return cx, cy
+    cx, cy = ring(5, 2, (24, 74, 160)); d.line(r(cx - 34, cy - 34, cx + 34, cy + 34), fill=(190, 16, 20, 255), width=11 * K)                                   # no parking
+    cx, cy = ring(6, 2, (24, 74, 160)); d.line(r(cx - 34, cy - 34, cx + 34, cy + 34), fill=(190, 16, 20, 255), width=11 * K); d.line(r(cx + 34, cy - 34, cx - 34, cy + 34), fill=(190, 16, 20, 255), width=11 * K)
+    cx, cy = ring(7, 2, (190, 16, 20)); d.rectangle(r(cx - 40, cy - 9, cx + 40, cy + 9), fill=(245, 245, 245, 255))                                           # no entry
+    cx, cy = ring(5, 3, (246, 246, 246)); T(cx, cy + 2, '50', 66, (12, 12, 12)); cx, cy = ring(6, 3, (246, 246, 246)); T(cx, cy + 2, '30', 66, (12, 12, 12))
+    def square(x, y, c): cx, cy = cell(x, y); d.rounded_rectangle(r(cx - 58, cy - 58, cx + 58, cy + 58), 10 * K, fill=(245, 245, 245, 255)); d.rounded_rectangle(r(cx - 54, cy - 54, cx + 54, cy + 54), 8 * K, fill=c + (255,)); return cx, cy
+    cx, cy = square(7, 3, (20, 80, 170)); T(cx, cy + 2, 'P', 96, (250, 250, 250))
+    cx, cy = square(5, 4, (20, 80, 170)); d.polygon(r(cx, cy - 40, cx + 42, cy + 34, cx - 42, cy + 34), fill=(250, 250, 250, 255)); d.ellipse(r(cx - 5, cy - 18, cx + 5, cy - 8), fill=(10, 10, 10, 255)); d.line(r(cx, cy - 8, cx, cy + 10), fill=(10, 10, 10, 255), width=7 * K); d.line(r(cx, cy + 8, cx - 11, cy + 27), fill=(10, 10, 10, 255), width=6 * K); d.line(r(cx, cy + 8, cx + 11, cy + 27), fill=(10, 10, 10, 255), width=6 * K)
+    cx, cy = square(6, 4, (20, 80, 170)); d.rectangle(r(cx - 9, cy - 10, cx + 9, cy + 42), fill=(250, 250, 250, 255)); d.polygon(r(cx, cy - 44, cx + 34, cy - 8, cx - 34, cy - 8), fill=(250, 250, 250, 255))
+    cx, cy = cell(7, 4); d.polygon(r(cx, cy + 56, cx + 62, cy - 50, cx - 62, cy - 50), fill=(190, 16, 20, 255)); d.polygon(r(cx, cy + 32, cx + 40, cy - 37, cx - 40, cy - 37), fill=(246, 246, 246, 255))
+    for k, (t, c, fg, a) in enumerate((('MONTE-CARLO', (16, 92, 60), (250, 250, 250), 1), ('LARVOTTO', (22, 78, 160), (250, 250, 250), 1), ('LA CONDAMINE', (244, 244, 244), (15, 15, 15), -1), ('NICE   MENTON', (16, 92, 60), (250, 250, 250), -1))):
+        x = (k % 2) * 512; y = 640 + (k // 2) * 128; d.rounded_rectangle(r(x + 3, y + 3, x + 509, y + 125), 10 * K, fill=fg + (255,)); d.rounded_rectangle(r(x + 9, y + 9, x + 503, y + 119), 7 * K, fill=c + (255,)); T(x + 256 - a * 34, y + 66, t, 70, fg)
+        cx = x + 256 + a * 196; cy = y + 64; d.polygon(r(cx + a * 36, cy, cx + a * 2, cy - 30, cx + a * 2, cy + 30), fill=fg + (255,)); d.rectangle(sorted(r(cx + a * 4, cx - a * 34))[:1] + [(cy - 10) * K] + sorted(r(cx + a * 4, cx - a * 34))[1:] + [(cy + 10) * K], fill=fg + (255,))
+    for k, t in enumerate(('BOULEVARD ALBERT Ier', "AVENUE D'OSTENDE", 'PLACE DU CASINO', 'QUAI DES ETATS-UNIS')):
+        x = (k % 2) * 512; y = 896 + (k // 2) * 64; d.rectangle(r(x + 2, y + 2, x + 510, y + 62), fill=(245, 245, 242, 255)); d.rectangle(r(x + 6, y + 6, x + 506, y + 58), outline=(20, 60, 140, 255), width=3 * K); T(x + 256, y + 33, t, 36, (20, 50, 120))
+    a = np.asarray(im.resize((1024, 1024), Image.LANCZOS)).astype(np.float32) / 255
+    save(a, 'tr_signs', 'albedo.png')
 def woff(p):
     """a .woff2 as the .ttf that PIL reads"""
     from fontTools.ttLib import TTFont
@@ -181,5 +215,5 @@ def woff(p):
 
 if __name__ == '__main__':
     which = sys.argv[1:] or ['all']
-    for f in ('macro', 'trim', 'decals', 'banners', 'net'):
+    for f in ('macro', 'trim', 'decals', 'banners', 'net', 'signs'):
         if (f in which or 'all' in which) and f in globals(): globals()[f]()

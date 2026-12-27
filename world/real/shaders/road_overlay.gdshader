@@ -61,7 +61,7 @@ void fragment() {
 		a = t.rgb;
 		alpha = t.a * extra.x;
 		n = (texture(decal_nrm, UV2).rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 1.2;
-		r = 0.52;
+		r = mix(0.74, 0.55, smoothstep(0.025, 0.05, t.r)); // (rubber and oil; iron)
 		float dust = texture(macro_tex, wpos.xz / 2.3).a;
 		a = mix(a, vec3(0.16, 0.15, 0.13), dust * 0.25 * smoothstep(0.025, 0.05, t.r)); // (oil and rubber stay black)
 	}
