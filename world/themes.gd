@@ -348,7 +348,7 @@ const NAMES := ["meadow", "desert", "alpine", "canyon", "dusk", "night", "seasid
 ##   ssr        screen-space reflections, only worth it on wet roads and the sea at the horizon
 ##   sdfgi      global light: off everywhere. At 250 km/h its cascades re-voxelise the town around the car all the time
 ##              and lag behind; the sunlit ground in the sky's light and ssil give most of it for less.
-##   car_probe  the car's paint mirrors what stands around it: one side of a small cube map every so many frames (0 = off)
+##   mirrors    the streets in the paint and the shop windows: 13 small cube maps, each drawn once when it first comes in sight
 ##   plants     share of the filling plants (grass, scrub, bushes); trees off the map data are always there
 ##   plant_near / plant_far    m: up to here a tree is the full model / the light model; beyond, a picture of it
 ##   grass      m: grass blades up to this far from the camera (0 = none)
@@ -358,22 +358,22 @@ const QUALITY := {
 		"scenery_shadows": true, "sparks": 1.0, "msaa": 4, "ssao": true, "lamp_lights": true,
 		"terrain_shadows": true,
 		"real": {"shadow": 8192, "shadow_dist": 700.0, "splits": 4, "filter": 4, "contact": true, "msaa": 4, "glow": true, "ssao": 3, "ssil": true,
-			"ssr": true, "sdfgi": false, "car_probe": 1, "plants": 1.0, "plant_near": 60.0, "plant_far": 190.0, "grass": 60.0, "fall": 1.0}},
+			"ssr": true, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 60.0, "plant_far": 190.0, "grass": 60.0, "fall": 1.0}},
 	"high": {"scale": 1.0, "bloom": true, "shadow": 4096, "shadow_dist": 320.0, "splits": 4, "scenery": 1.0, "tufts": true,
 		"scenery_shadows": true, "sparks": 1.0, "msaa": 2, "ssao": true, "lamp_lights": true,
 		"terrain_shadows": true,
 		"real": {"shadow": 4096, "shadow_dist": 420.0, "splits": 4, "filter": 3, "contact": false, "msaa": 4, "glow": true, "ssao": 2, "ssil": false,
-			"ssr": false, "sdfgi": false, "car_probe": 2, "plants": 1.0, "plant_near": 40.0, "plant_far": 130.0, "grass": 35.0, "fall": 1.0}},
+			"ssr": false, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 40.0, "plant_far": 130.0, "grass": 35.0, "fall": 1.0}},
 	"medium": {"scale": 1.0, "bloom": false, "shadow": 2048, "shadow_dist": 200.0, "splits": 2, "scenery": 0.75, "tufts": true,
 		"scenery_shadows": true, "sparks": 0.65, "msaa": 2, "ssao": false, "lamp_lights": false,
 		"terrain_shadows": false,
 		"real": {"shadow": 3072, "shadow_dist": 260.0, "splits": 2, "filter": 2, "contact": false, "msaa": 2, "glow": true, "ssao": 1, "ssil": false,
-			"ssr": false, "sdfgi": false, "car_probe": 0, "plants": 0.6, "plant_near": 25.0, "plant_far": 90.0, "grass": 0.0, "fall": 0.6}},
+			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.6, "plant_near": 25.0, "plant_far": 90.0, "grass": 0.0, "fall": 0.6}},
 	"low": {"scale": 0.85, "bloom": false, "shadow": 1024, "shadow_dist": 110.0, "splits": 1, "scenery": 0.4, "tufts": false,
 		"scenery_shadows": false, "sparks": 0.3, "msaa": 0, "ssao": false, "lamp_lights": false,
 		"terrain_shadows": false,
 		"real": {"shadow": 2048, "shadow_dist": 130.0, "splits": 1, "filter": 0, "contact": false, "msaa": 0, "glow": false, "ssao": 0, "ssil": false,
-			"ssr": false, "sdfgi": false, "car_probe": 0, "plants": 0.3, "plant_near": 0.0, "plant_far": 60.0, "grass": 0.0, "fall": 0.35}},
+			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.3, "plant_near": 0.0, "plant_far": 60.0, "grass": 0.0, "fall": 0.35}},
 }
 const QUALITY_ORDER := ["ultra", "high", "medium", "low"]
 

@@ -36,8 +36,9 @@ const WEATHERS := {
 	"mist": {"sun": 0.3, "sky": 1.1, "haze": 22.0, "veil": 0.9, "soft": 4.0, "wet": 0.35, "rain": 0.0, "snow": 0.0, "wind": 0.4, "sat": 0.9},
 }
 ## The eye: how fast it gets used to the dark and to the light (1/s), and how much of the way it goes.
+## At 160 km/h the road is dim for the first 60 m of a tunnel and the harbour glares for the first 60 m after it.
 const EYE_TO_DARK := 1.1
-const EYE_TO_LIGHT := 2.6
+const EYE_TO_LIGHT := 1.8
 
 var world: Node3D
 var look: Dictionary = {}
@@ -70,6 +71,7 @@ func setup(p_world: Node3D, theme: Dictionary, p_site: Site) -> void:
 		_tunnels = site.json("air").get("tunnels", [])
 		for t: Dictionary in _tunnels:
 			_add_probes(t)
+		_add_mirrors(site.json("air").get("mirrors", []))
 	apply()
 
 
@@ -164,6 +166,7 @@ func apply() -> void:
 
 
 var _wind := Vector4(1, 0, 0.5, 0)
+var _mirrors: Array[ReflectionProbe] = []
 
 
 ## "clear" | "high_clouds" | "haze" | "rain" | "snow" | "mist". Looks only.
@@ -171,6 +174,8 @@ func set_weather(what: String) -> void:
 	if WEATHERS.has(what) and what != weather:
 		weather = what
 		apply()
+		for p: ReflectionProbe in find_children("*", "ReflectionProbe", false, false):
+			p.position.y += 0.002 if fmod(p.position.y, 0.004) < 0.002 else -0.002 # (moved: they are drawn anew)
 
 
 ## The realistic part of a quality level (themes.gd QUALITY[...].real, reasons beside the numbers there).
@@ -206,6 +211,8 @@ func apply_quality(q: Dictionary) -> void:
 	sun.directional_shadow_split_3 = 0.4
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
+	for p in _mirrors:
+		p.visible = r["mirrors"]
 	if _fall != null:
 		(_fall.material_override as ShaderMaterial).set_shader_parameter("share", float(r["fall"]))
 
@@ -264,39 +271,78 @@ func _eye_target(p: Vector3) -> float:
 		var side := absf((p.x - tr.px[at]) * tr.nx[at] + (p.z - tr.pz[at]) * tr.nz[at])
 		if side > float(t["half"]) + 4.0 or p.y < tr.py[at] - 3.0 or p.y > tr.py[at] + float(t["height"]):
 			continue
-		var f := smoothstep(float(t["from"]), float(t["from"]) + 30.0, s) * (1.0 - smoothstep(float(t["to"]) - 22.0, float(t["to"]), s))
+		var f := smoothstep(float(t["from"]), float(t["from"]) + 30.0, s) * (1.0 - smoothstep(float(t["to"]) - 10.0, float(t["to"]) + 4.0, s))
 		e = maxf(e, lerpf(1.0, float(t["eye"]), f))
 	return e
+
+
+## The lamps of the tunnels in the colour and at the level of air.json ("lamp": the colour, "lamps": the light on road
+## and cars, "lining": that on the walls), so that inside is a warm half-light with pools and the mouth a bright hole.
+## For the track's node once it stands; the lamps and the lining themselves are world/real/land.gd's.
+func light_tunnels(node: Node) -> void:
+	if _tunnels.is_empty() or not _tunnels[0].has("lamp"):
+		return
+	var t: Dictionary = _tunnels[0]
+	var col := Themes.col(int(t["lamp"]))
+	for l: OmniLight3D in node.find_children("lamp_*", "OmniLight3D", true, false):
+		l.light_color = col
+		l.light_energy = float(t["lamps"])
+	for g: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
+		var m := g.material_override as ShaderMaterial
+		if m != null and m.shader != null and m.shader.resource_path.ends_with("/land_tunnel.gdshader"):
+			m.set_shader_parameter("lamp_color", col)
+			m.set_shader_parameter("lamp_energy", float(t["lining"]))
 
 
 ## Reflection probes along a tunnel: inside them the light from the sky counts no longer (interior), a dim warm
 ## light of the lamps takes its place, and the car's paint mirrors the tunnel instead of a blue sky.
 func _add_probes(t: Dictionary) -> void:
-	var tr := site.track
 	var from := float(t["from"])
 	var to := float(t["to"])
-	var step := 36.0
+	var step := 60.0 # few, as each takes about eight frames to draw, one after the other, when it first comes in sight
 	var n := maxi(1, ceili((to - from) / step))
 	step = (to - from) / n
 	for k in n:
-		var i := tr.wrap(roundi((from + (k + 0.5) * step) / tr.seg_len))
-		var a := tr.wrap(i - 4)
-		var b := tr.wrap(i + 4)
-		var p := ReflectionProbe.new()
-		p.name = "tunnel%d" % k
+		# (its light fades over blend_distance inside the box: so the box is wider and deeper than the tunnel)
+		var p := _probe("tunnel%d" % k, from + (k + 0.5) * step, Vector3(float(t["half"]) * 2.0 + 12.0, float(t["height"]) + 6.0, step + 14.0),
+			float(t["height"]) * 0.5 - 2.0, 2.5)
 		p.interior = true
 		p.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-		p.ambient_color = Themes.col(int(t.get("color", 0xffe2b8)))
+		p.ambient_color = Themes.col(int(t["color"]))
 		p.ambient_color_energy = float(t["light"])
-		p.size = Vector3(float(t["half"]) * 2.0 + 5.0, float(t["height"]) + 5.0, step + 14.0)
-		p.blend_distance = 5.0
-		p.box_projection = true
-		p.origin_offset = Vector3(0.0, 0.5, 0.0)
-		p.max_distance = 90.0
-		p.update_mode = ReflectionProbe.UPDATE_ONCE
-		p.position = Vector3(tr.px[i], tr.py[i] + float(t["height"]) * 0.5 - 1.0, tr.pz[i])
-		p.rotation.y = atan2(tr.px[b] - tr.px[a], tr.pz[b] - tr.pz[a])
-		add_child(p)
+		p.blend_distance = 4.0
+
+
+## The streets in the glass and in the paint: where the houses stand close, the cars, the shop windows and the
+## smooth asphalt mirror them and not only the sky (air.json "mirrors": metre of the lap, length, half width).
+## Drawn once, without the cars; the light in the shade stays the sky's.
+func _add_mirrors(list: Array) -> void:
+	for m: Array in list:
+		var p := _probe("street%d" % int(m[0]), float(m[0]), Vector3(float(m[2]) * 2.0, 34.0, float(m[1])), 13.0, 2.2)
+		p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		p.blend_distance = 6.0
+		_mirrors.append(p)
+
+
+## A probe at a metre of the lap, turned along the road; mid = its box's middle and eye = its viewpoint above the road.
+func _probe(nm: String, s: float, size: Vector3, mid: float, eye_y: float) -> ReflectionProbe:
+	var tr := site.track
+	var i := tr.wrap(roundi(s / tr.seg_len))
+	var a := tr.wrap(i - 4)
+	var b := tr.wrap(i + 4)
+	var p := ReflectionProbe.new()
+	p.name = nm
+	p.size = size
+	p.box_projection = true
+	p.origin_offset = Vector3(0.0, eye_y - mid, 0.0)
+	p.max_distance = 160.0
+	p.mesh_lod_threshold = 8.0 # (the picture is 256 pixels wide)
+	p.cull_mask = 0xFFFFF & ~CarModel.CAR_LAYER
+	p.update_mode = ReflectionProbe.UPDATE_ONCE
+	p.position = Vector3(tr.px[i], tr.py[i] + mid, tr.pz[i])
+	p.rotation.y = atan2(tr.px[b] - tr.px[a], tr.pz[b] - tr.pz[a])
+	add_child(p)
+	return p
 
 
 # ---- rain and snow ----------------------------------------------------------------

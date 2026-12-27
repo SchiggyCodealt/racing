@@ -349,6 +349,8 @@ func show_track(p_track: BuiltTrack, prebuilt: TrackMeshScript = null) -> TrackM
 	_build_ms = int(track_node.stats.get("build_ms", 0)) if prebuilt != null else Time.get_ticks_msec() - t0
 	add_child(track_node)
 	track_node.apply_quality(Themes.get_quality(quality))
+	if air != null:
+		air.light_tunnels(track_node)
 	return track_node
 
 
