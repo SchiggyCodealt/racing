@@ -129,10 +129,5 @@ put('tunnel_view','view',VW,np.tile([0,1.,0],(len(VW),1)),VU,np.full((len(VW),4)
 put('tunnel_portals','walls',PV,PN,PU,PC,PI)
 open(f'{TMP}/tunnel_meshes.bin','wb').write(blob);json.dump(out,open(f'{TMP}/tunnel_meshes.json','w'))
 lt=[[round(float(v),2) for v in P3(m,0,5.3)] for m in np.arange(TUNNEL[0]+6,TUNNEL[1]-3,12.)];dl=[[round(float(v),2) for v in P3(m,SIDE*5.4,3.0)] for m in np.arange(OPEN[0]+6,OPEN[1],13.)]
-bx=[]
-for a in np.arange(TUNNEL[0],TUNNEL[1]-1,(TUNNEL[1]-TUNNEL[0])/8):
-    b=a+(TUNNEL[1]-TUNNEL[0])/8;p,q=P3(a,0,3.2),P3(b,0,3.2);c=(p+q)/2;pts=np.array([P3(m,s_*7.2,3.2) for m in np.linspace(a,b,9) for s_ in(1,-1)]);y=np.arctan2(q[0]-p[0],q[2]-p[2]);f=np.array([np.sin(y),np.cos(y)]);r=np.array([f[1],-f[0]]);d=pts[:,[0,2]]-c[[0,2]]
-    lo,hi=[g(d@r) for g in(np.min,np.max)],None;x0,x1=(d@r).min(),(d@r).max();z0,z1=(d@f).min(),(d@f).max();cc=c[[0,2]]+r*(x0+x1)/2+f*(z0+z1)/2;e=P3((a+b)/2,0,2.6)
-    bx.append({'at':[round(float(v),2) for v in(cc[0],c[1]+.2,cc[1])],'yaw':round(float(y),4),'size':[round(float(x1-x0),2),7.6,round(float(z1-z0+.5),2)],'eye':[round(float(v),2) for v in e]})
-json.dump({'from':TUNNEL[0],'to':TUNNEL[1],'deck':DECK,'clear':6.1,'wall':WALL,'openings':list(OPEN),'sea_side':SIDE,'lights':lt,'daylights':dl,'boxes':bx},open(f'{OUT}/tunnel.json','w'))
+json.dump({'from':TUNNEL[0],'to':TUNNEL[1],'deck':DECK,'clear':6.1,'wall':WALL,'openings':list(OPEN),'sea_side':SIDE,'lights':lt,'daylights':dl},open(f'{OUT}/tunnel.json','w'))
 print([(o['name'],o['tris']) for o in out],'lights',len(lt),len(dl))

@@ -12,7 +12,6 @@ uniform vec3 deep : source_color = vec3(0.020, 0.175, 0.300);
 uniform vec3 shallow : source_color = vec3(0.075, 0.420, 0.430);
 uniform vec3 harbour : source_color = vec3(0.045, 0.235, 0.290);
 uniform float chop = 1.0;
-#include "res://world/real/land_haze.gdshaderinc"
 
 varying vec3 wp;
 
@@ -64,8 +63,6 @@ void fragment() {
 	SPECULAR = 0.28 * mix(mix(0.45, 1.0, smoothstep(0.05, 0.34, up)), 1.0, open);
 	METALLIC = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	vec4 h = haze(wp, CAMERA_POSITION_WORLD);
-	FOG = vec4(h.rgb, clamp(h.a / haze_top * 1.02, 0.0, 1.0));
 }
 
 void light() {

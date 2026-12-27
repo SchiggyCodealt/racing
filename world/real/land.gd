@@ -8,9 +8,6 @@
 extends RefCounted
 
 const RealTrack = preload("res://world/real/real_track.gd")
-const Themes = preload("res://world/themes.gd")
-## What the tunnel's reflection probes see (besides layer 1 for everybody).
-const PROBE_LAYER := 1 << 18
 ## Small things are left out further away than this (m).
 const REACH := {"kerbs": 330.0, "paint": 700.0, "bollards": 420.0, "fenders": 420.0, "boulders": 900.0}
 const TEX := "res://assets/real/tex/land/"
@@ -18,8 +15,8 @@ const TEX := "res://assets/real/tex/land/"
 
 static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var root := RealTrack.root(node, "land")
-	var mats := {"ground": ground_material(site), "walls": wall_material(), "far": far_material(site), "houses": _hazy(site, "land_houses"),
-		"tunnel": lining_material(), "lamps": _lamps(), "view": _hazy(site, "land_view"),
+	var mats := {"ground": ground_material(site), "walls": wall_material(), "far": far_material(), "houses": _material("land_houses"),
+		"tunnel": lining_material(), "lamps": _lamps(), "view": _material("land_view"),
 		"paint": _paint(), "kerbs": null, "iron": _iron()}
 	mats.kerbs = mats.walls
 	var baked: Node3D = load(site.path("land.scn")).instantiate()
@@ -28,8 +25,6 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 		g.material_override = mats[kind]
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "walls" or kind == "tunnel" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.visibility_range_end = REACH.get(String(g.name).get_slice("_", 0), 0.0)
-		if kind in ["tunnel", "lamps", "view"]:
-			g.layers |= PROBE_LAYER
 	root.add_child(baked)
 	root.add_child(_sea(site))
 	if FileAccess.file_exists(site.path("tunnel.json")):
@@ -50,7 +45,7 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 
 
 ## The light in the tunnel for what is not the lining (the road, the barriers, the cars): a row of small lamps without
-## shadows, bluish ones at the openings, and reflection probes that swap the sky's light for a dim, warm one.
+## shadows and bluish ones at the openings. (The dim light all round and the reflections in there are world/real/air.gd's.)
 static func _tunnel_light(t: Dictionary) -> Node3D:
 	var n := Node3D.new()
 	n.name = "tunnel_light"
@@ -58,22 +53,6 @@ static func _tunnel_light(t: Dictionary) -> Node3D:
 		n.add_child(_omni("lamp_%d" % i, t.lights[i], Color(1.0, 0.93, 0.82), 2.0, 15.0))
 	for i in (t.daylights as Array).size():
 		n.add_child(_omni("day_%d" % i, t.daylights[i], Color(0.80, 0.90, 1.0), 1.6, 9.0))
-	for b: Dictionary in t.boxes:
-		var p := ReflectionProbe.new()
-		p.position = Vector3(b.at[0], b.at[1], b.at[2])
-		p.rotation.y = b.yaw
-		p.size = Vector3(b.size[0], b.size[1], b.size[2])
-		p.origin_offset = Vector3(0.0, -0.6, 0.0)
-		p.interior = true
-		p.box_projection = true
-		p.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-		p.ambient_color = Color(1.0, 0.90, 0.76)
-		p.ambient_color_energy = 0.07
-		p.cull_mask = PROBE_LAYER
-		p.reflection_mask = 0xFFFFF
-		p.max_distance = 60.0
-		p.update_mode = ReflectionProbe.UPDATE_ONCE
-		n.add_child(p)
 	return n
 
 
@@ -93,8 +72,7 @@ static func _omni(nm: String, at: Array, col: Color, energy: float, reach: float
 
 
 static func _paint() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://world/real/land_paint.gdshader")
+	var m := _material("land_paint")
 	m.set_shader_parameter("tex_a", load(TEX + "albedo.webp"))
 	return m
 
@@ -108,8 +86,7 @@ static func _iron() -> StandardMaterial3D:
 
 
 static func lining_material() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://world/real/land_tunnel.gdshader")
+	var m := _material("land_tunnel")
 	m.set_shader_parameter("tex_a", load(TEX + "albedo.webp"))
 	return m
 
@@ -131,7 +108,7 @@ static func _sea(site: Site) -> MeshInstance3D:
 	pm.subdivide_width = 15
 	pm.subdivide_depth = 15
 	mi.mesh = pm
-	var m := _hazy(site, "land_sea")
+	var m := _material("land_sea")
 	m.set_shader_parameter("waves", load(TEX + "water.png"))
 	m.set_shader_parameter("shore", load(site.path("land_shore.png")))
 	mi.material_override = m
@@ -139,26 +116,20 @@ static func _sea(site: Site) -> MeshInstance3D:
 	return mi
 
 
-## A material whose shader brings its own air (land_haze.gdshaderinc), in the colour and distances of the theme's fog.
-static func _hazy(site: Site, shader: String) -> ShaderMaterial:
+static func _material(shader: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/real/%s.gdshader" % shader)
-	var fog: Dictionary = Themes.get_theme(site.track.theme)["fog"]
-	m.set_shader_parameter("haze_color", Themes.col(fog["color"]))
-	m.set_shader_parameter("haze_near", float(fog["near"]))
-	m.set_shader_parameter("haze_far", float(fog["far"]))
 	return m
 
 
-static func far_material(site: Site) -> ShaderMaterial:
-	var m := _hazy(site, "land_far")
+static func far_material() -> ShaderMaterial:
+	var m := _material("land_far")
 	m.set_shader_parameter("tex_a", load(TEX + "albedo.webp"))
 	return m
 
 
 static func ground_material(site: Site) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://world/real/land_ground.gdshader")
+	var m := _material("land_ground")
 	m.set_shader_parameter("tex_a", load(TEX + "albedo.webp"))
 	m.set_shader_parameter("tex_n", load(TEX + "detail.webp"))
 	m.set_shader_parameter("mask", load(site.path("land_mask.png")))
@@ -167,8 +138,7 @@ static func ground_material(site: Site) -> ShaderMaterial:
 
 
 static func wall_material() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://world/real/land_wall.gdshader")
+	var m := _material("land_wall")
 	m.set_shader_parameter("tex_a", load(TEX + "albedo.webp"))
 	m.set_shader_parameter("tex_n", load(TEX + "detail.webp"))
 	return m

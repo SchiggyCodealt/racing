@@ -1,6 +1,5 @@
 shader_type spatial;
 // land_houses.gdshader (v8.0): the towns on the far hills, one box a house. Instance data: R random, G B A size / 64 m.
-#include "res://world/real/land_haze.gdshaderinc"
 
 varying vec3 wp;
 varying flat vec3 wall;
@@ -39,5 +38,4 @@ void fragment() {
 	ALBEDO = a;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
-	FOG = haze(wp, CAMERA_POSITION_WORLD);
 }

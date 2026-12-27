@@ -5,6 +5,7 @@ quays and the hand-set terraces below are exact; the streets get smooth profiles
 surface that keeps the model's slopes; faults (walls and cliffs) cut it, so both sides stay flat up to the step."""
 import sys,os,time;sys.path.insert(0,'/tmp/land/py')
 from common import *
+import shapely
 from scipy.ndimage import map_coordinates,gaussian_filter,distance_transform_edt,binary_dilation,grey_opening
 from scipy.sparse import coo_matrix,diags
 from scipy.sparse.linalg import spsolve,cg
@@ -45,6 +46,9 @@ for f in layer('land'):
         for l in lines(f):
             m=np.mean(l,0)
             if X0<m[0]<X1 and Z0<m[1]<Z1 and not(-140<m[0]<60 and 515<m[1]<550): cliffs.append(('cliff',l))
+# (the model smooths the Rock's north edge away: it stands this high right behind its face)
+_l=LineString(RN);_b=Polygon(RN+[(330,520),(150,590),(-60,610),(-214,620)]);_m=inside(_b,X,Z);_d=shapely.distance(_l,shapely.points(X[_m],Z[_m]))
+D[_m]=np.maximum(D[_m],np.where(_d<45,np.interp(X[_m],[-214,-190,-160,-120,-40,60,200,290,330],[15,22,31,39,43,45,44,38,24])+_d*.12,0))
 # sheer cliffs: beside a cliff line the model is read further away from it, on both sides
 def dist_side(l):
     P=[];N=[];l=np.array(l,float)
@@ -182,7 +186,7 @@ for a,b,c in pairs:
     dd=np.hypot(xx-t*(pb[0]-pa[0]),zz-t*(pb[1]-pa[1]));u=np.where(dd<=w,(1.05-dd/w)**2*(WID[c]**2),0)
     wt[k0:k1,i0:i1]+=u;acc[k0:k1,i0:i1]+=u*(v[a]+(v[b]-v[a])*t)
 m=wt>0;soft[m]=acc[m]/wt[m];sw[m]=np.minimum(wt[m]/20.,1.)*3.
-near=(e.reshape(D.shape)<6);sw[near]*=.15
+near=(e.reshape(D.shape)<6);sw[near]*=.15;q=np.zeros(D.shape,bool);q[_m]=_d<26;sw[q]=0       # (no street climbs the Rock's face)
 t0=time.time();h=solve(known,D,(STEP/70)**2,soft,sw,hn);print('pass 2',round(time.time()-t0,1),'s')
 h[land]=np.maximum(h[land],1.5)
 d,(k,i)=distance_transform_edt(~land,return_indices=True);full=h[k,i];np.save(f'{TMP}/h.npy',full)       # (for the mesh: land heights run on under the sea)

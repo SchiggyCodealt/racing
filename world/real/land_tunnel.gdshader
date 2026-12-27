@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled;
 // same at every quality, and the sun or the sky can't leak in. UV = metres along the lap, metres up the wall.
 
 uniform sampler2DArray tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 lamp_color : source_color = vec3(1.0, 0.955, 0.87);
+uniform vec3 lamp_color : source_color = vec3(1.0, 0.965, 0.90);
 uniform vec3 day_color : source_color = vec3(0.86, 0.94, 1.0);
 uniform float lamp_energy = 1.25;
 uniform float day_energy = 1.15;
@@ -33,7 +33,7 @@ void fragment() {
 		float rail = 1.0 - smoothstep(0.03, 0.045 + px, abs(UV.y - 3.36));
 		vec2 q = abs(fract(vec2(UV.x / 2.75, (UV.y - 1.08) / 1.10)) - 0.5) * vec2(2.75, 1.10);
 		float joint = 1.0 - smoothstep(0.008, 0.02 + px, min(1.375 - q.x, 0.55 - q.y));
-		vec3 cream = vec3(0.70, 0.67, 0.60) * mix(0.72, 1.05, s);
+		vec3 cream = vec3(0.72, 0.71, 0.67) * mix(0.72, 1.05, s);
 		cream *= 1.0 - joint * 0.55 * clamp(1.0 - px * 12.0, 0.15, 1.0);
 		cream *= mix(0.62, 1.0, smoothstep(1.0, 1.9, UV.y + s * 0.3)); // road dirt
 		a = conc * mix(0.42, 0.60, s);
