@@ -109,6 +109,8 @@ func classic_env() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 16.0
+	env.tonemap_agx_white = 16.29
+	env.tonemap_agx_contrast = 1.25
 	env.fog_enabled = haze
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_density = 1.0
@@ -130,7 +132,10 @@ func classic_env() -> void:
 	env.ssao_detail = 0.5
 	env.ssao_light_affect = 0.0
 	env.ssil_enabled = false
+	env.ssil_radius = 5.0
+	env.ssil_intensity = 1.0
 	env.ssr_enabled = false
+	env.ssr_max_steps = 64
 	env.sdfgi_enabled = false
 	env.adjustment_enabled = false
 	env.adjustment_brightness = 1.0

@@ -17,8 +17,8 @@ extends Node
 ##
 ## Also here: the threaded track switch (World.build_track_node on a WorkerThreadPool task,
 ## so the menu never hitches while a new track is built), the graphics quality (the
-## "quality" setting: High = start high with the frame-time governor stepping down to medium
-## and low when frames are slow, as the web game; Low = pinned low) and the display settings
+## "quality" setting: the picked level, and while a race runs too slowly the frame-time governor
+## steps down from it, never up; Low = pinned low; v8.0: Ultra and Medium can be picked too) and the display settings
 ## (fullscreen, vsync; the interface size is UiRoot's), the save data wiring (UiData reads
 ## sim/save.gd's file), the AI networks (one per car, from the save file; the AI lab,
 ## Watch the AI and a duel with "My AI" use the picked car's; loaded and saved through file
@@ -52,7 +52,7 @@ extends Node
 ## the interface's clicks come through UiSound (ui/ui_sound.gd), a purchase rings the till, a refusal
 ## buzzes.
 ##
-## Command line (after "--"; tools and the end-to-end tests): gfx=high|medium|low pins the
+## Command line (after "--"; tools and the end-to-end tests): gfx=ultra|high|medium|low pins the
 ## quality (governor off), save=<path> uses another save file, track=<id> starts on that track.
 
 const AiLink := preload("res://game/ai_link.gd")
@@ -105,7 +105,7 @@ func _ready() -> void:
 	get_window().title = TITLE
 	if options.has("save"):
 		SaveData.use_file(str(options.save))
-	if ["high", "medium", "low"].has(str(options.get("gfx", ""))):
+	if World.Themes.QUALITY.has(str(options.get("gfx", ""))):
 		forced_quality = str(options.gfx)
 
 	input = GameInput.new()
@@ -776,7 +776,7 @@ func _on_setting_changed(key: String, _value: Variant) -> void:
 		audio.apply_settings()
 
 
-## The graphics quality: the setting (High: the governor may step down; Low: pinned), or the
+## The graphics quality: the setting (the governor may step down from it; Low: pinned), or the
 ## command line's gfx= (pinned).
 func _apply_quality() -> void:
 	if forced_quality != "":
@@ -785,7 +785,7 @@ func _apply_quality() -> void:
 		return
 	var q := str(UiData.get_setting("quality"))
 	world.auto_quality = q != "low"
-	world.set_quality("low" if q == "low" else "high")
+	world.set_quality(q if World.Themes.QUALITY.has(q) else "high")
 
 
 ## Fullscreen and vsync as saved (the Settings screen applies changes itself).

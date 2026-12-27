@@ -1143,7 +1143,8 @@ func settings_set() -> void:
 	check(menu.page() == st and st.part == "display", "O opens the settings, at Display")
 	await key(KEY_RIGHT) # into the rows: Fullscreen
 	await key(KEY_DOWN)
-	await key(KEY_RIGHT) # Graphics High -> Low
+	await key(KEY_RIGHT) # Graphics High -> Medium
+	await key(KEY_RIGHT) # -> Low
 	await key(KEY_DOWN)
 	await key(KEY_ENTER) # Vertical sync On -> Off
 	await key(KEY_DOWN)

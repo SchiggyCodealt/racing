@@ -851,6 +851,7 @@ static func clear_new_tracks(id: String = "") -> void:
 ## "grime", v6.12's "vol_master", "vol_music", "vol_sfx", "vol_engine", "mute_unfocused"), from
 ## the save file in the game. Quality "auto" (the save file's default: start high and let
 ## the frame-time governor step down) reads as "high", the Settings screen's matching choice.
+## (v8.0: "ultra" | "high" | "medium" | "low".)
 static func get_setting(key: String) -> Variant:
 	if _save:
 		var d: Variant = SETTING_DEFAULTS.get(key)

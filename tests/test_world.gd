@@ -84,6 +84,12 @@ func _themes(t) -> void:
 		var d: Dictionary = Themes.QUALITY[q]
 		t.check(d.has("scenery") and d.has("shadow") and d.has("tufts") and d.has("lamp_lights") and d.has("terrain_shadows"), "quality %s complete" % q)
 	var low: Dictionary = Themes.QUALITY["low"]
+	# v8.0: ultra above high; the realistic part of each level (world/real/) gets lighter level by level
+	var falls := true
+	for k: String in ["shadow", "shadow_dist", "splits", "msaa", "ssao", "plants", "plant_near", "plant_far", "grass", "fall"]:
+		for i in Themes.QUALITY_ORDER.size() - 1:
+			falls = falls and float(Themes.QUALITY[Themes.QUALITY_ORDER[i]]["real"][k]) >= float(Themes.QUALITY[Themes.QUALITY_ORDER[i + 1]]["real"][k])
+	t.check(Themes.QUALITY_ORDER == ["ultra", "high", "medium", "low"] and Themes.QUALITY.keys() == Themes.QUALITY_ORDER and falls, "four levels, each lighter than the one before")
 	t.check(not low["bloom"] and not low["ssao"] and not low["tufts"] and float(low["scenery"]) < 0.5 and int(low["msaa"]) == 0, "low stays light")
 	var w := World.new()
 	var auroras := []
@@ -97,6 +103,52 @@ func _themes(t) -> void:
 	w.set_quality("low")
 	t.check(w.quality == "low" and w.sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL and not w.env.glow_enabled, "World.set_quality(low)")
 	w.free()
+	_real_light(t)
+
+
+## v8.0: the realistic light of a track with a real place (world/real/air.gd), and not a trace of it on the others.
+func _real_light(t) -> void:
+	var props := func(o: Object) -> Dictionary:
+		var d := {}
+		for p: Dictionary in o.get_property_list():
+			if int(p.usage) & PROPERTY_USAGE_STORAGE and p.name != "sky" and p.name != "script":
+				d[p.name] = o.get(p.name)
+		return d
+	var tr := Tracks.build("monaco")
+	var site := Site.of(tr)
+	var fresh := World.new()
+	fresh.set_theme("alpine")
+	var w := World.new()
+	w.set_theme("riviera")
+	var plain: bool = w.air == null
+	w.set_theme("riviera", site)
+	var on: bool = w.air != null and w.env.sky.sky_material != w.sky_mat and w.env.tonemap_mode != fresh.env.tonemap_mode and w.sun_dir.z > 0.0
+	t.check(plain and on, "riviera: the classic look without a site, the realistic light with it")
+	for q: String in Themes.QUALITY_ORDER:
+		w.set_quality(q)
+		on = on and is_equal_approx(w.sun.directional_shadow_max_distance, float(Themes.QUALITY[q]["real"]["shadow_dist"]))
+	t.check(on, "its shadows follow the realistic part of every quality level")
+	var seen := []
+	for k: String in World.Air.WEATHERS:
+		w.set_weather(k)
+		seen.append(w.air.weather)
+	t.check(seen == World.Air.WEATHERS.keys(), "every weather can be set: %s" % [seen])
+	w.set_quality("high")
+	w.set_theme("alpine")
+	var a: Dictionary = props.call(fresh.env)
+	var b: Dictionary = props.call(w.env)
+	var sa: Dictionary = props.call(fresh.sun)
+	var sb: Dictionary = props.call(w.sun)
+	var off := []
+	for k: String in a:
+		if a[k] != b[k]:
+			off.append(k)
+	for k: String in sa:
+		if sa[k] != sb[k]:
+			off.append("sun " + k)
+	t.check(w.air == null and w.env.sky.sky_material == w.sky_mat and off.is_empty(), "back on a classic track nothing of it is left %s" % [off])
+	w.free()
+	fresh.free()
 
 
 func _cars(t) -> void:

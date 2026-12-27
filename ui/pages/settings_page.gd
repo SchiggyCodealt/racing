@@ -16,8 +16,8 @@ const KeyCap := preload("res://ui/key_cap.gd")
 const PARTS := [
 	{"id": "display", "name": "Display", "rows": [
 		{"key": "fullscreen", "label": "Fullscreen", "type": "toggle", "hint": "Fill the whole screen instead of a window."},
-		{"key": "quality", "label": "Graphics", "type": "choice", "options": [["high", "High"], ["low", "Low"]],
-			"hint": "Low draws less scenery and fewer effects, for slower PCs."},
+		{"key": "quality", "label": "Graphics", "type": "choice", "options": [["ultra", "Ultra"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]],
+			"hint": "Ultra is for strong graphics cards, Low for slow PCs."},
 		{"key": "vsync", "label": "Vertical sync", "type": "toggle", "hint": "No tearing, a little more input lag."},
 		{"key": "ui_scale", "label": "Interface size", "type": "choice", "options": [["auto", "Full"], [0.9, "90 %"], [0.8, "80 %"], [0.7, "70 %"]],
 			"hint": "Smaller menus and race display, with more room around them."},
