@@ -514,6 +514,12 @@ class NitroRefill:
 const CAP_GAIN: float = 0.5
 
 
+## The governor at work: `ctrl`'s throttle held back so that the car keeps to `cap` (m/s; INF: left as it is).
+static func govern(ctrl: Car.Controls, car: Car, cap: float) -> void:
+	if cap < INF:
+		ctrl.throttle = minf(ctrl.throttle, clampf((cap - car.speed) * CAP_GAIN, -1.0, 1.0))
+
+
 ## Driver for a single AI car (Watch the AI, the AI ghost, the AI opponents).
 ## Call drive() once per physics step before car.step().
 class AIDriver:
@@ -523,8 +529,8 @@ class AIDriver:
 	## ray distances (m) of the last drive()
 	var rays := PackedFloat32Array()
 	var ctrl := Car.Controls.new()
-	## Top speed (m/s) the driver keeps to (INF: none, the network as it is). Training never
-	## sets it: only the AI opponents' skill levels (sim/opponents.gd) do.
+	## Top speed (m/s) the driver keeps to (INF: none, the network as it is): the AI opponents' skill
+	## levels (sim/opponents.gd). Only their own training knows it too (Trainer's speed_caps).
 	var speed_cap: float = INF
 	## (v6.15) Refill the car's nitro tank from clean gates (NitroRefill), as in training. Off in races
 	## against the AI (no nitro for anyone there: the mode empties the tank too).
@@ -548,6 +554,5 @@ class AIDriver:
 			refills.update(car, race, track.closed) # (the last step's wall contact and gates)
 		Sensors.sense(track, car, inputs, rays)
 		Sensors.drive_network(net, inputs, mirrored, ctrl)
-		if speed_cap < INF:
-			ctrl.throttle = minf(ctrl.throttle, clampf((speed_cap - car.speed) * CAP_GAIN, -1.0, 1.0))
+		Sensors.govern(ctrl, car, speed_cap)
 		return ctrl

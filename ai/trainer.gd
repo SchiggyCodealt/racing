@@ -137,6 +137,8 @@ class Agent:
 
 var cfg: Dictionary = {}
 var tracks: Array[BuiltTrack] = []
+## (v7.5.0) the speed each of `tracks`' runs is held to (m/s, INF: none), see _init's speed_caps
+var speed_caps := PackedFloat64Array()
 var population: Population
 var sizes: PackedInt32Array = PackedInt32Array()
 var generation: int = 0
@@ -172,6 +174,7 @@ var fleet: Object = null
 ## why the native path is not used ("" when it is)
 var native_note: String = ""
 var _fleet_track: BuiltTrack = null
+var _fleet_cap: float = INF
 var _fleet_nets_gen: int = -1
 var _synced_step: int = -1
 var _steps: int = 0
@@ -190,7 +193,9 @@ var _mirrored := PackedFloat32Array()
 ## threads (FleetSim threads, default 1; 0 = one per core, at most 8),
 ## native_class (tests: the class to use instead of "FleetSim"; a missing one = the fallback),
 ## spec (v6.11: the CarSpec to drive, car_id's with upgrades, Upgrades.spec(); default the stock car),
-## nitro (v6.15: false = no nitro, every tank empty and no refills; default true).
+## nitro (v6.15: false = no nitro, every tank empty and no refills; default true),
+## speed_caps (v7.5.0: the AI opponents' training: for each of the tracks the speed its runs are held to,
+## Sensors.govern, m/s, INF = none; the same track may be there several times. Default: none anywhere).
 func _init(opts: Dictionary) -> void:
 	for k: String in DEFAULT_TRAINING:
 		cfg[k] = opts.get(k, DEFAULT_TRAINING[k])
@@ -208,6 +213,9 @@ func _init(opts: Dictionary) -> void:
 		cfg.car_id = Cars.DEFAULT_CAR
 	for t: Variant in opts.tracks:
 		tracks.append(t as BuiltTrack)
+	speed_caps = PackedFloat64Array(opts.get("speed_caps", []))
+	while speed_caps.size() < tracks.size():
+		speed_caps.append(INF)
 	# (v6.11: opts.spec, the car with the player's upgrades, sim/upgrades.gd; else the stock car)
 	spec = opts.spec if opts.get("spec") is CarSpec and (opts.spec as CarSpec).id == cfg.car_id else Cars.spec(cfg.car_id)
 	_mirrored.resize(Sensors.INPUT_COUNT)
@@ -292,6 +300,7 @@ func _start_native(threads: int, cls: String = "FleetSim") -> void:
 		return
 	fleet.call("set_spec", Trainer.spec_data(spec))
 	fleet.call("set_rules", rules_data())
+	_fleet_cap = speed_caps[track_pos]
 	set_threads(threads)
 
 
@@ -326,6 +335,7 @@ func rules_data() -> Dictionary:
 	d.wall_hit = cfg.wall_hit
 	d.laps = cfg.laps
 	d.nitro = cfg.nitro
+	d.speed_cap = speed_caps[track_pos]
 	return d
 
 
@@ -430,6 +440,9 @@ func begin_track_run() -> void:
 		if _fleet_track != t:
 			fleet.call("set_track", Trainer.track_data(t, cfg.laps, spec))
 			_fleet_track = t
+		if _fleet_cap != speed_caps[track_pos]:
+			fleet.call("set_rules", rules_data())
+			_fleet_cap = speed_caps[track_pos]
 		if _fleet_nets_gen != generation:
 			fleet.call("set_networks", sizes, population.all_params(), population.size())
 			_fleet_nets_gen = generation
@@ -521,6 +534,7 @@ func step(dt: float) -> void:
 		_gd_car_steps += 1
 		Sensors.sense(t, car, a.inputs, a.rays)
 		Sensors.drive_network(a.net, a.inputs, _mirrored, _ctrl)
+		Sensors.govern(_ctrl, car, speed_caps[track_pos])
 		car.step(t, _ctrl, dt)
 		if t.open_edges:
 			# (v6.27) training has no cones: each time the car goes out over the cone line it pays one
@@ -809,6 +823,10 @@ func export_network(net: NeuralNetwork, fitness: float) -> Dictionary:
 	var hist: Array = []
 	for h in history.slice(maxi(0, history.size() - 500)):
 		hist.append(h.duplicate())
+	var settings: Dictionary = {populationSize = cfg.population_size, mutationRate = cfg.mutation_rate, laps = cfg.laps, walls = cfg.walls,
+		wallSecond = cfg.wall_second, wallHit = cfg.wall_hit}
+	if speed_caps.count(INF) < speed_caps.size():
+		settings.speedCaps = Array(speed_caps).map(func(cap: float) -> Variant: return cap if cap < INF else null)
 	return {
 		format = NETWORK_FORMAT,
 		version = NETWORK_FILE_VERSION,
@@ -819,8 +837,7 @@ func export_network(net: NeuralNetwork, fitness: float) -> Dictionary:
 		generation = generation,
 		fitness = fitness,
 		trainedOn = ids,
-		settings = {populationSize = cfg.population_size, mutationRate = cfg.mutation_rate, laps = cfg.laps, walls = cfg.walls,
-			wallSecond = cfg.wall_second, wallHit = cfg.wall_hit},
+		settings = settings,
 		bestTimes = best_times.duplicate(true),
 		history = hist,
 		network = net.to_json(),

@@ -17,8 +17,12 @@ extends SceneTree
 ##       a corner helps the others; same seed as --train); every --every generations the best network
 ##       drives a whole race, and the run stops when --patience generations went by without a race
 ##       PATIENCE_GAIN better than the best so far (and at --tune-gens more generations in any case).
-##       The network with the best race is kept, its walls counted (cost_of; the stored one when
-##       nothing beat it). A tuned track loses its levels: run the levels again.
+##       On a track with walls every car drives flat out and then again held to the speed caps of
+##       SLOW_LEVELS: a network that only ever drove flat out leans on the inside walls when a level's
+##       cap makes it slower than it learned to steer for (--flat-out leaves these runs out, a third of
+##       the work: for the first passes). The network with the best race is kept, its walls counted,
+##       those in the slower levels' races too (cost_of; the stored one when nothing beat it). A tuned
+##       track loses its levels: run the levels again.
 ##   godot --headless --path . --script res://tools/opponents.gd -- [options]
 ##       the levels: from Elite down to Rookie, a speed cap is searched so the race takes
 ##       Opponents.LEVELS pace × the car's author time, and at least Opponents.MIN_GAP × the level
@@ -30,7 +34,7 @@ extends SceneTree
 ## Options: --cars=a,b  --tracks=a,b (only these), --threads=N (FleetSim threads when training,
 ##          race threads otherwise; default 3), --gens=80 --every=20 --max-gens=300, --retrain
 ##          (train tracks that already have a network for the current version of the track),
-##          --tune-gens=240 --patience=80 (--tune), --pass=N (--tune: skip what has been through N
+##          --tune-gens=240 --patience=80 --flat-out (--tune), --pass=N (--tune: skip what has been through N
 ##          passes, so a stopped one goes on where it was), --from=<folder> (--tune: the other cars'
 ##          networks come from the files there, a copy made before the pass, so the order the cars are
 ##          tuned in makes no difference), --share=k/n (--train and --tune: every n-th job from the
@@ -47,7 +51,7 @@ const METHOD: String = "one network per track and car, trained on that track in 
 	"FleetSim, 80 cars, mutation 0.1, hidden 12, seed 1000 × (car index + 1) + track index) until the best network's whole race " + \
 	"beats the gold medal, then trained on until many generations bring no race 0.3 % better; on tracks with walls (v7.5.0) from " + \
 	"all nine cars' networks, two laps a run on circuits, and the walls cost points (each second against one 4 s, each m/s one takes " + \
-	"0.2 s); each level drives it in that car with a speed cap set so the race takes the level's pace × the stock car's author time " + \
+	"0.2 s), those that leaned on walls at a slower level flat out and held to a Pro's and a Rookie's speed cap; each level drives it in that car with a speed cap set so the race takes the level's pace × the stock car's author time " + \
 	"(at least 1.04 × the level above; no cap where the network is not faster); times measured with ai/opponent_race.gd (the " + \
 	"game's AI ghost race)"
 ## A level's race is accepted within this share of its target time.
@@ -56,6 +60,8 @@ const TOLERANCE: float = 0.012
 const PATIENCE_GAIN: float = 0.003
 ## (v7.5.0) Laps a training run on a circuit raced over several laps.
 const RUN_LAPS: int = 2
+## (v7.5.0, --tune on tracks with walls) The levels whose speed caps every car also trains at.
+const SLOW_LEVELS: PackedStringArray = ["pro", "rookie"]
 
 ## (--walls-cost) How many times the usual walls cost in this run.
 static var walls_times: float = 1.0
@@ -177,9 +183,36 @@ static func run_laps(t: BuiltTrack) -> int:
 	return mini(RUN_LAPS, t.laps) if t.closed else 1
 
 
-## (v7.5.0) What a race (OpponentRace.run's result) counts as: its time and what its walls cost, in seconds.
+## (v7.5.0) What a race (OpponentRace.run's result) counts as: its time and what its walls cost, in seconds,
+## with what the walls cost in the slower levels' races (trial()).
 static func cost_of(r: Dictionary) -> float:
-	return r.time + wall_cost(r) if r.finished else INF
+	return r.time + wall_cost(r) + float(r.get("slow_cost", 0.0)) if r.finished else INF
+
+
+## The speed caps a race of the levels below Elite takes, estimated from the flat-out race `r` (with its trace):
+## {level: cap}, INF where it is too slow to need one.
+static func slow_caps(t: BuiltTrack, car_id: String, r: Dictionary) -> Dictionary:
+	var author: float = float(Medals.medal_times(t, car_id).author)
+	var out: Dictionary = {}
+	for id: String in Opponents.ids():
+		var target: float = float(Opponents.level(id).pace) * author
+		if id != "elite":
+			out[id] = _cap(_solve_cap(r.speeds, target, r.top)) if r.time < target * (1.0 - TOLERANCE) else INF
+	return out
+
+
+## `net`'s whole race flat out and what walls cost it in the races at `caps`: OpponentRace.run's result with
+## slow_cost (s; INF when one doesn't finish) and slow_walls (s against a wall in them).
+static func trial(net: NeuralNetwork, t: BuiltTrack, car_id: String, caps: Dictionary) -> Dictionary:
+	var r: Dictionary = OpponentRace.run(net, t, car_id)
+	r.slow_cost = 0.0
+	r.slow_walls = 0.0
+	for id: String in caps:
+		if caps[id] < INF and r.finished:
+			var s: Dictionary = OpponentRace.run(net, t, car_id, caps[id])
+			r.slow_cost += wall_cost(s) if s.finished else INF
+			r.slow_walls += s.wall_steps / 60.0
+	return r
 
 
 static func wall_cost(r: Dictionary) -> float:
@@ -215,7 +248,8 @@ static func kept_file(f: Dictionary) -> Dictionary:
 static func _race_text(r: Dictionary) -> String:
 	if not r.finished:
 		return "dnf"
-	return _fmt(r.time) + (" (walls %.1f s, %.0f m/s)" % [r.wall_steps / 60.0, r.wall_speed] if r.wall_steps > 0 else "")
+	return _fmt(r.time) + (" (walls %.1f s, %.0f m/s)" % [r.wall_steps / 60.0, r.wall_speed] if r.wall_steps > 0 else "") + \
+		(" (slower %.1f s)" % r.slow_walls if float(r.get("slow_walls", 0.0)) > 0.0 else "")
 
 
 func _train(cars: PackedStringArray, track_ids: PackedStringArray) -> int:
@@ -305,7 +339,7 @@ func _tune(cars: PackedStringArray, track_ids: PackedStringArray) -> int:
 			var o: Variant = (read_file(c, from).tracks as Dictionary).get(j.track) if c != j.car else null
 			if o is Dictionary and JsMath.same(o.get("sig"), t.signature()):
 				others.append(Trainer.parse_network_file(o.network).net)
-		var e: Dictionary = tune_one(t, j.car, old, others, every, more, patience, threads)
+		var e: Dictionary = tune_one(t, j.car, old, others, every, more, patience, threads, not t.open_edges and not _opt.has("flat-out"))
 		if pass_no > 0:
 			e.tuned.pass = pass_no
 		store(j.car, j.track, e)
@@ -328,16 +362,29 @@ static func crowd(own: NeuralNetwork, others: Array[NeuralNetwork], size: int, m
 	return pop
 
 
-## Train track `t`'s stored network (`old`, the file's entry) on with the `others`' help; the new entry (the
-## old network when nothing beat its race; its levels cleared either way).
+## Train track `t`'s stored network (`old`, the file's entry) on with the `others`' help, with `slow` also at the
+## slower levels' speed caps; the new entry (the old network when nothing beat its race; its levels cleared
+## either way).
 static func tune_one(t: BuiltTrack, car_id: String, old: Dictionary, others: Array[NeuralNetwork], every: int, more: int, patience: int,
-		threads: int) -> Dictionary:
+		threads: int, slow: bool) -> Dictionary:
 	NeuralNetwork.rng.seed = seed_of(car_id, t.id)
 	var parsed: Dictionary = Trainer.parse_network_file(old.network)
-	var first: Dictionary = OpponentRace.run(parsed.net, t, car_id)
+	var caps: Dictionary = {}
+	if slow:
+		var flat: Dictionary = OpponentRace.run(parsed.net, t, car_id, INF, OpponentRace.MAX_TIME, true)
+		if flat.finished:
+			caps = slow_caps(t, car_id, flat)
+	var runs: Array = [t]
+	var run_caps: Array = [INF]
+	for id: String in SLOW_LEVELS:
+		if caps.get(id, INF) < INF:
+			runs.append(t)
+			run_caps.append(caps[id])
+	var first: Dictionary = trial(parsed.net, t, car_id, caps)
 	var meta: Dictionary = (old.network as Dictionary).duplicate()
 	meta.erase("fitness") # (scored by itself: the first generation decides)
-	var trainer: Trainer = trainer_for(t, car_id, threads, {population = crowd(parsed.net, others, 80, 0.1), seed_meta = meta})
+	var trainer: Trainer = trainer_for(t, car_id, threads, {tracks = runs, speed_caps = run_caps,
+		population = crowd(parsed.net, others, 80, 0.1), seed_meta = meta})
 	var g0: int = trainer.generation
 	var t0: int = Time.get_ticks_msec()
 	var best: Dictionary = {cost = cost_of(first), race = first, file = {}, gen = g0}
@@ -351,7 +398,7 @@ static func tune_one(t: BuiltTrack, car_id: String, old: Dictionary, others: Arr
 		if trainer.best_fitness > evaluated:
 			evaluated = trainer.best_fitness
 			var file: Dictionary = trainer.export_best()
-			var r: Dictionary = OpponentRace.run(Trainer.parse_network_file(file).net, t, car_id)
+			var r: Dictionary = trial(Trainer.parse_network_file(file).net, t, car_id, caps)
 			line.append("%d %s" % [trainer.generation - g0, _race_text(r)])
 			if cost_of(r) < best.cost:
 				if cost_of(r) < best.cost * (1.0 - PATIENCE_GAIN):

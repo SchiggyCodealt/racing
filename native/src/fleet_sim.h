@@ -43,6 +43,7 @@ struct Rules {
 	double wall_second = 0.0, wall_hit = 0.0;
 	int laps = 1;
 	bool nitro = true; // (v6.15) false: empty tanks, no refills (Trainer cfg.nitro)
+	double speed_cap = INFINITY; // (v7.5.0) the speed the cars are held to (Sensors.govern), m/s
 };
 
 // One car of the run (Trainer.Agent with its RaceState).

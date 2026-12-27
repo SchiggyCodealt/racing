@@ -46,6 +46,7 @@ constexpr double AIM_BASE = 10.0, AIM_TIME = 0.6, AIM_FAR = 2.5;
 constexpr double TURN_FROM = 25.0, TURN_TO = 60.0, TURN_SCALE = 1.6;
 constexpr double CORNER_WINDOWS[3][2] = { { 0, 50 }, { 50, 110 }, { 110, 200 } };
 constexpr double CORNER_GRIP = 14.5, MARGIN_SCALE = 20.0, PLAN_SCALE = 10.0;
+constexpr double CAP_GAIN = 0.5; // the governor (Sensors.govern)
 constexpr int MIRROR_NEGATE[5] = { NR + 1, NR + 2, NR + 3, NR + 4, NR + 5 };
 // steps per thread chunk (must stay well under 5 s of steps, see the header)
 constexpr int CHUNK = 60;
@@ -401,6 +402,7 @@ void FleetSim::set_rules(const Dictionary &d) {
 	r.wall_hit = num(d, "wall_hit", 0.0);
 	r.laps = (int)(int64_t)d.get("laps", 1);
 	r.nitro = (bool)d.get("nitro", true);
+	r.speed_cap = num(d, "speed_cap", INFINITY);
 }
 
 // The networks of the population: layer sizes and every network's weights and biases,
@@ -607,6 +609,13 @@ void FleetSim::drive(int k, Agent &a) const {
 	a.ctrl.throttle = out[1];
 	a.ctrl.handbrake = false;
 	a.ctrl.nitro = out[2] > 0.0f ? (double)out[2] : 0.0;
+	if (rules.speed_cap < INFINITY) { // (v7.5.0: Sensors.govern)
+		double hold = (rules.speed_cap - a.car.speed) * CAP_GAIN;
+		hold = hold < -1.0 ? -1.0 : (hold > 1.0 ? 1.0 : hold);
+		if (hold < a.ctrl.throttle) {
+			a.ctrl.throttle = hold;
+		}
+	}
 }
 
 // Car.add_nitro(): a share of a tank, clamped to 0..1.
