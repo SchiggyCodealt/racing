@@ -36,7 +36,7 @@ const SHOTS := {
 	"dune-sea": {"f": 0.5500, "side": -7.0},
 	"frozen-lake": {"f": 0.7167, "side": 7.0},
 	"monsoon-trail": {"f": 0.0500, "side": 7.0},
-	"monaco": {"f": 0.5500, "side": -7.0},
+	"monaco": {"f": 0.372, "back": 16.0, "side": 5.0, "h": 5.0, "fov": 62.0},
 	"silverstone": {"f": 0.3833, "side": 7.0},
 	"spielberg": {"f": 0.7167, "side": 7.0},
 	"le-mans": {"f": 0.8833, "side": -7.0},
@@ -52,7 +52,7 @@ const DEFAULT := {"f": 0.04, "back": 18.0, "side": 7.0, "h": 5.0, "fov": 48.0}
 const CARS := {
 	"meadow": "racer", "alpine": "drifter", "desert": "dune", "dusk": "vortex", "canyon": "thunder", "night": "vortex",
 	"seaside": "kestrel", "autumn": "quadra", "arctic": "quadra", "highland": "drifter", "pinewood": "quadra",
-	"dunes": "dune", "frozen": "quadra", "jungle": "dune", "riviera": "apex", "parkland": "apex", "styria": "apex",
+	"dunes": "dune", "frozen": "quadra", "jungle": "dune", "riviera": "racer", "parkland": "apex", "styria": "apex",
 	"sarthe": "sarthe",
 }
 
