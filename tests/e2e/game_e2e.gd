@@ -1483,6 +1483,7 @@ func perf() -> void:
 	root.add_child(last)
 	await wait_until(func() -> bool: return m.get("phase") == "race", 30.0)
 	await frames(30) # (past the start)
+	RenderingServer.render_loop_enabled = str(opts.get("drawn", "1")) != "0"
 	var steps0: int = m.get("steps_run")
 	var usec0: int = m.get("step_usec")
 	var ca: CarAudio = m.get("car_audio") # (v6.12: the car's sound, part of the frame's script time)
