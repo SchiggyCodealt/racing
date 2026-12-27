@@ -34,8 +34,8 @@
  "2398053c": {"floors": 5, "kind": "belle_town"},
  "87d1256b": {"floors": 5, "kind": "belle_town"},
  "b1738e61": {"floors": 8, "kind": "riviera"},
- "455b1b17": {"floors": 10, "kind": "riviera", "style": "rivi_a"},
- "c90a176b": {"floors": 8, "kind": "riviera", "style": "rivi_c"},
+ "455b1b17": {"floors": 10, "kind": "riviera", "style": "rivi_a", "gf": "arcade"},
+ "c90a176b": {"floors": 8, "kind": "riviera", "style": "rivi_c", "gf": "shop"},
  "0d00edee": {"floors": 6, "kind": "modern"},
  "a4706f97": {"floors": 5, "kind": "belle_grand"},
  "d3679429": {"floors": 6, "kind": "belle_grand"},
@@ -44,7 +44,7 @@
  "4beb48b7": {"floors": 8, "kind": "belle_grand"},
  "cc82c41e": {"floors": 7, "kind": "belle_grand"},
  "432e9e6a": {"floors": 3, "kind": "villa"},
- "1795d9e5": {"floors": 6, "kind": "riviera", "style": "rivi_c", "front_s": 416},
+ "1795d9e5": {"floors": 6, "kind": "riviera", "style": "rivi_c", "front_s": 416, "gf": "shop"},
  "b6ce7914": {"floors": 5, "kind": "belle_town", "front_s": 455},
  "da9e14d0": {"floors": 6, "kind": "belle_grand", "front_s": 486},
  "59f7e18b": {"floors": 2, "kind": "civic", "front_s": 578, "roof": "terrace", "pool": 1, "level": 0},
@@ -73,5 +73,5 @@
 "names": {"Millefiori": "tower", "Schuylkill": "tower", "Sun Tower": "tower", "Roccabella": "tower", "Périgord": "tower", "Houston": "tower", "Trocadéro": "tower", "Eden": "riviera", "Renzo": "modern", "One Monte": "modern", "Hôtel": "belle_grand"},
 "modern_ids": ["ddecc295", "8ab87a90", "396b6e79", "7f3c5f86"],
 "skip": {"5cafb3c0": "pits: road", "e9fe7598": "pits: road", "8006a264": "hotel canopy: landmarks", "ec17caf9": "canopy on the quay", "b66f5aee": "underground station",
- "2829c3c6": "pier", "9273a5dc": "pier", "656ec5f5": "dyke", "971e7268": "sea", "7fa7c5f9": "canopy", "2b85cb94": "pier"}
+ "2829c3c6": "pier", "9273a5dc": "pier", "656ec5f5": "dyke", "f803dbd6": "fort: landmarks", "971e7268": "sea", "7fa7c5f9": "canopy", "2b85cb94": "pier"}
 }

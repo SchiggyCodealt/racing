@@ -386,11 +386,12 @@ func _railing(p: Vector3, d: Vector3, no: Vector3, l: float, deep: float, left: 
 	var q := p + no * deep
 	if _rail_kind == -2:                              # a parapet
 		var c := _wall.lerp(Color(0.8, 0.78, 0.74), 0.35)
-		box.put(q - no * 0.06, d * l, UP * 0.98, no * 0.11, c, 0.0, 0.6)
+		box.put(q - no * 0.06, d * l, UP * 0.92, no * 0.11, c, 0.0, 0.6)
+		box.put(q - no * 0.1 + UP * 0.92, d * l, UP * 0.07, no * 0.19, _trim, 0.0, 0.6)
 		if left:
-			box.put(p, d * 0.1, UP * 0.98, no * (deep - 0.05), c, 0.0, 0.6)
+			box.put(p, d * 0.1, UP * 0.92, no * (deep - 0.05), c, 0.0, 0.6)
 		if right:
-			box.put(p + d * (l - 0.1), d * 0.1, UP * 0.98, no * (deep - 0.05), c, 0.0, 0.6)
+			box.put(p + d * (l - 0.1), d * 0.1, UP * 0.92, no * (deep - 0.05), c, 0.0, 0.6)
 		return
 	var glass := _rail_kind == -1
 	var bin: Kit.Bin = bins[Kit.GLASS if glass else Kit.RAIL]

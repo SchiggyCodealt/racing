@@ -85,6 +85,7 @@ static func mat(id: String) -> ShaderMaterial:
 		m.set_shader_parameter("boxes", id == "box")
 	if id == "facade":
 		m.set_shader_parameter("tex_sign", load(tex + "tr_citysign/albedo.png"))
+		m.set_shader_parameter("tex_shop", load(tex + "tr_cityshop/albedo.png"))
 		m.set_shader_parameter("styles", style_table())
 	elif id == "rail":
 		m.set_shader_parameter("tex", load(tex + "tr_cityrail/albedo.png"))

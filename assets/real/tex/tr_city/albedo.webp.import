@@ -1,26 +1,15 @@
 [remap]
 
 importer="2d_array_texture"
-type="CompressedTexture2DArray"
-uid="uid://com5g6todxic"
-path.s3tc="res://.godot/imported/albedo.webp-f9e65ad219ab134000f2c7f443a35278.s3tc.ctexarray"
-metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
 
 [deps]
 
 source_file="res://assets/real/tex/tr_city/albedo.webp"
-dest_files=["res://.godot/imported/albedo.webp-f9e65ad219ab134000f2c7f443a35278.s3tc.ctexarray"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
-compress/lossy_quality=0.7
-compress/uastc_level=0
-compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true

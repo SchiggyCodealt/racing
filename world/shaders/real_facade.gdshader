@@ -16,6 +16,7 @@ uniform sampler2DArray tex_alb : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2DArray tex_det : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_sign : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D tex_shop : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D styles : filter_nearest, repeat_disable;
 uniform float evening = 0.0;   // 0..1: how many rooms are lit
 
@@ -150,6 +151,64 @@ Surf glazing(vec2 g, vec2 size, vec3 k, vec2 pz, vec2 w, vec4 s1, vec3 frame_col
 	f.n = vec3(0.0, 0.0, 1.0);
 	f.ro = 0.45;
 	f.ao = 0.85;
+	f.sp = 0.5;
+	f.em = vec3(0.0);
+	return mixs(r, f, bars);
+}
+
+// A shop window: the lit room 4 m behind it, its display just behind the glass. x from the unit's middle, y from the floor.
+Surf shopfront(vec2 g, float wide, float high, float tall, float unit, vec3 k, vec2 pz, vec2 w, vec3 frame_col, bool door, bool cafe) {
+	Surf r;
+	const float deep = 4.0;
+	vec2 b = g - pz * deep;
+	float hw = max(unit * 0.5, 2.0);
+	float pic = cafe ? 3.0 : floor(k.x * 2.999);
+	vec3 rc;
+	float z = deep;
+	if (b.x > -hw && b.x < hw && b.y > 0.0 && b.y < tall) {
+		vec2 t = vec2(fract(b.x / 3.0 + 0.5 + k.y), clamp(1.0 - b.y / tall, 0.01, 0.99));
+		rc = textureGrad(tex_shop, (vec2(pic, 0.0) + t) / vec2(4.0, 2.0), vec2(w.x / 12.0, 0.0), vec2(0.0, w.y / (tall * 2.0))).rgb;
+	} else {
+		float tx = b.x < -hw ? (g.x + hw) / pz.x : (b.x > hw ? (g.x - hw) / pz.x : 1e3);
+		float ty = b.y < 0.0 ? g.y / pz.y : (b.y > tall ? (g.y - tall) / pz.y : 1e3);
+		z = clamp(min(tx, ty), 0.0, deep);
+		vec2 h = g - pz * z;
+		if (tx < ty) {
+			vec2 t = vec2(fract(z / 3.0 + k.x), clamp(1.0 - h.y / tall, 0.01, 0.99));
+			rc = textureGrad(tex_shop, (vec2(pic, 0.0) + t) / vec2(4.0, 2.0), vec2(w.x / 6.0, 0.0), vec2(0.0, w.y / 6.0)).rgb * 0.85;
+		} else if (pz.y > 0.0) {
+			rc = mix(vec3(0.24, 0.15, 0.09), vec3(0.4, 0.37, 0.33), step(0.5, k.z)) * (0.8 + 0.2 * step(0.5, fract(h.x * 0.8)));
+		} else {
+			vec2 l = abs(fract(vec2(h.x / 1.5, z / 1.3)) - 0.5);
+			rc = vec3(0.55, 0.53, 0.5) + vec3(4.0, 3.4, 2.5) * step(max(l.x, l.y), 0.07);
+		}
+	}
+	float day = 0.45 / (1.0 + 0.35 * z * z);
+	r.alb = rc * (day + 0.06);
+	r.em = rc * vec3(1.0, 0.86, 0.66) * (0.12 + 0.12 * k.y);
+	if (!door) {
+		vec2 d = g - pz * 0.4;
+		float dh = cafe ? 1.9 : 1.75;
+		vec2 t = vec2(fract(d.x / 1.9 + k.x), 1.0 - (d.y - 0.32) / dh);
+		if (t.y > 0.01 && t.y < 0.99) {
+			vec4 dc = textureGrad(tex_shop, (vec2(cafe ? 3.0 : (pic > 0.5 && pic < 1.5 ? 0.0 : (k.z < 0.75 ? 1.0 : 2.0)), 1.0) + t) / vec2(4.0, 2.0), vec2(w.x / 7.6, 0.0), vec2(0.0, w.y / (dh * 2.0)));
+			r.alb = mix(r.alb, dc.rgb * 0.55, dc.a);
+			r.em = mix(r.em, dc.rgb * 0.1, dc.a);
+		}
+	}
+	vec4 wob = texture(tex_noise, g * 0.11 + k.xy);
+	r.n = normalize(vec3((wob.rg - 0.5) * 0.02, 1.0));
+	r.ro = 0.04;
+	r.sp = 0.9;
+	r.ao = 1.0;
+	float x = g.x + wide * 0.5;
+	float bars = inside(g.y, 2.2, 2.27, w.y) * step(2.7, high);
+	if (door) bars = max(bars, inside(abs(x - wide * 0.5), 0.09, 0.12, w.x) * inside(g.y, 0.8, 1.5, w.y));
+	Surf f;
+	f.alb = frame_col;
+	f.n = vec3(0.0, 0.0, 1.0);
+	f.ro = 0.4;
+	f.ao = 0.9;
 	f.sp = 0.5;
 	f.em = vec3(0.0);
 	return mixs(r, f, bars);
@@ -537,13 +596,13 @@ void fragment() {
 					if (gk < 1.5 && unit * 2.0 + 1.0 > nb - 0.5) { ux = q.x; uw = bw * 0.5; }
 					float fy = (q.y - H.w) / max(fascia * 0.8, 0.3);
 					float on = inside(ux, -uw + 0.14, uw - 0.14, w.x) * inside(fy, 0.06, 1.0, w.y / 0.5);
-					vec2 st = vec2(ux / (fascia * 0.8 * 3.6) + 0.5, 1.0 - fy);
+					float bh = max(fascia * 0.8, 0.3);
+					vec2 st = vec2(ux / (bh * 8.0) + 0.5, 1.0 - fy);
 					float id = floor(k.x * 31.99);
-					vec2 cell = vec2(mod(id, 4.0), floor(id / 4.0));
-					vec4 su = vec4(clamp(st, vec2(0.03, 0.03), vec2(0.97)), 0.0, 0.0);
-					vec3 sg = textureGrad(tex_sign, (cell + su.xy) / vec2(4.0, 8.0), vec2(w.x, 0.0) * 0.1, vec2(0.0, w.y) * 0.2).rgb;
-					vec3 bg = textureGrad(tex_sign, (cell + vec2(0.02, 0.5)) / vec2(4.0, 8.0), vec2(0.0), vec2(0.0)).rgb;
-					sg = st.x > 0.03 && st.x < 0.97 ? sg : bg;
+					vec2 cell = vec2(mod(id, 2.0), floor(id / 2.0));
+					vec2 sc = vec2(2.0, 16.0);
+					vec3 sg = textureGrad(tex_sign, (cell + clamp(st, vec2(0.01, 0.06), vec2(0.99, 0.94))) / sc, vec2(w.x / (bh * 16.0), 0.0), vec2(0.0, w.y / (bh * 16.0))).rgb;
+					if (gk > 4.5 && mod(b, 2.0) > 0.5) sg = textureGrad(tex_sign, (cell + vec2(0.02, 0.5)) / sc, vec2(0.0), vec2(0.0)).rgb;
 					o.alb = mix(o.alb, sg * 0.8, on);
 					o.ro = mix(o.ro, 0.45, on);
 					o.n = normalize(mix(o.n, vec3(0.0, fy > 0.9 ? 0.8 : 0.0, 1.0), on));
@@ -573,13 +632,20 @@ void fragment() {
 						r = mixs(r, gl, rect(g, vec4(-bw * 0.43, bw * 0.43, 0.1, 2.75), w));
 						r.ao = 0.42;
 					} else if (shop) {
-						vec4 fs = vec4(0.0, door ? 2.0 : (ww > 2.6 ? 2.0 : 1.0), 0.0, 0.06);
 						float low_ = max(H.z, 0.0);
-						r = glazing(vec2(h.x, h.y - low_), vec2(ww, H.w - low_), vec3(k.xy, k.z), pz, w, fs, fc, vec4(0.0, 0.15, 0.5, 0.0), vec3(bw * 2.0, full, gk > 4.5 ? 8.0 : 5.0), 0.3 + 0.35 * k.y);
-						// goods in the window
-						vec2 g = h - pz * 0.35;
-						float gh = 0.5 + 0.75 * hash(vec2(floor(g.x * 2.3), k.x * 40.0));
-						if (!door && r.ro < 0.2 && g.y < low_ + gh) r.alb = mix(r.alb, 0.42 * vec3(hash(vec2(floor(g.x * 2.3), 1.0)), hash(vec2(floor(g.x * 2.3), 2.0)), hash(vec2(floor(g.x * 2.3), 3.0))), 0.6);
+						float off = gk < 1.5 && unit * 2.0 + 1.0 < nb - 0.5 ? (mod(b, 2.0) - 0.5) * bw : 0.0;
+						vec2 g = vec2(h.x, h.y - low_);
+						r = shopfront(vec2(h.x + off, h.y), ww, H.w, max(full - 0.5, 2.6), off == 0.0 ? bw : bw * 2.0, k, pz, w, fc, door, gk > 4.5);
+						Surf fr = r;
+						float pn = max(1.0, floor(ww / 1.5));
+						float px = fract((h.x + ww * 0.5) / (ww / pn)) * (ww / pn);
+						float br = 1.0 - rect(vec2(px, g.y), vec4(0.035, ww / pn - 0.035, 0.05, H.w - low_ - 0.05), w);
+						fr.alb = fc;
+						fr.em = vec3(0.0);
+						fr.ro = 0.4;
+						fr.sp = 0.5;
+						fr.n = vec3(0.0, 0.0, 1.0);
+						r = mixs(r, fr, br);
 						r.ao = 0.75;
 					} else if (door) {
 						vec2 g = vec2(abs(h.x), h.y);
@@ -613,16 +679,30 @@ void fragment() {
 		}
 	}
 
+	if (nb > 0.5 && s1.x < 2.5 && p.y < top) {
+		float far = smoothstep(0.22, 0.6, max(w.x / bw, w.y / sh));
+		if (far > 0.0) {
+			float open = clamp(min(s0.x, bw) * min(s0.y, sh) / (bw * sh) * (s1.x > 1.5 ? 1.6 : 1.0), 0.0, 0.85);
+			Surf m = wl;
+			m.alb = mix(wl.alb, vec3(0.1, 0.11, 0.12) + c2.rgb * 0.12, open * 0.8);
+			m.n = vec3(0.0, 0.0, 1.0);
+			m.ro = mix(0.9, 0.35, open);
+			m.ao = 0.9;
+			o = mixs(o, m, far * 0.85);
+			f_deep *= 1.0 - far;
+		}
+	}
 	vec3 nn = normalize(o.n);
 	NORMAL = normalize(T * nn.x + B * nn.y + N * nn.z);
 	// what the glass mirrors: low down it is the houses across the street, not the sky
 	if (o.sp > 0.55) {
 		vec3 R = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 		float az = atan(R.x, R.z);
-		float roofs = 0.1 + 0.5 * texture(tex_noise, vec2(az * 0.35 + wpos.x * 0.002, wpos.z * 0.002)).b;
+		float az2 = az * 7.0 + (wpos.x + wpos.z) * 0.05;
+		float roofs = 0.08 + 0.42 * hash(vec2(floor(az2), 3.0)) * (0.6 + 0.4 * hash(vec2(floor(az2 * 2.6), 9.0)));
 		roofs *= mix(1.0, 0.25, smoothstep(10.0, 40.0, hg));
 		float sky = smoothstep(-0.015, 0.03, R.y - roofs);
-		o.alb += vec3(0.055, 0.048, 0.04) * (1.0 - sky);
+		o.alb += vec3(0.06, 0.052, 0.042) * (1.0 - sky) * (0.6 + 0.8 * hash(vec2(floor(az2), floor(R.y * 26.0))));
 		o.sp *= mix(0.3, 1.0, sky);
 		METALLIC = 0.10 * s10.z * sky;
 		o.alb = mix(o.alb, max(o.alb, vec3(0.75, 0.8, 0.85)), METALLIC);
