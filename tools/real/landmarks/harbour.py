@@ -2,6 +2,7 @@
    PYTHONPATH=<folder with bpy> python3 tools/real/landmarks/harbour.py [name ...]      (from the project's root)"""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
+from shapely.geometry import MultiPolygon
 from hotels import parasol,table
 from shapely.geometry import Polygon,Point
 OUT='assets/real/models/monaco/'
@@ -192,6 +193,9 @@ def lights():
             A.push((0,.85,1.36),(1,0,0)); A.box(-.5,.5,0,2.1,-.3,.06,'stone',(1.1,1.05,.95),'bd'); A.box(-.38,.38,0,1.95,.0,.10,'shutter',mul(c,.7),'bd'); A.pop(); [A.box(-.18,.18,yy,yy+.75,.6,1.33-.02*yy,'ship_glass',W,'b') for yy in(3.4,h-1.9)]
             for k in range(3): A.box(-.7,.7,-1,.85-.28*k-.28,2.3+.3*k,2.6+.3*k,'stone',(1.15,1.08,.96),'bd')
     return save(OUT+'lights.glb',[A],(264,129),rays=12)
+# the race's stands beside the pool (Trackside.areas of world/real/trackside.gd): nothing of the pool's furniture under or in them
+STANDS=MultiPolygon([Polygon(p) for p in json.load(open(SITE+'landmarks.json')).get('stands',[])]).buffer(0)
+
 def pool():
     """the swimming stadium between the track and the pit straight. y = 0 is the deck, about 2.4 m above the sea"""
     A=Mesh('pool'); P=[(-172.7,244.9),(-163.9,293.6),(-145.1,290.3),(-153.9,241.6)]; P=orient(P); BL=(0.95,1.05,1.15); TILE_=(1.15,1.13,1.06)
@@ -239,8 +243,7 @@ def pool():
     r=orient(ring_of('e9fe')); A.facade(r[0],r[1],0,[dict(H=4.6,w=2.2,h=3.2,sill=0.2,win=('win_b',None),depth=0.3)],tint=(1.22,1.18,1.08)); [A.facade(r[i],r[(i+1)%4],0,[dict(H=4.6,w=2.2,h=3.2,sill=0.2,win=('win_b',None),depth=0.3)],bay=4.2,tint=(1.22,1.18,1.08)) for i in(1,2,3)]; A.sweep(r,-2,[(0,0),(0,2)],'concrete',WHITE); A.sweep(r,4.5,[(0,0),(0.4,0.05),(0.4,0.3),(0,0.35)],'stone',WHITE); A.flat(r,4.8,'gravel')
     for i in range(14):
         x,z=q(2+i*3.4,21.6)
-        if road_line(3.6).contains(Point(x,z)): continue
-        if road_line(6.0).contains(Point(x,z)): continue
+        if STANDS.buffer(2.2).contains(Point(x,z)) or road_line(6.0).contains(Point(x,z)): continue
         with A.push((x,0,z),(d[0],0,d[1])): A.box(-0.3,0.3,0.22,0.34,-0.95,0.95,'canvas',(1.22,1.2,1.1) if i%3 else (0.3,0.6,1.1),'d'); A.box(-0.3,0.3,0.30,0.75,-1.0,-0.85,'canvas',(1.22,1.2,1.1),'d')
         if i%2: parasol(A,(x+0.9,0,z+0.9),1.3,(1.2,1.18,1.08) if i%4==1 else (0.25,0.5,1.0))
     check('pool',[A],2.4); return save(OUT+'pool.glb',[A],(-170,285),rays=16)
