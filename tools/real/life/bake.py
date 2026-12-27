@@ -310,8 +310,11 @@ def paint():
         w = 1.0 / (2.0 + np.hypot(kx, ky * 1.6))
         warp = 0.35 * np.sin(2 * np.pi * (rng.integers(-2, 3) * gx + rng.integers(1, 4) * gy) + rng.uniform(0, 6.3))
         h += w * (1 - np.abs(np.sin(np.pi * (kx * gx + ky * gy) * (2 if (kx + ky) % 2 else 1) + warp + rng.uniform(0, 3.1)))) ** 3
-    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 14
-    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 14
+    from scipy.ndimage import gaussian_filter
+    h = gaussian_filter(h, (6.0, 3.2), mode='wrap')
+    k = 0.55 / np.std(np.roll(h, -1, 1) - np.roll(h, 1, 1))
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k
     nz = 1 / np.sqrt(1 + dx * dx + dy * dy)
     Image.fromarray(((np.stack([-dx * nz, dy * nz, nz], 2) * 0.5 + 0.5) * 255).astype(np.uint8)).save(RES + 'folds.png')
     _imp(RES + 'folds.png', True, 1)
@@ -352,7 +355,9 @@ def paint():
         l = rows[k]
         for i in range(64):
             h = l[i % len(l)]
-            im[r, i] = [int(h[j:j + 2], 16) for j in (0, 2, 4)]
+            c = np.array([int(h[j:j + 2], 16) for j in (0, 2, 4)], float)
+            # (no cloth is brighter than this in the sun: it would only burn out)
+            im[r, i] = c * min(1.0, (226 if k != 'skin' else 236) / c.max())
     Image.fromarray(im).save(RES + 'colours.png')
     _imp(RES + 'colours.png', False)
     print({k: len(v) for k, v in rows.items()})

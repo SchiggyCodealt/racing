@@ -20,10 +20,10 @@ const AREA := 90.0
 const FADE := 1.4
 ## near, mid: how far (m) the two meshes reach; share: how many of the people are there; shadow: do they cast one
 const LEVELS := {
-	"ultra": {"near": 22.0, "mid": 48.0, "share": 1.0, "shadow": true},
+	"ultra": {"near": 16.0, "mid": 38.0, "share": 1.0, "shadow": true},
 	"high": {"near": 11.0, "mid": 27.0, "share": 1.0, "shadow": true},
 	"medium": {"near": 8.0, "mid": 22.0, "share": 0.8, "shadow": true},
-	"low": {"near": 0.0, "mid": 12.0, "share": 0.5, "shadow": false},
+	"low": {"near": 0.0, "mid": 12.0, "share": 0.65, "shadow": false},
 }
 static var _kit := {}
 ## Pictures and tests: everybody cheers as if a car came by at this speed (0..1).
@@ -179,6 +179,8 @@ func set_level(level: String) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi: MultiMeshInstance3D in _live.mid:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _level.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if has_node("flags"):
+		(get_node("flags") as Node3D).visible = level != "low"
 	if _share != float(_level.share):
 		_share = _level.share
 		_sort()

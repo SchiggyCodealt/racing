@@ -112,11 +112,11 @@ void fragment() {
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	if (v_part == TOP || v_part == BOTTOM || v_part == STRAP) {
 		vec2 uv = v_rest.xy + vec2(v_rest.z, 0.0);
-		vec3 f = texture(folds, uv * 2.1 + v_kind.x).rgb * 2.0 - 1.0;
+		vec3 f = texture(folds, uv * 1.7 + v_kind.x * 3.0).rgb * 2.0 - 1.0;
 		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 		vec3 t = normalize(cross(up, n) + vec3(0.001));
-		n = normalize(n + (t * f.x + cross(n, t) * f.y) * 0.75);
-		col *= 0.9 + 0.16 * f.y;
+		n = normalize(n + (t * f.x + cross(n, t) * f.y) * 0.6);
+		col *= 0.94 + 0.10 * f.y;
 		if (v_part == TOP) {
 			float px = fwidth(v_rest.y) * 1.2;
 			float show = 1.0 - smoothstep(0.012, 0.035, px);
