@@ -2,7 +2,7 @@
 Everything is in metres, x = east, y = up, z = south. A model is one or more Mesh objects, exported as .glb by
 save() (Blender); each has at most three surfaces: "arch" (the texture array), "cut" (railings, alpha), "glass".
 Per corner: position, normal, UV (tiles), colour = tint / 2, alpha = layer / 255; UV2 = (ambient light, paint: 1 = the
-instance's colour, used by yachts)."""
+instance's colour, used by yachts, cars and tubs; on a window its own number, 0.02-0.98)."""
 import random,math,json,os,sys
 import numpy as np
 LAYERS={n:i for i,n in enumerate(['plaster','ashlar','stone','slate','copper','clay','concrete','gelcoat','teak','curtain','win_a','win_b',
