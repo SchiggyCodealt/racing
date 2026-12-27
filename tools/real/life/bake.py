@@ -16,8 +16,8 @@ REPO = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + '/../../..')
 RES = REPO + '/assets/real/models/life/'
 os.makedirs(OUT, exist_ok=True)
 # triangles a part gets, near and middle
-NEAR = {'skin': 270, 'top': 250, 'bottom': 210, 'hair': 90, 'hat': 90, 'shoes': 60, 'face': 190, 'prop': 60, 'strap': 60, 'phone': 12}
-MID = {'skin': 44, 'top': 46, 'bottom': 40, 'hair': 22, 'hat': 26, 'shoes': 12, 'face': 22, 'prop': 12, 'strap': 16, 'phone': 0}
+NEAR = {'skin': 200, 'top': 200, 'bottom': 165, 'hair': 72, 'hat': 74, 'shoes': 44, 'face': 150, 'prop': 50, 'strap': 44, 'phone': 12}
+MID = {'skin': 36, 'top': 38, 'bottom': 32, 'hair': 18, 'hat': 22, 'shoes': 8, 'face': 18, 'prop': 12, 'strap': 16, 'phone': 0}
 FAR_POSES = [('sit', 0, 1.1, -0.47), ('sit_cheer', 2, 1.34, -0.47), ('stand', 0, 1.34, -0.03), ('stand_cheer', 2, 1.56, -0.03)]  # clip, frame, width, foot
 CW, CH, DIRS, ACROSS = 64, 96, 8, 32
 
@@ -315,6 +315,30 @@ def paint():
     nz = 1 / np.sqrt(1 + dx * dx + dy * dy)
     Image.fromarray(((np.stack([-dx * nz, dy * nz, nz], 2) * 0.5 + 0.5) * 255).astype(np.uint8)).save(RES + 'folds.png')
     _imp(RES + 'folds.png', True, 1)
+    # flags: nations of the coast and of racing, plain ones for the fans, the marshals' (12 yellow, 13 blue, 14 green)
+    cw, ch = 128, 84
+    H = lambda h: [int(h[j:j + 2], 16) for j in (0, 2, 4)]
+    fl = np.zeros((4 * 128, 4 * cw, 3), np.uint8)
+    fy, fx = np.mgrid[0:128, 0:cw] / np.array([128.0, cw]).reshape(2, 1, 1)
+
+    def bands(cols, up):
+        i = np.minimum((np.stack([fx, fy])[1 if up else 0] * len(cols)).astype(int), len(cols) - 1)
+        return np.array([H(c) for c in cols], np.uint8)[i]
+    check = np.where((((fx * 8).astype(int) + (fy * 6).astype(int)) % 2)[:, :, None] == 0, np.uint8(18), np.uint8(240)) * np.ones((1, 1, 3), np.uint8)
+    cross = bands(['16337a'], True).copy()
+    dg = np.minimum(np.abs((fx - 0.5) * 1.5 - (fy - 0.5)), np.abs((fx - 0.5) * 1.5 + (fy - 0.5)))
+    st = np.minimum(np.abs(fx - 0.5) * 1.5, np.abs(fy - 0.5))
+    for d, w, c in ((dg, 0.12, 'f2f2ee'), (dg, 0.045, 'c21f32'), (st, 0.17, 'f2f2ee'), (st, 0.10, 'c21f32')):
+        cross[d < w] = H(c)
+    wave = bands(['1f6f8b'], True).copy()
+    wave[np.abs(fy - 0.5 - 0.16 * np.sin(fx * 6.3)) < 0.17] = H('f4f1e6')
+    des = [bands(['ce1b2c', 'f4f4f0'], True), bands(['1f3f8f', 'f4f4f0', 'd02a35'], False), bands(['1f8a4c', 'f4f4f0', 'c8303a'], False), bands(['1a1a1a', 'c9202b', 'e9b81f'], True),
+           bands(['b32030', 'f2f2ee', '27488f'], True), bands(['ba2432', 'e9b91f', 'e9b91f', 'ba2432'], True), cross, check, bands(['ce1b2c', 'f4f4f0'], True), wave, bands(['e8702a'], True), bands(['c62828'], True),
+           bands(['f5cf13'], True), bands(['1c4fb4'], True), bands(['1f9a4b'], True), bands(['f2f2ee'], True)]
+    for i, d in enumerate(des):
+        fl[(i // 4) * 128:(i // 4 + 1) * 128, (i % 4) * cw:(i % 4 + 1) * cw] = d
+    Image.fromarray(fl).save(RES + 'flags.png')
+    _imp(RES + 'flags.png', True)
     # colours, sRGB: a row for each kind; life.gd picks by number (see COLOURS there)
     rows = {
         'top': 'f4f4f0 f1f1ec ffffff e9e6dc f3efe4 dfe3e6 f4f4f0 23262b 1b1d22 30343a 2a3350 1f2c4d 26416e 35588f 5b86b8 8fb3d3 bcd3e4 c62828 b3202a d2453c 8e2430 e0762f f0a030 f2c94c f0e08a 3f7d4e 2c5a41 7ea65f a9c6a0 3aa0a0 73c0bd e58fa0 f0b8bd d9a3c7 7b4b8f a98fc4 8a8f94 a9adb0 6e6256 b79f7d d6c4a4 c79a74 5a3b2c 9b3d5a e2574c 4a6fa5 dcdcdc f7f0dd'.split() + ['f26a1b', 'f4711f', 'b4151b', '1d3f8f', '15171b', '127a6e', 'd9d9d6', 'd6a10e', '2f9e44', '6a2c91', '0f8ab3', 'c9471a'],

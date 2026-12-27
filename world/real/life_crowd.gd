@@ -14,13 +14,14 @@ extends Node3D
 const DIR := "res://assets/real/models/life/"
 const SHADER = preload("res://world/real/life_people.gdshader")
 const FAR_SHADER = preload("res://world/real/life_people_far.gdshader")
+const FLAG_SHADER = preload("res://world/real/life_flag.gdshader")
 const CELL := 7.0
 const AREA := 90.0
-const FADE := 2.5
+const FADE := 1.4
 ## near, mid: how far (m) the two meshes reach; share: how many of the people are there; shadow: do they cast one
 const LEVELS := {
 	"ultra": {"near": 22.0, "mid": 48.0, "share": 1.0, "shadow": true},
-	"high": {"near": 13.0, "mid": 30.0, "share": 1.0, "shadow": true},
+	"high": {"near": 11.0, "mid": 27.0, "share": 1.0, "shadow": true},
 	"medium": {"near": 8.0, "mid": 22.0, "share": 0.8, "shadow": true},
 	"low": {"near": 0.0, "mid": 12.0, "share": 0.5, "shadow": false},
 }
@@ -32,6 +33,7 @@ var mats := {}
 var rows := PackedFloat32Array()   # 16 numbers a person, as MultiMesh.buffer has them
 var who := PackedByteArray()       # the look
 var rank := PackedFloat32Array()   # 0..1: with a smaller share those above it stay at home
+var flags := PackedFloat32Array()
 var _cells := {}                   # Vector2i -> [middle, radius, {look: rows}]
 var _live := {"near": [], "mid": []}
 var _room := {}
@@ -59,6 +61,20 @@ func add(at: Transform3D, look: int, dress: Array, clip: int, up: int, phase: in
 		float(clip + 32 * up + 1024 * int(dress[5])), float((phase & 31) + 32 * look)]))
 	who.append(look)
 	rank.append(p_rank)
+
+
+## The flag in this person's right hand (its own numbers as in add); design: the picture of flags.png, size: 1 = 0.95 m wide.
+func flag(at: Transform3D, look: int, clip: int, up: int, phase: int, design: int, size: float) -> void:
+	var b := at.basis
+	var o := at.origin
+	flags.append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z,
+		float(design), roundf(size * 100.0), float(clip + 32 * up), float((phase & 31) + 32 * look)]))
+
+
+## A flag on a pole of its own: at = the pole's foot, tall = its height, wide = the cloth's width (m).
+func pole(at: Vector3, tall: float, wide: float, design: int) -> void:
+	flags.append_array(PackedFloat32Array([1.0, 0.0, 0.0, at.x, 0.0, 1.0, 0.0, at.y, 0.0, 0.0, 1.0, at.z,
+		float(design), roundf(wide * 100.0), 2000.0, roundf(tall * 100.0)]))
 
 
 ## Everybody is there: makes the pictures' MultiMeshes and the empty ones of the two meshes.
@@ -98,7 +114,57 @@ func done() -> void:
 			add_child(mi)
 			(_live[lod] as Array).append(mi)
 			_room[mi] = 0
+	_flags()
 	set_level("high")
+
+
+func _flags() -> void:
+	if flags.is_empty():
+		return
+	var m := ShaderMaterial.new()
+	m.shader = FLAG_SHADER
+	m.set_shader_parameter("bones", load(DIR + "bones.res"))
+	m.set_shader_parameter("seconds", (mats.far as ShaderMaterial).get_shader_parameter("seconds"))
+	m.set_shader_parameter("designs", load(DIR + "flags.png"))
+	mats.flags = m
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "flags"
+	mi.multimesh = _multi(_flag_mesh())
+	_fill(mi.multimesh, flags)
+	mi.multimesh.custom_aabb = mi.multimesh.custom_aabb.grow(3.0)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## A pole (UV.y < 0) and a cloth of 9 x 4 fields: x along it, y down from the pole's top, both 0..1.
+static func _flag_mesh() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for k in 2:
+		for i in 3:
+			v.append(Vector3(cos(i * TAU / 3.0), float(k), sin(i * TAU / 3.0)))
+			uv.append(Vector2(0.0, -1.0))
+	for i in 3:
+		var j := (i + 1) % 3
+		idx.append_array([i, j, i + 3, j, j + 3, i + 3])
+	for x in 10:
+		for y in 5:
+			v.append(Vector3(x / 9.0, y / 4.0, 0.0))
+			uv.append(Vector2(x / 9.0, y / 4.0))
+	for x in 9:
+		for y in 4:
+			var a := 6 + x * 5 + y
+			idx.append_array([a, a + 5, a + 1, a + 5, a + 6, a + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 ## The level of detail and how many come (LEVELS).
