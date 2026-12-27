@@ -364,7 +364,7 @@ class Placer:
 			var hi := -INF
 			var ok := not bare(fposmod(q, lap))
 			for u: float in [-w, 0.0, w]:
-				for v: float in [z0, (z0 + z1) * 0.5, z1]:
+				for v: float in [maxf(z0, DEEP + 0.2), (z0 + z1) * 0.5, z1]:
 					if not ok:
 						break
 					var p := f * Vector3(u, 0.0, v)

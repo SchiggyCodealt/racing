@@ -32,13 +32,9 @@ static func build(node: Node3D, site: Site, c: RefCounted) -> void:
 	var root := RealTrack.root(node, "road")
 	var data := site_data(site)
 	var line := line_data(site, c)
-	var T := Time.get_ticks_msec()
 	_surface(root, c, line)
-	print("surf ", Time.get_ticks_msec() - T)
 	_overlay(root, site, c, line, data)
-	print("ov ", Time.get_ticks_msec() - T)
 	_kerbs(root, c, line, data)
-	print("road ", Time.get_ticks_msec() - T)
 	var barriers := "res://world/real/barriers.gd"
 	if ResourceLoader.exists(barriers):
 		load(barriers).build(node, site, c, data)
@@ -147,8 +143,10 @@ static func _overlay(root: Node3D, site: Site, c: TrackCtx, line: Dictionary, da
 	_patches(at, rng, lap)
 	var crossings := PackedFloat32Array()
 	if FileAccess.file_exists(site.path("furniture.json")):
-		crossings = PackedFloat32Array(site.json("furniture").crossings)
-	_street_paint(at, c, rng, lap, crossings)
+		for q: float in site.json("furniture").crossings:
+			if not data.get("tunnels", []).any(func(r: Array) -> bool: return q > float(r[0]) and q < float(r[1])):
+				crossings.append(q)
+	_street_paint(at, c, rng, lap, crossings, data.get("kerbs", []))
 	_race_paint(at, c, lap, data)
 	_decals(at, c, rng, lap, line)
 	for k in n:
@@ -197,7 +195,7 @@ static func _lay(at: Callable, lap: float, s: float, l: float, la: Variant, lb: 
 
 
 ## What the public road has: lane lines, yellow kerbside lines, arrows, zebra crossings; worn, some blacked out for the race.
-static func _street_paint(at: Callable, c: TrackCtx, rng: RandomNumberGenerator, lap: float, crossings: PackedFloat32Array) -> void:
+static func _street_paint(at: Callable, c: TrackCtx, rng: RandomNumberGenerator, lap: float, crossings: PackedFloat32Array, kerbs: Array) -> void:
 	var near_cross := func(s: float, r: float) -> bool:
 		for q in crossings:
 			if absf(q - s) < r:
@@ -220,7 +218,13 @@ static func _street_paint(at: Callable, c: TrackCtx, rng: RandomNumberGenerator,
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var m: RoadMesh = at.call(s)
 		var w := 0.36 + 0.2 * rng.randf()
-		m.strip(s, s + l, func(q: float) -> float: return side * (m.hw(q) - 0.95) + 0.06, func(q: float) -> float: return side * (m.hw(q) - 0.95) - 0.06, YELLOW, Vector4(w, 0, 0, 0))
+		# cut short in front of a kerb: the race's paint crew took it off there
+		var end := s + l
+		for k: Array in kerbs:
+			if float(k[0]) == side and s < float(k[2]) + 12.0 and end > float(k[1]) - 12.0:
+				end = float(k[1]) - 12.0
+		if end > s + 6.0:
+			m.strip(s, end, func(q: float) -> float: return side * (m.hw(q) - 0.95) + 0.06, func(q: float) -> float: return side * (m.hw(q) - 0.95) - 0.06, YELLOW, Vector4(w, 0, 0, 0))
 		s += l + rng.randf_range(60.0, 240.0)
 	# arrows before some crossings, zebras on them
 	for q in crossings:

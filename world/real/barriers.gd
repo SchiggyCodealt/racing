@@ -47,13 +47,10 @@ class Edge:
 
 static func build(node: Node3D, _site: Site, c: RefCounted, data: Dictionary) -> void:
 	var root := RealTrack.root(node, "road")
-	var T := Time.get_ticks_msec()
 	var b := Kit.Batch.new()
 	for side: float in [1.0, -1.0]:
 		_side(b, Edge.new(c, side), data.get("barriers", []))
-	print("plan ", Time.get_ticks_msec() - T)
 	b.build(root, "barriers")
-	print("mm ", Time.get_ticks_msec() - T)
 
 
 static func apply_quality(node: Node3D, q: Dictionary) -> void:
