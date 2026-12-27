@@ -1,0 +1,17 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/real/models/plants/far_albedo.png"
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/normal_map=2
+mipmaps/generate=true
+process/fix_alpha_border=false
+detect_3d/compress_to=0
