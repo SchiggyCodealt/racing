@@ -12,7 +12,7 @@ void fragment() {
 	vec4 nr = texture(nr_tex, vec3(UV, layer));
 	vec3 tint = COLOR.rgb * 2.0;
 #ifdef AFLOAT
-	tint *= mix(vec3(1.0), paint.rgb, step(0.5, UV2.y));
+	tint *= UV2.y > 0.75 ? paint.rgb : (UV2.y > 0.25 ? accent.rgb : vec3(1.0));
 #endif
 	// weather: soft patches everywhere, streaks down the walls
 	vec3 wn = abs(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

@@ -1,6 +1,7 @@
 """The Rock: the Prince's Palace, the old town, the cathedral, the Oceanographic Museum and Fort Antoine. Seen from 300-800 m.
    PYTHONPATH=<folder with bpy> python3 tools/real/landmarks/rock.py [name ...]      (from the project's root)
-y = 0 is the ground at each model's own point (places.py), the walls go on some metres below it."""
+y = 0 is the ground at each model's own point (places.py), the walls go on some metres below it. The old town and the
+ramparts follow the ground itself (ground.bin at the time of building): their y = 0 is the sea."""
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from shapely.geometry import Polygon,Point
@@ -8,6 +9,12 @@ import random
 OUT='assets/real/models/monaco/'
 CREAM=(1.22,1.08,0.80); TR=(1.24,1.19,1.06); LIME=(1.26,1.22,1.12)
 
+def ground():
+    """the land's height at (x, z), like Site.height()"""
+    g=json.load(open(SITE+'ground.json')); H=np.fromfile(SITE+'ground.bin','<f4').reshape(int(g['nz']),int(g['nx']))
+    def h(x,z):
+        u,v=(x-g['x0'])/g['step'],(z-g['z0'])/g['step']; i,k=int(u),int(v); u-=i; v-=k; return float((H[k,i]*(1-u)+H[k,i+1]*u)*(1-v)+(H[k+1,i]*(1-u)+H[k+1,i+1]*u)*v)
+    return h
 def merlons(m,ring,y,layer='plaster',tint=CREAM,w=1.1,gap=0.9,h=1.25,closed=True,skip=()):
     """a battlement: a wall walk's parapet and square merlons"""
     m.sweep(ring,y-0.35,[(0,0),(0.28,0.2),(0.28,1.0),(-0.25,1.0),(-0.25,0.35)],layer,tint,closed); n=len(ring)
@@ -119,19 +126,19 @@ def fort():
 
 def old_town():
     """the houses of Monaco-Ville on their real outlines: ochre and rose plaster, shutters, clay roofs; one mesh per quarter"""
-    ids=json.load(open(SITE+'landmarks.json'))['places']['old_town']; rnd=random.Random(5); Q={}; B=buildings(); at={}
+    ids=json.load(open(SITE+'landmarks.json'))['places']['old_town']; rnd=random.Random(5); hy=ground(); Q={}; B=buildings(); at={}
     walls=[(1.26,0.98,0.62),(1.26,1.04,0.74),(1.24,0.86,0.66),(1.25,1.12,0.88),(1.22,0.80,0.60),(1.27,1.18,0.98),(1.20,0.92,0.55),(1.25,1.0,0.82)]; shut=[(0.30,0.48,0.40),(0.36,0.46,0.52),(0.55,0.42,0.30),(0.75,0.75,0.70),(0.28,0.40,0.34)]
     for i in ids:
         b=B[i]; r=orient([tuple(p) for p in b['ring']]); p=Polygon(r).buffer(0).simplify(0.5)
         if p.area<14 or b.get('part'): continue
         r=orient(list(p.exterior.coords)[:-1]); c=p.representative_point(); key=(int((c.x+400)//110),int((c.y-480)//90)); m=Q.setdefault(key,Mesh('town_%d_%d'%key)); at.setdefault(key,[]).append((c.x,c.y,p.area))
         if i.startswith('026e'):                               # terraces over the car park by the sea
-            m.sweep(r,-14,[(0.4,0),(0,18.5),(0.2,18.6),(0.2,19.5),(-0.3,19.5),(-0.3,18.2)],'blocks',(1.35,1.24,1.02)); m.flat(offset(r,-0.2),4.2,'grass',(1.5,1.6,1.2)); continue
+            m.f=Frame((0,max(hy(*q) for q in r)-4.0,0)); m.sweep(r,-14,[(0.4,0),(0,18.5),(0.2,18.6),(0.2,19.5),(-0.3,19.5),(-0.3,18.2)],'blocks',(1.35,1.24,1.02)); m.flat(offset(r,-0.2),4.2,'grass',(1.5,1.6,1.2)); continue
         f=int(b.get('floors') or 0) or (3 if p.area<90 else rnd.choice((3,4,4)) if p.area<900 else 3); f=min(max(f,2),5); 
         if p.area<40: f=2
-        fh=3.15; H=f*fh+0.9; t=rnd.choice(walls); s=rnd.choice(shut); n=len(r)
+        m.f=Frame((0,sorted(hy(*q) for q in r)[len(r)//3]-0.2,0)); fh=3.15; H=f*fh+0.9; t=rnd.choice(walls); s=rnd.choice(shut); n=len(r)
         for k in range(n):
-            a,e=r[k],r[(k+1)%n]; m.poly([(a[0],-9,a[1]),(e[0],-9,e[1]),(e[0],H,e[1]),(a[0],H,a[1])],'plaster',t); windows(m,a,e,0,f,3.3,1.0,1.75,s,fh=fh)
+            a,e=r[k],r[(k+1)%n]; m.poly([(a[0],-9,a[1]),(e[0],-9,e[1]),(e[0],H,e[1]),(a[0],H,a[1])],'plaster',t); windows(m,a,e,0,f,3.3,1.0,1.75,s,fh=fh,trim=False)
         m.sweep(r,H-0.25,[(0,0),(0.12,0.05),(0.5,0.2),(0.5,0.32)],'stone',mul(t,0.95)); ins=min(p.buffer(0).minimum_rotated_rectangle.area/max(p.minimum_rotated_rectangle.length,1)*0.9,5.5); e0=offset(r,0.5); E=[(q[0],H+0.07,q[1]) for q in e0]
         inn=[q for q in shapes(p.buffer(-ins,join_style='mitre'),3,0.3)]
         if n<=5 and len(inn)==1 and len(inn[0])==n: T=inset(r,[ins]*n); top=H+0.07+(ins+0.5)*0.42; m.loft([E,[(q[0],top,q[1]) for q in T]],'clay',W,False); m.flat(T,top,'clay')
@@ -142,8 +149,43 @@ def old_town():
         for k in range(max(1,int(p.area/160))): 
             x,z=rnd.uniform(p.bounds[0],p.bounds[2]),rnd.uniform(p.bounds[1],p.bounds[3])
             if p.buffer(-2).contains(Point(x,z)): m.box(x-.35,x+.35,H+0.3,H+3.0,z-.5,z+.5,'plaster',t,'d'); m.box(x-.45,x+.45,H+3.0,H+3.15,z-.6,z+.6,'clay',W,'d')
-    g={}
-    for k,l in at.items(): A=sum(a for _,_,a in l); x,z=sum(q[0]*q[2] for q in l)/A,sum(q[1]*q[2] for q in l)/A; q=min(l,key=lambda q:math.hypot(q[0]-x,q[1]-z)); g['town_%d_%d'%k]=[round(q[0],1),round(q[1],1)]
-    save(OUT+'old_town.glb',[Q[k] for k in sorted(Q)],(-50,660),rays=8); print(json.dumps(g)); return g
+    for m in Q.values(): m.f=Frame()
+    return save(OUT+'old_town.glb',[Q[k] for k in sorted(Q)],(-50,660),rays=8)
+
+def ramparts():
+    """the walls of the Rock on the harbour's side: a high one along the slope under the palace and the town, with a wall walk,
+    merlons and sentry boxes, and a low parapet along the edge of the cliff"""
+    hy=ground(); ST=(1.42,1.30,1.06); X=np.arange(-396,236,4.0); line=[]; edge=[]
+    for x in X:
+        zs=np.arange(505,680,1.0); h=np.array([hy(x,z) for z in zs]); lim=51.0 if x<90 else 51.0-(x-90)*0.02
+        k=np.argmax(h>lim); line.append(zs[k] if h.max()>lim else np.nan); up=np.argmax(h-np.roll(h,4)>9) if (h[4:]-h[:-4]).max()>9 else None; edge.append((zs[up]+1.0,) if up else None)
+    ms=[]
+    def wall(P,tops,deep,kind,m):
+        """P: points seen from the harbour side from east to west; tops: level of the walk at each"""
+        n=len(P)
+        for i in range(n-1):
+            a,b=P[i],P[i+1]; y=tops[i]; L=math.hypot(b[0]-a[0],b[1]-a[1])
+            with m.wall(a,b,0):
+                y0=min(hy(*a),hy(*b))-deep; m.poly([(0,y0,1.1),(L,y0,1.1),(L,y-1.0,0),(0,y-1.0,0)],'rubble',ST); m.box(0,L,y-1.0,y-.72,-.6,.18,'stone',TR,'b'); m.box(0,L,y-.72,y+.1,-.5,.02,'rubble',ST,''); 
+                if kind: k=max(1,int(L/2.3)); [m.box(L*(j+.5)/k-.62,L*(j+.5)/k+.62,y+.1,y+1.05,-.5,.02,'rubble',ST,'d') for j in range(k)]
+                if i and abs(tops[i-1]-y)>.05: m.box(-.5,.5,y0,max(tops[i-1],y)+.6,-.7,1.0,'ashlar',ST,'')
+    def box(m,x,z,y):
+        """a pepper-pot sentry box on its corbel"""
+        m.lathe((x,y-2.2,z),[(.15,0),(1.05,1.6),(1.05,4.0),(1.3,4.2),(1.3,4.4),(.75,5.4),(.12,6.1),(0,6.2)],8,'stone',(1.35,1.24,1.0)); m.lathe((x,y+3.9,z),[(.14,0),(.2,.15),(0,.4)],6,'stone',TR); [m.box(x-.12,x+.12,y+.4,y+1.1,z-1.07,z-1.03,'ship_glass',W,'')]
+    for part,(x0,x1) in enumerate(((-396,-250),(-250,-104),(-104,40),(40,236))):
+        m=Mesh('ramparts_%d'%part); idx=[i for i in range(len(X)) if x0<=X[i]<=x1]
+        for data,deep,kind,step in((line,5,1,3),(edge,9,0,2)):
+            run=[]
+            for i in idx[::-1]+[None]:
+                v=None if i is None or data[i] is None or (kind and np.isnan(data[i])) or (not kind and X[i]<-190) else (float(X[i]),float(data[i] if kind else data[i][0]))
+                if v is not None: run.append(v); continue
+                if len(run)>step*2:
+                    z=np.array([q[1] for q in run]); K=5; z=np.convolve(np.pad(z,K//2,'edge'),np.ones(K)/K,'valid')+(2.0 if kind else 0.0); P=[(q[0],float(w)) for q,w in zip(run,z)][::step]; 
+                    if P[-1][0]!=run[-1][0]: P.append((run[-1][0],float(z[-1])))
+                    lv=[max(hy(a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t+2.5) for t in(0,.5,1)) for a,b in zip(P[:-1],P[1:])]; lv=[round((v_+(1.3 if kind else .9))/1.5)*1.5 for v_ in lv]; wall(P,lv+[lv[-1]],deep,kind,m)
+                    if kind: [box(m,P[j][0],P[j][1]-.6,lv[min(j,len(lv)-1)]) for j in range(1,len(P)-1,5)]
+                run=[]
+        if m.count(): ms.append(m)
+    return save(OUT+'ramparts.glb',ms,(-80,580),rays=8)
 if __name__=='__main__':
-    for t in sys.argv[1:] or ['palace','cathedral','museum','fort','old_town']: globals()[t]()
+    for t in sys.argv[1:] or ['palace','cathedral','museum','fort','old_town','ramparts']: globals()[t]()

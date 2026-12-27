@@ -1,6 +1,6 @@
 // landmarks.gdshaderinc (v8.0): the look of everything built with tools/real/landmarks/kit.py.
 // Colour: rgb = tint / 2, a = layer of the texture array / 255. UV in tiles. UV2: x = how much sky the corner sees,
-// y = 1 where a yacht takes its instance's paint.
+// y = 1 where a yacht takes its instance's paint, 0.5 where its accent colour (cushions, awnings).
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray nr_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float normal_depth = 1.0;
@@ -11,6 +11,7 @@ varying vec3 wpos;
 #ifdef AFLOAT
 instance uniform vec4 paint : source_color = vec4(1.0);
 instance uniform float sway = 1.0;
+instance uniform vec4 accent : source_color = vec4(0.1, 0.15, 0.3, 1.0);
 #endif
 
 float slot(float a) {
