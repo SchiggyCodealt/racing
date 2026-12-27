@@ -60,6 +60,13 @@ const FOLLOW_K: float = 0.4
 const PASS_STEER: float = 0.35
 const SIDE_STEER: float = 0.12
 const PASS_ROOM: float = 2.2
+## (v7.5.0) Cars alongside keep apart up to SIDE_ZONE m besides the lane. Between walls they steer away harder the
+## closer they are, SIDE_PUSH when they touch, and gentler with less than SIDE_ROOM m left to the wall: the AI all
+## drive the same clean line there now and rubbed along each other, for up to 27 s on end. Behind cones it stays
+## SIDE_STEER: on loose ground so much steering spins a car.
+const SIDE_ZONE: float = 0.6
+const SIDE_PUSH: float = 0.9
+const SIDE_ROOM: float = 3.0
 
 
 ## One car of the field.
@@ -366,9 +373,14 @@ func traffic(r: Racer, c: Car.Controls) -> void:
 					go = -go
 				if (room_l if go > 0.0 else room_r) >= PASS_ROOM:
 					steer += go * PASS_STEER * (1.0 - gap / react)
-		elif absf(along) <= reach and absf(side) < wide + 0.6:
-			# alongside: keep a little apart
-			steer += (-1.0 if side > 0.0 else 1.0) * SIDE_STEER
+		elif absf(along) <= reach and absf(side) < wide + SIDE_ZONE:
+			# alongside: keep a little apart; between walls (v7.5.0) the closer the more, and the less the nearer the wall is
+			var away: float = -1.0 if side > 0.0 else 1.0
+			var push: float = SIDE_STEER
+			if not track.open_edges:
+				push = SIDE_PUSH * minf(1.0, (wide + SIDE_ZONE - absf(side)) / (LANE_GAP + SIDE_ZONE)) * \
+					clampf((room_l if away > 0.0 else room_r) / SIDE_ROOM, 0.0, 1.0)
+			steer += away * push
 	if want < INF:
 		c.throttle = minf(c.throttle, clampf((want - v) * 0.3, -1.0, 1.0))
 	if steer != 0.0:
