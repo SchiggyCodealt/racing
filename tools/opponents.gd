@@ -22,7 +22,7 @@ extends SceneTree
 ##       cap makes it slower than it learned to steer for (--flat-out leaves these runs out, a third of
 ##       the work: for the first passes). The network with the best race is kept, its walls counted,
 ##       those in the slower levels' races too (cost_of; the stored one when nothing beat it). A tuned
-##       track loses its levels: run the levels again.
+##       track loses its levels: run the levels again (--missing).
 ##   godot --headless --path . --script res://tools/opponents.gd -- [options]
 ##       the levels: from Elite down to Rookie, a speed cap is searched so the race takes
 ##       Opponents.LEVELS pace × the car's author time, and at least Opponents.MIN_GAP × the level
@@ -40,7 +40,8 @@ extends SceneTree
 ##          tuned in makes no difference), --share=k/n (--train and --tune: every n-th job from the
 ##          k-th on, 1/n .. n/n: n processes side by side, one --threads=1 each, share the work),
 ##          --walls-cost=N (--train and --tune: walls count N times as much, for a corner a car keeps
-##          crashing in because it is quicker everywhere else: Le Mans' Mulsanne corner took 4)
+##          crashing in because it is quicker everywhere else: Le Mans' Mulsanne corner took 4),
+##          --missing (the levels: only the tracks whose networks have none, after --train or --tune)
 ## Every run drives the AI's car (v6.25: Opponents.spec, the car with Opponents.UPGRADES).
 ## Re-run after changing the physics, a car, the sensors, the network or a track (a track whose
 ## signature changed has no opponents until it is trained again: --train --tracks=<id>, then
@@ -433,6 +434,8 @@ func _levels(cars: PackedStringArray, track_ids: PackedStringArray, check: bool)
 			var e: Variant = (files[car_id].tracks as Dictionary).get(id)
 			if not (e is Dictionary) or not JsMath.same(e.get("sig"), t.signature()):
 				print("%s %s: no network for this version of the track (run --train)" % [car_id, id])
+				continue
+			if _opt.has("missing") and not (e.get("levels", {}) as Dictionary).is_empty():
 				continue
 			# (the caches the race threads read, filled here)
 			Car.track_phys(t)
