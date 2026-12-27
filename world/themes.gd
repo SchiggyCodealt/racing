@@ -257,6 +257,23 @@ const THEMES := {
 			"facades": [0xf0c48a, 0xe8a888, 0xf3d68a, 0xf6efe2, 0xdc8f6e, 0xeccaa2, 0xd3dcb6, 0xf4b98e]},
 		"scenery": ["palm", "bushCoast", "palm", "broadleaf"],
 		"tuft": null,
+		# (v8.0) the realistic look, on tracks with a real place (def.site); everything above is the classic one.
+		# See world/real/air.gd for what the numbers mean; linear colours are [r, g, b].
+		"real": {
+			# Kloofendal 48d (Poly Haven): fair-weather clouds, the sun 48 degrees up as in the photograph; mean = the
+			# colour of its light on level ground (tools/real/sky/make_sky.py prints it)
+			"sky": {"map": "riviera", "energy": 0.42, "mean": [0.846, 0.997, 1.484], "tint": [0.96, 1.03, 0.98], "haze": 0.7, "haze_height": 0.085, "glow": 0.2, "neutral": 0.5},
+			# about four in the afternoon at the end of May: from the south-west, over the Rock and the harbour
+			"sun": {"color": 0xfff3e2, "energy": 1.75, "elevation": 48.0, "azimuth": 318.0},
+			# pale stone, asphalt and roofs; lit: the share of it that the sun reaches between the houses
+			"ground": {"albedo": [0.36, 0.33, 0.28], "lit": 0.45},
+			# clear, but it is the seaside: about 25 km of sight, the hills behind the town already pale
+			"fog": {"color": [0.95, 1.08, 1.27], "density": 0.0002, "aerial": 0.0, "scatter": 0.12},
+			"tone": {"mapper": "agx", "exposure": 1.4, "white": 14.0, "contrast": 1.45, "saturation": 1.15, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 50.0, "strength": 0.55},
+			"weather": "clear",
+		},
 	},
 	"parkland": {
 		# an English summer day on an old airfield: big fair-weather clouds, flat green fields, hedges and copses
@@ -316,18 +333,49 @@ const NAMES := ["meadow", "desert", "alpine", "canyon", "dusk", "night", "seasid
 ## (the web's pixel-ratio cap at 1x DPI), bloom (glow), sun shadow map size and
 ## distance, share of scenery drawn, grass tufts, scenery shadows, share of wall
 ## sparks and nitro glow; msaa, ssao, lamp lights and terrain shadows are Godot extras.
+## (v8.0) "ultra", for strong graphics cards: chosen by hand only, the default stays "high" and auto_quality
+## only ever steps down.
+##
+## real: the same for a track with a real place (world/real/): these replace shadow, shadow_dist, splits and
+## msaa there and drive air.gd and the layers. Costs are for an RTX 3060 at 1080p, from published figures and
+## the cost of similar scenes, not measured here (there was no graphics card where this was made):
+##   shadow, shadow_dist, splits   the sun's shadow map: 420 m reaches to the next corner and across the harbour;
+##                                 farther houses keep their own light and shade. 4096 with 4 splits is 1-2 ms of drawing.
+##   filter     0-5, samples of the shadow's soft edge (RenderingServer.ShadowQuality)
+##   contact    the sun has its real size: shadows sharpen towards what throws them. Twice the samples, so ultra only.
+##   msaa       leaves, railings and wires need 4x (alpha to coverage gets its steps from it); about 1 ms
+##   ssao       0 off, 1-4 its quality; at half size (0.5-1 ms). ssil: light bounced between what is seen, about 1.5 ms
+##   ssr        screen-space reflections, only worth it on wet roads and the sea at the horizon
+##   sdfgi      global light: off everywhere. At 250 km/h its cascades re-voxelise the town around the car all the time
+##              and lag behind; the sunlit ground in the sky's light and ssil give most of it for less.
+##   car_probe  the car's paint mirrors what stands around it: one side of a small cube map every so many frames (0 = off)
+##   plants     share of the filling plants (grass, scrub, bushes); trees off the map data are always there
+##   plant_near / plant_far    m: up to here a tree is the full model / the light model; beyond, a picture of it
+##   grass      m: grass blades up to this far from the camera (0 = none)
+##   fall       share of the raindrops and flakes
 const QUALITY := {
+	"ultra": {"scale": 1.0, "bloom": true, "shadow": 8192, "shadow_dist": 420.0, "splits": 4, "scenery": 1.0, "tufts": true,
+		"scenery_shadows": true, "sparks": 1.0, "msaa": 4, "ssao": true, "lamp_lights": true,
+		"terrain_shadows": true,
+		"real": {"shadow": 8192, "shadow_dist": 700.0, "splits": 4, "filter": 4, "contact": true, "msaa": 4, "glow": true, "ssao": 3, "ssil": true,
+			"ssr": true, "sdfgi": false, "car_probe": 1, "plants": 1.0, "plant_near": 60.0, "plant_far": 190.0, "grass": 60.0, "fall": 1.0}},
 	"high": {"scale": 1.0, "bloom": true, "shadow": 4096, "shadow_dist": 320.0, "splits": 4, "scenery": 1.0, "tufts": true,
 		"scenery_shadows": true, "sparks": 1.0, "msaa": 2, "ssao": true, "lamp_lights": true,
-		"terrain_shadows": true},
+		"terrain_shadows": true,
+		"real": {"shadow": 4096, "shadow_dist": 420.0, "splits": 4, "filter": 3, "contact": false, "msaa": 4, "glow": true, "ssao": 2, "ssil": false,
+			"ssr": false, "sdfgi": false, "car_probe": 2, "plants": 1.0, "plant_near": 40.0, "plant_far": 130.0, "grass": 35.0, "fall": 1.0}},
 	"medium": {"scale": 1.0, "bloom": false, "shadow": 2048, "shadow_dist": 200.0, "splits": 2, "scenery": 0.75, "tufts": true,
 		"scenery_shadows": true, "sparks": 0.65, "msaa": 2, "ssao": false, "lamp_lights": false,
-		"terrain_shadows": false},
+		"terrain_shadows": false,
+		"real": {"shadow": 3072, "shadow_dist": 260.0, "splits": 2, "filter": 2, "contact": false, "msaa": 2, "glow": true, "ssao": 1, "ssil": false,
+			"ssr": false, "sdfgi": false, "car_probe": 0, "plants": 0.6, "plant_near": 25.0, "plant_far": 90.0, "grass": 0.0, "fall": 0.6}},
 	"low": {"scale": 0.85, "bloom": false, "shadow": 1024, "shadow_dist": 110.0, "splits": 1, "scenery": 0.4, "tufts": false,
 		"scenery_shadows": false, "sparks": 0.3, "msaa": 0, "ssao": false, "lamp_lights": false,
-		"terrain_shadows": false},
+		"terrain_shadows": false,
+		"real": {"shadow": 2048, "shadow_dist": 130.0, "splits": 1, "filter": 0, "contact": false, "msaa": 0, "glow": false, "ssao": 0, "ssil": false,
+			"ssr": false, "sdfgi": false, "car_probe": 0, "plants": 0.3, "plant_near": 0.0, "plant_far": 60.0, "grass": 0.0, "fall": 0.35}},
 }
-const QUALITY_ORDER := ["high", "medium", "low"]
+const QUALITY_ORDER := ["ultra", "high", "medium", "low"]
 
 
 static func get_theme(theme_name: String) -> Dictionary:

@@ -8,7 +8,7 @@ extends Node3D
 ## scenery. Cars, ghosts, effects and the camera are added by the modes.
 ##
 ## Use:
-##   var world := World.build(track, "high")   # a BuiltTrack (sim/), quality high | medium | low
+##   var world := World.build(track, "high")   # a BuiltTrack (sim/), quality ultra | high | medium | low
 ##   add_child(world)                          # (or World.new(), then show_track(track))
 ##   world.set_checkpoint_state(k, "next")     # "next" | "passed" | "idle"
 ##   world.set_quality("low")                  # any time; auto_quality steps it down by itself
@@ -26,6 +26,8 @@ extends Node3D
 ##   - the sun is a DirectionalLight3D with split shadow maps that follow
 ##     the camera (no shadow box to steer; focus_shadows() is kept as a no-op
 ##     for the modes that call it), SSAO on high.
+##   - (v8.0) a track with a real place whose theme has a "real" part (themes.gd) gets the
+##     realistic light instead: a photographed sky, haze, weather, tunnels (world/real/air.gd).
 ##   - quality: render scale and MSAA instead of the pixel ratio, shadow map
 ##     size and distance, scenery share and shadows, grass, sparks.
 ##
@@ -39,6 +41,7 @@ const Themes = preload("res://world/themes.gd")
 const SKY_SHADER = preload("res://world/shaders/sky.gdshader")
 const TrackMeshScript = preload("res://world/track_mesh.gd")
 const Effects = preload("res://world/car_effects.gd")
+const Air = preload("res://world/real/air.gd")
 
 ## Step the quality down by itself when frames are slow (as the web game's governor).
 @export var auto_quality := false
@@ -55,6 +58,8 @@ var world_env: WorldEnvironment
 var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var sun_dir := Vector3(0.5, 0.8, 0.3).normalized()
+## (v8.0) The realistic light and weather of a track with a real place, null on the classic ones.
+var air: Air = null
 ## The haze over the distance. (v7.2.0) Off for a whole track seen from above: from up there it hid the ground.
 var haze := true:
 	set(v):
@@ -77,30 +82,8 @@ func _init() -> void:
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env = Environment.new()
-	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 1.0
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_white = 16.0
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_density = 1.0
-	env.fog_depth_curve = 1.0
-	env.fog_sky_affect = 0.0
-	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.0
-	env.fog_aerial_perspective = 0.0
-	env.glow_enabled = true
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.glow_bloom = 0.0
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.4
-	env.ssao_power = 1.6
-	env.ssao_detail = 0.5
-	env.ssao_light_affect = 0.0
+	classic_env()
 	world_env = WorldEnvironment.new()
 	world_env.name = "Environment"
 	world_env.environment = env
@@ -108,16 +91,67 @@ func _init() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.shadow_enabled = true
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.0
-	sun.directional_shadow_blend_splits = true
-	sun.directional_shadow_fade_start = 0.85
+	classic_sun()
 	add_child(sun)
 
 	set_theme("meadow")
 	_apply_quality()
+
+
+## Everything of the Environment that the classic look needs and no theme changes. (v8.0: also what the
+## realistic look had changed, put back.)
+func classic_env() -> void:
+	env.background_mode = Environment.BG_SKY
+	env.sky.sky_material = sky_mat
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_energy = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 16.0
+	env.fog_enabled = haze
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = 1.0
+	env.fog_depth_curve = 1.0
+	env.fog_sky_affect = 0.0
+	env.fog_light_energy = 1.0
+	env.fog_sun_scatter = 0.0
+	env.fog_aerial_perspective = 0.0
+	env.fog_height = 0.0
+	env.fog_height_density = 0.0
+	env.glow_enabled = true
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_normalized = false
+	env.glow_bloom = 0.0
+	env.glow_hdr_luminance_cap = 12.0
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.4
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.5
+	env.ssao_light_affect = 0.0
+	env.ssil_enabled = false
+	env.ssr_enabled = false
+	env.sdfgi_enabled = false
+	env.adjustment_enabled = false
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.0
+	env.adjustment_saturation = 1.0
+	# (the engine's own defaults)
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
+
+
+func classic_sun() -> void:
+	sun.shadow_enabled = true
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.0
+	sun.shadow_opacity = 1.0
+	sun.light_angular_distance = 0.0
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_fade_start = 0.85
+	sun.directional_shadow_split_1 = 0.1
+	sun.directional_shadow_split_2 = 0.2
+	sun.directional_shadow_split_3 = 0.5
 
 
 ## A world showing `track` with its theme, at graphics quality `level`.
@@ -138,17 +172,28 @@ func _process(delta: float) -> void:
 	if quality != "low":
 		_cloud_clock = fmod(_cloud_clock + delta, 100000.0)
 		sky_mat.set_shader_parameter("cloud_time", _cloud_clock)
+	if air != null:
+		air.tick(delta)
 	if auto_quality:
 		_govern()
 
 
 # ---- theme --------------------------------------------------------------------
 
-## Switch sky, light, fog, environment and bloom to a theme ("meadow" if unknown).
-func set_theme(p_name: String) -> void:
+## Switch sky, light, fog, environment and bloom to a theme ("meadow" if unknown). (v8.0) With `site` and a
+## theme that has a "real" part: the realistic light of world/real/air.gd.
+func set_theme(p_name: String, site: Site = null) -> void:
 	var key := p_name if Themes.THEMES.has(p_name) else "meadow"
-	if key == theme_name:
+	var real: bool = site != null and Themes.THEMES[key].has("real")
+	if key == theme_name and real == (air != null) and (not real or air.site == site):
 		return
+	if air != null:
+		air.free()
+		air = null
+		if not real:
+			classic_env()
+			classic_sun()
+			_apply_quality()
 	theme_name = key
 	theme = Themes.THEMES[key]
 	var th := theme
@@ -195,11 +240,16 @@ func set_theme(p_name: String) -> void:
 	sun.light_color = Themes.col(th["sun"]["color"])
 	sun.light_energy = float(th["sun"]["intensity"]) / PI
 	sun.basis = Basis.looking_at(-sun_dir, Vector3.UP if absf(sun_dir.y) < 0.99 else Vector3.BACK)
+	if real:
+		air = Air.new()
+		add_child(air)
+		air.setup(self, th, site)
+		_apply_quality()
 
 
 # ---- quality ------------------------------------------------------------------
 
-## "high" | "medium" | "low". Set auto_quality = false as well to pin it.
+## "ultra" | "high" | "medium" | "low". Set auto_quality = false as well to pin it.
 func set_quality(level: String) -> void:
 	if not Themes.QUALITY.has(level) or level == quality:
 		return
@@ -210,16 +260,21 @@ func set_quality(level: String) -> void:
 
 func _apply_quality() -> void:
 	var q := Themes.get_quality(quality)
+	# (v8.0) what the sun's shadows need, from the level's realistic part where that light is on
+	var sh: Dictionary = q["real"] if air != null else q
 	env.glow_enabled = q["bloom"]
 	env.ssao_enabled = q["ssao"]
-	var splits: int = q["splits"]
+	var splits: int = sh["splits"]
 	sun.directional_shadow_mode = (DirectionalLight3D.SHADOW_ORTHOGONAL if splits == 1
 		else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if splits == 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
-	sun.directional_shadow_max_distance = q["shadow_dist"]
-	RenderingServer.directional_shadow_atlas_set_size(q["shadow"], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
+	sun.directional_shadow_max_distance = sh["shadow_dist"]
+	RenderingServer.directional_shadow_atlas_set_size(sh["shadow"], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(sh["filter"] if air != null else
+		RenderingServer.SHADOW_QUALITY_SOFT_HIGH if quality == "ultra" else
 		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if quality == "high" else RenderingServer.SHADOW_QUALITY_SOFT_LOW
 		if quality == "medium" else RenderingServer.SHADOW_QUALITY_HARD)
+	if air != null:
+		air.apply_quality(q)
 	Effects.spark_share = q["sparks"]
 	if track_node != null:
 		track_node.apply_quality(q)
@@ -232,8 +287,10 @@ func _apply_viewport() -> void:
 	var q := Themes.get_quality(quality)
 	var vp := get_viewport()
 	vp.scaling_3d_scale = q["scale"]
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][[0, 2, 4].find(q["msaa"])]
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if int(q["msaa"]) > 0 else Viewport.SCREEN_SPACE_AA_FXAA
+	var aa := int(q["real"]["msaa"] if air != null else q["msaa"])
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][[0, 2, 4].find(aa)]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if aa > 0 else Viewport.SCREEN_SPACE_AA_FXAA
+	vp.use_debanding = air != null
 
 
 ## Step the quality down when most frames over ~2 s were slower than ~55 fps,
@@ -281,7 +338,7 @@ func show_track(p_track: BuiltTrack, prebuilt: TrackMeshScript = null) -> TrackM
 	track = p_track
 	if p_track == null:
 		return null
-	set_theme(p_track.theme)
+	set_theme(p_track.theme, Site.of(p_track))
 	var t0 := Time.get_ticks_msec()
 	track_node = prebuilt if prebuilt != null else TrackMeshScript.build(p_track)
 	_build_ms = int(track_node.stats.get("build_ms", 0)) if prebuilt != null else Time.get_ticks_msec() - t0
@@ -301,6 +358,13 @@ static func build_track_node(p_track: BuiltTrack) -> TrackMeshScript:
 func set_checkpoint_state(k: int, state: String) -> void:
 	if track_node != null:
 		track_node.set_checkpoint_state(k, state)
+
+
+## (v8.0) "clear", "high_clouds", "haze", "rain", "snow", "mist" (world/real/air.gd), on a track with a real
+## place. Only for looks: the grip never changes.
+func set_weather(what: String) -> void:
+	if air != null:
+		air.set_weather(what)
 
 
 ## Kept for the modes ported from the web game: the split shadow maps follow the camera.
