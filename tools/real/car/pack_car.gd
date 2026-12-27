@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --script res://tools/real/car/pack_car.gd -- in=/tmp/car/racer car=racer
 ##
-## The resource is a plain Resource with metadata: opaque, glass (ArrayMesh, LODs inside), low, low_glass (for "low"
+## The resource is a plain Resource with metadata: opaque, glass (ArrayMesh, LODs inside), mid (rivals, ghosts), low, low_glass (for "low"
 ## graphics), shadow (what casts the shadow), fleet_paint, fleet_dark (Geo arrays for the AI fleet), rig, profile, decals.
 ## One surface each; per vertex: COLOR = albedo (sRGB) and the baked ambient occlusion in alpha, UV = rest (x, z),
 ## UV2 = (kind, rest y), CUSTOM0.xy = the texture atlas' UV or a pattern's.
@@ -27,10 +27,25 @@ func _initialize() -> void:
 	var res := Resource.new()
 	res.resource_name = car
 	var sets: Dictionary = head["sets"]
-	var op := _set(sets["opaque"])
+	var op := _load_set(sets["opaque"])
+	# (the parts racer.py marks THIN give half their triangles where it shows least)
+	var keep := PackedInt32Array()
+	var thin := PackedInt32Array()
+	for t in op["lod"].size():
+		(thin if op["lod"][t] & 2 else keep).append_array(op["idx"].slice(t * 3, t * 3 + 3))
+	print("whole: ", op["idx"].size() / 3, ", thinned: ", thin.size() / 3)
+	if thin.size() > 0:
+		var half: Array = _steps(op, thin)[0]
+		print("  to ", half[0].size() / 3, " error ", half[1])
+		keep.append_array(half[0])
+		op = _compact(op, keep)
 	var levels := _levels(op, WORLD_LODS)
 	res.set_meta("opaque", _mesh(op, op["idx"], levels))
 	print("opaque: ", op["idx"].size() / 3, " triangles; levels ", levels.map(func(l: Array) -> String: return "%d at %.4f" % [l[0].size() / 3, l[1]]))
+	# rivals and ghosts: the second level in a mesh of its own (so only its corners are moved by the bones)
+	var mid := _compact(op, _pick(op, 48000))
+	res.set_meta("mid", _mesh(mid, mid["idx"], _levels(mid, WORLD_LODS.slice(1))))
+	print("mid: ", mid["idx"].size() / 3)
 	# the light model: the 24k level and what is under it, in a mesh of its own
 	var light := _pick(op, 24000)
 	var low := _compact(op, light)
@@ -41,7 +56,7 @@ func _initialize() -> void:
 	res.set_meta("shadow", _mesh(sh, sh["idx"], _levels(sh, [[6000, 0.02], [2500, 0.07]]), true))
 	print("shadow: ", sh["idx"].size() / 3)
 	if sets.has("glass"):
-		var gl := _set(sets["glass"])
+		var gl := _load_set(sets["glass"])
 		res.set_meta("glass", _mesh(gl, gl["idx"], _levels(gl, [[500, 0.008]])))
 		var g2 := _compact(gl, _pick(gl, 600))
 		res.set_meta("low_glass", _mesh(g2, g2["idx"], []))
@@ -49,14 +64,51 @@ func _initialize() -> void:
 		if sets.has(f):
 			var s: Dictionary = sets[f]
 			res.set_meta(f, {"pos": _v3(s["pos"]), "nor": _v3(s["nor"]), "idx": _ints(s["idx"])})
-	for k: String in ["rig", "profile", "decals", "stripe"]:
-		if head.has(k):
-			res.set_meta(k, head[k])
+	res.set_meta("rig", _rig(head["rig"]))
+	res.set_meta("profile", _profile(head["profile"]))
+	var decals := []
+	for d: Array in head.get("decals", []):
+		decals.append(d.map(func(q: Array) -> Vector4: return Vector4(q[0], q[1], q[2], q[3])))
+	res.set_meta("decals", decals)
 	var path := "res://assets/real/cars/%s.res" % car
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/real/cars"))
 	var err := ResourceSaver.save(res, path, ResourceSaver.FLAG_COMPRESS)
 	print("saved ", path, " ", error_string(err), " ", FileAccess.get_file_as_bytes(path).size() / 1024, " KB")
 	quit(0 if err == OK else 1)
+
+
+static func _vec(q: Array) -> Vector3:
+	return Vector3(q[0], q[1], q[2])
+
+
+## The rig as CarBuild._rig makes it (vectors for the JSON's lists).
+static func _rig(r: Dictionary) -> Dictionary:
+	var out := {"open": bool(r["open"]), "lean": float(r["lean"]), "roof": INF, "flap": Vector3.ZERO, "seams": [], "stripe": float(r.get("stripe", 0.0))}
+	for k: String in ["hip", "u", "f", "neck", "head", "wheel_c", "eye"]:
+		out[k] = _vec(r[k])
+	for k: String in ["shoulders", "elbows", "hands", "poles", "lamps"]:
+		out[k] = r[k].map(_vec)
+	var b: Array = r["wheel_basis"] # (rows)
+	out["wheel_basis"] = Basis(Vector3(b[0][0], b[1][0], b[2][0]), Vector3(b[0][1], b[1][1], b[2][1]), Vector3(b[0][2], b[1][2], b[2][2]))
+	out["wheels"] = r["wheels"].map(func(w: Dictionary) -> Dictionary: return {"c": _vec(w["c"]), "r": float(w["r"]), "w": float(w["w"]), "front": bool(w["front"])})
+	out["nozzles"] = r["nozzles"].map(func(n: Array) -> Array: return [_vec(n[0]), float(n[1])])
+	var f: Vector3 = out["wheels"][0]["c"]
+	var a: Vector3 = out["wheels"][2]["c"]
+	out["axles"] = Vector4(f.z, f.y, a.z, a.y)
+	return out
+
+
+static func _profile(p: Dictionary) -> Dictionary:
+	var parts := []
+	for e: Dictionary in p["parts"]:
+		var pts := PackedVector2Array()
+		for q: Array in e["pts"]:
+			pts.append(Vector2(q[0], q[1]))
+		var o := {"mat": e["mat"], "pts": pts}
+		if e.has("color"):
+			o["color"] = Color.hex((int(e["color"]) << 8) | 0xff)
+		parts.append(o)
+	return {"parts": parts, "wheels": p["wheels"].map(func(w: Dictionary) -> Vector2: return Vector2(w["z"], w["r"])), "rim": Color.hex((int(p["rim"]) << 8) | 0xff)}
 
 
 func _floats(r: Array) -> PackedFloat32Array:
@@ -72,12 +124,12 @@ func _v3(r: Array) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	out.resize(f.size() / 3)
 	for i in out.size():
-		out[i] = Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2])
+		out[i] = Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]).snappedf(1.0 / 16384.0) # (0.06 mm: the file packs better)
 	return out
 
 
 ## One set of the file: {pos, nor, col, uv, uv2, atlas, bones, weights, idx (clockwise, Godot's), lod}.
-func _set(s: Dictionary) -> Dictionary:
+func _load_set(s: Dictionary) -> Dictionary:
 	var n := int(s["n"])
 	var pos := _v3(s["pos"])
 	var cf := _floats(s["col"])
@@ -140,7 +192,7 @@ func _mesh(s: Dictionary, idx: PackedInt32Array, levels: Array, light := false) 
 		lods[float(l[1])] = l[0]
 	var m := ArrayMesh.new()
 	var flags := 0 if light else Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(s, idx, light), [], lods, flags | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(s, idx, light), [], lods, flags) # (compressed attributes and bones don't go together)
 	return m
 
 
@@ -216,7 +268,7 @@ func _without_small(s: Dictionary, d: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var lod: PackedInt32Array = s["lod"]
 	for t in idx.size() / 3:
-		if s["size"][t] >= d and (lod.is_empty() or lod[t] == 0):
+		if s["size"][t] >= d and (lod.is_empty() or (lod[t] & 1) == 0):
 			out.append_array([idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]])
 	return out
 

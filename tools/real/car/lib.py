@@ -779,13 +779,21 @@ def split(p, g):
 	return p
 
 
+def band(h, c, w, col, also=None):
+	"""A colour() layer: the band |h(points) - c| < w (where also(points) > 0)."""
+	f = lambda P: w - np.abs(h(P) - c)
+	g = f if also is None else (lambda P: np.minimum(f(P), also(P)))
+	return (g, col, [lambda P: h(P) - c - w, lambda P: h(P) - c + w] + ([also] if also is not None else []))
+
+
 def colour(p, layers, base=None):
 	"""Colours with sharp edges: layers of (g, colour): where g(points) > 0 it takes the colour; the last one wins."""
-	for g, _ in layers:
-		split(p, g)
+	for l in layers:
+		for g in l[2] if len(l) > 2 else (l[0],): # (narrow bands name their two edges: a band inside a triangle would be missed)
+			split(p, g)
 	c = p.P[p.T].mean(1)
 	C = np.tile(p.col if base is None else lin(base), (len(p.T), 1))
-	for g, col in layers:
+	for g, col in (l[:2] for l in layers):
 		C[g(c) > 0] = lin(col) if isinstance(col, int) else col
 	key = np.concatenate([p.T.reshape(-1, 1), np.round(np.repeat(C, 3, 0) * 4096).astype(np.int64)], 1)
 	_, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)

@@ -50,13 +50,13 @@ def driver(m, rg):
 		d = d + _folds(q, u, 95, .0052, 3) * (.35 + .65 * belly)
 		d = d + _folds(q, norm(X * np.sign(l[:, :1]).mean() + u), 80, .0045, 5) * arm
 		return d
-	t = mesh_sdf(suit, hip + [-.30, -.18, -.45], hip + [.30, .62, .25], .0095, 2800, kind=FABRIC, col=SUIT, name="driver.torso", bone=TORSO)
+	t = mesh_sdf(suit, hip + [-.30, -.18, -.45], hip + [.30, .62, .25], .0095, 2300, kind=FABRIC, col=SUIT, name="driver.torso", bone=TORSO)
 	l = lambda P: (P - hip) @ B
 	edge = lambda q: np.abs(q[:, 0]) - (.135 + .02 * np.cos(q[:, 1] * 9))
 	m.add(colour(t, [
 		(lambda P: np.minimum(edge(l(P)) + .005, .415 - l(P)[:, 1]), TRIM_),
 		(lambda P: np.minimum(edge(l(P)), .410 - l(P)[:, 1]), SUIT2),
-		(lambda P: np.minimum(.0035 - np.abs(l(P)[:, 0]), l(P)[:, 2]), 0x55585e),
+		band(lambda P: l(P)[:, 0], 0, .0035, 0x55585e, lambda P: l(P)[:, 2]),
 		(lambda P: l(P)[:, 1] - .522, TRIM_), (lambda P: l(P)[:, 1] - .528, SUIT2)]))
 	# ---- legs (they don't move)
 	for sx in (1, -1):
@@ -71,7 +71,7 @@ def driver(m, rg):
 			nk = np.exp(-(np.linalg.norm(q - knee, axis=1) / .13) ** 2)
 			nh = np.exp(-(np.linalg.norm(q - h, axis=1) / .16) ** 2)
 			return d + _folds(q, ax1, 85, .0048, 11 + sx) * (.4 + .6 * nh) + _folds(q, ax2, 100, .0052, 17 + sx) * (.3 + .7 * nk)
-		p = mesh_sdf(leg, np.minimum(np.minimum(h, knee), ankle) - .12, np.maximum(np.maximum(h, knee), ankle) + .12, .012, 1100, kind=FABRIC, col=SUIT, name="driver.leg")
+		p = mesh_sdf(leg, np.minimum(np.minimum(h, knee), ankle) - .12, np.maximum(np.maximum(h, knee), ankle) + .12, .012, 850, kind=FABRIC, col=SUIT, name="driver.leg")
 		k = lambda P, sx=sx: P[:, 0] * sx - (.172 - .05 * (P[:, 2] - .2))
 		m.add(colour(p, [(lambda P: k(P) + .006, TRIM_), (k, SUIT2)]))
 		def boot(q):
@@ -80,9 +80,9 @@ def driver(m, rg):
 			d = smin(d, sd_capsule(q, a + [0, -.03, .015], a + [0, .045, .175], .040, .033), .03)
 			sole = (q - (a + [0, -.072, .0])) @ norm(np.array([0, 1.0, -.42]))
 			return np.maximum(d, -sole)
-		b = mesh_sdf(boot, ankle - [.09, .14, .10], ankle + [.09, .15, .28], .010, 600, kind=SATIN, col=0xb71c2b, name="driver.boot")
+		b = mesh_sdf(boot, ankle - [.09, .14, .10], ankle + [.09, .15, .28], .010, 440, kind=SATIN, col=0xb71c2b, name="driver.boot")
 		m.add(colour(b, [(lambda P, a=ankle: .014 - (P - (a + [0, -.082, .0])) @ norm(np.array([0, 1.0, -.42])), 0x111113), (lambda P, a=ankle: P[:, 1] - a[1] - .055, 0x111113),
-			(lambda P, a=ankle: .006 - np.abs((P - a) @ norm(np.array([0, -.3, 1.0])) - .085), 0xe8e8e8)]))
+			(lambda P, a=ankle: .006 - np.abs((P - a) @ norm(np.array([0, -.3, 1.0])) - .085), 0xe8e8e8, [lambda P, a=ankle: (P - a) @ norm(np.array([0, -.3, 1.0])) - .091, lambda P, a=ankle: (P - a) @ norm(np.array([0, -.3, 1.0])) - .079])]))
 	# ---- arms
 	for i, sx in ((0, 1), (1, -1)):
 		S, E, H = rg["shoulders"][i], rg["elbows"][i], rg["hands"][i]
@@ -100,11 +100,11 @@ def driver(m, rg):
 			s = (q - E) @ fo
 			return d + _folds(q, fo, 120, .0046, 31 + sx) * (.35 + .65 * n) * np.clip((.19 - s) / .05, .15, 1)
 		lo, hi = np.minimum(S, E) - .10, np.maximum(S, E) + .10
-		p = mesh_sdf(upper, lo, hi, .0075, 1500, kind=FABRIC, col=SUIT, name="driver.upper", bone=bu)
+		p = mesh_sdf(upper, lo, hi, .0075, 1200, kind=FABRIC, col=SUIT, name="driver.upper", bone=bu)
 		al = lambda P, S=S, up=up: (P - S) @ up
-		m.add(colour(p, [(lambda P: .031 - np.abs(al(P) - .100), TRIM_), (lambda P: .026 - np.abs(al(P) - .100), SUIT2)]))
+		m.add(colour(p, [band(al, .100, .031, TRIM_), band(al, .100, .026, SUIT2)]))
 		lo, hi = np.minimum(E, wrist) - .08, np.maximum(E, wrist) + .08
-		p = mesh_sdf(lower, lo, hi, .0065, 1700, kind=FABRIC, col=SUIT, name="driver.lower", bone=bf)
+		p = mesh_sdf(lower, lo, hi, .0065, 1200, kind=FABRIC, col=SUIT, name="driver.lower", bone=bf)
 		def side(P, E=E, fo=fo, sx=sx):
 			o = (P - E) - ((P - E) @ fo)[:, None] * fo
 			return o[:, 0] * sx - .020
@@ -148,15 +148,12 @@ def glove(rg, i, sx, E, H, wrist, bone):
 		d = smin(d, e, .010)
 		s = (q - wrist) @ fo
 		return d + _folds(q, fo, 190, .0016, 41 + sx) * np.exp(-((s - .0) / .035) ** 2) + _noise(q, 160, 5) * .00025
-	p = mesh_sdf(sd, H - .115, H + .115, .0034, 2400, kind=SATIN, col=0xd7263d, name="driver.glove", bone=bone)
+	p = mesh_sdf(sd, H - .115, H + .115, .0034, 2100, kind=SATIN, col=0xd7263d, name="driver.glove", bone=bone)
 	l = lambda P: (P - H) @ F
 	s_ = lambda P: (P - wrist) @ fo
-	lay_ = [(lambda P: np.minimum(.019 - l(P)[:, 0], s_(P) - .016), 0x17181b)]
-	for k in range(3): # white seams between the fingers' backs
-		y = .0192 - k * .0205
-		lay_.append((lambda P, y=y: np.minimum(np.minimum(.0010 - np.abs(l(P)[:, 1] - y), l(P)[:, 0] - .021), l(P)[:, 2] + .016), 0xd9d9d9))
-	lay_.append((lambda P: .0075 - np.abs(s_(P) - .004), 0x17181b))
-	lay_.append((lambda P: np.minimum(.0010 - np.abs(np.abs(s_(P) - .004) - .0085), l(P)[:, 0] + 1), 0xd9d9d9))
+	palm_ = lambda P: .019 - l(P)[:, 0]
+	hand = lambda P: s_(P) - .016
+	lay_ = [(lambda P: np.minimum(palm_(P), hand(P)), 0x17181b, [palm_, hand]), band(s_, .004, .0105, 0xd9d9d9), band(s_, .004, .0078, 0x17181b)]
 	return colour(p, lay_, 0xc01f33)
 
 
@@ -337,9 +334,6 @@ def belts(m, rg, suit, at):
 		q, n = on(at(.36, .16, sx * .070), .013, f)
 		B = frame(n, u)
 		m.add(prism(rrect(.058, .030, .005, 3), .007, .0018, holes=[rrect(.046, .007, .002, 2) + [0, .006], rrect(.046, .005, .002, 2) + [0, -.007]], seg=1, kind=METAL, col=0x9a9da3, name="driver.adjuster").xf(B, q), bone=TORSO)
-		l = label(.040, .055, atlas.BELT_LABEL, name="driver.beltlabel")
-		q, n = on(at(.29, .16, sx * .058), .0118, f)
-		m.add(l.xf(frame(n, u), q), bone=TORSO)
 	m.add(strap([at(.09, .14), at(.02, .14), at(-.05, .10)], .044, RED, f, .007, 9), bone=TORSO)
 	B = frame(bn, u)
 	m.add(cyl(.034, .014, 28, .004, "z", kind=METAL, col=0xb4b7bd, name="driver.buckle").xf(B, bk + bn * .008), bone=TORSO)

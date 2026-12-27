@@ -16,6 +16,11 @@ NOZZLES = [((.22, .38, -2.42), .05), ((-.22, .38, -2.42), .05)]
 LAMPS = [(.79, .42, 2.20), (-.79, .42, 2.20)] # where the headlights' light starts
 
 
+# parts whose triangles pack_car.gd may halve (soft, dark or tiny things)
+THIN = ("driver.torso", "driver.leg", "driver.boot", "driver.lower", "driver.upper", "driver.hans", "shell", "arm", "hub", "wheel.disc", "wheel.barrel", "wheel.caliper", "wheel.bobbin", "wheel.piston",
+	"tail", "roll", "wing", "small", "switch", "kit", "pedal", "seat", "dash", "lamp", "swheel.button", "mirror", "chassis", "pod", "floor", "diffuser", "front", "exhaust", "body.lip")
+
+
 def build(parts=("ext", "wheels", "cockpit", "driver")):
 	m = Model()
 	s = rb.skin()
@@ -30,7 +35,25 @@ def build(parts=("ext", "wheels", "cockpit", "driver")):
 		cockpit.cockpit(m, s, rg, rb)
 	if "driver" in parts:
 		driver.driver(m, rg)
+	for p in m.parts:
+		if p.name.startswith(THIN):
+			p.lod |= 2
 	return m, s, c, rg
+
+
+def decals():
+	"""What is printed on the paint, for car_real.gdshader: [centre and half size, the atlas' region, where]. The sides: (z, y);
+	from above: (x, z), read from the front (1) or from behind (2)."""
+	import atlas as a
+	def d(mode, c, d_, w, region, lo=0.0, hi=9.0):
+		h = w * (region[3] - region[2]) * a.H / ((region[1] - region[0]) * a.W)
+		return [[c, d_, w / 2, h / 2], list(region), [mode, lo, hi, 0]]
+	return [
+		d(0, -.13, .410, .31, a.ROUNDEL, .7), d(1, 0, 1.78, .25, a.ROUNDEL, .2, .8),
+		d(0, .265, .455, .30, a.TYRES, .7), d(0, .265, .385, .24, a.OIL, .7), d(0, -.52, .375, .40, a.WORDMARK, .7),
+		d(0, -2.14, 1.03, .46, a.WORDMARK, .9), d(2, .60, -1.12, .10, a.FUEL, .5), d(1, .45, 2.28, .10, a.TOW, .2),
+		d(2, -.56, -.70, .055, a.ESTOP, .5), d(2, -.485, -.70, .055, a.KILL, .5), d(0, -1.02, .30, .10, a.CHECK, .7),
+		d(2, .56, -2.24, .16, a.WARN, .5)]
 
 
 def side_view(m):
@@ -43,22 +66,22 @@ def side_view(m):
 			if col is not None:
 				e["color"] = col
 			out.append(e)
-	add("dark", names=["wing.neck", "wing.main", "wing.flap", "roll.hoop", "roll.stay", "roll.plate"])
-	add("white", names=["driver.upper", "driver.torso"], eps=.012)
-	add("white", names=["helmet.shell"], eps=.006)
-	add("glass", names=["helmet.visor"])
+	add("carbon", names=["wing.neck", "wing.main", "wing.flap", "roll.hoop", "roll.stay", "roll.plate"])
+	add("helmet", 0xdadbdf, names=["driver.upper", "driver.torso"], eps=.012)
+	add("helmet", 0xf2f2f2, names=["helmet.shell"])
+	add("helmet", 0x10161f, names=["helmet.visor"])
 	add("glass", names=["screen.glass"])
 	add("paint", names=["roll.fairing"])
-	add("dark", names=["floor", "diffuser", "chassis", "front.canard", "tail"], eps=.008)
+	add("carbon", names=["floor", "diffuser", "chassis", "front.canard", "tail"], eps=.008)
 	add("paint", names=["body.skin", "body.louvre"], eps=.005)
 	add("paint", names=["wing.end", "mirror.shell"])
-	add("light", names=["lamp.lens"])
-	add("tail", names=["tail.blade", "tail.block"])
+	add("head", names=["lamp.lens"])
+	add("metal", 0xb01010, names=["tail.blade", "tail.block"])
 	return out
 
 
 def fleet(m, s):
-	"""The AI fleet's thousand triangles: a coarse skin and the dark rest (the wheels are the fleet's own)."""
+	"""The AI fleet's thousand triangles: a coarse skin and the dark rest (world/car_build.gd adds the wheels)."""
 	import surf
 	keep = lambda names: merge([p for p in m.parts if any(p.name.startswith(n) for n in names)])
 	hold = [rb.front_arch(s, x, 0) for x in (1, -1)] + [rb.rear_arch(s, x, 0) for x in (1, -1)] + [rb.cockpit(s)]
@@ -80,6 +103,6 @@ if __name__ == "__main__":
 	print(m.report(), "%.0f s" % (time.time() - t), flush=True)
 	lo = np.min([p.P.min(0) for p in m.parts], 0)
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
-	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": .68, "open": True}
-	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True}, {"profile": pr, "box": [lo, hi]}, fleet(m, s))
+	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": 0xc3c7cf}
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": .13}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s))
 	print("%.0f s" % (time.time() - t))

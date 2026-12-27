@@ -49,7 +49,7 @@ def outward(p):
 	return p
 
 
-def louvres(s, sx, x0, x1, z0, z1, n, lift=0.004, depth=0.030, over=0.55, thick=0.003, shear=0.0, m=10, **kw):
+def louvres(s, sx, x0, x1, z0, z1, n, lift=0.004, depth=0.030, over=0.55, thick=0.003, shear=0.0, m=7, **kw):
 	"""Blades across an opening of the skin seen from above: each starts flush at its front and dips under the next one."""
 	out = []
 	zs = np.linspace(z1, z0, n + 1)
@@ -169,7 +169,7 @@ def tie(a, b, r=.004, ends=True, **kw):
 def dzus(p, n, r=.0075, **kw):
 	"""A quarter-turn fastener flush in a panel: a dished disc with a slot."""
 	F = frame(n)
-	c = lathe([(.0002, 0.0), (.0004, r * .55), (.0013, r * .85), (.0009, r), (-.001, r)][:], 14, "z", kind=METAL, col=0x9a9da3, angle=60)
+	c = lathe([(.0002, 0.0), (.0012, r * .8), (.0009, r), (-.001, r)][:], 11, "z", kind=METAL, col=0x9a9da3, angle=60)
 	if c.N[:, 2].mean() < 0:
 		c.flip()
 	slot = prism(rrect(r * 1.15, r * .28, r * .13, 2), .0004, 0, kind=MATTE, col=BLACK, bottom=False).move(0, 0, .0008)
@@ -218,15 +218,15 @@ def tow_loop(p, d, w=.05, l=.075, col=0xd21f1f, **kw):
 def filler(p, n, r=.045, col=0xb9bdc4, **kw):
 	"""A dry-break fuel coupling: a dished collar with a sprung plug."""
 	F = frame(n)
-	a = lathe([(-.012, r * .62), (-.010, r * .70), (.004, r * .80), (.007, r * .90), (.004, r * 1.06), (.0, r * 1.12), (-.004, r * 1.12)], 40, "z", kind=METAL, col=col)
-	b = lathe([(-.004, 0), (-.004, r * .22), (-.009, r * .30), (-.009, r * .62)], 40, "z", kind=BRUSHED, col=0xd0a94a)
+	a = lathe([(-.012, r * .62), (-.010, r * .70), (.004, r * .80), (.007, r * .90), (.004, r * 1.06), (.0, r * 1.12), (-.004, r * 1.12)], 28, "z", kind=METAL, col=col)
+	b = lathe([(-.004, 0), (-.004, r * .22), (-.009, r * .30), (-.009, r * .62)], 28, "z", kind=BRUSHED, col=0xd0a94a)
 	for q in (a, b):
 		if q.N[:, 2].mean() < 0:
 			q.flip()
 	out = [q.xf(F, p) for q in (a, b)]
 	for i in range(8):
 		t = i * math.pi / 4
-		out += [q for q in bolt(np.asarray(p) + F @ np.array([math.cos(t), math.sin(t), 0]) * r * .98 + np.asarray(n) * .005, n, .007, .003, 8, False)]
+		out += [q for q in bolt(np.asarray(p) + F @ np.array([math.cos(t), math.sin(t), 0]) * r * .98 + np.asarray(n) * .005, n, .007, .003, 6, False)]
 	for q in out:
 		for k, v in kw.items():
 			setattr(q, k, v)

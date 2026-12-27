@@ -10,7 +10,7 @@ from pieces import BLACK, CF
 NUT = {1: 0xb3261e, -1: 0x1f4fae}
 
 
-def tyre(R, W, rr, seg=72):
+def tyre(R, W, rr, seg=60):
 	h = W / 2
 	sh = .034                      # the shoulder's radius
 	side = R - rr
@@ -44,7 +44,7 @@ def tyre(R, W, rr, seg=72):
 	return [a, b]
 
 
-def rim(W, rr, spokes=6, col=0xb9bdc4, seg=60, side=1, spread=.155):
+def rim(W, rr, spokes=6, col=0xb9bdc4, seg=50, side=1, spread=.155):
 	h = W / 2
 	out = []
 	# the barrel: outer flange, the drop inside, the inner flange
@@ -55,7 +55,7 @@ def rim(W, rr, spokes=6, col=0xb9bdc4, seg=60, side=1, spread=.155):
 		b.flip()
 	out.append(b)
 	# the outside of the barrel (seen from behind)
-	bo = lathe([(-h + .018, rr + .003), (-h + .03, rr - .006), (-h + .06, rr - .020), (h - .085, rr - .018), (h - .05, rr - .008)], 40, "x", kind=SATIN, col=0x2a2b2e, name="wheel.barrel")
+	bo = lathe([(-h + .018, rr + .003), (-h + .03, rr - .006), (-h + .06, rr - .020), (h - .085, rr - .018), (h - .05, rr - .008)], 28, "x", kind=SATIN, col=0x2a2b2e, name="wheel.barrel")
 	if (bo.N * bo.P * [0, 1, 1]).sum() < 0:
 		bo.flip()
 	out.append(bo)
@@ -84,18 +84,18 @@ def rim(W, rr, spokes=6, col=0xb9bdc4, seg=60, side=1, spread=.155):
 				p.flip()
 			out.append(p)
 	# the hub: a shell with pockets, the centre lock
-	hb = lathe([(h - .040, .0), (h - .040, .038), (h - .042, .052), (h - .050, .064), (h - .075, .072), (h - .115, .076)], 36, "x", kind=BRUSHED, col=col, name="wheel.hub")
+	hb = lathe([(h - .040, .0), (h - .040, .038), (h - .042, .052), (h - .050, .064), (h - .075, .072), (h - .115, .076)], 28, "x", kind=BRUSHED, col=col, name="wheel.hub")
 	if hb.N[:, 0].mean() < 0:
 		hb.flip()
 	out.append(hb)
-	n = 12
+	n = 9
 	o = []
 	for i in range(n):
 		for da, q in ((-.30, .0300), (-.17, .0345), (.17, .0345), (.30, .0300)):
 			a = (i + da * 1.35) / n * 2 * math.pi
 			o.append((q * math.cos(a), q * math.sin(a)))
-	nut = prism(np.array(o), .024, .0022, 1, holes=[ellipse(.0175, .0175, 20)], seg=2, axis="x", kind=GLOSS, col=NUT[side], name="wheel.nut") if False else \
-		prism(np.array(o), .024, .0022, holes=[ellipse(.0175, .0175, 20)], seg=1, axis="x", kind=METAL, col=NUT[side], name="wheel.nut")
+	nut = prism(np.array(o), .024, .0022, 1, holes=[ellipse(.0175, .0175, 14)], seg=2, axis="x", kind=GLOSS, col=NUT[side], name="wheel.nut") if False else \
+		prism(np.array(o), .024, .0022, holes=[ellipse(.0175, .0175, 14)], seg=1, axis="x", kind=METAL, col=NUT[side], name="wheel.nut")
 	out.append(nut.move(h - .030))
 	out.append(cyl(.036, .006, 28, .0015, "x", kind=METAL, col=0xd5d8dd, name="wheel.nut").move(h - .0415))
 	pin = lathe([(h - .016, 0), (h - .016, .007), (h - .019, .010), (h - .030, .0105)], 16, "x", kind=METAL, col=0xd5d8dd, name="wheel.pin")
@@ -111,7 +111,7 @@ def rim(W, rr, spokes=6, col=0xb9bdc4, seg=60, side=1, spread=.155):
 	return out
 
 
-def disc(r, x, holes=40, seg=56):
+def disc(r, x, holes=36, seg=48):
 	"""A ventilated, drilled disc on its bell (it spins)."""
 	th = .032
 	hs = []
@@ -119,7 +119,7 @@ def disc(r, x, holes=40, seg=56):
 		n = holes // 2
 		for i in range(n):
 			a = (i + ring / 3) / n * 2 * math.pi + rad * .8
-			hs.append(ellipse(.0042, .0042, 6) + np.array([math.cos(a), math.sin(a)]) * r * rad)
+			hs.append(ellipse(.0044, .0044, 5) + np.array([math.cos(a), math.sin(a)]) * r * rad)
 	v, f = tri2d(ellipse(r, r, seg), [ellipse(r * .60, r * .60, 36)[::-1]] + [q[::-1] for q in hs])
 	P = np.c_[np.full(len(v), x + th / 2), v[:, 1], v[:, 0]]
 	face = Part(P, f[:, ::-1], N=np.tile([1.0, 0, 0], (len(P), 1)), kind=DISC, col=0x8c8d90, name="wheel.disc")
@@ -140,7 +140,7 @@ def disc(r, x, holes=40, seg=56):
 	out.append(bell)
 	for i in range(10):
 		a = i / 10 * 2 * math.pi
-		out.append(cyl(.0052, .006, 8, .001, "x", kind=METAL, col=0xb4b7bd, name="wheel.bobbin", bseg=1, caps=(False, True)).move(x + th / 2 + .006, math.sin(a) * r * .58, math.cos(a) * r * .58))
+		out.append(cyl(.0052, .006, 6, 0, "x", kind=METAL, col=0xb4b7bd, name="wheel.bobbin", caps=(False, True)).move(x + th / 2 + .006, math.sin(a) * r * .58, math.cos(a) * r * .58))
 	return out
 
 
@@ -152,16 +152,16 @@ def caliper(r, x, phi, col, span=31):
 	o = round_poly(o, [.012] + [0] * 7 + [.012, .012] + [0] * 7 + [.012], 3)
 	out = []
 	for s in (1, -1):
-		q = prism(o, .026, .005, seg=2, kind=GLOSS, col=col, name="wheel.caliper").move(0, 0, s * .033)
+		q = prism(o, .026, .005, seg=1, kind=GLOSS, col=col, name="wheel.caliper").move(0, 0, s * .033)
 		out.append(q)
 	win = []
 	for i in (-1, 0, 1): # bridges over the disc's edge
 		b = rbox(.012, .030, .062, .003, 1, kind=GLOSS, col=col, name="wheel.caliper").move(ro - .010, 0, 0).rot("z", i * math.radians(span * .72))
 		out.append(b)
 	for i in (-1, 0, 1):
-		c = cyl(.0165, .004, 18, .0012, "z", kind=GLOSS, col=col, name="wheel.piston", bseg=1).move(r * .82, 0, .047).rot("z", i * math.radians(span * .60))
+		c = cyl(.0165, .004, 14, .0012, "z", kind=GLOSS, col=col, name="wheel.piston", bseg=1, caps=(False, True)).move(r * .82, 0, .047).rot("z", i * math.radians(span * .60))
 		out.append(c)
-		out.append(cyl(.0095, .0015, 14, 0, "z", kind=METAL, col=0x8d9096, name="wheel.piston", caps=(False, True)).move(r * .82, 0, .0497).rot("z", i * math.radians(span * .60)))
+		out.append(cyl(.0095, .0015, 10, 0, "z", kind=METAL, col=0x8d9096, name="wheel.piston", caps=(False, True)).move(r * .82, 0, .0497).rot("z", i * math.radians(span * .60)))
 	p = math.radians(phi)
 	# (a, b) of the outline -> along the radius d and across it, z of the prism -> x of the wheel
 	d = np.array([0, math.sin(p), math.cos(p)])

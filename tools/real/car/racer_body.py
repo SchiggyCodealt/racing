@@ -203,4 +203,4 @@ class Cuts:
 
 
 def panels(s, c, **kw):
-	return trim(s, holes=c.holes(), gaps=c.gaps, kind=PAINT, name="body.skin", **kw)
+	return trim(s, holes=c.holes(), gaps=c.gaps, kind=PAINT, name="body.skin", **{**dict(tol=.0008, hmin=.014, hmax=.085, edge_tol=.0004, edge_hmax=.05), **kw})

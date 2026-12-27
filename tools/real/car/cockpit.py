@@ -43,7 +43,7 @@ def steering_wheel(m, rg):
 		# finger ridges at the back
 		for i in range(5):
 			y = .034 - i * .017
-			W.add(tube([(sx * (.1345 + .015 * math.cos(a)), y, .0155 * math.sin(a)) for a in np.linspace(-.4, 1.9, 8) * (1 if sx > 0 else 1)] if sx > 0 else [(sx * (.1345 + .015 * math.cos(a)), y, .0155 * math.sin(a)) for a in np.linspace(-.4, 1.9, 8)], .0022, 6, kind=MATTE, col=0x101012, name="swheel.ridge"), lod=1)
+			W.add(tube([(sx * (.1345 + .015 * math.cos(a)), y, .0155 * math.sin(a)) for a in np.linspace(-.4, 1.9, 8) * (1 if sx > 0 else 1)] if sx > 0 else [(sx * (.1345 + .015 * math.cos(a)), y, .0155 * math.sin(a)) for a in np.linspace(-.4, 1.9, 8)], .0022, 5, kind=MATTE, col=0x101012, name="swheel.ridge"), lod=1)
 		# paddles behind
 		pd = round_poly([(.030, .052), (.108, .058), (.116, .030), (.110, .004), (.030, .012)], .012, 4) * [sx, 1]
 		W.add(prism(pd, .0028, .0008, kind=CARBON, col=CF, name="swheel.paddle").move(0, 0, .043))
@@ -235,7 +235,7 @@ def seat(m, rg):
 	m.add(p)
 	# cloth pads: the back's two rolls and the cushion's front
 	for y, h, w in ((.40, .11, .15), (.20, .14, .14)):
-		q = rbox(w * 2, h, .024, .011, 3, kind=FABRIC, col=0x1b1c1f, name="seat.pad")
+		q = rbox(w * 2, h, .024, .011, 2, kind=FABRIC, col=0x1b1c1f, name="seat.pad")
 		m.add(q.xf(B, hip + u * y - f * .112))
 	c = mesh_sdf(lambda p: sd_box(p, (0, 0, 0), (.19, .035, .17), .03) - .004 * np.cos(p[:, 0] * 40) * np.cos(p[:, 2] * 30), (-.21, -.05, -.19), (.21, .05, .19), .014, 500, kind=FABRIC, col=0x17181a, name="seat.cushion")
 	m.add(c.rot("x", -.16).move(hip[0], hip[1] - .105, hip[2] + .12))
@@ -244,7 +244,7 @@ def seat(m, rg):
 def pedals(m, rg):
 	for x, col, h in ((.10, 0xb9bdc4, .13), (.0, 0xb9bdc4, .15), (-.115, 0xb9bdc4, .19)):
 		o = rrect(.062 if x >= 0 else .050, h, .010, 3)
-		hs = [ellipse(.0055, .0055, 8) + [dx, dy] for dx in (-.014, .014) for dy in np.arange(-h / 2 + .02, h / 2 - .012, .024)]
+		hs = [ellipse(.0060, .0060, 6) + [dx, dy] for dx in (-.014, .014) for dy in np.arange(-h / 2 + .022, h / 2 - .012, .034)]
 		q = prism(o, .006, .0015, holes=hs, seg=1, kind=BRUSHED, col=col, name="pedal.plate")
 		m.add(q.rot("x", -.42).move(x, .275, 1.0))
 		m.add(tube([(x, .275, 1.008), (x, .33, 1.10), (x, .42, 1.13)], .009, 8, kind=METAL, col=0x55585e, name="pedal.arm"))

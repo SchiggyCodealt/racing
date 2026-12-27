@@ -25,10 +25,10 @@ def _skins(m, s, c):
 	big = rb.both(lambda x: rb.front_arch(s, x, .012)) + rb.both(lambda x: rb.rear_arch(s, x, .012)) + [rb.cockpit(s, .004)]
 	op = c.louvre_f + c.louvre_r + c.lamp + c.duct + [c.nose]
 	# the underside of the panels, seen from the wheel wells and through the openings
-	for p in surf.trim(s, holes=c.holes(), flange=None, tol=.0012, hmin=.03, hmax=.10, edge_hmax=.08, edge_tol=.001, offset=-.013, kind=MATTE, col=0x101114, name="shell.under"):
+	for p in surf.trim(s, holes=c.holes(), flange=None, tol=.003, hmin=.05, hmax=.16, edge_hmax=.10, edge_tol=.0015, offset=-.013, kind=MATTE, col=0x101114, name="shell.under"):
 		m.add(p.flip())
 	# a dark skin under the panels: what the gaps and vents show
-	for p in surf.trim(s, holes=big + op, flange=None, tol=.0014, hmin=.035, hmax=.11, edge_hmax=.08, edge_tol=.001, offset=-.045, kind=MATTE, col=BLACK, name="shell.inner"):
+	for p in surf.trim(s, holes=big + op, flange=None, tol=.004, hmin=.06, hmax=.18, edge_hmax=.12, edge_tol=.002, offset=-.045, kind=MATTE, col=BLACK, name="shell.inner"):
 		m.add(p)
 	# louvres
 	for i, sx in enumerate((1, -1)):
@@ -62,7 +62,7 @@ def _front(m, s, c):
 		m.add(pl)
 		# the light strip: along the lower edge and up the outside, just under the cover
 		path = [(.655, .392), (.76, .376), (.885, .358), (.940, .378), (.940, .425), (.925, .455)]
-		uv = s.front(rb.densify(spline(path, 40) * [sx, 1], .01, False))
+		uv = s.front(rb.densify(spline(path, 40) * [sx, 1], .018, False))
 		P = s.ev(uv) - s.nor(uv) * .016
 		m.add(tube(P, .0052, 8, kind=HEAD, col=0xffffff, name="lamp.drl", up=(0, 0, 1)))
 		m.add(tube(P - s.nor(uv) * .006, .0085, 8, kind=SATIN, col=0x1a1b1e, name="lamp.drlback", up=(0, 0, 1)))
@@ -244,8 +244,8 @@ def _tail(m, s):
 	for sx in (1, -1):
 		for i in range(3):
 			for j in range(2):
-				m.add(rbox(.052, .024, .010, .004, 2, kind=TAIL, col=0x500404, name="tail.block").move(sx * (.725 + i * .064), .705 + j * .034, z0 - .008))
-		m.add(rbox(.205, .078, .008, .012, 3, kind=GLOSS, col=0x0a0a0c, name="tail.pocket").move(sx * .789, .722, z0 - .0045))
+				m.add(rbox(.052, .024, .010, .004, 1, kind=TAIL, col=0x500404, name="tail.block").move(sx * (.725 + i * .064), .705 + j * .034, z0 - .008))
+		m.add(rbox(.205, .078, .008, .004, 1, kind=GLOSS, col=0x0a0a0c, name="tail.pocket").move(sx * .789, .722, z0 - .0045))
 	# exhausts: two pipes through the mesh, thin-walled, blued at the end
 	for sx in (1, -1):
 		p = lathe([(-.052, .043), (-.055, .0455), (-.052, .050), (.0, .050), (.20, .050)][::-1], 40, "z", kind=METAL, col=0x9b938a)
@@ -314,8 +314,8 @@ def _roll(m, s):
 	m.add(tube(h, .0215, 14, kind=GLOSS, col=0x16171a, name="roll.hoop"))
 	for sx in (1, -1):
 		m.add(tube(spline([(sx * .205, 1.02, -.768), (sx * .235, .90, -.93), (sx * .27, .75, -1.12)], 12), .0165, 12, kind=GLOSS, col=0x16171a, name="roll.stay"))
-		m.add(rbox(.085, .012, .10, .005, 2, kind=METAL, col=0x3b3d42, name="roll.foot").move(sx * .265, .775, -.735))
-		m.add(rbox(.075, .012, .085, .005, 2, kind=METAL, col=0x3b3d42, name="roll.foot").rot("x", .06).move(sx * .272, .771, -1.125))
+		m.add(rbox(.085, .012, .10, .005, 1, kind=METAL, col=0x3b3d42, name="roll.foot").move(sx * .265, .775, -.735))
+		m.add(rbox(.075, .012, .085, .005, 1, kind=METAL, col=0x3b3d42, name="roll.foot").rot("x", .06).move(sx * .272, .771, -1.125))
 		for dx, dz in ((-.028, -.034), (.028, -.034), (-.028, .034), (.028, .034)):
 			m.add(bolt((sx * .265 + dx, .781, -.735 + dz), (0, 1, 0), .010, .005, 8, name="roll.bolt"), lod=1)
 	# the intake and the fairing: sections from its mouth to the wing (z, half width, foot, top)
@@ -352,7 +352,7 @@ def _roll(m, s):
 	pl.UV = pl.P[:, :2] / .016
 	m.add(pl)
 	# the head restraint: a pad on a carbon plate in front of the hoop
-	m.add(rbox(.30, .215, .012, .006, 2, kind=CARBON, col=CF, name="roll.plate").rot("x", .20).move(0, .855, -.735))
+	m.add(rbox(.30, .215, .012, .006, 1, kind=CARBON, col=CF, name="roll.plate").rot("x", .20).move(0, .855, -.735))
 	pad = mesh_sdf(lambda p: smin(sd_box(p, (0, 0, 0), (.115, .075, .024), .018), sd_box(p, (0, -.01, .012), (.075, .05, .024), .02), .02), (-.14, -.1, -.05), (.14, .1, .06), .008, 700, kind=FABRIC, col=0x17181a, name="roll.pad")
 	m.add(pad.rot("x", .20).move(0, .885, -.707))
 

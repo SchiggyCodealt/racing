@@ -98,7 +98,7 @@ func setup(p_app: GameApp, opts: Dictionary) -> void:
 func _enter_field() -> void:
 	for k in lineup.size():
 		var e: Dictionary = lineup[k]
-		var m := CarModel.new(String(e.car), {"color": Color(String(e.color))})
+		var m := CarModel.new(String(e.car), {"color": Color(String(e.color)), "rival": true})
 		m.name = "FieldCar%d" % k
 		app.world.add_child(m)
 		ai_models.append(m)
