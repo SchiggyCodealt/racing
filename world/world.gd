@@ -176,7 +176,7 @@ func _process(delta: float) -> void:
 	# drift the clouds (high and medium; low keeps a still sky)
 	if quality != "low":
 		_cloud_clock = fmod(_cloud_clock + delta, 100000.0)
-		sky_mat.set_shader_parameter("cloud_time", _cloud_clock)
+		RenderingServer.global_shader_parameter_set("cloud_time", _cloud_clock)
 	if air != null:
 		air.tick(delta)
 	if auto_quality:

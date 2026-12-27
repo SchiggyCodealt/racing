@@ -27,7 +27,9 @@ uniform float env = 1.0;
 uniform vec3 hemi_sky : source_color = vec3(0.8);
 uniform vec3 hemi_ground : source_color = vec3(0.3);
 uniform float hemi = 0.0;     // hemisphere light intensity / PI
-uniform float cloud_time = 0.0; // seconds, set by World (not TIME: that would rebake the radiance every frame)
+// seconds, set by World. Not TIME, and (v8.0) not a uniform of this material any more: either makes Godot bake the
+// radiance cubemap again, at full quality, in every frame.
+global uniform float cloud_time;
 // v6.4: the northern lights (theme sky.aurora): rippling curtains of light in the night sky
 uniform float aurora = 0.0;
 uniform vec3 aurora_color : source_color = vec3(0.2, 1.0, 0.6);
