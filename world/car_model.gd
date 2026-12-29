@@ -56,6 +56,9 @@ extends Node3D
 ## v8.0.0: the cars of world/car_real.gd (first the racer) come from files made in tools/real/car/ and have their own
 ## shaders (car_real.gdshader), a shadow mesh, working instruments (update() feeds them from the state's gear, rpm and
 ## boost) and rig["eye"], where the driver's eyes are; everything else is as for the other cars.
+##
+## `view` says which camera follows the car (ChaseCamera sets it): from "bonnet" and "cockpit" it shows its finest mesh with
+## the whole inside whatever the graphics level, from "cockpit" without the driver's own head. feel() is what those cameras go by.
 
 const Shapes = preload("res://world/car_shapes.gd")
 const CarBuild = preload("res://world/car_build.gd")
@@ -64,6 +67,8 @@ const Themes = preload("res://world/themes.gd")
 const CAR_SHADER = preload("res://world/shaders/car.gdshader")
 const Real = preload("res://world/car_real.gd")
 const GLASS_SHADER = preload("res://world/shaders/car_glass.gdshader")
+const GHOST_DEPTH = preload("res://world/shaders/ghost_depth.gdshader")
+const Views = preload("res://world/car_views.gd")
 
 const CAR_LAYER := 2
 ## Steering wheel turns per radian of front wheel angle.
@@ -77,6 +82,8 @@ const TAIL_BRAKE := 3.4
 const CELEBRATION := 3.6
 ## The revs at the end of the instruments' scale.
 const REVS_TOP := 8200.0
+## When a ghost is drawn among what is see-through (the AI's sensor rays come later: 10).
+const GHOST_PRIORITY := 5
 ## How many upgrade meshes are kept for the next model that shows the same levels.
 const UP_KEPT := 24
 
@@ -104,6 +111,18 @@ var looks := {"paint": 0, "livery": 0, "glow": 0}
 var glow_decal: Decal = null
 var glow_light: OmniLight3D = null
 var levels := PackedInt32Array()
+## "chase", "bonnet" or "cockpit": from where the camera sees this car (world/car_views.gd)
+var view := "chase":
+	set(v):
+		if v == view:
+			return
+		var was := _detail()
+		view = v
+		if _detail() != was:
+			_apply_detail()
+		if glass_mesh != null and Real.has(car_id):
+			(glass_mesh.material_override as ShaderMaterial).set_shader_parameter("inside", 1.0 if v == "cockpit" else 0.0)
+		_pose_bones()
 ## The car's opaque material (a ShaderMaterial; a StandardMaterial3D for a ghost) and the glass's.
 var materials: Array[Material] = []
 var rig: Dictionary
@@ -165,6 +184,7 @@ var _fade := 1.0
 var _fist_side := 0
 var _heat := 0.0        # (v8.0) the brake discs, 0..1
 var _shown: Array = []  # what the instruments show
+var _feel := Views.Feel.new()
 var _rest_upper: Array[Basis] = []  # inverse rest frames of the arm segments
 var _rest_fore: Array[Basis] = []
 var _paint := Color()
@@ -223,11 +243,18 @@ func _init(p_car_id := "racer", opts := {}) -> void:
 		gm.emission_energy_multiplier = 0.45
 		gm.roughness = 0.35
 		gm.metallic = 0.1
-		# the depth pre-pass draws only the front-most surface: no X-ray wheels through the body
-		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		# only the front-most surface: first the ghost's depth alone, then the colour where that depth is (no seats and
+		# wheels through the body). Both after everything else that is see-through: the depth would cut holes in it.
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		gm.render_priority = GHOST_PRIORITY + 1
 		_ghost_mat = gm
 		materials.append(gm)
-		opaque_mesh.material_override = gm
+		var first := ShaderMaterial.new()
+		first.shader = GHOST_DEPTH
+		first.render_priority = GHOST_PRIORITY
+		first.next_pass = gm
+		opaque_mesh.material_override = first
 		opaque_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	else:
 		var accent := Color(str(look.get("accent", "#1b1b1e")))
@@ -360,7 +387,12 @@ static func meshes(id: String, d: int) -> Dictionary:
 
 ## Which of meshes() this model shows: its detail, or (a rival or a ghost of a realistic car) the one in between.
 func _level() -> int:
-	return 2 if detail > 0 and (rival or ghost) and Real.has(car_id) else detail
+	return 2 if _detail() > 0 and (rival or ghost) and Real.has(car_id) else _detail()
+
+
+## The detail drawn: the camera in or on the car sees all of it, at low graphics too.
+func _detail() -> int:
+	return 1 if view != "chase" else detail
 
 
 func _apply_detail() -> void:
@@ -375,16 +407,16 @@ func _apply_detail() -> void:
 		glass_mesh.custom_aabb = m["aabb"]
 		glass_mesh.visible = (m["glass"] as ArrayMesh).get_surface_count() > 0
 	if upgrade_mesh != null:
-		var u := upgrade_meshes(car_id, levels, detail)
+		var u := upgrade_meshes(car_id, levels, _detail())
 		upgrade_mesh.mesh = u["mesh"]
 		upgrade_mesh.custom_aabb = (m["aabb"] as AABB).merge(u["aabb"])
 	if _mat != null:
-		_mat.set_shader_parameter("seam_strength", 1.0 if detail > 0 else 0.0)
+		_mat.set_shader_parameter("seam_strength", 1.0 if _detail() > 0 else 0.0)
 
 
 ## Triangles drawn per pass (opaque + glass, and the upgrades' parts).
 func triangles() -> int:
-	return int(meshes(car_id, _level())["triangles"]) + (int(upgrade_meshes(car_id, levels, detail)["triangles"]) if upgrade_mesh != null else 0)
+	return int(meshes(car_id, _level())["triangles"]) + (int(upgrade_meshes(car_id, levels, _detail())["triangles"]) if upgrade_mesh != null else 0)
 
 
 ## (v6.11) The mesh of the upgrades' parts of car `id` at `levels` and `d`: {mesh, triangles, aabb}. The last
@@ -853,6 +885,8 @@ func _pose_driver(body: Transform3D, steering: Transform3D) -> void:
 	var h_roll := -0.7 * t_roll
 	var h_pitch := clampf(-0.005 * _ax, -0.04, 0.1) - raise * (0.18 + 0.06 * pump)
 	var head := torso * _about(Basis(u, h_yaw) * Basis(Vector3.BACK, h_roll) * Basis(Vector3.RIGHT, h_pitch), rig["neck"])
+	if view == "cockpit": # (the camera is where the driver's eyes are: no helmet round it)
+		head = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), torso * (rig["neck"] as Vector3))
 	skeleton.set_bone_pose(Kit.HEAD_BONE, head)
 	# arms: shoulders on the torso, hands on the steering wheel (or a fist in the air), IK elbows
 	for side in 2:
@@ -872,6 +906,17 @@ func _pose_driver(body: Transform3D, steering: Transform3D) -> void:
 		var el_r: Vector3 = rig["elbows"][side]
 		skeleton.set_bone_pose(Kit.ARM_UL if side == 0 else Kit.ARM_UR, Transform3D(ru, sh - ru * sh_r))
 		skeleton.set_bone_pose(Kit.ARM_FL if side == 0 else Kit.ARM_FR, Transform3D(rf, el - rf * el_r))
+
+
+## What the cameras in the car go by (world/car_views.gd), as drawn now.
+func feel() -> Views.Feel:
+	_feel.car = global_transform if is_inside_tree() else transform
+	_feel.body = _feel.car * skeleton.get_bone_pose(Kit.BODY)
+	_feel.steer = _steer_vis
+	_feel.slide = angle_difference(pose.yaw, atan2(pose.vx, pose.vz)) if pose.speed > 6.0 and pose.forward_speed > 0.0 else 0.0
+	_feel.along = _ax
+	_feel.across = _ay
+	return _feel
 
 
 ## Where the celebrating fist goes: above the helmet in an open car, in front of the visor

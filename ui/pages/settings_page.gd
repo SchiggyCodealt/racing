@@ -32,6 +32,8 @@ const PARTS := [
 	]},
 	{"id": "controls", "name": "Controls", "rows": []},
 	{"id": "game", "name": "Game", "rows": [
+		{"key": "view", "label": "Camera", "type": "choice", "options": [["chase", "Behind the car"], ["bonnet", "Bonnet"], ["cockpit", "Cockpit"]],
+			"hint": "Where you see the race from. V steps through them while you drive."},
 		{"key": "ghost", "label": "Race your best run", "type": "toggle", "hint": "A see-through copy of your best run drives along in a time trial."},
 		{"key": "terminal", "label": "Terminal", "type": "action", "button": "Open", "codes": ["Backquote"], "hint": "Change your money, points and cars by typing. Type help for the list."},
 		{"key": "reset", "label": "Start over", "type": "action", "button": "Reset", "hint": "Money, cars, times, medals and tracks go back to the start. It asks twice and keeps a backup."},
@@ -56,6 +58,7 @@ const DRIVING := [
 	["To the last checkpoint", ["Enter", "Backspace"], ["PadB"]],
 	["Start again", ["KeyR"], ["PadBack"]],
 	["Ghost on or off", ["KeyG"], ["PadY"]],
+	["Camera", ["KeyV"], ["PadLB"]],
 	["Pause", ["Escape"], ["PadStart"]],
 ]
 const MENUS := [

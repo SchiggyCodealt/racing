@@ -6,7 +6,7 @@ extends Control
 ## restart; Esc has the keys too.
 ##
 ##   card.show_card({number, text, keys: [{keys, pad, text}]})     keys as ui/kit/prompt_bar.gd's prompts
-##   card.go()          GO: it leaves STAY s later
+##   card.go()          GO: it leaves `stay` s later
 ##   card.hide_now()
 ##   card.advance(dt)
 
@@ -22,6 +22,8 @@ var _box: PanelContainer
 var _rows: VBoxContainer
 var _pad := false
 var _t := -1.0          # s left (-1: it stays until GO)
+## s it stays after GO (shorter where it covers something: the dials of the cockpit)
+var stay := STAY
 
 
 func _init() -> void:
@@ -60,7 +62,7 @@ func show_card(i: Dictionary) -> void:
 
 func go() -> void:
 	if visible and _t < 0.0:
-		_t = STAY
+		_t = stay
 
 
 func hide_now() -> void:
@@ -71,7 +73,7 @@ func hide_now() -> void:
 func advance(dt: float) -> void:
 	if not visible or _t < 0.0:
 		return
-	_t -= dt
+	_t = minf(_t, stay) - dt
 	modulate.a = clampf(_t / FADE, 0.0, 1.0)
 	if _t <= 0.0:
 		hide_now()

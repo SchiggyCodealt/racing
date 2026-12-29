@@ -22,6 +22,7 @@ const Kit = preload("res://world/car_kit.gd")
 const CarBuild = preload("res://world/car_build.gd")
 const CarParts = preload("res://world/car_parts.gd")
 const CarReal = preload("res://world/car_real.gd")
+const Views = preload("res://world/car_views.gd")
 const TrackScenery = preload("res://world/track_scenery.gd")
 
 
@@ -30,6 +31,7 @@ func run(t) -> bool:
 	_themes(t)
 	_cars(t)
 	_camera(t)
+	_views(t)
 	_tracks(t)
 	_surfaces(t)
 	# (the sound before the fleet and the threaded build: the audio thread lets go of a freed
@@ -208,8 +210,11 @@ func _cars(t) -> void:
 	_car_lights(t)
 	var ghost := CarModel.new("dune", {"ghost": true})
 	ghost.update({"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0}, null, 1.0, 1.0 / 60.0)
-	var gm := ghost.opaque_mesh.material_override as StandardMaterial3D
-	t.check(ghost.position.is_finite() and ghost.glass_mesh == null and gm != null and gm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and
+	var gd := ghost.opaque_mesh.material_override as ShaderMaterial
+	var gm := (gd.next_pass if gd != null else null) as StandardMaterial3D
+	t.check(gm != null and gd.shader.code.contains("depth_draw_always") and gd.render_priority < gm.render_priority and gm.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_DISABLED,
+		"ghost: its depth first, then the colour on the front-most surface only (nothing of its inside shows)")
+	t.check(ghost.position.is_finite() and ghost.glass_mesh == null and gm != null and gm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and
 		ghost.smoke == null and ghost.headlights.is_empty(), "ghost: see-through, driver included, no glass, smoke or lights; updates with a minimal state")
 	ghost.free()
 	var light := CarModel.new("racer", {"detail": 0})
@@ -682,6 +687,100 @@ func _camera(t) -> void:
 	ChaseCamera.overview_pose(cam, tr)
 	t.check((-cam.transform.basis.z).y < -0.9 and cam.position.y > 200.0, "overview looks down from high above")
 	cam.free()
+
+
+## world/car_views.gd: the views from the bonnet and from the driver's eyes.
+func _views(t) -> void:
+	t.section("the views from the car")
+	t.check(Views.step("chase") == "bonnet" and Views.step("bonnet") == "cockpit" and Views.step("cockpit") == "chase" and Views.step("?") == "bonnet" and
+		Views.clean(3) == "chase" and Views.clean("cockpit") == "cockpit", "behind the car, the bonnet, the cockpit and round again; anything else is behind the car")
+	var bad := PackedStringArray()
+	for id: String in Cars.ids():
+		var rig: Dictionary = CarBuild.rig(id)
+		var hull: AABB = CarModel.meshes(id, 1)["aabb"]
+		var box := CarBuild.body_box(id)
+		var seat := Views.new(id, rig)
+		var head: Vector3 = rig["head"]
+		if not hull.has_point(seat.eye) or seat.eye.distance_to(head) > 0.25 or (is_finite(float(rig["roof"])) and seat.eye.y > float(rig["roof"]) - 0.03):
+			bad.append("%s: the eye %s" % [id, seat.eye])
+		if seat.bonnet.x != 0.0 or seat.bonnet.z < seat.eye.z + 0.3 or seat.bonnet.z > box.y - 0.5 or seat.bonnet.y > hull.end.y + 0.1 or seat.bonnet.y < 0.4:
+			bad.append("%s: the bonnet camera %s" % [id, seat.bonnet])
+		# straight ahead at rest: from the eye, level but for a little down
+		var f := Views.Feel.new()
+		f.car = Transform3D(Basis(Vector3.UP, 0.7), Vector3(10, 2, -5))
+		f.body = f.car
+		for v: String in ["cockpit", "bonnet"]:
+			var p := seat.pose(v, f, 1.0 / 60.0)
+			var to := f.car.basis.inverse() * -p.basis.z
+			if p.origin.distance_to(f.car * (seat.eye if v == "cockpit" else seat.bonnet)) > 1e-4 or absf(to.x) > 1e-4 or to.z < 0.99 or absf(to.y) > 0.1 or (p.basis.y).y < 0.98:
+				bad.append("%s: %s looks %s" % [id, v, to])
+	t.check(bad.is_empty(), "nine cars: the eyes at the driver's head, inside the car, the bonnet camera ahead of them; both look ahead%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
+	# a left corner under brakes: into the corner, out of it and forward with the head; none of it with less motion
+	var rig: Dictionary = CarBuild.rig("racer")
+	var f := Views.Feel.new()
+	f.steer = 0.3
+	f.across = 14.0
+	f.along = -14.0
+	f.body = Transform3D(Basis.from_euler(Vector3(0.04, 0.0, -0.03)), Vector3(0, -0.05, 0))
+	var ends := {}
+	for still: bool in [false, true]:
+		var seat := Views.new("racer", rig)
+		for k in 120:
+			ends[still] = seat.pose("cockpit", f, 1.0 / 60.0, still)
+	var into: Vector3 = -(ends[false] as Transform3D).basis.z
+	var moved: Vector3 = f.body.affine_inverse() * (ends[false] as Transform3D).origin - (rig["eye"] as Vector3)
+	t.check(into.x > 0.1 and into.x < 0.4 and moved.x < -0.01 and moved.z > 0.01 and moved.length() < 0.09,
+		"in a left corner under brakes the eyes look into it (%.2f) and the head moves out and forward (%.3f, %.3f m)" % [into.x, moved.x, moved.z])
+	var calm: Transform3D = ends[true]
+	t.check(absf(calm.basis.z.x) < 1e-4 and calm.origin.distance_to(rig["eye"]) < 1e-3, "with less motion they only go where the car goes")
+	# a kerb's jolt reaches the car, not the whole picture; a steady climb doesn't leave the head behind
+	var neck := Views.Neck.new()
+	neck.reset(0.0)
+	var jolt := absf(neck.follow(0.01, 1.0 / 60.0, 0.022))
+	neck.reset(0.0)
+	var climb := 0.0
+	for k in 240:
+		climb = neck.follow(k * 0.1, 1.0 / 60.0, 0.022) - k * 0.1
+	t.check(jolt < 0.006 and absf(climb) < 0.002, "a jolt of 1 cm moves the eyes %.1f mm; climbing 6 m/s they are %.1f mm behind" % [jolt * 1000.0, absf(climb) * 1000.0])
+
+	# the camera with a car: chase goes on unseen behind the others
+	var cam := ChaseCamera.new()
+	var other := ChaseCamera.new()
+	var car := CarModel.new("racer", {"detail": 0})
+	t.tree.root.add_child(car)
+	cam.follow(car)
+	var st := {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "pitch": 0.0, "roll": 0.0, "vx": 0.0, "vz": 30.0, "speed": 30.0, "forward_speed": 30.0, "steer_angle": 0.05, "grounded": true}
+	cam.snap(st)
+	other.snap(st)
+	var coarse := car.triangles()
+	var seen := {}
+	for k in 180:
+		st["z"] = float(st["z"]) + 0.5
+		st["yaw"] = float(st["yaw"]) + 0.004
+		if k == 60:
+			cam.view = "cockpit"
+		elif k == 120:
+			cam.view = "bonnet"
+		car.update(st, null, 1.0, 1.0 / 60.0)
+		cam.update(car.pose, 1.0 / 60.0)
+		other.update(car.pose, 1.0 / 60.0)
+		if k == 60 or k == 120:
+			var eye: Vector3 = car.global_transform.affine_inverse() * cam.position
+			var hair: Vector3 = car.skeleton.get_bone_pose(Kit.HEAD_BONE).basis.get_scale()
+			seen[cam.view] = [eye.distance_to(rig["eye"]) < 0.12, cam.near < 0.1, cam.fov, car.triangles() > coarse * 3, hair.x < 0.01]
+	cam.view = "chase"
+	var one := cam.transform.origin
+	cam.update(car.pose, 1.0 / 60.0)
+	other.update(car.pose, 1.0 / 60.0)
+	var c: Array = seen["cockpit"]
+	var b: Array = seen["bonnet"]
+	t.check(c[0] and c[1] and c[2] >= 72.0 and c[2] <= 78.0 and c[3] and c[4] and not b[0] and b[1] and b[3] and not b[4],
+		"cockpit: at the eyes at once, near things drawn, %.0f degrees, the finest mesh whatever the detail and no helmet; the bonnet: the helmet is back" % c[2])
+	t.check(one.is_finite() and cam.transform.is_equal_approx(other.transform) and is_equal_approx(cam.fov, other.fov) and is_equal_approx(cam.near, 0.3) and car.triangles() == coarse and
+		car.skeleton.get_bone_pose(Kit.HEAD_BONE).basis.get_scale().x > 0.99, "back behind the car as if it had never been away; the car's mesh and head too")
+	cam.free()
+	other.free()
+	car.free()
 
 
 func _tracks(t) -> void:

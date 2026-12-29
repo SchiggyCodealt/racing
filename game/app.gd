@@ -782,6 +782,9 @@ func _on_setting_changed(key: String, _value: Variant) -> void:
 		_apply_quality()
 	elif key == "grime":
 		ScreenGrime.enabled = bool(UiData.get_setting("grime"))
+	elif key == "view":
+		if mode != null and mode.has_method("show_view"):
+			mode.call("show_view")
 	elif key in GameAudio.VOLUMES or key == "mute_unfocused":
 		audio.apply_settings()
 

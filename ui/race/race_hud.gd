@@ -264,6 +264,7 @@ func countdown(text: String) -> void:
 		if _countdown.visible:
 			_countdown.visible = false
 			_countdown.text = ""
+			start_card.go() # (a long frame can miss the GO)
 		return
 	if _countdown.text != text:
 		_countdown.text = text

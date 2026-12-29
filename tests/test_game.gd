@@ -70,7 +70,7 @@ func _input(t) -> void:
 	t.check(bad.is_empty(), "keys map to their actions %s" % [bad])
 	t.check(InputMap.event_is_action(_key(KEY_A, true, true), "steer_left") and InputMap.event_is_action(_key(KEY_W, true, true), "accelerate"),
 		"steering and throttle keys still count with Shift (nitro) held")
-	var pad := {"handbrake": JOY_BUTTON_A, "respawn": JOY_BUTTON_B, "nitro": JOY_BUTTON_X, "ghost": JOY_BUTTON_Y,
+	var pad := {"handbrake": JOY_BUTTON_A, "respawn": JOY_BUTTON_B, "nitro": JOY_BUTTON_X, "ghost": JOY_BUTTON_Y, "view": JOY_BUTTON_LEFT_SHOULDER,
 		"restart": JOY_BUTTON_BACK, "menu": JOY_BUTTON_START, "steer_left": JOY_BUTTON_DPAD_LEFT, "steer_right": JOY_BUTTON_DPAD_RIGHT}
 	bad = []
 	for a: String in pad:
@@ -296,6 +296,7 @@ func _app(t) -> void:
 	app.input.held = {}
 	var car: Car = m.get("car")
 	t.check(m.get("phase") == "race" and car.speed > 10.0 and int(m.get("race_step")) > 0, "after the countdown the car drives (%.1f m/s)" % car.speed)
+	_app_views(t, app)
 	_app_pause(t, app)
 	t.check(app.mode == app.menu_mode and app.ui.menu.visible and not app.ui.hud.visible and app.ui.race.page() == null and not app.ui.race.driving,
 		"the pause's last row: back to the menu")
@@ -672,6 +673,51 @@ func _results(app: GameApp) -> String:
 ## Whether the results' buttons are these, in this order.
 func _has_buttons(app: GameApp, ids: Array) -> bool:
 	return app.ui.race.results.buttons.keys() == ids
+
+
+## The cameras of a time trial under way: V and LB step through them at once, the pause's settings pick one, the save file
+## keeps it, a restart and a respawn stay in it.
+func _app_views(t, app: GameApp) -> void:
+	t.section("the app: the cameras")
+	var m: Node = app.mode
+	var cam: ChaseCamera = m.get("camera")
+	var model: CarModel = m.get("model")
+	var stored := func() -> Variant: return (JSON.parse_string(FileAccess.get_file_as_string(SaveData.path)) as Dictionary).settings.get("view")
+	var in_car := func() -> bool: return cam.global_position.distance_to(model.global_position + Vector3(0, 0.8, 0)) < 1.6
+	var was: String = cam.view
+	_tap(app, KEY_V)
+	var hood: bool = cam.view == "bonnet" and model.view == "bonnet" and in_car.call()
+	var said: String = app.ui.hud.clock.lines[app.ui.hud.clock.lines.size() - 1] if app.ui.hud.clock.lines.size() > 0 else ""
+	_tap_pad(app, JOY_BUTTON_LEFT_SHOULDER)
+	var seat: bool = cam.view == "cockpit" and in_car.call()
+	t.check(was == "chase" and hood and seat and app.ui.hud.start_card.texts().is_empty() == false, "V: from behind the car onto the bonnet, LB: into the cockpit, at once (%s)" % said)
+	_tap(app, KEY_ENTER)
+	var after: bool = cam.view == "cockpit" and in_car.call()
+	_tap(app, KEY_ESCAPE)
+	var kept: Variant = stored.call()
+	t.check(after and kept == "cockpit", "the last checkpoint stays in the cockpit; the pause writes it down (%s)" % kept)
+	_tap(app, KEY_O)
+	var set_page: SettingsPage = app.ui.race.settings
+	set_page.show_part("game")
+	set_page.set_value("view", "bonnet")
+	t.check(set_page.controls.has("view") and cam.view == "bonnet" and in_car.call() and stored.call() == "bonnet", "the pause's settings change it at once")
+	set_page.set_value("view", "cockpit")
+	set_page.show_part("display")
+	_tap(app, KEY_ESCAPE)
+	_tap(app, KEY_ESCAPE)
+	_tap(app, KEY_R)
+	var again: bool = m.get("phase") == "countdown" and cam.view == "cockpit" and in_car.call()
+	m.set("phase", "finished")
+	m.call("render", 1.0 / 60.0, 1.0)
+	var end: bool = cam.view == "chase" and model.view == "chase" and not in_car.call()
+	m.set("phase", "race")
+	m.call("render", 1.0 / 60.0, 1.0)
+	t.check(again and end and cam.view == "cockpit", "a restart stays in the cockpit, the finish is seen from behind the car")
+	_tap(app, KEY_V)
+	t.check(cam.view == "chase" and not in_car.call(), "V again: behind the car")
+	# (as before: under way)
+	for i in 60:
+		m.update(1.0 / 60.0)
 
 
 ## v7.1.0: the pause of a time trial that is under way, with real keys and gamepad buttons: Esc stands the race

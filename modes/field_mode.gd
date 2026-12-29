@@ -326,12 +326,12 @@ func _voices(dt: float, cam: Vector3) -> void:
 	voice_frames += 1
 
 
-func _grime_ahead(view: CarEffects.Pose) -> Vector2:
+func _grime_ahead(seen: CarEffects.Pose) -> Vector2:
 	var out := Vector2.ZERO
 	if podium_on:
 		return out
 	for m in ai_models:
-		var a := ScreenGrime.ahead_of(view, m.pose, track)
+		var a := ScreenGrime.ahead_of(seen, m.pose, track)
 		out = Vector2(maxf(out.x, a.x), maxf(out.y, a.y))
 	return out
 

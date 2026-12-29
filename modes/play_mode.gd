@@ -7,7 +7,10 @@ extends Node
 ##   driver "ai"                     watch the AI drive with its live network
 ##                                   (modes/watch_mode.gd, which only adds its view)
 ## The player drives with the keyboard or a gamepad (game/input.gd actions: View restart,
-## B respawn, Y ghost, Menu pause; the race display names them while the pad is the last input used).
+## B respawn, Y ghost, LB camera, Menu pause; the race display names them while the pad is the last input used).
+##
+## The camera (the "view" setting, V / LB steps through it): behind the car, on the bonnet or in the cockpit
+## (world/chase_camera.gd, world/car_views.gd). After the finish it is behind the car again.
 ##
 ## (v7.1) Esc pauses every race: nothing steps, the engines are quiet, and the pause page says what can be
 ## done (ui/race/pause_page.gd: go on, start again, the last checkpoint, the settings, leave). RESULTS_AT s
@@ -77,6 +80,7 @@ extends Node
 ## opponent's level id ("" or none: the car's own network), cap: its speed cap (m/s, INF none)}
 
 const AiLink := preload("res://game/ai_link.gd")
+const Views := preload("res://world/car_views.gd")
 
 const STEP := 1.0 / 60.0
 const COUNTDOWN := 3.0
@@ -128,6 +132,8 @@ var ai_levels: PackedInt32Array = Upgrades.stock()
 var ai_spec: CarSpec = null
 var rec: Replay.GhostRecorder = null
 var pb_shown := true
+var view := "chase" # the camera picked (camera.view: the one in use)
+var _view_new := false # picked with the key and not in the settings yet
 var medals: Dictionary = {}
 var return_to: Callable
 var ctrl := Car.Controls.new()
@@ -210,6 +216,7 @@ func setup(p_app: GameApp, opts: Dictionary) -> void:
 	car_def = Cars.get_car(cid)
 	rec = Replay.GhostRecorder.new() if driver == "human" else null
 	pb_shown = bool(UiData.get_setting("ghost"))
+	view = Views.clean(UiData.get_setting("view"))
 	medals = Medals.medal_times(track, car_def.id)
 	return_to = opts.get("return_to", Callable()) if opts.get("return_to") is Callable else Callable()
 	if not return_to.is_valid():
@@ -253,6 +260,7 @@ func enter() -> void:
 	camera = ChaseCamera.new()
 	camera.name = "ChaseCamera"
 	camera.set_track(track)
+	camera.follow(model)
 	world.add_child(camera)
 	camera.make_current()
 	if track.has_surfaces():
@@ -281,6 +289,7 @@ func start_keys() -> Array:
 		out.append({"keys": ["Enter"], "pad": ["PadB"], "text": "Last checkpoint"})
 	if pb_model != null:
 		out.append({"keys": ["KeyG"], "pad": ["PadY"], "text": "Ghost"})
+	out.append({"keys": ["KeyV"], "pad": ["PadLB"], "text": "Camera"})
 	out.append({"keys": ["Escape"], "pad": ["PadStart"], "text": "Pause"})
 	return out
 
@@ -312,6 +321,7 @@ func _enter_view() -> void:
 
 
 func exit() -> void:
+	_keep_view()
 	_save_sectors()
 	for a: CarAudio in [car_audio, ghost_audio]:
 		if a != null and is_instance_valid(a):
@@ -332,6 +342,7 @@ func _exit_view() -> void:
 
 func restart() -> void:
 	set_paused(false)
+	_keep_view()
 	app.ui.race.close()
 	var tops := _save_sectors() # (v6.26: the sector times of the run left behind count; v6.32: its laps too)
 	car = Car.new(track, track.start_idx, car_spec) # a full nitro tank (the player's upgrades, v6.11)
@@ -388,6 +399,7 @@ func restart() -> void:
 	model.reset_effects()
 	if ghost_model != null:
 		ghost_model.reset_effects() # (its dust, v6.10)
+	camera.view = view_now()
 	camera.snap(car, track)
 	if grime != null:
 		grime.clear()
@@ -447,6 +459,8 @@ func update(dt: float) -> void:
 		respawn()
 	elif pb_model != null and inp.consume(["ghost"]):
 		toggle_ghost()
+	elif phase != "finished" and inp.consume(["view"]):
+		next_view()
 	inp.clear_pressed()
 	if paused:
 		return
@@ -473,6 +487,8 @@ func set_paused(on: bool) -> void:
 	if on == paused:
 		return
 	paused = on
+	if on:
+		_keep_view()
 	for a: CarAudio in [car_audio, ghost_audio]:
 		if a != null:
 			a.set_active(not on)
@@ -700,6 +716,7 @@ func _on_gate(ev: Dictionary) -> void:
 
 func _on_finish() -> void:
 	phase = "finished"
+	_keep_view()
 	model.celebrate() # the driver's fist pump (reset_effects() on restart ends it)
 	var t: float = race.finish_time
 	var s := {"number": _stamp(), "text": race_text(), "time": t, "ai": driver == "ai", "car": String(car_def.name),
@@ -906,6 +923,36 @@ func toggle_ghost() -> void:
 	note = {"t": NOTE_TIME, "text": ("Ghost on (%s)" if pb_shown else "Ghost off (%s)") % k}
 
 
+## The next camera, at once; it is remembered.
+func next_view() -> void:
+	view = Views.step(view)
+	_view_new = true
+	camera.view = view_now()
+	note = {"t": NOTE_TIME, "text": "Camera: %s (%s)" % [Views.NAMES[view], "LB" if app.input.pad_active else "V"]}
+
+
+## Write down the camera picked with the key: when the race rests (the save file takes a moment to write).
+func _keep_view() -> void:
+	if _view_new:
+		_view_new = false
+		UiData.set_setting("view", view)
+
+
+## Look from the camera of the settings (the settings page changed it, a race on pause too).
+func show_view() -> void:
+	view = Views.clean(UiData.get_setting("view"))
+	if camera == null or not is_instance_valid(camera):
+		return
+	camera.view = view_now()
+	if paused and model.visible:
+		camera.update(model.pose, 0.0, track)
+
+
+## The camera in use: the one picked, behind the car once the race is over.
+func view_now() -> String:
+	return "chase" if phase == "finished" else view
+
+
 ## Colour the checkpoint gates: passed this lap = green, next = cyan.
 func _update_gates(force: bool) -> void:
 	var n := track.cp_samples.size()
@@ -940,10 +987,11 @@ static func _store_pose(p: Dictionary, c: Car) -> void:
 
 func render(dt: float, alpha: float) -> void:
 	model.update(car, _prev.get("car"), alpha, dt, track)
-	var view: CarEffects.Pose = model.pose # the car between the last two steps
-	camera.update(view, dt, track)
+	var seen: CarEffects.Pose = model.pose # the car between the last two steps
+	camera.view = view_now()
+	camera.update(seen, dt, track)
 	var cam := camera.global_position
-	var at := Vector3(view.x, view.y, view.z)
+	var at := Vector3(seen.x, seen.y, seen.z)
 	if not ghost.is_empty():
 		ghost_model.update(ghost.car, _prev.get("ghost"), alpha, dt, track)
 		var gp := ghost_model.pose
@@ -969,8 +1017,8 @@ func render(dt: float, alpha: float) -> void:
 		ghost_audio.update(ghost.car, track, dt)
 	if grime != null:
 		# mud and snow on the screen: from the car the camera follows and the AI car close ahead
-		grime.update(dt, view, track, _grime_ahead(view))
-	_render_view(view)
+		grime.update(dt, seen, track, _grime_ahead(seen))
+	_render_view(seen)
 	_render_hud(dt)
 
 
@@ -982,9 +1030,9 @@ func _render_others(_dt: float, _alpha: float, _at: Vector3, _cam: Vector3) -> v
 
 ## The dust or spray of the car ahead that reaches the screen (ScreenGrime.ahead_of): the AI car
 ## (the field race: any car of the field).
-func _grime_ahead(view: CarEffects.Pose) -> Vector2:
+func _grime_ahead(seen: CarEffects.Pose) -> Vector2:
 	if not ghost.is_empty():
-		return ScreenGrime.ahead_of(view, ghost_model.pose, track)
+		return ScreenGrime.ahead_of(seen, ghost_model.pose, track)
 	return Vector2.ZERO
 
 
@@ -1102,6 +1150,7 @@ func _minimap_state() -> Dictionary:
 ## The race display of this frame.
 func _render_hud(dt: float) -> void:
 	var hud := app.ui.hud
+	hud.start_card.stay = StartCard.FADE if camera.view == "cockpit" else StartCard.STAY # (it lies over the wheel)
 	if phase == "countdown":
 		hud.countdown(str(ceili(clock)))
 	elif go_timer > 0.0:
@@ -1203,7 +1252,7 @@ class Marks extends RefCounted:
 
 
 ## Hook for the AI view (sensor rays, the network): watch_mode.gd.
-func _render_view(_view: CarEffects.Pose) -> void:
+func _render_view(_seen: CarEffects.Pose) -> void:
 	pass
 
 

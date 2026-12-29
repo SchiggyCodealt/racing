@@ -679,7 +679,7 @@ func _fit(t) -> void:
 			hud.show_start({"number": "10", "text": "Dirt and Snow Cup, race 2 of 4 · Grand Marathon · Amateur grid · Le Mans Prototype", "keys": [
 				{"keys": ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"], "pad": ["PadRT", "PadLT", "PadNav"], "text": "Drive"}, {"keys": ["Space"], "pad": ["PadA"], "text": "Drift"},
 				{"keys": ["ShiftLeft"], "pad": ["PadX"], "text": "Nitro"}, {"keys": ["KeyR"], "pad": ["PadBack"], "text": "Restart"}, {"keys": ["Enter"], "pad": ["PadB"], "text": "Last checkpoint"},
-				{"keys": ["KeyG"], "pad": ["PadY"], "text": "Ghost"}, {"keys": ["Escape"], "pad": ["PadStart"], "text": "Pause"}]})
+				{"keys": ["KeyG"], "pad": ["PadY"], "text": "Ghost"}, {"keys": ["KeyV"], "pad": ["PadLB"], "text": "Camera"}, {"keys": ["Escape"], "pad": ["PadStart"], "text": "Pause"}]})
 			hud.update(s, 0.016)
 			hud.score_pops(Fx.pops())
 			hud.split("LAP 12", 700.123, 12.345)

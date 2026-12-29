@@ -152,6 +152,12 @@ extends SceneTree
 ##   garage    the garage (v6.43.0): the picked car on its turntable with its parts and looks, turning; the
 ##             looks picked with the keys and the mouse, kept for that car; another car; from the car
 ##             page and back; then a time trial: the car in the race wears them. Shots: garage, garage_looks, garage_race.
+##   views     the cameras of a race: on track=<id> (default rookie-oval) with cars=<id> (default racer), kind=trial|duel|grid|watch:
+##             V from behind the car onto the bonnet and into the cockpit on the start line; the medal autopilot (watch: the
+##             AI) drives to each place of at=<m,m,..> (metres from the line, default 300; on monaco 1225 is the
+##             hairpin, 1640 the tunnel) and there a shot from each camera (only=cockpit: just that one); Enter and Esc in the cockpit; the save file has the choice. With drawn=0
+##             nothing is drawn on the way. Shots: views_start, views_start_bonnet, views_start_cockpit, views_<m>_<camera>,
+##             views_pause.
 ##   Every other scenario starts by owning every car, every track open (the terminal's unlock
 ##   tracks) and picking My AI as the opponent (they were written before the career: they drive
 ##   every car on every track and race the car's own network).
@@ -180,6 +186,8 @@ func _initialize() -> void:
 	scenario = str(opts.get("scenario", "races"))
 	out_dir = str(opts.get("out", ProjectSettings.globalize_path("user://e2e")))
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	if scenario == "views" and str(opts.get("drawn", "1")) == "0": # (nor the menu: a town's first pictures take minutes in software)
+		RenderingServer.render_loop_enabled = false
 	var scene: PackedScene = load("res://main.tscn")
 	app = scene.instantiate()
 	root.add_child(app)
@@ -236,6 +244,8 @@ func _main() -> void:
 			await cup_run()
 		"garage":
 			await garage_run()
+		"views":
+			await views_run()
 		_:
 			check(false, "unknown scenario " + scenario)
 	print("E2E %s: %d passed, %d failed (%.1f s)" % [scenario, passed, failed, (Time.get_ticks_msec() - t0) / 1000.0])
@@ -487,6 +497,71 @@ func stop_autopilot() -> void:
 	app.input.pad_steer = 0.0
 	app.input.pad_throttle = 0.0
 	app.input.pad_brake = 0.0
+
+
+## V steps through the cameras of a real race, a picture from each.
+func views_run() -> void:
+	var tid := str(opts.get("track", "rookie-oval"))
+	var cid := str(opts.get("cars", "racer"))
+	var kind := str(opts.get("kind", "trial"))
+	if app.ui.menu.selected_track != Tracks.ids().find(tid) or UiData.picked_car() != cid: # (track=<id> is the game's option too)
+		await pick(tid, cid)
+	if kind != "trial":
+		app.ui.menu.select_opponent("pro")
+	await start_race(kind)
+	RenderingServer.render_loop_enabled = true
+	var m: Node = app.mode
+	if not check(m != app.menu_mode and m.get("camera") is ChaseCamera, "%s, %s: a race (%s)" % [tid, cid, race_name()]):
+		return
+	var cam: ChaseCamera = m.get("camera")
+	var model: CarModel = m.get("model")
+	var car: Car = m.get("car")
+	var track: BuiltTrack = m.get("track")
+	# where the camera is in the car, and what it sees of it
+	var place := func() -> String:
+		var p: Vector3 = model.global_transform.affine_inverse() * cam.global_position
+		var eye: Vector3 = model.rig.get("eye", (model.rig["head"] as Vector3) + Vector3(0, 0, 0.1))
+		return "cockpit" if p.distance_to(eye) < 0.2 else "bonnet" if p.z > 0.0 and p.y < 1.6 else "chase" if p.z < -5.0 else "?"
+	check(cam.view == "chase" and place.call() == "chase", "the race starts behind the car")
+	if not opts.has("only"):
+		await shot("views_start")
+	for v: String in ["bonnet", "cockpit"]:
+		await key(KEY_V)
+		check(cam.view == v and place.call() == v and model.view == v and app.ui.hud.clock.lines[2].contains("Camera"), "V: %s, at once (\"%s\")" % [v, app.ui.hud.clock.lines[2]])
+		if not opts.has("only") or str(opts.only) == v:
+			await shot("views_start_" + v)
+	if kind != "watch":
+		var run: Dictionary = Medals.medal_times(track, cid).get("run", {"aLat": 20.0, "lookK": 1.0})
+		autopilot(float(run.aLat), float(run.lookK))
+	for at: String in str(opts.get("at", "300")).split(",", false):
+		var to := roundi(float(at) / track.seg_len)
+		fast(true)
+		var there := await wait_until(func() -> bool: return m.get("phase") == "race" and car.idx >= to and car.idx < to + 60, 600.0)
+		fast(false)
+		if not check(there, "%s m: the car gets there" % at):
+			break
+		var off := PackedStringArray()
+		for v: String in ["cockpit", "chase", "bonnet"]:
+			if not opts.has("only") or str(opts.only) == v:
+				await frames(1)
+				if cam.view != v or place.call() != v:
+					off.append("%s: %s" % [v, place.call()])
+				await shot("views_%s_%s" % [at, v])
+			await key(KEY_V)
+		check(off.is_empty() and cam.view == "cockpit", "%s m, at %.0f km/h: V steps through the cameras%s" % [at, car.speed * 3.6, "" if off.is_empty() else ", but " + ", ".join(off)])
+	stop_autopilot()
+	if kind != "watch":
+		await key(KEY_ENTER)
+		check(cam.view == "cockpit" and place.call() == "cockpit", "back at the checkpoint, still in the cockpit")
+	await key(KEY_ESCAPE)
+	await frames(3)
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
+	check(m.get("paused") == true and place.call() == "cockpit" and raw.settings.get("view") == "cockpit", "the pause holds the picture; the save file has the camera")
+	if not opts.has("only"):
+		await shot("views_pause")
+	await key(KEY_ESCAPE)
+	await leave_race()
+	check(app.mode == app.menu_mode, "out of the race")
 
 
 func fast(on: bool) -> void:
@@ -1173,6 +1248,8 @@ func settings_set() -> void:
 	await shot("settings_controls")
 	await key(KEY_DOWN) # Game
 	await key(KEY_RIGHT)
+	await key(KEY_RIGHT) # Camera Behind the car -> Bonnet
+	await key(KEY_DOWN)
 	await key(KEY_RIGHT) # Race your best run On -> Off
 	await frames(3)
 	await shot("settings_game")
@@ -1185,6 +1262,7 @@ func settings_set() -> void:
 	check(UiData.get_setting("vsync") == false and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "vertical sync off applied")
 	check(is_equal_approx(float(UiData.get_setting("ui_scale")), 0.8) and is_equal_approx(app.ui.ui_scale, 0.8), "interface at 80 % applied")
 	check(UiData.get_setting("ghost") == false, "best run ghost off")
+	check(UiData.get_setting("view") == "bonnet", "the camera on the bonnet")
 	check(UiData.get_setting("grime") == false and not ScreenGrime.enabled, "mud and snow on the screen off applied")
 	check(is_equal_approx(float(UiData.get_setting("vol_music")), 0.6) and UiData.get_setting("mute_unfocused") == false
 		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), GameAudio.volume_db(0.6)),
@@ -1204,6 +1282,7 @@ func settings_check() -> void:
 	await key(KEY_ESCAPE)
 	check(UiData.picked_car() == Cars.ids()[1], "after a restart: the picked car (%s)" % UiData.picked_car())
 	check(UiData.get_setting("grime") == false and not ScreenGrime.enabled, "after a restart: screen dirt and snow off")
+	check(UiData.get_setting("view") == "bonnet", "after a restart: the camera on the bonnet")
 	check(is_equal_approx(float(UiData.get_setting("vol_music")), 0.6) and UiData.get_setting("mute_unfocused") == false
 		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), GameAudio.volume_db(0.6)),
 		"after a restart: music 60% on the Music bus, mute in the background off")

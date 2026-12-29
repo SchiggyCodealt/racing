@@ -72,9 +72,9 @@ func _watchdog() -> void:
 		ai_note = 2.5
 
 
-func _render_view(view: CarEffects.Pose) -> void:
+func _render_view(seen: CarEffects.Pose) -> void:
 	rays.visible = phase != "countdown"
-	rays.update(view, ai.get("rays"), AiLink.sensor_range())
+	rays.update(seen, ai.get("rays"), AiLink.sensor_range())
 	if _net_view.is_empty():
 		var sizes: Array = []
 		for n: int in net.get("sizes"):

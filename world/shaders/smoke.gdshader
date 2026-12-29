@@ -2,6 +2,7 @@
 // instance per puff: centre in the instance origin, INSTANCE_CUSTOM.x = size
 // (m), .y = alpha. Camera-facing soft discs, lit (dark at night, unlike the
 // web game's unlit puffs), with the normal tilted up so they read as volume.
+// None within a step of the camera: no smoke or dust inside the car round a driver's eyes.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_disabled, diffuse_lambert_wrap;
 
@@ -20,7 +21,7 @@ void vertex() {
 
 void fragment() {
 	float d = length(v_uv) * 2.0;
-	float a = smoothstep(1.0, 0.15, d) * v_alpha;
+	float a = smoothstep(1.0, 0.15, d) * v_alpha * smoothstep(0.8, 2.0, length(VERTEX));
 	if (a < 0.004) discard;
 	ALBEDO = color;
 	ALPHA = a;

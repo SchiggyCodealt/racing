@@ -7,7 +7,7 @@ extends SceneTree
 ## Options (key=value): track (monaco); spots (names from SPOTS, or all; or @S+LAT+UP+YAW: S m from the
 ## line, LAT m left, UP m high, YAW degrees off the road's direction); layers=land,road,city (only these
 ## layers of world/real/); quality=high|...; car=racer|none; size of the window: --resolution;
-## free=x,y,z,lookx,looky,lookz; frames=5; out=folder. Prints each picture's draw calls and triangles.
+## view=chase|bonnet|cockpit steer=rad brake=1 speed=m/s (the car's own cameras); free=x,y,z,lookx,looky,lookz; frames=5; out=folder. Prints each picture's draw calls and triangles.
 
 const Leave = preload("res://game/leave.gd")
 const RealTrack = preload("res://world/real/real_track.gd")
@@ -53,6 +53,8 @@ func _initialize() -> void:
 	if String(o.get("car", "racer")) != "none":
 		car = CarModel.new(o.get("car", "racer"))
 		world.add_child(car)
+		cam.follow(car)
+		cam.view = o.get("view", "chase")
 	for nm in names:
 		var spot: Array = table.get(nm, [])
 		var state := {}
@@ -68,8 +70,9 @@ func _initialize() -> void:
 		if spot[1] is String:
 			var i := track.wrap(roundi(float(spot[0]) / track.seg_len))
 			var yaw := track.heading(i)
-			state = {"x": track.px[i], "y": track.py[i], "z": track.pz[i], "yaw": yaw, "vx": sin(yaw) * 40.0, "vz": cos(yaw) * 40.0,
-				"speed": 40.0, "forward_speed": 40.0, "idx": i, "throttle": 1.0, "grounded": true}
+			var v := float(o.get("speed", "40"))
+			state = {"x": track.px[i], "y": track.py[i], "z": track.pz[i], "yaw": yaw, "vx": sin(yaw) * v, "vz": cos(yaw) * v,
+				"speed": v, "forward_speed": v, "idx": i, "throttle": 1.0, "grounded": true, "steer_angle": float(o.get("steer", "0")), "braking": o.has("brake"), "gear": 4, "rpm": 6400.0}
 			cam.snap(state, track)
 		else:
 			var i := 0
@@ -77,6 +80,8 @@ func _initialize() -> void:
 		for f in int(o.get("frames", "5")):
 			if car != null:
 				car.update(state, null, 1.0, 1.0 / 60.0, track)
+				if cam.in_car():
+					cam.update(car.pose, 1.0 / 60.0, track)
 			if not (spot[1] is String):
 				cam.fov = 60.0
 				cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(spot[0], spot[1], spot[2])).looking_at(Vector3(spot[3], spot[4], spot[5]))
