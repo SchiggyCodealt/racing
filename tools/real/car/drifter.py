@@ -17,8 +17,8 @@ NOZZLES = [((-.390, .306, -2.105), .050)]
 LAMPS = [(.62, .670, 2.05), (-.62, .670, 2.05)] # where the headlights' light starts
 BONNET = (0, 1.080, 1.000) # the bonnet camera's place
 # where the upgrades' pieces go (docs/3d-cars.md "Mounts")
-MOUNTS = {"blower": [.945, 1.30, .92, .13], "bottles": [[.42, .500, -1.12, 0.0, 0.0], [.42, .500, -1.52, 0.0, 0.0]], "skirt": [.880, .225, -.60, .68],
-	"wing": {"at": [1.476, -1.790], "span": 1.34, "chord": .285, "side": [.690, 1.560, -2.120, -1.730]},
+MOUNTS = {"blower": [.945, 1.30, .92, .13], "bottles": [[.42, .500, -1.12, 0.0, 0.0], [.42, .500, -1.52, 0.0, 0.0]], "skirt": [.890, .200, -.62, .70],
+	"wing": {"at": [1.610, -1.830], "span": 1.35, "chord": .26, "side": [.683, 1.535, -2.105, -1.785]},
 	"coils": [[.60, .73, 1.285, .69, .42, 1.305], [.62, .73, -1.270, .69, .42, -1.250]], "exhaust": "one wide oval pipe on the right in the diffuser, burnt steel"}
 GOLD = 0xd6a940
 
