@@ -44,6 +44,8 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
   the parts that give half of theirs).
 - The lighter meshes (rivals, low graphics) are simplified by a program that tears thin tubes, helmets and rims apart. `lib.stand_in(m, part, tris)`
   gives such a part a coarse copy for them; `lod |= 1` keeps a part out of them. Both only count with `pack_car.gd -- ... marks=1` (kestrel, dune).
+- From about 15 m on a car is drawn from parts of its own: `bake.coarse(m, skins, wheels, ...)` cuts the big skins again coarsely, puts simple wheels in and thins the
+  rest part by part (`bake.far`); saved with `"small": True`. Without it wheels, lamps and wings vanish from 30 m (kestrel, dune: stand-ins do the same).
 - `rig["eye"]` is the driver's eyes, for a cockpit camera (hide the head: scale bone 11 to nearly 0). The instruments
   take speed, gear, revs and boost from `CarModel.update()`'s state.
 - Upgrade pieces (below) are drawn with the same shader and must touch the body: `tests/test_world.gd` checks it.

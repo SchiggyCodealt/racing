@@ -5,8 +5,11 @@ neuroevolution and can watch learn in real time. Pick one of 9 cars, chase the m
 23 tracks, fire the nitro, score points for clean driving, race the ghost of your own best run,
 and play with a keyboard or a gamepad.
 
-**Version 8.0.0 is a first look at the new, realistic 3D**: Monaco (its real road, hills, houses, Casino, tunnel, harbour, crowds) and the Racer
-are done, everything else looks as before (see [HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on) and [docs/3d-redesign.md](docs/3d-redesign.md)).
+**Version 8.1.0 has the new cars**: all nine with a realistic body, a cockpit with working instruments and new upgrade pieces, seen from
+behind, from the bonnet or from the driver's seat (**V**); and Monaco as it really is (its road, hills, houses, Casino, tunnel, harbour, crowds). The
+other 22 tracks still look as before and are next (see [HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on) and [docs/3d-redesign.md](docs/3d-redesign.md)).
+
+![All nine cars: Racer, Kestrel, Thunder, Drifter, Dune, Vortex, Apex, Quadra, Sarthe](docs/screenshots/cars.jpg)
 
 Version 6.0.0 is the game rebuilt in the [Godot](https://godotengine.org) game engine (version
 4.7.2). It plays the same as the browser version 5 it was ported from: the same tracks, cars,
@@ -204,11 +207,11 @@ cars, how often two parents are mixed), changes that grow smaller as it improves
 it senses, and stopping by itself after so many rounds. A **Tune** panel (T) changes how it breeds while it trains, and the
 AI's file keeps every setting (see [Training the AI](#training-the-ai)).
 
-![The track page: Coastal GP picked, the Vortex driving it at sunset behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, $26,400 and 8,252 points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Vortex, bronze the next one, and the map; below, photos of all 23 tracks in two rows with the medals won and padlocks on the last nine, and the keys that work here](docs/screenshots/menu.png)
+![The track page: Rookie Oval picked, the red Racer driving it behind the page. On top the tabs Race, Garage, Cups, Records and AI lab, the money and the points; on the left the track's name, its difficulty and the yellow Race button; on the right the times to beat with the Racer, bronze the next one, and the map; below, photos of all 23 tracks in two rows and the keys that work here](docs/screenshots/menu.png)
 
 | Driving at night | After a grid race |
 | --- | --- |
-| ![Night Highway with the headlights on and the nitro burning, at 196 km/h. At the edges of the screen: lap 1 of 3, the clock with a split of +0.450 in red, the author time to beat with the best time and a score of 10,000 at x5, the map with two sectors done in green, and gear, speed, revs and nitro](docs/screenshots/driving.png) | ![The results of a grid race on Rookie Oval, 1st of 6 on the Pro grid: 2:04.183, a gold medal and New best, the top three cars on the podium with you on the highest step, the result with the gaps on the right, and along the bottom the yellow button Next track beside Retry, Garage and Menu](docs/screenshots/field-podium.png) |
+| ![Night Highway with the headlights on and the nitro burning, at 196 km/h. At the edges of the screen: lap 1 of 3, the clock with a split of +0.450 in red, the author time to beat with the best time and a score of 10,000 at x5, the map with two sectors done in green, and gear, speed, revs and nitro](docs/screenshots/driving.png) | ![The results of a grid race on Spielberg, 6th of 6 on the Elite grid: 3:13.917, a gold medal and New best, the top three cars on the podium, on the right the order across the line, and Retry, Next track, Garage and Menu](docs/screenshots/field-podium.png) |
 
 ![An AI learning to drive the Vortex on Lighthouse Bay: the crowd of cars on the way out of a bend, the one in the lead far ahead with the rays it measures the road with. On the left generation 29, 80 of 80 still driving, 26 that touched a wall, the best score 1,657 and the best time 0:50.567; on the right that car's brain at work and the score from round to round; along the bottom the speed, the camera and the buttons Done, Race it and Watch it](docs/screenshots/training.png)
 
@@ -337,7 +340,7 @@ car, your best time, the four medal times (ticked when won, the next one to win 
 
 **Choose car** goes on.
 
-![The race page for Seaside Stunts, "Choose your race": four cards with a photo each, Time trial (Author pays $5,880), Duel (picked, "Beating Pro pays $2,730"), Grid race ("A win pays $3,150") and Watch the AI; under them the opponents Rookie to Elite with their times and My AI (not trained), and the yellow button Choose car](docs/screenshots/race-page.png)
+![The race page for Technical Trial, "Choose your race": four cards with a photo each, Time trial (Bronze pays $420), Duel ("Beating Pro pays $1,820"), Grid race (picked, "A win pays $2,090") and Watch the AI; under them the opponents Rookie to Elite with their times, the laps, and the yellow button Choose car](docs/screenshots/race-page.png)
 
 **3. The car.** The photos are the nine cars, each with its medal and best time on this track, or its price with a padlock.
 The picked one turns on its stand; drag it with the mouse to turn it yourself. The bars show what it can do with its
@@ -345,7 +348,7 @@ upgrades, and on the right are the [tyres](#tyres) and the [wing](#the-wing) for
 [presets](#presets) under them. **Start** (or **Watch**, or a cup's **Race**) begins; for a car that isn't yours the button
 buys it. The **Garage** button (U) opens the garage, and Back returns here.
 
-![The car page before a duel on Seaside Stunts: the yellow Vortex with its magenta underglow on the stand, its six bars from 380 km/h to 3.9 s of nitro, Start and Garage, on the right the set-up with the tyres (Medium), the wing (2 of 5) and the presets All-round (in use), Sprint and an empty place, below the nine cars with their times, medals and prices](docs/screenshots/car-page.png)
+![The car page before a race on Technical Trial: the yellow Kestrel on the stand, its six bars, Start and Garage, on the right the set-up with the tyres (Medium), the wing (none on this car yet) and three empty presets, below the nine cars](docs/screenshots/car-page.png)
 
 #### The garage
 
@@ -356,7 +359,7 @@ is the part you are on: what it does now, what the next level does, the car's ba
 that buys the level. **Tab** (or **X**) changes to the car's [looks](#looks-version-6410), and the photos at the bottom to
 another car.
 
-![The garage for the Thunder: the list of eleven parts with their levels and prices (engine and brakes Full, the nitro tune waiting for Nitro 5), the blue Thunder with a cyan underglow on its stand, purple springs in its front wings, red calipers behind the spokes and a second plane on its wing, and on the right the nitro at level 4 of 10, "Now +38 % tank and refill, Level 5 +45 %", the bars and Buy $10,550](docs/screenshots/garage.png)
+![The garage for the Racer: the list of eleven parts with their levels and prices (the supercharger waiting for Engine 5), the red Racer on its stand, on the right the engine at level 0 of 10, "Level 1 +5 % power", the bars and Need $1,500 more; below, the nine cars](docs/screenshots/garage.png)
 
 #### The other tabs
 
@@ -493,11 +496,7 @@ There are nine cars. Each handles differently and has its own best times, ghosts
 | Quadra | 1,090 kg | 2.47 s | 8.93 s (7.58 s) | 244.9 km/h (258.5) | 4.5 s | 31.2 m | 1.62 g / 1.52 g | 0.65 s |
 | Sarthe | 950 kg | 2.50 s | 5.82 s (4.40 s) | 335.9 km/h (346.2) | 6 s | 23.7 m | 1.86 g / 2.34 g | 0.93 s |
 
-![The Apex on Coastal GP at dusk: a white formula car with red wings and a red stripe down its nose, open wheels on black wishbones, the driver in a yellow helmet turning in, the lamp in the nose lit](docs/screenshots/apex.png)
-
-![The Quadra on the gravel of Pine Ridge, from the side: a white, boxy rally coupe with a yellow band along the doors and down the bonnet, box wheel arches over white wheels, yellow mud flaps, a big wing on the boot lid and rally lamps at the front](docs/screenshots/quadra.png)
-
-![The Sarthe on Spielberg with snowy peaks behind, from the front: a long, low black endurance prototype with tall front wheel arches and slim lamps, a lime stripe down the nose, a narrow glass bubble cockpit, a shark fin down the tail to a wide rear wing with lime end plates, and the number 24 on its side](docs/screenshots/sarthe.png)
+![Four of the cockpits: Racer, Kestrel, Quadra, Sarthe](docs/screenshots/cockpits.jpg)
 
 The numbers are measured with the game's own physics (`tools/car_stats.gd`, see [Tests and tools](#tests-and-tools)).
 "Drift held" is how long a keyboard driver typically keeps a handbrake slide going. The car page shows the same
@@ -512,9 +511,9 @@ player owns only the Racer; the other cars show their price and a padlock, and w
 buys it, after asking (see [Money, points and cars](#money-points-and-cars)). The medals on the track photos, the medal
 times and the AI follow the picked car: each car has its own AI network (see [Training the AI](#training-the-ai)).
 
-**The models.** Every car is drawn in detail: tyres with tread grooves, spoked rims in the car's own style, brake
-discs and calipers, suspension arms (with coil springs on the Dune and push rods on the Apex) that you can see working, head and tail lights,
-mirrors, vents, panel lines, wings and exhausts, and its race number on the doors (on the nose of the Apex). The Quadra has square lamps in a black grille, four round rally lamps, mud flaps and white wheels. The Sarthe has slim LED strips for lamps, a bubble cockpit, a shark fin down to its rear wing, canards and a diffuser. The wheels spin with the car's
+**The models** (new in version 8.1.0). Every car is made by scripts of this project (`tools/real/car/`), about 150,000 triangles seen from close:
+panels with real gaps, lamps with their insides, tyres with their lettering, brakes behind the spokes, suspension arms that work, and a
+cockpit with a dashboard, switches, belts and a driver in overalls. The displays and dials show the speed, the gear, the revs and the boost. The wheels spin with the car's
 speed and the front ones steer; the body squats when you accelerate, dives under braking, leans out of corners and
 sinks onto its springs when it lands, while the wheels stay on the road (and hang down in the air). The Vortex's
 rear wing tilts up as an air brake. A driver sits in every car: the steering wheel turns with the front wheels and
@@ -805,7 +804,7 @@ Like medals, a place pays the places below it too (a first 3rd pays 5th, 4th and
 track, car and level: a better place later pays only the difference. The medal the run's time earns is paid as
 in a time trial. A win against the Pro grid on Rookie Oval pays $1,520 and 46 points on top of the medal.
 
-![A grid race on Rookie Oval against the Pro drivers, lap 1 of 3: at the top left P4 in yellow and the standings, FOX the leader, the others with their gaps to that car, your row in yellow; under the clock the gaps to the car ahead (MOR 0.48) and behind (REY 0.31); the map at the bottom left with every car as a dot, and at the bottom right "No nitro in grid races"](docs/screenshots/field-race.png)
+![A grid race on Spielberg against the Elite drivers, lap 1 of 2: at the top left P6 in yellow and the standings, REY the leader, the others with their gaps to that car, your row in yellow; under the clock the gap to the car ahead (OST 2.07); the map at the bottom left with every car as a dot, and at the bottom right "No nitro in grid races"](docs/screenshots/field-race.png)
 
 ### Endurance races (version 6.33.0)
 
@@ -1009,18 +1008,18 @@ table, the rest for [the supercharger](#the-supercharger), [the aero tune](#the-
 
 #### What you see on the car
 
-(The first five parts since versions 6.11.0 and 6.21.0, the other six since 7.4.0.) Every part you buy shows on the car, a
+(New pieces in version 8.1.0, made for the new bodies.) Every part you buy shows on the car, a
 little bigger with each level: on its stand in the garage and on the car page, on its photo among the cars, and in the race.
 
 | Part | On the car |
 | --- | --- |
 | **Engine** | polished exhaust tips, bigger and a little further out each level |
-| **Supercharger** | a ribbed blower with a pulley, a belt and a scoop in the car's paint: up through the bonnet of the Kestrel, the Thunder, the Drifter and the Quadra, behind the cabin of the others; longer, taller and with one more rib each level |
+| **Supercharger** | by the car: a ribbed blower with a pulley, a belt and a scoop up through the bonnet (Kestrel, Thunder, Drifter) or on the engine behind the driver (Dune); a carbon airbox with its charge pipes on the Quadra's bonnet; sealed intakes on the engine cover of the others. Bigger each level |
 | **Nitro** | blue bands round the tail pipes, one more each level up to four, then thicker |
 | **Nitro tune** | blue nitro bottles strapped to the body, bigger each level, a second pair from level 4 |
 | **Tyres** | a yellow ring on every tyre, wider each level |
 | **Loose grip** | mud flaps behind the rear wheels (not on the Drifter and the Quadra, which have their own, nor on the open-wheeled Dune and Apex) |
-| **Suspension** | purple springs over the wheels, thicker each level, with a brass gas bottle from level 3; on the Dune round its own dampers |
+| **Suspension** | dark coil springs on slim dampers inside the wheel arches, thicker each level; on the Dune and the Apex, whose wheels stand free, you see them best |
 | **Brakes** | bright drilled discs behind the spokes, bigger each level, in red calipers that reach further round them |
 | **Weight** | carbon covers over the wheels' hubs, bigger each level |
 | **Aero tune** | skirts along the sills with small upright fins, one more each level |
@@ -1293,9 +1292,7 @@ moment you fire it: out of a slow corner, after a respawn, at the start.
 `buy <car> nitrotune` points to the garage; `upgrade <car> nitrotune <0-5>` sets it for free, on nitro 5 or above
 (a nitro part set below 5 takes the tune off). The AI opponents have no nitro tune, and the medal times stay stock.
 
-| The garage, every part of the Racer bought | Where each part sits |
-| --- | --- |
-| ![The garage with the Racer fully upgraded: all eleven parts Full, "80 of 80 upgrade levels" at the bottom right, the red Racer from behind on its stand with blue bands on its exhausts, two planes over its own wing and skirts with white fins, and on the right the engine at level 10 of 10, "Now +33 % power", over the bars](docs/screenshots/upgrades.png) | ![The red Racer with every part at its top, seen from the front, each piece named: purple springs for the suspension, blue bottles for the nitro tune, a ribbed blower with a scoop for the supercharger, one more plane on the wing, discs with red calipers for the brakes, skirts with fins for the aero tune, carbon hub covers for the weight, yellow rings for the tyres; in a small picture from behind the bigger exhausts of the engine, the blue bands of the nitro and the mud flaps of the loose grip](docs/screenshots/upgrades-car.png) |
+![The Racer, the Thunder and the Drifter with every part at its top, from the front and from behind: a second plane on the wing, blue nitro bottles and blue bands round the tail pipes, a blower on the bonnet of the Thunder and the Drifter, yellow rings on the tyres, skirts with fins, carbon covers on the hubs](docs/screenshots/upgrades-car.jpg)
 
 ### Looks (version 6.41.0)
 

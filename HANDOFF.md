@@ -4,9 +4,9 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-27 (v8.0.0, **a sample on the branch `claude/project-thread-p8omi0`, not on main**: step 1 of the 3D redesign,
-Monaco and the Racer; see [The 3D redesign](#the-3d-redesign-v800-on). The owner looks at it before anything else is built: don't start
-step 2 and don't merge until they say so.
+_Last updated: 2026-12-29 (v8.1.0, on `main`: release 1 of the 3D redesign, all nine cars with new bodies, cockpits, three cameras and new
+upgrade pieces, and the new Monaco; see [The 3D redesign](#the-3d-redesign-v800-on). Next, without asking: release 2a.
+v8.0.0: a sample on a branch, Monaco and the Racer.
 v7.6.0: more settings for an AI's training; see [Training controls](#training-controls-v760).
 v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
 points in the training, a 20th sense, the braking margin (`Sensors.speed_plan`, sensor version 4, FleetSim 8), and the 108
@@ -141,8 +141,10 @@ contracts and who owns which file, is [docs/3d-redesign.md](docs/3d-redesign.md)
   rocks and houses are solid, the first 10 m beside the road are clear.
 - **Cars**: new bodies for all nine; names, handling, prices and upgrades stay. Cockpit and bonnet cameras. **Life** everywhere, weather as a look.
 - Changed tracks start fresh and pay again; money, cars and open tracks stay. Download up to about 400 MB.
-- Order: 1 the sample (this), 2 off-road rules, 3 the other eight cars and the cameras, 4 Silverstone, Spielberg, Le Mans, 5 the invented
-  tracks, life and weather there. After each step a playable version and a question about usage.
+- **Order since 2026-12-29**: the sample (v8.0.0, done); **release 1, the cars** (v8.1.0, done; the new Monaco goes with it); **release 2a**, the 11
+  tracks with loose ground reshaped, with the off-road rules above, life and weather there; **release 2b**, the other 8 invented tracks ("same
+  idea, better road"); **release 3**, Silverstone, Spielberg, Le Mans. Each goes to `main` with a Windows zip. The owner's words (2026-12-29): "do not ask
+  for permission or stop to ask if i have enough usage anymore moving forward", so go straight on from one to the next.
 
 What is there (step 1): a track whose definition has `site` is built by `world/real/real_track.gd` in layers (`land road trackside city
 landmarks plants life`, each a script with `build` and, if it needs one, `apply_quality`) from `data/sites/<id>/`; `world/real/air.gd` makes its
@@ -160,14 +162,22 @@ light, haze, weather, tunnel and reflections. Everything that made the data and 
 - Known to be weak: heights of most houses are estimated; Low still draws about 520,000 triangles at the Casino; nobody walks; the ghost Racer shows
   some of its inside; rain does not wet the road yet.
 
-**Where it stands (2026-12-27):** the sample is finished and **the work is stopped there at the owner's request** ("stop and await further
-instructions. Keep previous instructions saved."). Start step 2 only when they say so; the decisions above stay as they are. Nothing of this is
-on `main` (still v7.6.0): it is on `claude/project-thread-p8omi0`, pull request 1, which waits for the owner's verdict on the look.
+### Release 1, the cars (v8.1.0)
 
-Checked: the unit tests (menu, ui, race_ui, world, game, sim, ai), here and on GitHub; in the real game a whole race on Monaco with the Racer, a
-grid race there against five AI cars up to the results, the other ways of racing and the menus; the podium on Monaco in a picture; the pages for text that
-doesn't fit; the Windows build's data under Linux (three places on Monaco, the menus). Not checked: the .exe on Windows, a graphics card's frame
-rate, how crowds, flags and wind look in motion.
+- **How a car is made**: [docs/3d-cars.md](docs/3d-cars.md) (the plan every car was built to, with its mounts) and `tools/real/car/README.md`. A car is the
+  scripts `tools/real/car/<id>*.py` -> `car.bin` -> `pack_car.gd` -> `assets/real/cars/<id>.res`; `CarReal.has` looks for that file. Kestrel and Dune are packed
+  with `marks=1`. About 145,000 triangles close up, 9,700 from about 15 m, 4,500 from about 30 m, 32,000 or fewer at Low.
+- **Far levels** (`bake.py` `far`, `coarse`): simplifying a whole car at once made its wheels, lamps and wings vanish from 30 m. Now the big skins are cut again
+  coarsely, the wheels are simple ones of their own and every other part is thinned by itself; `pack_car.gd` takes them with `"small": true`.
+- **Cameras** (`world/car_views.gd`, `ChaseCamera`): V / LB, or Settings, Camera. The cockpit camera follows the body with a calm neck and looks a little into the
+  corner. A blower on the bonnet has the bonnet camera before it (`CarParts.blower_front`).
+- **Upgrade pieces** (`world/car_parts.gd`): made by `tools/real/car/upgrades.py`; `fit_upgrades.gd` measures where they sit on every body: **run it again after any change
+  to a car's body or mounts**, else the world tests say which piece floats. The purple springs are gone: dark coil springs inside the arches.
+- **Known to be weak**: panel gaps look dotted from afar; springs on the closed cars can hardly be seen; the gear levers of the Quadra and the Drifter are hidden; the mirrors
+  show the sky, not the cars behind; nothing in the settings turns `ChaseCamera.reduce_motion` on.
+- **Checked**: menu, ui, race_ui, world, game and ai tests; in the real game every car to the finish on Rookie Oval, a grid race, a cup race, an endurance race, every upgrade
+  bought and driven, the economy, the unlocking, the terminal, the settings, the cones, the cameras on Monaco with the Thunder; pictures of each car stock and with every
+  piece from outside, the cockpit and the bonnet, and from 15 and 30 m. Not checked: the .exe on Windows, the frame rate on a graphics card.
 
 ## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
@@ -1907,7 +1917,7 @@ On Ramp Rally's Pro grid one of the six cars gives up there, in v7.4.0 too.
 - **`PLACES`** says where each car carries them, in metres in the car's own frame. They were measured on the finished bodies
   (the engine, the sills, the deck and the wing sit elsewhere on every car); a new car needs a row of its own, and a changed
   body a look at its row.
-- **Colours**: each part keeps its own on every car (purple springs, red calipers, blue bottles, yellow tyre rings); the
+- **Colours**: each part keeps its own on every car (purple springs until v8.1.0, red calipers, blue bottles, yellow tyre rings); the
   skirts, the blower's scoop and the wing's end plates take the car's paint or accent. Bare metal uses the kit's half-metal
   finish (`ALLOY`): full `METAL` mirrors its surroundings, and those are black in the garage.
 - **What is drawn**: the levels a `CarModel` is given: in the garage all you bought, on the car page and in a race with the

@@ -1,4 +1,4 @@
-Track Rush 8.0.0 for Windows (64-bit), a first look at the new 3D
+Track Rush 8.1.0 for Windows (64-bit)
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (seven of them
@@ -10,18 +10,23 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 8.0.0: a first look at the new, realistic 3D. Only Monaco and the
-Racer are done; the other 22 tracks and eight cars look as before. Monaco's
-road follows the real one, with its real hills (2 to 44 m above the sea), and
-round it stand the real town's houses, the Casino, the hairpin hotel, the
-tunnel, the harbour with 300 boats and the Rock. There are crowds, marshals,
-flags, trees and a helicopter. The Racer has a new body, a real cockpit and a
-driver. Monaco starts fresh: your old times there are put away, its medals pay
-again, and its AI drivers are trained anew. Everything else you have stays;
-your save file is copied first (trackrush_save.before-8.json). To see it at
-once, even if Monaco isn't open yet: open the terminal (`) and type
-"unlock tracks" (that opens all of them). Settings, Display has a new graphics level, Ultra; if the
-game is slow, go down a level. Closing the game no longer hangs.
+New in 8.1.0: the new cars, and the real Monaco. All nine cars have a new,
+realistic body, and each one a cockpit of its own with a wheel, hands and
+displays that work. V (LB on a gamepad) steps from behind the car to the
+bonnet and into the cockpit. Every upgrade piece is new too and sits where it
+belongs on each car; the suspension's purple springs are gone, dark coil
+springs sit inside the wheel arches instead. How the cars drive, what they
+cost and what you own hasn't changed.
+
+Monaco's road follows the real one, with its real hills (2 to 44 m above the
+sea), and round it stand the real town's houses, the Casino, the hairpin
+hotel, the tunnel, the harbour with 300 boats and the Rock, with crowds,
+marshals, flags, trees and a helicopter. Monaco starts fresh: your old times
+there are put away, its medals pay again, and its AI drivers are trained anew.
+Everything else you have stays; your save file is copied first
+(trackrush_save.before-8.json). The other 22 tracks look as before: they are
+next. Settings, Display has a new graphics level, Ultra; if the game is slow,
+go down a level. Closing the game no longer hangs.
 
 Earlier versions, newest first:
 7.6.0   you decide how your AI learns: a driving style, and under Advanced,
