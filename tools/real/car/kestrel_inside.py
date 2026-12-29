@@ -176,7 +176,7 @@ def dash(m, s, rg):
 	cabin.inside_mirror(m, (0, .845, .275), w=.17, h=.046, tilt=.06, stem=(0, -.075, .055))
 
 
-def steering_wheel(m, rg):
+def steering_wheel(m, rg, HIDE=HIDE, YELLOW=YELLOW, spoke=(BRUSHED, 0xc4c8ce)):
 	"""A round wheel: a leather rim, three drilled spokes, a horn button; laid out as cockpit.steering_wheel."""
 	W = Model()
 	R = .135
@@ -189,7 +189,7 @@ def steering_wheel(m, rg):
 	for g in (0, math.pi, -math.pi / 2):
 		o = round_poly([(.026, -.017), (R - .010, -.0105), (R - .004, 0), (R - .010, .0105), (.026, .017)], .004, 3)
 		hs = [ellipse(q, q, 14) + [x, 0] for x, q in ((.054, .0072), (.077, .0060), (.097, .0048))]
-		W.add(prism(o, .0038, .001, holes=hs, seg=1, kind=BRUSHED, col=0xc4c8ce, name="swheel.spoke").rot("z", g).move(0, 0, .004))
+		W.add(prism(o, .0038, .001, holes=hs, seg=1, kind=spoke[0], col=spoke[1], name="swheel.spoke").rot("z", g).move(0, 0, .004))
 	prof = [(-.020, 0), (-.0195, .012), (-.017, .021), (-.012, .027), (.002, .031), (.012, .036), (.034, .034)]
 	W.add(turned(lathe(prof[::-1], 28, "z", kind=SATIN, col=0x131416, angle=50, name="swheel.boss"), (0, 0, .02)))
 	W.add(cyl(.0172, .003, 26, .0012, "z", kind=GLOSS, col=YELLOW, name="swheel.horn").move(0, 0, -.0198))
