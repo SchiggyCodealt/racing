@@ -94,12 +94,18 @@ def save(model, out, rig=None, extra=None, fleet=None):
 			b0 = B[:, 0]
 			still = [p for p in opaque if p.bone not in SPINS]
 			k = ~np.isin(b0, list(SPINS))
+			stand = np.zeros(len(P), bool)
+			if any(p.lod & 4 for p in opaque): # (stand-ins, lib.stand_in: they lie where the fine parts do, so they neither darken nor are darkened)
+				stand[np.unique(T[(L & 4) > 0])] = True
+				opaque = [p for p in opaque if not p.lod & 4]
+				k &= ~stand
 			# what stands still sees everything; a wheel sees only itself (it turns)
 			ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone != HEAD_BONE or True])
 			for s in SPINS:
-				k = b0 == s
+				k = (b0 == s) & ~stand
 				if k.any():
 					ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone == s], far=.5) * .92
+			ao[stand] = .8
 		head["sets"][name] = {"n": len(P), "tris": len(T), "pos": put(P, "f4"), "nor": put(N, "f4"), "col": put(np.clip(np.c_[C, ao], 0, 1), "f4"),
 			"kind": put(K, "f4"), "uv": put(UV, "f4"), "bones": put(B, "i4"), "weights": put(W, "f4"), "idx": put(T, "i4"), "lod": put(L, "i4")}
 		print(name, len(P), "vertices", len(T), "triangles")
