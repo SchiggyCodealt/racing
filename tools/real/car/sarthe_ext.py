@@ -55,8 +55,8 @@ def _skins(m, s, c, k):
 	for p in surf.trim(c, only=reg, offset=-.014, kind=MATTE, col=BLACK, name="shell.inner", **kw):
 		m.add(p)
 	for sx in SIDES:
-		m.add(louvres(s, sx, *k.lv_f, 8, lift=.005, depth=.034, name="body.louvre", kind=CARBON, col=CF))
-		m.add(louvres(s, sx, *k.lv_r, 8, lift=.005, depth=.034, name="body.louvre", kind=CARBON, col=CF))
+		m.add(louvres(s, sx, *k.lv_f, 8, lift=.005, depth=.034, m=5, name="body.louvre", kind=CARBON, col=CF))
+		m.add(louvres(s, sx, *k.lv_r, 8, lift=.005, depth=.034, m=5, name="body.louvre", kind=CARBON, col=CF))
 	for i, sx in enumerate(SIDES): # the scoops on the pods: a dark throat running back and in, two vanes
 		m.add(bucket(s, k.scoop[i], .085, back=(0, -.80, -.60), cone=.90, kind=CARBON, col=0x0c0d0f, name="pod.scoop"))
 		for f in (.33, .66):
@@ -67,12 +67,12 @@ def _skins(m, s, c, k):
 
 
 def _glass(m, s, c, k):
-	cabin.window(m, c, k.screen, band=.030)
+	cabin.window(m, c, k.screen, band=.024)
 	for uv in k.side:
 		cabin.window(m, c, uv, band=.022, name="window.side")
 	# a sun strip along the screen's upper edge
-	top = c.top([(x, -.02 - .02 * (x / .3) ** 2) for x in np.linspace(.30, -.30, 25)])
-	low = c.top([(x, .085 - .02 * (x / .3) ** 2) for x in np.linspace(-.325, .325, 25)])
+	top = c.top([(x, -.062 + .045 * (x / .3) ** 2) for x in np.linspace(.29, -.29, 25)])
+	low = c.top([(x, .045 + .045 * (x / .3) ** 2) for x in np.linspace(-.33, .33, 25)])
 	st = np.concatenate([top, low]) if len(top) and len(low) else None
 	for p in surf.trim(c, only=st, holes=[], offset=-.0005, flange=None, tol=.001, hmin=.02, hmax=.09, edge_tol=.0005, edge_hmax=.05, kind=SATIN, col=0x08080a, name="window.strip"):
 		m.add(p)
@@ -97,8 +97,8 @@ def _front(m, s, k):
 		m.add(tube(P - N * .022, .0095, 8, kind=SATIN, col=0x1a1b1e, name="lamp.drlback", up=(0, 0, 1)))
 		m.add(lens(s, k.lamp[i], name="lamp.lens"))
 		m.add(bucket(s, k.duct[i], .10, back=(0, .05, -1.0), cone=.78, kind=CARBON, col=0x0e0f11, name="front.duct"))
-		m.add(canard(s, sx, (2.36, .235), (2.02, .345), .072, name="front.canard"))
-		m.add(canard(s, sx, (2.29, .370), (2.02, .490), .055, name="front.canard"))
+		m.add(canard(s, sx, (2.36, .235), (2.02, .345), .046, name="front.canard"))
+		m.add(canard(s, sx, (2.29, .370), (2.02, .490), .040, name="front.canard"))
 	m.add(bucket(s, k.nose, .16, back=(0, .10, -1.0), cone=.93, kind=MATTE, col=0x0b0b0d, name="front.inlet"))
 	for x in (-.30, -.15, 0, .15, .30):
 		m.add(plate(round_poly([(2.655, .180), (2.660, .245), (2.53, .245), (2.53, .180)], .004, 2), .005, kind=CARBON, col=CF, name="front.vane").move(x))
@@ -228,13 +228,13 @@ def _tail(m, s):
 	m.add(prism(o * [.985, .985] + [0, .008], .002, 0, kind=MATTE, col=BLACK, name="tail.dark").move(0, 0, z0 + .10))
 	# light blades: up the outer edge of each wing's end and in over its top; three brake bars inside
 	for sx in SIDES:
-		p = spline([(sx * .700, .590, 0), (sx * .860, .588, 0), (sx * .962, .592, 0), (sx * .990, .628, 0), (sx * .982, .690, 0), (sx * .940, .742, 0), (sx * .850, .772, 0), (sx * .745, .762, 0)], 40) + [0, 0, z0 - .012]
+		p = spline([(sx * .700, .590, 0), (sx * .860, .588, 0), (sx * .962, .592, 0), (sx * .990, .628, 0), (sx * .982, .690, 0), (sx * .940, .742, 0), (sx * .850, .772, 0), (sx * .745, .762, 0)], 30) + [0, 0, z0 - .012]
 		m.add(tube(p, .0115, 8, kind=TAIL, col=0x500404, name="tail.blade", up=(0, 0, 1)))
 		m.add(tube(p + [0, 0, .010], .0170, 8, kind=GLOSS, col=0x0a0a0c, name="tail.bladeback", up=(0, 0, 1)))
 		m.add(rbox(.215, .115, .008, .006, 1, kind=GLOSS, col=0x0a0a0c, name="tail.pocket").move(sx * .822, .676, z0 - .0045))
 		for j in range(3):
 			for i in range(5):
-				m.add(rbox(.034, .018, .012, .003, 1, kind=TAIL, col=0x500404, name="tail.block").move(sx * (.738 + i * .042 + (2 - j) * 0), .642 + j * .034, z0 - .009))
+				m.add(led(.036, .019, .012, name="tail.block").move(sx * (.738 + i * .042), .642 + j * .034, z0 - .009))
 	# the exhaust: one wide pipe on the middle line
 	p = lathe([(-.050, .055), (-.053, .0575), (-.050, .061), (.0, .061), (.20, .061)][::-1], 44, "z", kind=METAL, col=0x9b938a)
 	i = lathe([(-.050, .055), (.0, .054), (.22, .054)], 44, "z", kind=METAL, col=0x35302c)
@@ -255,7 +255,7 @@ def _tail(m, s):
 	m.add(prism(rrect(.112, .062, .014, 4), .003, .001, kind=GLOSS, col=0x0a0a0c, name="tail.rainback").move(0, .300, -2.7035))
 	for i in range(5):
 		for j in range(2):
-			m.add(rbox(.0165, .020, .006, .003, 1, kind=TAIL, col=0x500404, name="tail.rain").move(-.040 + i * .020, .288 + j * .024, -2.706))
+			m.add(led(.0165, .020, .006, name="tail.rain").move(-.040 + i * .020, .288 + j * .024, -2.706))
 	m.add(tow_loop((-.14, .31, -2.66), (0, -.15, -1), name="tail.tow"))
 
 
@@ -269,14 +269,14 @@ def _rear_wing(m, s):
 	o = round_poly([(-2.125, .905), (-2.095, 1.060), (-2.200, 1.170), (-2.690, 1.186), (-2.708, .900), (-2.590, .800), (-2.300, .800)], [.05, .05, .07, .03, .04, .07, .06], 6)
 	slots = [round_poly([(-2.30 - i * .055, 1.150), (-2.30 - i * .055 - .030, 1.150), (-2.32 - i * .055 - .030, 1.112), (-2.32 - i * .055, 1.112)], .007, 3) for i in range(4)]
 	for sx in SIDES:
-		m.add(plate(o, .012, .003, 2, holes=slots, kind=ACCENT, name="wing.end").move(sx * (W + .006)))
+		m.add(plate(o, .012, .003, 1, holes=slots, kind=ACCENT, name="wing.end").move(sx * (W + .006)))
 		m.add(plate(offset_loop(o, -.004), .002, 0, holes=slots, kind=CARBON, col=CF, name="wing.endin").move(sx * (W - .001)))
 		for z, y in ((-2.25, 1.045), (-2.43, 1.063), (-2.545, 1.110), (-2.625, 1.150)):
 			m.add(bolt((sx * (W + .012), y, z), (sx, 0, 0), .012, .004, 10, name="wing.bolt"), lod=1)
 		# a light strip on its trailing edge
 		m.add(rbox(.010, .200, .008, .003, 1, kind=GLOSS, col=0x0a0a0c, name="wing.lampback").move(sx * (W + .006), 1.035, -2.703))
 		for i in range(9):
-			m.add(rbox(.008, .0165, .006, .002, 1, kind=TAIL, col=0x500404, name="wing.lamp").move(sx * (W + .006), .951 + i * .021, -2.7075))
+			m.add(led(.008, .0165, .006, name="wing.lamp").move(sx * (W + .006), .951 + i * .021, -2.7075))
 		# swan necks: from the deck over the leading edge down onto the wing's top
 		yd = s.ev(s.top([(sx * .33, -1.95)]))[0, 1]
 		p = round_poly([(-1.850, yd - .03), (-1.880, .940), (-1.990, 1.100), (-2.140, 1.140), (-2.400, 1.115), (-2.410, 1.080), (-2.210, 1.080), (-2.100, 1.025), (-2.055, .92), (-2.050, yd - .03)],
@@ -365,16 +365,16 @@ def _numbers(m, s):
 	for sx in SIDES:
 		o = rrect(w, h, .018, 4) + c
 		uv = s.side(sb.densify(o, .02), sx)
-		for p in surf.trim(s, only=uv, offset=.0032, r=.001, flange=.004, tol=.0006, hmin=.02, hmax=.06, kind=GLOSS, col=0xf4f4f2, name="number.plate"):
+		for p in surf.trim(s, only=uv, offset=.0070, r=.001, flange=.009, tol=.0006, hmin=.02, hmax=.06, kind=GLOSS, col=0xf4f4f2, name="number.plate"):
 			q = np.stack([(p.P[:, 2] - c[0]) / w * -sx + .5, .5 - (p.P[:, 1] - c[1]) / h], 1)
 			q = np.clip(q, .004, .996)
 			p.UV = np.stack([r[0] + (r[1] - r[0]) * q[:, 0], r[2] + (r[3] - r[2]) * q[:, 1]], 1)
 			p.tex = True
 			m.add(p)
-		uv = s.side(sb.densify(rrect(w + .016, h + .016, .024, 5) + c, .012), sx)
+		uv = s.side(sb.densify(rrect(w + .016, h + .016, .024, 3) + c, .04), sx)
 		P, N = s.ev(uv), s.nor(uv)
-		m.add(tube(P + N * .0022, .0046, 6, closed=True, kind=HEAD, col=0xffffff, name="number.light", up=(sx, 0, 0)))
-		m.add(tube(P + N * .0002, .0088, 6, closed=True, kind=GLOSS, col=0x0a0a0c, name="number.frame", up=(sx, 0, 0)))
+		m.add(tube(P + N * .0052, .0046, 5, closed=True, kind=HEAD, col=0xffffff, name="number.light", up=(sx, 0, 0)))
+		m.add(tube(P + N * .0022, .0088, 5, closed=True, kind=GLOSS, col=0x0a0a0c, name="number.frame", up=(sx, 0, 0)))
 
 
 def _small(m, s, c, k):
@@ -420,7 +420,7 @@ def wheel(m, c, R, W, front, i):
 	xd = h - .135
 	rd = rr - .055
 	spin = wheels.tyre(R, W, rr, 60) + spoked(W, rr, 10, face=.032, dish=.034, twist=.16, nut=0xb3261e if sx > 0 else 0x1f4fae)
-	spin += cover(W, rr, rr * .66, rr - .0125, col=0x0c0d0f, ring=(rr * .900, rr * .935, 0xffffff, ACCENT), dome=.010, x=.026, n=10)
+	spin += cover(W, rr, rr * .66, rr - .0125, col=0x0c0d0f, ring=(rr * .900, rr * .935, 0xffffff, ACCENT), dome=.010, x=.026, seg=48, rows=5)
 	spin += wheels.disc(rd, xd, 30, 44)
 	for p in spin:
 		m.add(p.xf(turn, c), bone=SPIN0 + i)

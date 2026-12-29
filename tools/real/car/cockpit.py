@@ -25,13 +25,13 @@ def label(w, h, region, **kw):
 	return uvbox(q, region)
 
 
-def steering_wheel(m, rg):
+def steering_wheel(m, rg, half=None):
 	"""A racing wheel: a carbon plate with a display, shift lights, buttons, knobs and paddles, rubber grips at the sides.
-	Laid out facing the driver along -z of the wheel's own frame (x left, y up, z away from the driver)."""
+	half: another outline of the plate, its left half from the top's middle to the bottom's. Laid out facing the driver along -z of the wheel's own frame (x left, y up, z away from the driver)."""
 	W = Model()
 	R = .135
 	# the plate, a butterfly with cut-outs for the hands
-	half = [(0, .066), (.062, .070), (.098, .076), (.118, .066), (.104, .030), (.092, .0), (.098, -.030), (.108, -.058), (.088, -.080), (.050, -.086), (0, -.088)]
+	half = half or [(0, .066), (.062, .070), (.098, .076), (.118, .066), (.104, .030), (.092, .0), (.098, -.030), (.108, -.058), (.088, -.080), (.050, -.086), (0, -.088)]
 	o = np.array(half + [(-x, y) for x, y in half[-2:0:-1]])[::-1]
 	W.add(prism(round_poly(o, .014, 4), .012, .003, seg=2, kind=CARBON, col=CF, name="swheel.plate"))
 	W.add(prism(round_poly(o * [.90, .88], .014, 3), .026, .006, seg=2, kind=CARBON, col=0x131416, name="swheel.box").move(0, 0, .016))

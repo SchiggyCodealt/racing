@@ -411,7 +411,7 @@ def _tail(m, c):
 	m.add(prism(rrect(.074, .050, .010, 4), .006, .002, kind=GLOSS, col=0x0a0a0c, name="tail.rainback").move(0, .387, -2.3625))
 	for i in range(4):
 		for j in range(3):
-			m.add(rbox(.0135, .0115, .006, .002, 1, kind=TAIL, col=0x500404, name="tail.rain").move(-.0246 + i * .0164, .3730 + j * .014, -2.366))
+			m.add(led(.0135, .0115, .006, name="tail.rain").move(-.0246 + i * .0164, .3730 + j * .014, -2.366))
 	m.add(tow_loop((0, .435, -2.23), (0, .35, -1), .045, .055, name="tail.tow"))
 
 
@@ -433,7 +433,7 @@ def _rear_wing(m, c):
 		# a light strip up its trailing edge
 		m.add(rbox(.009, .150, .008, .003, 1, kind=GLOSS, col=0x0a0a0c, name="wing.lampback").move(sx * .585, .885, -2.346))
 		for i in range(7):
-			m.add(rbox(.0075, .0155, .006, .002, 1, kind=TAIL, col=0x500404, name="wing.lamp").move(sx * .585, .825 + i * .020, -2.3505))
+			m.add(led(.0075, .0155, .006, name="wing.lamp").move(sx * .585, .825 + i * .020, -2.3505))
 		for z, y in ((-1.99, .930), (-2.12, .945), (-2.225, 1.012), (-2.29, 1.050)):
 			m.add(bolt((sx * .5902, y, z), (sx, 0, 0), .010, .003, 8, name="wing.bolt"), lod=1)
 		# swan necks from the gearbox up over the leading edge

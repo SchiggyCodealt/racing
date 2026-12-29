@@ -73,6 +73,13 @@ def smooth_rows(z, V, zi):
 	return PchipInterpolator(z * s, np.asarray(V, float))(np.asarray(zi, float) * s)
 
 
+def led(w, h, d, **kw):
+	"""A small light: a block with its corners cut."""
+	kw.setdefault("kind", TAIL)
+	kw.setdefault("col", 0x500404)
+	return prism(rrect(w, h, min(w, h) * .3, 1), d, 0, **kw)
+
+
 def two_kinds(p, g, kind, col=None, name=None):
 	"""The part cut along g(points) = 0: [what is below, what is above in another kind]."""
 	split(p, g)
@@ -183,10 +190,10 @@ def spoked(W, rr, n=10, col=0x1b1c20, face=.030, dish=.030, wd=(.0125, .0090, .0
 	return out
 
 
-def cover(W, rr, r0, r1, col=0x0d0e10, kind=GLOSS, ring=None, n=0, dome=.010, x=.026, seg=60, holes=None):
+def cover(W, rr, r0, r1, col=0x0d0e10, kind=GLOSS, ring=None, n=0, dome=.010, x=.026, seg=60, rows=8):
 	"""The aero cover on a rim's face: a shallow dish from r0 to r1, a coloured ring near its edge, n countersunk screws."""
 	h = W / 2
-	r = np.linspace(r1, r0, 8)
+	r = np.linspace(r1, r0, rows)
 	t = (r1 - r) / (r1 - r0)
 	xs = h - x + dome * np.sin(t * math.pi * .5) - .004 * t ** 4
 	pr = [(h - x - .010, r1)] + [(h - x - .003, r1)] + [(a - (.0 if i else .001), b - (.0 if i else .002)) for i, (a, b) in enumerate(zip(xs, r))] + [(xs[-1] - .003, r0 - .002), (xs[-1] - .014, r0 - .002)]
