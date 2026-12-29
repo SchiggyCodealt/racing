@@ -42,7 +42,8 @@ static func data(id: String) -> Resource:
 
 
 static func mesh(id: String, what: String) -> ArrayMesh:
-	return data(id).get_meta(what)
+	var r := data(id)
+	return r.get_meta(what) if r.has_meta(what) else ArrayMesh.new() # (a single-seater has no glass)
 
 
 static func rig(id: String) -> Dictionary:
