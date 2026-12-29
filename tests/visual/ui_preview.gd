@@ -225,7 +225,7 @@ func _race_screens() -> void:
 	await process_frame
 	const KEYS := [{"keys": ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"], "pad": ["PadRT", "PadLT", "PadNav"], "text": "Drive"}, {"keys": ["Space"], "pad": ["PadA"], "text": "Drift"},
 		{"keys": ["ShiftLeft"], "pad": ["PadX"], "text": "Nitro"}, {"keys": ["KeyR"], "pad": ["PadBack"], "text": "Restart"}, {"keys": ["Enter"], "pad": ["PadB"], "text": "Last checkpoint"},
-		{"keys": ["KeyG"], "pad": ["PadY"], "text": "Ghost"}, {"keys": ["Escape"], "pad": ["PadStart"], "text": "Pause"}]
+		{"keys": ["KeyG"], "pad": ["PadY"], "text": "Ghost"}, {"keys": ["KeyV"], "pad": ["PadLB"], "text": "Camera"}, {"keys": ["Escape"], "pad": ["PadStart"], "text": "Pause"}]
 	if _want("drive-start"):
 		hud.show_start({"number": "10", "text": "Night Highway · Time trial · Racer", "keys": KEYS})
 		hud.countdown("2")
