@@ -265,6 +265,7 @@ offer to convert it.
 | R | View (Back on older pads) | Restart the run instantly |
 | Enter / Backspace | B | Respawn at the last checkpoint (the timer keeps running) |
 | G | Y | Show or hide the ghost of your best run |
+| V | LB | The camera: behind the car, on the bonnet, in the cockpit |
 | Esc | Menu (Start on older pads) | Pause: go on, restart, settings or leave |
 
 Each run starts with a 3-2-1-GO countdown. Circuits are 3 laps (the grand-prix circuits 2, Le Mans 1), and a lap only
@@ -273,11 +274,16 @@ checkpoint your split comes up under the race time: how far you are ahead of you
 Sprints have a long straight after the finish line, so you can brake to a stop. Then the [results](#the-results) come up;
 **R** races again and **Esc** goes back to the menu.
 
+**Three cameras:** **V** (**LB**) steps from behind the car to the bonnet and into the cockpit, in every race and in Watch the
+AI. In the cockpit you sit where the driver sits, with the steering wheel and the displays working; the view looks a little into
+the corners. The game remembers your choice (also **Camera** in the [settings](#settings)); after the finish the camera is behind
+the car again.
+
 **Drifting:** pull the handbrake (Space) into a corner to make the rear step out, then countersteer
 and use the throttle to hold the slide. Braking hard while turning only tightens the line a little.
 
 **Gamepad:** any controller Windows (or Linux) recognises as a game controller works; the buttons are
-named as on an Xbox pad (on a PlayStation pad A is ✕, B is ○, X is □ and Y is △). Plug it in and a
+named as on an Xbox pad (on a PlayStation pad A is ✕, B is ○, X is □, Y is △ and LB is L1). Plug it in and a
 short note confirms it. The stick and both triggers are analogue, with a small dead zone so a worn
 stick doesn't drift; half-way on the stick gives about a third of full steering, for fine
 corrections. Keyboard and gamepad can be used together (each control takes the stronger of the two).
@@ -1960,7 +1966,8 @@ the right. In a race they are in the [pause menu](#the-pause-menu).
 | | Effects | 0-100 % (default 80 %) | Tyres, ground, walls, wind, the race's sounds and the menus' clicks. |
 | | Quiet in the background | On (default) / Off | No sound while another window is in front. |
 | Controls | | | Every key and gamepad button, for driving and for the menus. |
-| Game | Race your best run | On (default) / Off | The same as the ghost on the race page and **G** in a race. |
+| Game | Camera | Behind the car (default) / Bonnet / Cockpit | Where you see the race from. **V** steps through them while you drive. |
+| | Race your best run | On (default) / Off | The same as the ghost on the race page and **G** in a race. |
 | | Terminal | Open | Opens [the terminal](#the-terminal) (also the `` ` `` key). |
 | | Start over | Reset | Puts the game back to a fresh install: money, points, cars, upgrades, best times, medals, ghosts, opened tracks, trophies and trained AI networks all go; the settings stay. It asks twice (Cancel is lit both times, so a stray Enter never wipes a career), writes a backup of the save first and then says where the backup is. The same as `reset everything` in the terminal. |
 

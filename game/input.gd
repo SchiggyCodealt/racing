@@ -17,6 +17,7 @@ extends MenuInput
 ##   restart                    R, View (Back)
 ##   respawn                    Enter, Backspace, numpad Enter, B
 ##   ghost                      G, Y
+##   view                       V, LB                        (the camera: behind the car, bonnet, cockpit)
 ##   menu                       Esc, Menu (Start)
 ##   menu_up / _down / _left / _right   arrows, W S A D, d-pad   (menu navigation; the menu
 ##   menu_accept / menu_back            Enter / Space, A; Esc / Backspace, B    screens of ui/
@@ -56,6 +57,7 @@ const ACTIONS := {
 	"restart": {"keys": [KEY_R], "buttons": [JOY_BUTTON_BACK]},
 	"respawn": {"keys": [KEY_ENTER, KEY_BACKSPACE, KEY_KP_ENTER], "buttons": [JOY_BUTTON_B]},
 	"ghost": {"keys": [KEY_G], "buttons": [JOY_BUTTON_Y]},
+	"view": {"keys": [KEY_V], "buttons": [JOY_BUTTON_LEFT_SHOULDER]},
 	"menu": {"keys": [KEY_ESCAPE], "buttons": [JOY_BUTTON_START]},
 	"menu_up": {"keys": [KEY_UP, KEY_W], "buttons": [JOY_BUTTON_DPAD_UP]},
 	"menu_down": {"keys": [KEY_DOWN, KEY_S], "buttons": [JOY_BUTTON_DPAD_DOWN]},

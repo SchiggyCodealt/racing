@@ -68,7 +68,7 @@ const TrackMapView := preload("res://ui/track_map_view.gd")
 
 ## Settings and their defaults (the web's trackrush.settings plus the Godot port's display settings).
 const SETTING_DEFAULTS := {"car": "racer", "ghost": true, "quality": "high", "fullscreen": false, "vsync": true, "ui_scale": "auto",
-	"opponent": "rookie", "grime": true, "vol_master": 1.0, "vol_music": 0.7, "vol_sfx": 0.8, "vol_engine": 0.8, "mute_unfocused": true}
+	"opponent": "rookie", "grime": true, "view": "chase", "vol_master": 1.0, "vol_music": 0.7, "vol_sfx": 0.8, "vol_engine": 0.8, "mute_unfocused": true}
 ## The menu's opponent choice for the player's own trained network (the others are AI level ids).
 const MY_AI := "mine"
 ## Score rules the menu's tooltips quote (score.js SCORE.comboMax).
@@ -851,7 +851,7 @@ static func clear_new_tracks(id: String = "") -> void:
 ## "grime", v6.12's "vol_master", "vol_music", "vol_sfx", "vol_engine", "mute_unfocused"), from
 ## the save file in the game. Quality "auto" (the save file's default: start high and let
 ## the frame-time governor step down) reads as "high", the Settings screen's matching choice.
-## (v8.0: "ultra" | "high" | "medium" | "low".)
+## (v8.0: "ultra" | "high" | "medium" | "low".) "view": the camera in a race, "chase" | "bonnet" | "cockpit" (world/car_views.gd).
 static func get_setting(key: String) -> Variant:
 	if _save:
 		var d: Variant = SETTING_DEFAULTS.get(key)

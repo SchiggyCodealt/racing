@@ -54,7 +54,8 @@ class Feel:
 	var across := 0.0                 # + = turning left
 
 
-## Follows a value without its short jolts, and without falling behind one that climbs steadily.
+## Follows a value without its short jolts, and without falling behind one that climbs steadily; never further from it than
+## `most` (it gets there softly: a stop would be a jolt of its own).
 class Neck:
 	var at := 0.0
 	var rate := 0.0
@@ -70,8 +71,7 @@ class Neck:
 		last = v
 		at += rate * dt
 		at += (v - at) * (1.0 - exp(-dt * NECK))
-		at = clampf(at, v - most, v + most)
-		return at
+		return v + most * tanh((at - v) / most)
 
 
 var eye := Vector3.ZERO
