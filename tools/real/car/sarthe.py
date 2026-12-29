@@ -27,7 +27,7 @@ def _extra(t):
 	t["text"](x0 + 135, y0 + 92, "24", t["bold"](190), (14, 15, 17), stretch=1.12)
 
 
-ATLAS = {"number": "24", "tyre": "LE MANS 24", "size": "310/71 R18   MEDIUM", "disc": (198, 244, 50), "digits": (17, 17, 19),
+ATLAS = {"number": "24", "tyre": "ENDURO 24", "size": "310/71 R18   MEDIUM", "disc": (198, 244, 50), "digits": (17, 17, 19),
 	"shell": (198, 244, 50), "lower": (28, 30, 35), "band": (28, 30, 35), "line": (243, 243, 243), "pattern": "halves", "letters": (198, 244, 50),
 	"tyre_band": (242, 196, 40), "tyres_ink": (236, 238, 240), "oil_ink": (198, 244, 50), "extra": _extra}
 
