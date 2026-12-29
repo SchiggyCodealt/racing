@@ -2,7 +2,9 @@ class_name ChaseCamera
 extends Camera3D
 ## chase_camera.gd (port of web/src/game/camera.js)
 ## ------------------------------------------------------------------
-## Chase camera and the overview / menu cameras.
+## Chase camera and the overview / menu cameras; and the views from the car itself (`view`: "bonnet", "cockpit";
+## world/car_views.gd has their places), once it has the car's model (follow()). The chase camera goes on behind
+## them, unseen, so that switching back shows it as if it had never been away.
 ##
 ## The chase camera sits behind the car along a *smoothed* heading:
 ##   - the heading follows a blend of the car's nose and its velocity with a
@@ -26,6 +28,8 @@ extends Camera3D
 ## the drawn (interpolated) car: a car object or Dictionary with x, y, z, yaw,
 ## vx, vz, speed, forward_speed, boost / boosting, idx and the wall fields
 ## (see CarEffects.Pose for the names; camelCase works too).
+##   cam.follow(model)     # the CarModel drawn for that car, updated before the camera every frame
+##   cam.view = "cockpit"  # at once, from the next update() (or snap()) on
 
 # Shake: a hit adds its speed into the wall / SHAKE_HIT to the "trauma" (0..1),
 # which fades by SHAKE_FADE per second; the shake is trauma² (soft for light
@@ -45,6 +49,10 @@ const KICK_FOV := 5.0
 const KICK_BACK := 0.6
 const KICK_IN := 5.0
 const KICK_OUT := 1.6
+# The shake in the car: a share of the chase camera's (moving, turning).
+const SHAKE_IN_CAR := Vector2(0.05, 0.45)
+
+const Views = preload("res://world/car_views.gd")
 
 ## Off switch for the shake and the nitro kick (the browser's prefers-reduced-motion).
 static var reduce_motion := false
@@ -70,9 +78,31 @@ var rumble := 0.0
 var shake_time := 0.0
 var shake := 0.0
 var kick := 0.0  # nitro kick 0..1
+## "chase", "bonnet" or "cockpit" (the last two need follow(); without it the camera stays behind the car)
+var view := "chase":
+	set(v):
+		v = Views.clean(v)
+		if v == view:
+			return
+		if view == "chase":
+			_chase = Vector2(fov, near)
+		view = v
+		if model != null and is_instance_valid(model):
+			model.view = v
+		if v == "chase":
+			fov = _chase.x
+			near = _chase.y
+		else:
+			near = Views.NEAR[v]
+			_cut = true
+## The car's model the views from the car belong to.
+var model: CarModel = null
 
 var _loc := Collision.Loc.new()
 var _pose := CarEffects.Pose.new()
+var _seat: Views = null
+var _chase := Vector2(70.0, 0.3) # the chase camera's field of view and near plane while another view is on
+var _cut := false                # the view has just changed: no easing
 
 
 func _init() -> void:
@@ -85,6 +115,20 @@ func _init() -> void:
 ## The track the camera keeps inside of (stays above the road, inside the barriers).
 func set_track(t: BuiltTrack) -> void:
 	track = t
+
+
+## The model of the car the camera is on (null: none, only the chase view).
+func follow(m: CarModel) -> void:
+	model = m
+	_seat = Views.new(m.car_id, m.rig) if m != null else null
+	_cut = true
+	if m != null:
+		m.view = view
+
+
+## True while the picture comes from the car itself.
+func in_car() -> bool:
+	return view != "chase" and _seat != null and is_instance_valid(model)
 
 
 ## Jump straight to the ideal spot (after restart / respawn).
@@ -102,6 +146,13 @@ func snap(car: Variant, p_track: BuiltTrack = null) -> void:
 	kick = 0.0
 	_place(c, p_track if p_track != null else track)
 	shake = 0.0
+	_cut = true
+	if in_car(): # (the model may still be where the car was: the car itself says where it is)
+		var f := Views.Feel.new()
+		f.car = Transform3D(Basis.from_euler(Vector3(-c.pitch, c.yaw, c.roll)), Vector3(c.x, c.y, c.z))
+		f.body = f.car
+		_seat.reset()
+		transform = _seat.pose(view, f, 1.0 / 60.0, true)
 
 
 func update(car: Variant, dt: float, p_track: BuiltTrack = null) -> void:
@@ -140,8 +191,23 @@ func update(car: Variant, dt: float, p_track: BuiltTrack = null) -> void:
 
 	# Widen the field of view with speed: cheap but effective sense of speed.
 	var f := 68.0 + 16.0 * minf(1.0, maxf(0.0, speed - 10.0) / 60.0) + KICK_FOV * kick
-	if absf(fov - f) > 0.05:
-		fov += (f - fov) * (1.0 - exp(-dt * 3.0))
+	if not in_car():
+		fov = _ease_fov(fov, f, dt)
+		return
+	_chase.x = _ease_fov(_chase.x, f, dt)
+	# from the car: the body as the model shows it this frame
+	if _cut:
+		_seat.reset()
+	transform = _seat.pose(view, model.feel(), dt, reduce_motion)
+	f = Views.fov_of(view, speed, kick)
+	fov = f if _cut else _ease_fov(fov, f, dt)
+	_cut = false
+	if shake > 0.0:
+		_jolt(shake, SHAKE_IN_CAR)
+
+
+static func _ease_fov(now: float, to: float, dt: float) -> float:
+	return now + (to - now) * (1.0 - exp(-dt * 3.0)) if absf(now - to) > 0.05 else now
 
 
 ## Wall shake on top of the pose _place() just set (which is rebuilt from scratch every frame).
@@ -159,13 +225,20 @@ func _shake(c: CarEffects.Pose, dt: float) -> void:
 	shake = amp
 	# smooth noise (two sines per axis, 10-22 Hz) instead of a random jolt per frame
 	shake_time = fmod(shake_time + dt, 1000.0)
+	_jolt(amp, Vector2.ONE)
+
+
+## Shake the pose the camera has by `amp` (`share`: of the moves, of the turns).
+func _jolt(amp: float, share: Vector2) -> void:
 	var t := shake_time
 	var b := transform.basis
-	position += b.x * (amp * SHAKE_MOVE * wobble(t, 71.0, 113.0, 0.3))
-	position += b.y * (amp * SHAKE_MOVE * 0.75 * wobble(t, 83.0, 127.0, 1.1))
-	rotate_object_local(Vector3(0, 0, 1), amp * SHAKE_ROLL * wobble(t, 67.0, 97.0, 2.3))
-	rotate_object_local(Vector3(1, 0, 0), amp * SHAKE_ROLL * 0.5 * wobble(t, 79.0, 131.0, 4.1))
-	rotate_object_local(Vector3(0, 1, 0), amp * SHAKE_ROLL * 0.33 * wobble(t, 89.0, 109.0, 5.7))
+	var m := amp * SHAKE_MOVE * share.x
+	var r := amp * SHAKE_ROLL * share.y
+	position += b.x * (m * wobble(t, 71.0, 113.0, 0.3))
+	position += b.y * (m * 0.75 * wobble(t, 83.0, 127.0, 1.1))
+	rotate_object_local(Vector3(0, 0, 1), r * wobble(t, 67.0, 97.0, 2.3))
+	rotate_object_local(Vector3(1, 0, 0), r * 0.5 * wobble(t, 79.0, 131.0, 4.1))
+	rotate_object_local(Vector3(0, 1, 0), r * 0.33 * wobble(t, 89.0, 109.0, 5.7))
 
 
 func _place(c: CarEffects.Pose, t: BuiltTrack) -> void:
