@@ -104,5 +104,7 @@ if __name__ == "__main__":
 	lo = np.min([p.P.min(0) for p in m.parts], 0)
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": 0x1b1c20}
-	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": 0.0, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s), grain=128, even=3)
+	fl = fleet(m, s)
+	bake.coarse(m, lambda bit, kw: apex_ext.far_skins(s, c, kw), given=("body.tub", "body.cover", "body.accent", "body.lower"), weight={"wing": 1.3, "front": 1.3, "halo": 1.1})
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": 0.0, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi], "small": True}, fl, grain=128, even=3)
 	print("%.0f s" % (time.time() - t0))

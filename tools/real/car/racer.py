@@ -109,5 +109,8 @@ if __name__ == "__main__":
 	lo = np.min([p.P.min(0) for p in m.parts], 0)
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": 0xc3c7cf}
-	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": .13, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s))
+	fl = fleet(m, s)
+	import surf
+	bake.coarse(m, lambda bit, kw: surf.trim(s, holes=c.holes(), kind=PAINT, name="body.far", **kw), (WHEELS, dict(col=0xc3c7cf, spokes=10)))
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": .13, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi], "small": True}, fl)
 	print("%.0f s" % (time.time() - t))

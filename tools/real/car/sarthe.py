@@ -116,5 +116,7 @@ if __name__ == "__main__":
 	lo = np.min([p.P.min(0) for p in m.parts], 0)
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": 0x1b1c20}
-	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": False, "stripe": .055, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s), grain=112, even=2)
+	fl = fleet(m, s)
+	bake.coarse(m, lambda bit, kw: sarthe_ext.far_skins(s, c, kw), (WHEELS, dict(col=0x2a2d33, spokes=10)), given=("body.skin", "body.line", "body.lower", "cab.skin"))
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": False, "stripe": .055, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi], "small": True}, fl, grain=112, even=2)
 	print("%.0f s" % (time.time() - t0))

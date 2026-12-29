@@ -140,11 +140,15 @@ def main(car, name, out, rig_more):
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	print("box", lo.round(3), hi.round(3))
 	pr = {"parts": car.side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in car.WHEELS[::2]], "rim": car.RIM}
-	bake.save(m, out, {**rg, "nozzles": car.NOZZLES, "lamps": car.LAMPS, "bonnet": car.BONNET, "mounts": car.MOUNTS, **rig_more}, {"profile": pr, "decals": car.decals(), "box": [lo, hi]}, car.fleet(m, s, c), car.light(m, s, c))
+	import surf
+	fl, low = car.fleet(m, s, c), car.light(m, s, c)
+	bake.coarse(m, lambda bit, kw: surf.trim(s, holes=c.holes(), kind=PAINT, name="body.far", **kw), (car.WHEELS, car.FAR_WHEEL), source=low.parts)
+	bake.save(m, out, {**rg, "nozzles": car.NOZZLES, "lamps": car.LAMPS, "bonnet": car.BONNET, "mounts": car.MOUNTS, **rig_more}, {"profile": pr, "decals": car.decals(), "box": [lo, hi], "small": True}, fl, low)
 	print("%.0f s" % (time.time() - t))
 
 
 RIM = 0x5a5f69
+FAR_WHEEL = dict(col=RIM, spokes=10)
 
 if __name__ == "__main__":
 	main(__import__("thunder"), "thunder", sys.argv[1] if len(sys.argv) > 1 else "/tmp/car/thunder", {"open": False, "stripe": 0, "roof": 1.206})

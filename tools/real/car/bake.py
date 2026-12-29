@@ -41,12 +41,31 @@ def occlusion(P, N, parts, n=56, far=.9):
 FAR, FARTHER = 8, 16 # Part.lod: only in the coarse levels (from about 15 m; from about 30 m)
 
 
-def far(model, want=9000, less=3200, skip=(), weight=None, given=()):
+FAR_SKIP = ("small", "switch", "pedal", "arm", "hub", "swheel.button", "swheel.knob", "body.lip", "body.louvre", "body.gill", "shell.gap", "wing.bolt", "wing.foot", "window.seal", "window.catch", "window.slider", "screen.seal", "lamp.barrel",
+	"lamp.unit", "exhaust.ring", "wiper", "dash.dial", "dash.label", "kit.cable", "kit.pipe", "kit.plug", "driver.buckle", "driver.adjuster", "helmet.vent", "helmet.pivot", "helmet.post", "cage.pad", "cage.foot", "seat.mount", "engine.bolt")
+
+
+def coarse(model, skins, wheels=None, want=9500, less=3700, skip=(), given=("body.skin",), weight=None, source=None):
+	"""The whole car from about 15 m on: skins(bit, kw) gives its big skins, cut again with surf.trim(**kw) (instead of the parts named in
+	`given`); wheels: (WHEELS, rally.far_wheel's options) or None (thinned like the rest); all other parts through far()."""
+	if wheels:
+		import rally
+		skip = (*skip, "wheel")
+	for bit, k in ((FAR, 1.0), (FARTHER, 2.4)):
+		for p in skins(bit, dict(flange=None, tol=.0025 * k, hmin=.03 * k, hmax=.24 * k, edge_tol=.002 * k, edge_hmax=.14 * k)):
+			model.add(p, lod=bit)
+		for i, (q, r, w, f) in enumerate(wheels[0] if wheels else ()):
+			rally.far_wheel(model, np.array(q), r, w, i, r * .68, bit, seg=22 if bit == FAR else 14, **wheels[1])
+	far(model, want, less, (*FAR_SKIP, *skip), {**dict.fromkeys(("dash", "seat", "cabin", "door", "swheel", "driver", "under", "well", "tub", "kit", "shell", "floor.tub"), .35), "helmet": .7, "cage": .5, "roll": 1.1, **(weight or {})}, given, source)
+
+
+def far(model, want=9000, less=3200, skip=(), weight=None, given=(), source=None):
 	"""Adds the parts of the coarse levels to the model: every part of some size thinned by itself, so none of them vanishes, as wheels and
 	lamps do when the whole car is simplified at once. skip: names left out; weight: {name: how important}; given: names the
-	car brings its own coarse parts for (lod FAR and FARTHER). pack_car.gd takes them with extra={"small": True}."""
+	car brings its own coarse parts for (lod FAR and FARTHER). source: other parts to thin (a light model's) than the model's own.
+	pack_car.gd takes them with extra={"small": True}."""
 	parts = []
-	for p in model.parts:
+	for p in source or model.parts:
 		if p.kind in GLASS_KINDS or p.lod & (1 | FAR | FARTHER) or p.name.startswith(tuple(skip) + tuple(given) + ("\0",)):
 			continue
 		if np.linalg.norm(p.P.max(0) - p.P.min(0)) < .07:

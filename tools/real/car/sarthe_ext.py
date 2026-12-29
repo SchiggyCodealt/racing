@@ -35,6 +35,16 @@ def exterior(m, s, c, k):
 	_small(m, s, c, k)
 
 
+def far_skins(sk, k, kw):
+	"""The body and the cabin for the coarse levels (bake.py coarse)."""
+	s, c = sk
+	out = surf.trim(c, holes=[k.screen] + k.side, kind=PAINT, name="body.far", **kw)
+	for p in surf.trim(s, holes=k.holes(), kind=PAINT, name="body.far", **kw):
+		for q in two_kinds(p, lambda P: _sill(P) + .020, ACCENT, 0xffffff, "body.far"):
+			out += [w for w in two_kinds(q, _sill, CARBON, CF, "body.far") if len(w.T)]
+	return out
+
+
 def _skins(m, s, c, k):
 	for p in sb.panels(s, k):
 		for q in two_kinds(p, lambda P: _sill(P) + .020, ACCENT, 0xffffff, "body.line"):

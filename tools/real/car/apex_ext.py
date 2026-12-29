@@ -29,6 +29,16 @@ def exterior(m, t, c, k):
 	_small(m, t, c, k)
 
 
+def far_skins(sk, k, kw):
+	"""The tub and the engine cover for the coarse levels (bake.py coarse)."""
+	t, c = sk
+	out = surf.trim(t, holes=[k.cockpit], kind=PAINT, name="body.far", **kw)
+	for p in surf.trim(c, holes=[k.middle] + k.gills, kind=PAINT, name="body.far", **kw):
+		for q in two_kinds(p, lambda P: np.maximum(TAILCOL(P), SILL(P) + .022), ACCENT, name="body.far"):
+			out += [w for w in two_kinds(q, SILL, CARBON, CF, "body.far") if len(w.T)]
+	return out
+
+
 def _skins(m, t, c, k):
 	for p in ab.tub_panels(t, k):
 		m.add(p)
