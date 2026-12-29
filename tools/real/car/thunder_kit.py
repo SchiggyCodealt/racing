@@ -114,7 +114,8 @@ def well(m, s, sx, arc_zy, c, xin, clip=.014, k=6, edge=.004, col=0x0f1012, name
 			if a > 0 and y > c[1]:
 				uv = s.ray((sx * x, 3, z), (0, -1, 0))
 				if uv is not None:
-					yy = min(y, s.ev(uv)[1] - clip)
+					n_ = s.nor(uv)[1] # (down by more where the fender falls steeply)
+					yy = min(y, s.ev(uv)[1] - clip / max(n_, .30))
 			G[a, b] = (sx * x, yy, z)
 	q = sheet(G, angle=50, kind=MATTE, col=col, name=name + ".arch")
 	m.add(away(q, [0, c[1], c[0]], (0, 1, 1), True))
@@ -302,3 +303,24 @@ def elbows(rg, *poles):
 	rg["poles"] = [norm(np.array(p, float)) for p in poles]
 	rg["elbows"] = [ik(rg["shoulders"][i], rg["hands"][i], UPPER_ARM, FOREARM, rg["poles"][i]) for i in range(2)]
 	return rg
+
+
+def fair_net(N, l=.055, ends=.015, nose=6, tail=8):
+	"""The net's long lines made fair (what bends faster than about 6 l is taken out; less at the nose's and the tail's folds), so that
+	Skin(net, 0) can go right through it: no bulges between its lines, the same on both sides."""
+	N = np.asarray(N, float)
+	n = len(N)
+	u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(N, axis=0), axis=2).mean(1))]
+	h = np.diff(u)
+	w = np.r_[h[0] / 2, (h[1:] + h[:-1]) / 2, h[-1] / 2]
+	L = np.full(n, l)
+	L[:nose] = ends
+	L[-tail:] = ends
+	D = np.zeros((n - 2, n))
+	for i in range(1, n - 1):
+		a, b = h[i - 1], h[i]
+		D[i - 1, i - 1:i + 2] = 2 / (a * (a + b)), -2 / (a * b), 2 / (b * (a + b))
+	K = D.T @ np.diag(L[1:-1] ** 4 * w[1:-1]) @ D
+	M = np.diag(w)
+	M[0, 0] = M[-1, -1] = 1e3
+	return np.linalg.solve(M + K, (M @ N.reshape(n, -1))).reshape(N.shape)

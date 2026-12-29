@@ -101,7 +101,7 @@ def _dash(m, s, rg):
 	x0 = rg["hip"][0]
 	cockpit.pod(m, (x0, .768, .012), .24)
 	# a binnacle's cheeks beside the display, vents, the panels
-	for x in (.62, .05, -.33, -.60):
+	for x in (.62, .05, -.62):
 		_vent(m, (x, .705 if x != .05 else .728, np.interp(abs(x), np.abs(xs[16:]), zr[16:]) - .004), .034 if x != .05 else .026)
 	for x, sx in ((.055, -1),):
 		o = np.array([x, .500, -.090])
