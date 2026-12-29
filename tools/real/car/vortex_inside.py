@@ -118,9 +118,9 @@ def _behind(m, s, rg):
 	h = hip + u * .735
 	m.add(rbox(.26, .20, .050, .022, 3, kind=FABRIC, col=LINING, name="seat.head").xf(B, h - f * .170))
 	for sx in (1, -1):
-		m.add(rbox(.050, .17, .20, .022, 3, kind=FABRIC, col=LINING, name="seat.head").xf(B, h - f * .075 + np.array([sx * .188, 0, 0])))
-		m.add(tube([h - f * .165 + u * .085 + np.array([sx * .188, 0, 0]), h + f * .015 + u * .085 + np.array([sx * .188, 0, 0])], .0014, 5, kind=FABRIC, col=STITCH, name="seat.stitch"))
-		m.add(rbox(.020, .24, .28, .008, 2, kind=CARBON, col=0x1f2124, name="seat.wing").xf(B, h - f * .090 - u * .01 + np.array([sx * .222, 0, 0])))
+		m.add(rbox(.050, .15, .16, .022, 3, kind=FABRIC, col=LINING, name="seat.head").xf(B, h - f * .100 + np.array([sx * .188, 0, 0])))
+		m.add(tube([h - f * .165 + u * .076 + np.array([sx * .188, 0, 0]), h - f * .030 + u * .076 + np.array([sx * .188, 0, 0])], .0014, 5, kind=FABRIC, col=STITCH, name="seat.stitch"))
+		m.add(rbox(.020, .20, .22, .008, 2, kind=CARBON, col=0x1f2124, name="seat.wing").xf(B, h - f * .118 - u * .01 + np.array([sx * .222, 0, 0])))
 		m.add(tube([h - f * .10 + np.array([sx * .230, -.03, 0]), (sx * .40, .72, z)], .013, 8, kind=SATIN, col=0x2b2d31, name="seat.brace"))
 
 
