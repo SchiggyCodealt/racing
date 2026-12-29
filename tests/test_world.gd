@@ -715,6 +715,17 @@ func _views(t) -> void:
 			if p.origin.distance_to(f.car * (seat.eye if v == "cockpit" else seat.bonnet)) > 1e-4 or absf(to.x) > 1e-4 or to.z < 0.99 or absf(to.y) > 0.1 or (p.basis.y).y < 0.98:
 				bad.append("%s: %s looks %s" % [id, v, to])
 	t.check(bad.is_empty(), "nine cars: the eyes at the driver's head, inside the car, the bonnet camera ahead of them; both look ahead%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
+	# a blower on the bonnet: the camera sits before it, never behind or in it
+	bad.clear()
+	for id: String in Cars.ids():
+		var rig: Dictionary = CarBuild.rig(id)
+		for k in [1, 3, 5]:
+			var up := PackedInt32Array([10, 0, 0, 0, 0, k, 0, 0, 0, 0, 0])
+			var seat := Views.new(id, rig, up)
+			var front := CarParts.blower_front(id, rig, k)
+			if front > Views.new(id, rig).bonnet.z and (seat.bonnet.z < front + 0.03 or seat.bonnet.z > CarBuild.body_box(id).y - 0.2):
+				bad.append("%s %d: the camera at %s, the blower ends at %.2f" % [id, k, seat.bonnet, front])
+	t.check(bad.is_empty(), "a blower on the bonnet has the bonnet camera before it%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
 	# a left corner under brakes: into the corner, out of it and forward with the head; none of it with less motion
 	var rig: Dictionary = CarBuild.rig("racer")
 	var f := Views.Feel.new()

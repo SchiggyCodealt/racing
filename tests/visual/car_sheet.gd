@@ -107,7 +107,7 @@ func _run() -> void:
 		car.view = CarViews.clean(v)
 		if car.view != "chase":
 			cam.fov = float(o.get("fov", str(CarViews.fov_of(v, sp))))
-			var seat := CarViews.new(car.car_id, car.rig)
+			var seat := CarViews.new(car.car_id, car.rig, car.levels)
 			for i in 60: # (the head has settled)
 				cam.global_transform = seat.pose(v, car.feel(), 1.0 / 60.0)
 		else:

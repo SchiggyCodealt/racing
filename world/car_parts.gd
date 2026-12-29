@@ -192,6 +192,19 @@ static func fit(id: String) -> Dictionary:
 	return _fits.get(id, {})
 
 
+## Where the blower of car `id` ends in front (z) at level k, for the bonnet camera; -INF: none stands on the bonnet's middle line.
+static func blower_front(id: String, rg: Dictionary, k: int) -> float:
+	var at := mounts(id, rg)
+	var kind := String(at.get("charger", "roots"))
+	if k <= 0 or kind == "airbox" or not at.has("blower") or not ResourceLoader.exists(MESHES):
+		return -INF
+	var b: Array = at["blower"]
+	var far := -INF
+	for q: Vector3 in _mesh("%s%d" % ["airbox1_" if kind == "airbox1" else kind, k])["pos"]:
+		far = maxf(far, q.z)
+	return float(b[1]) + far * float(b[2])
+
+
 static func _mesh(name: String) -> Dictionary:
 	if _meshes.is_empty():
 		_meshes = load(MESHES).get_meta("parts")

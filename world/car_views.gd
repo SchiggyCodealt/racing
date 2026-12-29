@@ -6,7 +6,7 @@
 ##   CarViews.ORDER                    # chase, bonnet, cockpit: what the V key steps through (step(view))
 ##   CarViews.eye_of(id, rig)          # the driver's eyes, in the car's frame: rig["eye"], or a guess from the head
 ##   CarViews.bonnet_of(id, rig)       # the bonnet camera's place: rig["bonnet"], or a guess from the car's side view
-##   var seat := CarViews.new(id, rig)
+##   var seat := CarViews.new(id, rig, levels)
 ##   seat.reset()                                                  # after a jump (restart, respawn, another view)
 ##   cam.global_transform = seat.pose("cockpit", feel, dt, still)  # feel: Feel, what the car does now
 ##   cam.fov = CarViews.fov_of("cockpit", speed, kick)
@@ -18,6 +18,7 @@
 extends RefCounted
 
 const CarBuild = preload("res://world/car_build.gd")
+const CarParts = preload("res://world/car_parts.gd")
 
 const ORDER: PackedStringArray = ["chase", "bonnet", "cockpit"]
 const NAMES := {"chase": "behind the car", "bonnet": "bonnet", "cockpit": "cockpit"}
@@ -87,10 +88,14 @@ var _look := 0.0
 var _lean := Vector2.ZERO # (sideways, along: m/s², smoothed)
 
 
-func _init(id := "racer", rig := {}) -> void:
+## levels: the car's upgrades (a blower on the bonnet moves the bonnet camera on to its front).
+func _init(id := "racer", rig := {}, levels := PackedInt32Array()) -> void:
 	var r: Dictionary = rig if not rig.is_empty() else CarBuild.rig(id)
 	eye = eye_of(id, r)
 	bonnet = bonnet_of(id, r)
+	var blower := CarParts.blower_front(id, r, levels[CarParts.BLOWER]) if levels.size() > CarParts.BLOWER else -INF
+	if blower > bonnet.z:
+		bonnet = _before(id, blower + 0.05)
 	bonnet_down = _down_to_nose(id, bonnet)
 
 
@@ -137,6 +142,15 @@ static func bonnet_of(id: String, rig: Dictionary) -> Vector3:
 		if q.x > z - 0.15:
 			top = maxf(top, q.y)
 	return Vector3(0, minf(top, box.w) + 0.08, z)
+
+
+## Over the bonnet at z, a hand's breadth above what lies ahead (the wings' tops may stand higher at its sides).
+static func _before(id: String, z: float) -> Vector3:
+	var top := -INF
+	for q: Vector2 in _outline(id):
+		if q.x > z - 0.05:
+			top = maxf(top, q.y)
+	return Vector3(0, top + 0.10, z)
 
 
 ## The painted parts' outline from the side: (z, y), a point every 5 cm or closer.

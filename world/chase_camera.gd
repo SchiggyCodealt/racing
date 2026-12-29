@@ -120,7 +120,7 @@ func set_track(t: BuiltTrack) -> void:
 ## The model of the car the camera is on (null: none, only the chase view).
 func follow(m: CarModel) -> void:
 	model = m
-	_seat = Views.new(m.car_id, m.rig) if m != null else null
+	_seat = Views.new(m.car_id, m.rig, m.levels) if m != null else null
 	_cut = true
 	if m != null:
 		m.view = view
