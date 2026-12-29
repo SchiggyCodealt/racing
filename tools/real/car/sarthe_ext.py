@@ -229,12 +229,12 @@ def _tail(m, s):
 	# light blades: up the outer edge of each wing's end and in over its top; three brake bars inside
 	for sx in SIDES:
 		p = spline([(sx * .700, .590, 0), (sx * .860, .588, 0), (sx * .962, .592, 0), (sx * .990, .628, 0), (sx * .982, .690, 0), (sx * .940, .742, 0), (sx * .850, .772, 0), (sx * .745, .762, 0)], 30) + [0, 0, z0 - .012]
-		m.add(tube(p, .0115, 8, kind=TAIL, col=0x500404, name="tail.blade", up=(0, 0, 1)))
-		m.add(tube(p + [0, 0, .010], .0170, 8, kind=GLOSS, col=0x0a0a0c, name="tail.bladeback", up=(0, 0, 1)))
+		m.add(tube(p, .0150, 8, kind=TAIL, col=0x500404, name="tail.blade", up=(0, 0, 1)))
+		m.add(tube(p + [0, 0, .010], .0205, 8, kind=GLOSS, col=0x0a0a0c, name="tail.bladeback", up=(0, 0, 1)))
 		m.add(rbox(.215, .115, .008, .006, 1, kind=GLOSS, col=0x0a0a0c, name="tail.pocket").move(sx * .822, .676, z0 - .0045))
-		for j in range(3):
-			for i in range(5):
-				m.add(led(.036, .019, .012, name="tail.block").move(sx * (.738 + i * .042), .642 + j * .034, z0 - .009))
+		for j in range(3): # (deep bars and a thick blade: they last into the light model)
+			w = (.150, .185, .185)[j]
+			m.add(led(w, .023, .036, name="tail.block").move(sx * (.825 - (.185 - w) / 2 * 0), .640 + j * .036, z0 + .002))
 	# the exhaust: one wide pipe on the middle line
 	p = lathe([(-.050, .055), (-.053, .0575), (-.050, .061), (.0, .061), (.20, .061)][::-1], 44, "z", kind=METAL, col=0x9b938a)
 	i = lathe([(-.050, .055), (.0, .054), (.22, .054)], 44, "z", kind=METAL, col=0x35302c)
@@ -373,7 +373,7 @@ def _numbers(m, s):
 			m.add(p)
 		uv = s.side(sb.densify(rrect(w + .016, h + .016, .024, 3) + c, .04), sx)
 		P, N = s.ev(uv), s.nor(uv)
-		m.add(tube(P + N * .0052, .0046, 5, closed=True, kind=HEAD, col=0xffffff, name="number.light", up=(sx, 0, 0), angle=75))
+		m.add(tube(P + N * .0082, .0046, 5, closed=True, kind=HEAD, col=0xffffff, name="number.light", up=(sx, 0, 0), angle=75))
 		m.add(tube(P + N * .0022, .0088, 5, closed=True, kind=GLOSS, col=0x0a0a0c, name="number.frame", up=(sx, 0, 0)))
 
 

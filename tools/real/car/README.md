@@ -28,6 +28,8 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
 | `pieces.py` | parts any racing car needs: louvres, lamps, wings, latches, tow loops, fillers, grilles |
 | `wheels.py`, `cockpit.py`, `driver.py`, `rig.py` | the wheels with brakes and suspension; the cockpit; the driver; where they all are |
 | `racer_body.py`, `racer_ext.py`, `racer.py` | the Racer: its skin's net and openings; its outside; all put together, its decals, side view and the AI fleet's simple shape |
+| `apex*.py`, `sarthe*.py` | the Apex (a single-seater: a tub and a cover as two skins, halo, wings) and the Sarthe (a closed prototype: body and cabin as two skins) |
+| `aero.py` | what those two share: wing elements lofted from sections, wishbones with a wing's section, spoked rims with an aero ring, a part cut into two kinds along a line |
 | `cabin.py` | closed cabins: windows, lining, roll cage, dashboard, wipers, the inside mirror |
 | `atlas.py` | a car's texture: lettering, its number, labels, the displays, the helmet |
 | `bake.py` | joins the parts, bakes ambient occlusion into the vertices, writes `car.bin` + `car.json` |

@@ -409,6 +409,7 @@ def _tail(m, c):
 		pipe(sx * .062, .468, -2.0, -2.165, .017)
 	# the rain light: a block of diodes at the end of the crash structure
 	m.add(prism(rrect(.074, .050, .010, 4), .006, .002, kind=GLOSS, col=0x0a0a0c, name="tail.rainback").move(0, .387, -2.3625))
+	m.add(led(.064, .040, .040, name="tail.rain").move(0, .387, -2.3465))
 	for i in range(4):
 		for j in range(3):
 			m.add(led(.0135, .0115, .006, name="tail.rain").move(-.0246 + i * .0164, .3730 + j * .014, -2.366))
