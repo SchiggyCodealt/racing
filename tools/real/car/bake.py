@@ -38,6 +38,50 @@ def occlusion(P, N, parts, n=56, far=.9):
 	return 1 - occ / n
 
 
+FAR, FARTHER = 4, 8 # Part.lod: only in the coarse levels (from about 15 m; from about 30 m)
+
+
+def far(model, want=9000, less=3200, skip=(), weight=None, given=()):
+	"""Adds the parts of the coarse levels to the model: every part of some size thinned by itself, so none of them vanishes, as wheels and
+	lamps do when the whole car is simplified at once. skip: names left out; weight: {name: how important}; given: names the
+	car brings its own coarse parts for (lod FAR and FARTHER). pack_car.gd takes them with extra={"small": True}."""
+	parts = []
+	for p in model.parts:
+		if p.kind in GLASS_KINDS or p.lod & (1 | FAR | FARTHER) or p.name.startswith(tuple(skip) + tuple(given) + ("\0",)):
+			continue
+		if np.linalg.norm(p.P.max(0) - p.P.min(0)) < .07:
+			continue
+		parts.append(p)
+	def size(p):
+		a = np.linalg.norm(np.cross(p.P[p.T[:, 1]] - p.P[p.T[:, 0]], p.P[p.T[:, 2]] - p.P[p.T[:, 0]]), axis=1).sum() / 2
+		w = 1.0
+		for k, v in (weight or {}).items():
+			if p.name.startswith(k):
+				w = v
+		return w * math.sqrt(a)
+	S = np.array([size(p) for p in parts])
+	N = np.array([len(p.T) for p in parts])
+	for bit, n in ((FAR, want), (FARTHER, less)):
+		n = n - sum(len(p.T) for p in model.parts if p.lod & bit)
+		lo, hi = 1.0, 1e5
+		for _ in range(40):
+			k = math.sqrt(lo * hi)
+			if np.minimum(np.maximum(S * k, 8), N).sum() > n:
+				hi = k
+			else:
+				lo = k
+		for p, s in zip(parts, S):
+			q = decimate(p, int(max(8, s * lo)), 55.0)
+			q = q.copy() if q is p else q
+			if q.bone2 != p.bone2 or p.w2 is not None: # (a blended part keeps one bone)
+				q.bone2, q.w2 = -1, None
+			q.C, q.col = None, (p.col if p.C is None else p.C.mean(0))
+			q.tex, q.UV = False, np.zeros((len(q.P), 2))
+			q.lod = bit
+			if len(q.T):
+				model.parts.append(q)
+
+
 def join(parts):
 	"""All parts in one set of arrays (bones two a vertex)."""
 	P, N, C, K, UV, B, W, T, L = [], [], [], [], [], [], [], [], []
@@ -60,7 +104,9 @@ def join(parts):
 
 def dedupe(A):
 	P, N, C, K, UV, B, W, T, L = A
-	key = np.concatenate([np.round(P * 20000), np.round(N * 200), np.round(C * 400), K[:, None], np.round(UV * 8192), B, np.round(W * 200)], 1).astype(np.int64)
+	v_lod = np.zeros(len(P))
+	v_lod[T.ravel()] = np.repeat(L & 12, 3) # (the coarse levels keep corners of their own)
+	key = np.concatenate([np.round(P * 20000), np.round(N * 200), np.round(C * 400), K[:, None], np.round(UV * 8192), B, np.round(W * 200), v_lod[:, None]], 1).astype(np.int64)
 	_, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
 	inv = inv.reshape(-1)
 	T = inv[T]
@@ -92,14 +138,21 @@ def save(model, out, rig=None, extra=None, fleet=None):
 		ao = np.ones(len(P))
 		if name == "opaque":
 			b0 = B[:, 0]
-			still = [p for p in opaque if p.bone not in SPINS]
-			k = ~np.isin(b0, list(SPINS))
-			# what stands still sees everything; a wheel sees only itself (it turns)
-			ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone != HEAD_BONE or True])
-			for s in SPINS:
-				k = b0 == s
-				if k.any():
-					ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone == s], far=.5) * .92
+			v_lod = np.zeros(len(P), int)
+			np.bitwise_or.at(v_lod, T.ravel(), np.repeat(L, 3))
+			for bit in (0, FAR, FARTHER): # (each set of levels sees only itself)
+				of = (lambda q: q & (FAR | FARTHER) == 0) if bit == 0 else (lambda q, bit=bit: q & bit > 0)
+				mine = of(v_lod)
+				if not mine.any():
+					continue
+				still = [p for p in opaque if of(p.lod)]
+				k = mine & ~np.isin(b0, list(SPINS))
+				# what stands still sees everything; a wheel sees only itself (it turns)
+				ao[k] = occlusion(P[k], N[k], still, n=56 if bit == 0 else 32)
+				for s in SPINS:
+					k = mine & (b0 == s)
+					if k.any():
+						ao[k] = occlusion(P[k], N[k], [p for p in still if p.bone == s], far=.5) * .92
 		head["sets"][name] = {"n": len(P), "tris": len(T), "pos": put(P, "f4"), "nor": put(N, "f4"), "col": put(np.clip(np.c_[C, ao], 0, 1), "f4"),
 			"kind": put(K, "f4"), "uv": put(UV, "f4"), "bones": put(B, "i4"), "weights": put(W, "f4"), "idx": put(T, "i4"), "lod": put(L, "i4")}
 		print(name, len(P), "vertices", len(T), "triangles")
