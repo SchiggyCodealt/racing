@@ -32,7 +32,7 @@ ATLAS = {"number": "24", "tyre": "LE MANS 24", "size": "310/71 R18   MEDIUM", "d
 	"tyre_band": (242, 196, 40), "tyres_ink": (236, 238, 240), "oil_ink": (198, 244, 50), "extra": _extra}
 
 THIN = ("driver.torso", "driver.leg", "driver.boot", "driver.lower", "driver.upper", "driver.hans", "shell", "arm", "hub", "wheel.disc", "wheel.barrel", "wheel.caliper", "wheel.bobbin", "wheel.piston",
-	"tail", "wing.neck", "small", "switch", "kit", "tub", "pedal", "seat", "dash", "lamp", "swheel.button", "mirror", "chassis", "pod", "floor", "diffuser", "front", "exhaust", "cabin", "wiper", "well", "number", "roof.scoop", "wheel.cover", "wheel.rim", "wing.bolt")
+	"tail", "wing.neck", "small", "switch", "kit", "tub", "pedal", "seat", "dash", "lamp", "swheel.button", "mirror", "chassis", "pod", "floor", "diffuser", "front", "exhaust", "cabin", "wiper", "well", "roof.scoop", "wheel.cover", "wheel.rim", "wing.bolt")
 
 
 def build(parts=("ext", "wheels", "inside", "driver")):
@@ -44,7 +44,7 @@ def build(parts=("ext", "wheels", "inside", "driver")):
 	if "wheels" in parts:
 		for i, (q, r, w, f) in enumerate(WHEELS):
 			sarthe_ext.wheel(m, np.array(q), r, w, f, i)
-	rg = rig.make((0, .235, -.11), .62, (0, .605, .170), .22, WHEELS, knee=(.110, .225, .43), ankle=(.090, .090, .890), look=LOOK)
+	rg = rig.make((0, .235, -.11), .62, (0, .602, .140), .24, WHEELS, knee=(.110, .225, .43), ankle=(.090, .090, .890), look=LOOK)
 	if "inside" in parts:
 		import sarthe_inside
 		sarthe_inside.inside(m, s, c, rg, k)
@@ -96,7 +96,7 @@ def fleet(m, sk):
 	s, c = sk
 	keep = lambda names: merge([p for p in m.parts if any(p.name.startswith(n) for n in names)])
 	hold = sb.both(lambda x: sb.front_arch(s, x)) + sb.both(lambda x: sb.rear_arch(s, x))
-	kw = dict(flange=None, tol=.008, hmin=.10, hmax=.42, edge_tol=.008, edge_hmax=.24, kind=PAINT)
+	kw = dict(flange=None, tol=.014, hmin=.15, hmax=.55, edge_tol=.012, edge_hmax=.32, kind=PAINT)
 	win = [sb.windscreen(c)] + sb.both(lambda x: sb.side_window(c, x))
 	fin = decimate(keep(["roof.fin"]), 24)
 	ends = merge([decimate(q, 24) for q in m.parts if q.name == "wing.end"])

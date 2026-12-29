@@ -151,4 +151,4 @@ def _things(m, s, c, rg):
 		q = c.ev(c.side([(.16, .690)], sx))[0]
 		m.add(rbox(.012, .024, .060, .004, 1, kind=SATIN, col=0x25272b, name="kit.latch").move(q[0] - sx * .034, q[1], q[2]))
 	m.add(rbox(.07, .012, .045, .005, 1, kind=SATIN, col=0x1d1e21, name="cabin.lamp").move(.12, c.ev(c.top([(.12, -.12)]))[0, 1] - .030, -.12))
-	m.add(tube(spline([(-.24, .52, -.42), (-.23, .66, -.42), (-.19, .75, -.40), (-.115, .775, -.375)], 12), .0045, 6, kind=MATTE, col=0x2c5aa8, name="kit.tube"), lod=1)
+	m.add(tube(spline([(-.24, .52, -.42), (-.23, .66, -.42), (-.15, .745, -.40), (-.055, .762, -.405)], 12), .0045, 6, kind=MATTE, col=0x2c5aa8, name="kit.tube"), lod=1)

@@ -76,7 +76,7 @@ def _glass(m, s, c, k):
 	st = np.concatenate([top, low]) if len(top) and len(low) else None
 	for p in surf.trim(c, only=st, holes=[], offset=-.0005, flange=None, tol=.001, hmin=.02, hmax=.09, edge_tol=.0005, edge_hmax=.05, kind=SATIN, col=0x08080a, name="window.strip"):
 		m.add(p)
-	cabin.wiper(m, c, (.10, 1.00), (-.135, .53), blade=.40)
+	cabin.wiper(m, c, (.13, .985), (.355, .545), blade=.40)
 
 
 def _front(m, s, k):
@@ -373,7 +373,7 @@ def _numbers(m, s):
 			m.add(p)
 		uv = s.side(sb.densify(rrect(w + .016, h + .016, .024, 3) + c, .04), sx)
 		P, N = s.ev(uv), s.nor(uv)
-		m.add(tube(P + N * .0052, .0046, 5, closed=True, kind=HEAD, col=0xffffff, name="number.light", up=(sx, 0, 0)))
+		m.add(tube(P + N * .0052, .0046, 5, closed=True, kind=HEAD, col=0xffffff, name="number.light", up=(sx, 0, 0), angle=75))
 		m.add(tube(P + N * .0022, .0088, 5, closed=True, kind=GLOSS, col=0x0a0a0c, name="number.frame", up=(sx, 0, 0)))
 
 
