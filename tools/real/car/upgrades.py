@@ -830,6 +830,8 @@ def bottle(k):
 	cy = r + .008
 	sh = r * .95
 	pr = [(-B + .002, 0), (-B, r * .70), (-B + .010, r * .95), (-B + .022, r), (B - sh, r), (B - sh * .62, r * .95), (B - sh * .30, r * .78), (B - sh * .08, r * .50), (B + .004, r * .34), (B + .016, r * .33), (B + .016, 0)]
+	if LIGHT:
+		pr = [pr[i] for i in (0, 1, 3, 4, 5, 7, 10)]
 	b = shell(pr, seg, kind=GLOSS, col=BLUE, angle=50)
 	out.append(b.move(0, cy, 0))
 	# its foot ring, a white band behind the label
