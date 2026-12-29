@@ -113,7 +113,8 @@ def net():
 
 
 def skin():
-	return Skin(net(), .0012)
+	from thunder_kit import fair_net
+	return Skin(fair_net(net()), 0)
 
 
 # =============================================================================
