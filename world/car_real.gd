@@ -78,6 +78,9 @@ static func kit(id: String, detail := 1, glass := false) -> Kit:
 	if _kits.has(key):
 		return _kits[key]
 	var m := mesh(id, ("glass" if detail > 0 else "low_glass") if glass else ("opaque" if detail > 0 else "low"))
+	if m.get_surface_count() == 0: # (no glass)
+		_kits[key] = Kit.new()
+		return _kits[key]
 	var a := m.surface_get_arrays(0)
 	var k := Kit.new()
 	k.pos = a[Mesh.ARRAY_VERTEX]
