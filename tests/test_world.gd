@@ -21,6 +21,7 @@ const Shapes = preload("res://world/car_shapes.gd")
 const Kit = preload("res://world/car_kit.gd")
 const CarBuild = preload("res://world/car_build.gd")
 const CarParts = preload("res://world/car_parts.gd")
+const CarReal = preload("res://world/car_real.gd")
 const TrackScenery = preload("res://world/track_scenery.gd")
 
 
@@ -222,8 +223,9 @@ func _cars(t) -> void:
 
 
 ## v6.11.0: the upgrades' parts on the model (CarBuild.upgrades): one more skinned mesh with the car's
-## material, more of it at higher levels, none on a stock car or a ghost; the mud flaps only on cars
-## with wheel arches and without their own; the tyre rings spin with the wheels.
+## material, more of it at higher levels, none on a stock car or a ghost. v8.0: the pieces modelled with the realistic cars
+## (world/car_parts.gd) are on every one of them; the cars without a new body have the old ones (car_parts_old.gd: mud flaps only
+## with wheel arches and without their own).
 func _car_upgrades(t) -> void:
 	var stock := CarModel.new("racer", {"levels": [0, 0, 0, 0]})
 	var none := CarModel.new("racer")
@@ -236,70 +238,93 @@ func _car_upgrades(t) -> void:
 	var ok := true
 	var grow_max := 0.0
 	for id: String in Cars.ids():
+		var real := CarReal.has(id)
+		var most := 13000 if real else 6000
 		var tri := {}
 		for lv: Array in [[1, 0, 0, 0], [3, 0, 0, 0], [0, 1, 0, 0], [0, 3, 0, 0], [0, 0, 1, 0], [0, 0, 3, 0], [0, 0, 0, 3], [0, 0, 0, 0, 1], [0, 0, 0, 0, 3], [3, 3, 3, 3, 3],
 				[10, 0, 0, 0], [0, 10, 0, 0], [0, 0, 10, 0], [0, 0, 0, 10], [0, 0, 0, 0, 10], [10, 10, 10, 10, 10]]:
 			var kit = CarBuild.upgrades(id, PackedInt32Array(lv), 1)
 			tri[",".join(lv.map(func(x: int) -> String: return str(x)))] = kit.triangles()
 		var flaps: bool = tri["0,0,0,3"] > 0
-		var want_flaps: bool = not (id in ["drifter", "dune", "apex", "quadra"])
+		var want_flaps: bool = real or not (id in ["drifter", "dune", "apex", "quadra"])
 		# (each part adds its own pieces: everything at 3 is the sum of the parts at 3)
 		ok = ok and tri["1,0,0,0"] > 0 and tri["3,0,0,0"] >= tri["1,0,0,0"] and tri["0,1,0,0"] > 0 and tri["0,0,3,0"] > tri["0,0,1,0"] and flaps == want_flaps and \
 			tri["3,3,3,3,3"] == tri["3,0,0,0"] + tri["0,3,0,0"] + tri["0,0,3,0"] + tri["0,0,0,3"] + tri["0,0,0,0,3"] and \
-			tri["10,10,10,10,10"] == tri["10,0,0,0"] + tri["0,10,0,0"] + tri["0,0,10,0"] + tri["0,0,0,10"] + tri["0,0,0,0,10"] and tri["0,0,10,0"] > tri["0,0,3,0"] and tri["10,10,10,10,10"] < 6000 and \
-			tri["0,0,0,0,1"] > 0 and tri["0,0,0,0,10"] == tri["0,0,0,0,1"] # (v6.21: the weight's wheel covers, the same pieces at every level, only bigger)
-		# (v6.16: level 10 grows the parts only a little past level 3: the box round them at most 6 cm bigger each way)
-		var b3: AABB = _kit_box(CarBuild.upgrades(id, PackedInt32Array([3, 3, 3, 3, 3]), 1))
-		var b10: AABB = _kit_box(CarBuild.upgrades(id, PackedInt32Array([10, 10, 10, 10, 10]), 1))
+			tri["10,10,10,10,10"] == tri["10,0,0,0"] + tri["0,10,0,0"] + tri["0,0,10,0"] + tri["0,0,0,10"] + tri["0,0,0,0,10"] and tri["0,0,10,0"] > tri["0,0,3,0"] and \
+			tri["10,10,10,10,10"] < most and tri["0,0,0,0,1"] > 0 and tri["0,0,0,0,10"] >= tri["0,0,0,0,1"]
+		# (v6.16: level 10 grows the parts only a little past level 3: the box round them at most 6 cm bigger each way;
+		# v8.0: without the paint on the tyres, which goes all round at 10; mud flaps grow down 8 cm)
+		var paint := 0 if real else 1
+		var b3: AABB = _kit_box(CarBuild.upgrades(id, PackedInt32Array([3, 3 * paint, 3, 3, 3]), 1))
+		var b10: AABB = _kit_box(CarBuild.upgrades(id, PackedInt32Array([10, 10 * paint, 10, 10, 10]), 1))
 		var d0: Vector3 = (b3.position - b10.position).abs()
 		var d1: Vector3 = (b10.end - b3.end).abs()
 		var grow: float = maxf(maxf(d0.x, maxf(d0.y, d0.z)), maxf(d1.x, maxf(d1.y, d1.z)))
-		ok = ok and grow < 0.06
+		ok = ok and grow < (0.09 if real else 0.06)
 		grow_max = maxf(grow_max, grow)
 		var car := CarModel.new(id, {"levels": [3, 3, 3, 3, 3]})
 		t.tree.root.add_child(car)
 		ok = ok and car.upgrade_mesh != null and car.upgrade_mesh.material_override == car.materials[0] and car.upgrade_mesh.skin == car.opaque_mesh.skin and \
-			car.triangles() == int(CarModel.meshes(id, 1)["triangles"]) + tri["3,3,3,3,3"] and tri["3,3,3,3,3"] < 6000
+			car.triangles() == int(CarModel.meshes(id, 1)["triangles"]) + tri["3,3,3,3,3"] and tri["3,3,3,3,3"] < most
 		lines.append("%s %d%s" % [id, tri["3,3,3,3,3"], "" if flaps else " (no flaps)"])
 		car.free()
 	var low := CarModel.new("thunder", {"levels": [3, 3, 3, 3, 3], "detail": 0})
 	ok = ok and low.upgrade_mesh != null and CarBuild.upgrades("thunder", PackedInt32Array([3, 3, 3, 3, 3]), 0).triangles() < CarBuild.upgrades("thunder", PackedInt32Array([3, 3, 3, 3, 3]), 1).triangles()
 	low.free()
 	none.free()
-	t.check(ok, "the upgrades on the model (one skinned mesh with the car's material, triangles with everything at 3: %s): bigger exhaust tips, tyre rings, nitro bands (more at each level), mud flaps where the car has none and has wheel arches, carbon wheel covers for the weight part (v6.21); fewer on low detail; v6.16: everything at 10 is the sum of the parts at 10, at most %.1f cm bigger round than at 3" % [", ".join(lines), grow_max * 100.0])
+	t.check(ok, "the upgrades on the model (one skinned mesh with the car's material, triangles with everything at 3: %s): exhaust tips, painted tyres, nitro rings, mud flaps, hub covers (on every realistic car); fewer triangles on low detail; v6.16: everything at 10 is the sum of the parts at 10, at most %.1f cm bigger round than at 3" % [", ".join(lines), grow_max * 100.0])
 
 
 ## v7.4.0: the pieces of the supercharger, the aero tune, the brakes, the suspension, the wing and the nitro tune
 ## (world/car_parts.gd) on every car: some at every level and more surface with each; everything at its top is
 ## the sum of the parts and stays within a budget; no triangle inside out; nothing in the road; every piece on the
 ## body touches the car it is on (at level 1 and at the top), so a change to a car's shape can't leave one floating.
+## v8.0: on a realistic car all of that goes for all eleven parts at every level; what turns with a wheel stays inside its rim and
+## at most 2.5 cm outside its tyre; the coil-overs stay inside the wheel houses (nothing of them shows above the body); the pieces are measured for
+## the car they are on (tools/real/car/fit_upgrades.gd), quick to build, and another level is there at once.
 func _car_parts(t) -> void:
 	var top := PackedInt32Array([10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5])
 	var grows := true
 	var least := INF
+	var shrunk: PackedStringArray = []
 	var sums := true
 	var inside_out := 0
 	var low := INF
-	var most := 0
-	var most_light := 0
+	var most := [0, 0]       # (the cars with old pieces, the realistic ones)
+	var most_light := [0, 0]
 	var loose: PackedStringArray = []
 	var islands := 0
 	var boxed := true
+	var off_wheel: PackedStringArray = []
+	var showing: PackedStringArray = []
+	var slowest := 0.0
+	var quick := INF
+	var fitted: PackedStringArray = []
 	for id: String in Cars.ids():
 		var rig := CarBuild.rig(id)
+		var real := CarReal.has(id)
+		var kind := int(real)
 		var body: Dictionary = _solid(CarBuild.build(id, 1)["opaque"])
+		if real:
+			fitted.append(id)
+			boxed = boxed and CarParts.fit(id).has("wheels") and CarParts.fit(id)["bottles"].size() == 2 and CarParts.fit(id)["sill"].size() > 8
 		var sum := 0
 		for p in top.size():
 			var lv := PackedInt32Array()
 			lv.resize(top.size())
 			var before := 0.0
+			var wide := 0.0
 			for k in range(1, top[p] + 1):
-				if p < CarParts.BLOWER and k < top[p]:
+				if p < CarParts.BLOWER and k < top[p] and not real:
 					continue # (the first five: _car_upgrades)
 				lv[p] = k
 				if p == CarParts.NITRO:
-					lv[CarParts.ENGINE] = top[CarParts.ENGINE] # (the bands sit on the engine's tips)
+					lv[CarParts.ENGINE] = top[CarParts.ENGINE] # (the collars sit on the engine's tips)
+				var t0 := Time.get_ticks_usec()
 				var kit: Kit = CarParts.piece(id, p, lv, rig, 1)
+				if real and slowest > 0.0:
+					quick = minf(quick, (Time.get_ticks_usec() - t0) / 1000.0)
+				slowest = maxf(slowest, (Time.get_ticks_usec() - t0) / 1000.0)
 				var area := 0.0
 				for i in range(0, kit.idx.size(), 3):
 					var a := kit.pos[kit.idx[i]]
@@ -307,32 +332,91 @@ func _car_parts(t) -> void:
 					area += n.length() * 0.5
 					if n.length() > 1e-9 and n.dot(kit.nor[kit.idx[i]] + kit.nor[kit.idx[i + 1]] + kit.nor[kit.idx[i + 2]]) <= 0.0:
 						inside_out += 1
-				if p >= CarParts.BLOWER:
-					grows = grows and area > 0.05 and area > before * 1.01
+				if p == CarParts.WEIGHT and real: # (windows and blades: its size counts)
+					grows = grows and area > 0.05 and _reach(kit, rig) > wide + 0.004
+					wide = _reach(kit, rig)
+				elif p >= CarParts.BLOWER or real:
+					var more: bool = area > (0.005 if p == CarParts.TYRES else 0.02) and area > before * 1.01
+					grows = grows and more
+					if not more:
+						shrunk.append("%s's %s %d" % [id, Upgrades.PARTS[p].name, k])
 					if k > 1:
 						least = minf(least, area / before - 1.0)
 					before = area
+				if real and p in [CarParts.WEIGHT, CarParts.BRAKES, CarParts.TYRES] and not _on_wheels(kit, rig, p != CarParts.TYRES):
+					off_wheel.append("%s's %s %d" % [id, Upgrades.PARTS[p].name, k])
 				if kit.pos.is_empty() or p in [CarParts.TYRES, CarParts.WEIGHT, CarParts.BRAKES]:
 					continue # (on the wheels)
 				low = minf(low, _kit_box(kit).position.y)
-				if p >= CarParts.BLOWER and (k == 1 or k == top[p]):
+				if (p >= CarParts.BLOWER or real) and (k == 1 or k == top[p]):
 					for isle: PackedInt32Array in _islands(kit):
 						islands += 1
 						if not _touches(kit, isle, body):
 							loose.append("%s's %s %d at %s" % [id, Upgrades.PARTS[p].name, k, kit.pos[kit.idx[isle[0] * 3]]])
+				if real and p == CarParts.SPRINGS and rig["wheels"][0]["c"].x > 0.0 and k == top[p] and not CarParts.mounts(id, rig).get("bare", false) and _shows(kit, body):
+					showing.append(id)
 			sum += CarParts.piece(id, p, lv, rig, 1).triangles()
 		var all := CarBuild.upgrades(id, top, 1).triangles()
 		sums = sums and all == sum
-		most = maxi(most, all)
-		most_light = maxi(most_light, CarBuild.upgrades(id, top, 0).triangles())
+		most[kind] = maxi(most[kind], all)
+		most_light[kind] = maxi(most_light[kind], CarBuild.upgrades(id, top, 0).triangles())
 		var car := CarModel.new(id, {"levels": top})
 		var in_car: AABB = car.upgrade_mesh.mesh.get_aabb()
 		boxed = boxed and car.upgrade_mesh.custom_aabb.encloses(in_car) and in_car.end.y < 2.0
 		car.free()
-	t.check(CarParts.PLACES.size() == Cars.ids().size() and grows, "the six newer parts have a piece on every car, at least %.0f %% more of it at each level" % (least * 100.0))
-	t.check(sums and most < 12500 and most_light < 5500, "everything at its top is the sum of the parts: at most %d triangles, %d on low detail" % [most, most_light])
+	t.check(CarParts.Old.PLACES.size() == Cars.ids().size() and grows, "every part has a piece on every car (all eleven on %s, six on the others), at least %.0f %% more of it at each level%s" % [", ".join(fitted), least * 100.0,
+		"" if shrunk.is_empty() else ": not " + ", ".join(shrunk)])
+	t.check(sums and most[0] < 12500 and most_light[0] < 5500 and most[1] < 32000 and most_light[1] < 9000, "everything at its top is the sum of the parts: at most %d triangles, %d on low detail (the old pieces: %d, %d)" % [most[1], most_light[1], most[0], most_light[0]])
 	t.check(inside_out == 0 and low > 0.045 and boxed, "no triangle inside out (%d), nothing in the road (lowest %.2f m), all of it inside the box that decides what is drawn" % [inside_out, low])
 	t.check(loose.is_empty(), "each of the %d separate pieces touches its car%s" % [islands, "" if loose.is_empty() else ": " + "; ".join(loose)])
+	t.check(off_wheel.is_empty() and showing.is_empty(), "covers and brakes stay inside the rims, paint and covers on the tyres' side; no coil-over shows above the body%s" % ["" if off_wheel.is_empty() and showing.is_empty() else ": " + ", ".join(off_wheel) + " / " + ", ".join(showing)])
+	var lv2 := top.duplicate()
+	lv2[CarParts.WING] = 4
+	CarBuild.upgrades("racer", lv2, 1).to_mesh(true)
+	lv2[CarParts.WING] = 3
+	var t1 := Time.get_ticks_usec()
+	CarBuild.upgrades("racer", lv2, 1).to_mesh(true)
+	var again := (Time.get_ticks_usec() - t1) / 1000.0
+	t.check(slowest < 400.0 and again < 250.0, "the slowest piece is built in %.0f ms, another level is on the car in %.0f ms (limits for a busy machine: 400, 250)" % [slowest, again])
+
+
+## How far the pieces on the front left wheel reach from its middle.
+static func _reach(kit: Kit, rig: Dictionary) -> float:
+	var c: Vector3 = rig["wheels"][0]["c"]
+	var r := 0.0
+	for i in kit.pos.size():
+		if kit.bones[i * 4] == Kit.SPIN0:
+			r = maxf(r, Vector2(kit.pos[i].y - c.y, kit.pos[i].z - c.z).length())
+	return r
+
+
+## Whether everything of the kit hangs on a wheel, inside its rim (or its tyre) and at most 2.5 cm outside its side.
+static func _on_wheels(kit: Kit, rig: Dictionary, in_rim: bool) -> bool:
+	for i in kit.pos.size():
+		var b := kit.bones[i * 4]
+		var w := b - (Kit.SPIN0 if b >= Kit.SPIN0 else Kit.UPRIGHT0)
+		if w < 0 or w > 3:
+			return false
+		var wd: Dictionary = rig["wheels"][w]
+		var c: Vector3 = wd["c"]
+		var p := kit.pos[i]
+		if Vector2(p.y - c.y, p.z - c.z).length() > float(wd["r"]) * (0.68 if in_rim else 1.0) or absf(p.x) > absf(c.x) + float(wd["w"]) * 0.5 + 0.025 or absf(p.x) < absf(c.x) - float(wd["w"]) * 0.5:
+			return false
+	return true
+
+
+## Whether a corner of the kit has nothing of the body above it (the wheels don't count: their bones spin).
+static func _shows(kit: Kit, body: Dictionary) -> bool:
+	var soup := PackedVector3Array()
+	var bpos: PackedVector3Array = body["pos"]
+	for i: int in body["idx"]:
+		soup.append(bpos[i])
+	var m := TriangleMesh.new()
+	m.create_from_faces(soup)
+	for i in range(0, kit.pos.size(), 7):
+		if m.intersect_ray(kit.pos[i] + Vector3(0, 0.002, 0), Vector3.UP).is_empty():
+			return true
+	return false
 
 
 ## The triangles of a kit with their boxes: {pos, idx, lo, hi} (_touches).

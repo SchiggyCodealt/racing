@@ -7,7 +7,8 @@ extends SceneTree
 ## Per car: wheels (front, rear): tyre [[r, x]] the outside of the rubber from the rim to the tread, face [[r, x]] how far the spokes, the hub and the nut
 ## stand out, disc_r, disc_x (its own disc's radius and outer face), caliper_r, caliper_x, caliper_a (its own caliper's outside and angle),
 ## barrel (the room inside the rim there); sill [[z, x]] the edge a skirt is bolted to; bottles: a Transform3D for each left bottle, set
-## down on what is under it; posts: the same for the supports of the added wing.
+## down on what is under it; posts: the same for the supports of the added wing; plate: where its
+## end plates are, against the outside of the car's own.
 
 const Kit = preload("res://world/car_kit.gd")
 const Real = preload("res://world/car_real.gd")
@@ -74,6 +75,15 @@ static func measure(id: String) -> Dictionary:
 			var p := c + yaw * Vector3(x, 0, z)
 			var y: float = down.call(p.x, c.y + 0.10, p.z)
 			return Vector3(p.x, y if y > c.y - 0.25 else c.y, p.z), Vector2(0.07, 0.13)))
+	if at.has("wing"): # (its end plates lie against the outside of the car's own)
+		var s: Array = at["wing"]["side"]
+		var x := 0.0
+		for t: float in [0.3, 0.5, 0.7]:
+			for dy: float in [0.006, 0.02, 0.035]:
+				var h := tm.intersect_ray(Vector3(float(s[0]) + 0.08, float(s[1]) + dy, lerpf(s[2], s[3], t)), Vector3.LEFT)
+				if not h.is_empty() and h["position"].x > float(s[0]) - 0.08:
+					x = maxf(x, h["position"].x)
+		out["plate"] = x + 0.0039 if x > 0.0 else float(s[0])
 	out["posts"] = []
 	for p: Array in (at.get("wing", {}) as Dictionary).get("posts", []):
 		var high: float = float(at["wing"]["at"][0]) + 0.02 if p.size() < 3 else p[2]

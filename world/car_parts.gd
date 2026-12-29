@@ -47,7 +47,8 @@ const COIL := 0.4
 ##   blower   [y, z, size, pitch] its foot on the middle line
 ##   bottles  [[x, y, z, yaw, pitch], the second pair (level 4 on)]: fit_upgrades.gd sets them down on what is under them
 ##   skirt    [x, y, rear z, front z] of the edge the blade is bolted to; x: where to look for it from
-##   wing     {at: [y, z] of the plane's front edge, span, chord, side: [x, foot y, rear z, front z] of the end plates, posts: [[x, z]] its supports}
+##   wing     {at: [y, z] of the plane's front edge, chord, side: [x, foot y, rear z, front z] of the end plates (the plane reaches from one to
+##            the other; fit_upgrades.gd puts them against the car's own), posts: [[x, z]] its supports}
 ##   coils    [[top x, y, z, bottom x, y, z, how thick (1)] front, rear]
 ##   flaps    [[x, top y, z, width, lowest y], ...] the left ones: the rear one, a front one (level 4 on)
 const SPOTS := {
@@ -55,9 +56,9 @@ const SPOTS := {
 		"charger": "airbox", "blower": [0.775, -1.36, 1.0, 0.0],
 		"bottles": [[0.47, 0.79, -1.48, 0.0, 0.0], [0.47, 0.76, -2.1, 0.0, 0.0]],
 		"skirt": [1.0, 0.108, -0.80, 0.86],
-		"wing": {"at": [1.40, -2.02], "span": 1.9, "chord": 0.34, "side": [0.966, 1.24, -2.44, -1.98], "posts": [[0.5, -2.02]]},
-		"coils": [[0.60, 0.485, 1.45, 0.645, 0.20, 1.45, 0.75], [0.52, 0.64, -1.36, 0.60, 0.32, -1.40, 0.9]],
-		"flaps": [[0.875, 0.46, -1.93, 0.34, 0.075]],
+		"wing": {"at": [1.40, -2.02], "chord": 0.34, "side": [0.966, 1.24, -2.44, -1.98], "posts": [[0.5, -2.02]]},
+		"coils": [[0.47, 0.40, 1.27, 0.625, 0.165, 1.32, 0.72], [0.52, 0.64, -1.36, 0.60, 0.32, -1.40, 0.9]],
+		"flaps": [[0.875, 0.445, -1.893, 0.34, 0.075]],
 	},
 }
 
@@ -308,16 +309,18 @@ static func _wing(kit: Bolted, at: Dictionary, f: Dictionary, k: int) -> void:
 	var w: Dictionary = at["wing"]
 	var bone: int = Kit.FLAP if w.get("flap", false) else Kit.BODY
 	var side: Array = w["side"]
+	var x: float = f.get("plate", side[0])
+	var span: float = x * 2.0 - 0.003 if x > 0.0 else w["span"]
 	var chord: float = w["chord"]
 	var foot: float = side[1]
 	var y: float = float(w["at"][0]) + 0.012 * (k - 1)
 	var top: float = y + chord * [0.19, 0.26, 0.42, 0.48, 0.62][k - 1] + 0.012
-	kit.put(_mesh("wing%d" % k), Transform3D(Basis.from_scale(Vector3(float(w["span"]), chord, chord)), Vector3(0, y, w["at"][1])), bone)
+	kit.put(_mesh("wing%d" % k), Transform3D(Basis.from_scale(Vector3(span, chord, chord)), Vector3(0, y, w["at"][1])), bone)
 	var long: float = float(side[3]) - float(side[2])
 	for sx: float in [1.0, -1.0]:
-		kit.put(_mesh("plate%d" % k), Transform3D(Basis.from_scale(Vector3(1.0, top - foot, long)), Vector3(sx * side[0], foot, side[3])), bone)
+		kit.put(_mesh("plate%d" % k), Transform3D(Basis.from_scale(Vector3(1.0, top - foot, long)), Vector3(sx * x, foot, side[3])), bone)
 		var s := long * 0.92
-		kit.put(_mesh("wname"), Transform3D(Basis(Vector3.UP, 0.0 if sx > 0.0 else PI) * Basis.from_scale(Vector3(1, s, s)), Vector3(sx * (float(side[0]) + 0.0048), foot + (top - foot) * 0.42, (float(side[2]) + float(side[3])) * 0.5 - long * 0.03)), bone)
+		kit.put(_mesh("wname"), Transform3D(Basis(Vector3.UP, 0.0 if sx > 0.0 else PI) * Basis.from_scale(Vector3(1, s, s)), Vector3(sx * (x + 0.0048), foot + (top - foot) * 0.42, (float(side[2]) + float(side[3])) * 0.5 - long * 0.03)), bone)
 	var stands: Array = f.get("posts", [])
 	for i in stands.size():
 		var stand: Transform3D = stands[i]
