@@ -114,7 +114,8 @@ def well(m, s, sx, arc_zy, c, xin, clip=.014, k=6, edge=.004, col=0x0f1012, name
 			if a > 0 and y > c[1]:
 				uv = s.ray((sx * x, 3, z), (0, -1, 0))
 				if uv is not None:
-					yy = min(y, s.ev(uv)[1] - clip)
+					n_ = s.nor(uv)[1] # (down by more where the fender falls steeply)
+					yy = min(y, s.ev(uv)[1] - clip / max(n_, .30))
 			G[a, b] = (sx * x, yy, z)
 	q = sheet(G, angle=50, kind=MATTE, col=col, name=name + ".arch")
 	m.add(away(q, [0, c[1], c[0]], (0, 1, 1), True))
