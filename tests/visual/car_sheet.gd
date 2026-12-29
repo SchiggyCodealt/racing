@@ -5,7 +5,8 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 640x400 --script res://tests/visual/car_sheet.gd -- \
 ##       car=racer views=front34,rear34,eye,wheel cols=2 out=/tmp/car/sheet.png
 ##
-## Options: car; views: front34 rear34 side front rear top low chase eye down hands wheel rwheel nose tail engine driver mirror;
+## Options: car; views: front34 rear34 side front rear top low chase eye down hands wheel rwheel nose tail engine driver mirror; eyel eyer eyed eyeu (the driver's looks aside, down, up);
+## x:y:z:tx:ty:tz:fov (a camera of your own);
 ## up=3,3,..(upgrade levels) looks=paint,livery,glow ghost=1 detail=0|1 rival=1 steer=rad brake=1 boost=1 celebrate=s
 ## speed=m/s sun=0.. (its energy) dirt=0..1 fov.
 
@@ -19,6 +20,8 @@ const VIEWS := {
 	"nose": [Vector3(1.3, 0.95, 3.6), Vector3(0.45, 0.38, 2.0), 38.0], "tail": [Vector3(-1.0, 0.75, -4.0), Vector3(-0.2, 0.5, -2.2), 40.0],
 	"engine": [Vector3(1.6, 1.9, -2.6), Vector3(0.1, 0.8, -1.2), 40.0], "driver": [Vector3(1.15, 1.45, 1.05), Vector3(0, 0.80, -0.25), 34.0], "mirror": [Vector3(0.35, 1.0, -0.5), Vector3(0.7, 0.8, 0.5), 44.0],
 }
+
+const EYES := {"eye": Vector3(0, -0.16, 1.0), "eyel": Vector3(0.87, -0.2, 0.5), "eyer": Vector3(-0.87, -0.2, 0.5), "eyed": Vector3(0, -0.8, 0.6), "eyeu": Vector3(0, 0.5, 0.86)} # what the driver sees
 
 
 func _initialize() -> void:
@@ -92,9 +95,12 @@ func _run() -> void:
 	var shots: Array[Image] = []
 	for v: String in String(o.get("views", "front34,rear34,side,top")).split(","):
 		var q: Array = VIEWS.get(v, [])
-		if v == "eye":
+		if v.contains(":"): # (camera:target:field of view, seven numbers)
+			var n := Array(v.split(":")).map(func(x: String) -> float: return float(x))
+			q = [Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5]), n[6]]
+		if EYES.has(v):
 			var e: Vector3 = car.rig.get("eye", Vector3(0, 0.94, -0.42))
-			q = [e, e + Vector3(0, -0.16, 1.0), 70.0]
+			q = [e, e + EYES[v], 70.0]
 			car.skeleton.set_bone_pose_scale(CarBuildKit.HEAD_BONE, Vector3.ONE * 0.001) # (inside the helmet)
 		cam.fov = float(o.get("fov", str(q[2])))
 		cam.look_at_from_position(q[0], q[1], Vector3.UP if v != "top" else Vector3.BACK)
