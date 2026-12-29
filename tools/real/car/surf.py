@@ -194,6 +194,13 @@ def lines(skin, tol=0.00035, hmin=0.008, hmax=0.06):
 		t = np.r_[0, np.cumsum(np.quantile(need, 0.9, axis=1))]
 		k = int(math.ceil(t[-1]))
 		out.append(np.interp(np.linspace(0, t[-1], k + 1), t, U))
+		must = getattr(skin, "must", (None, None))[ax] # (a skin may name lines that have to be there: where its bends begin and end)
+		if must is not None:
+			m = np.asarray(must, float)
+			q = out[-1][1:-1]
+			near = np.abs(q[:, None] - m[None]).min(1)
+			gap = np.interp(q, (out[-1][1:] + out[-1][:-1]) / 2, np.diff(out[-1]))
+			out[-1] = np.unique(np.r_[0, q[near > .45 * gap], m[(m > .002) & (m < n - .002)], n])
 	return out
 
 
@@ -265,8 +272,16 @@ def trim(skin, holes=(), gaps=(), only=None, inset=0.0, r=0.0018, flange=0.012, 
 			V2 += [tuple(p) for p in q]
 			E += [(s + i, s + (i + 1) % len(q)) for i in range(len(q))]
 		V2 += [tuple(p) for p in g2]
-		v2, _, f2, _, _, _ = delaunay_2d_cdt(V2, E, [], 0, 1e-9, False)
-		v2 = np.array([(p[0], p[1]) for p in v2])
+		if getattr(skin, "even", False):
+			# (each cell of the grid counts as a square: no triangle leaps over the close lines of a bend)
+			iu, iv = np.arange(len(tu), dtype=float), np.arange(len(tv), dtype=float)
+			W2 = np.array(V2)
+			W2 = np.c_[np.interp(W2[:, 0], tu, iu), np.interp(W2[:, 1], tv, iv)]
+			v2, _, f2, _, _, _ = delaunay_2d_cdt([tuple(p) for p in W2], E, [], 0, 1e-9, False)
+			v2 = np.array([(np.interp(p[0], iu, tu), np.interp(p[1], iv, tv)) for p in v2])
+		else:
+			v2, _, f2, _, _, _ = delaunay_2d_cdt(V2, E, [], 0, 1e-9, False)
+			v2 = np.array([(p[0], p[1]) for p in v2])
 		f2 = np.array([f for f in f2 if len(f) == 3], int)
 		c = v2[f2].mean(1)
 		pp = Polygon(rings[0], rings[1:])
