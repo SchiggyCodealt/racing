@@ -83,7 +83,7 @@ static func _vec(q: Array) -> Vector3:
 
 ## The rig as CarBuild._rig makes it (vectors for the JSON's lists).
 static func _rig(r: Dictionary) -> Dictionary:
-	var out := {"open": bool(r["open"]), "lean": float(r["lean"]), "roof": INF, "flap": Vector3.ZERO, "seams": [], "stripe": float(r.get("stripe", 0.0))}
+	var out := {"open": bool(r["open"]), "lean": float(r["lean"]), "roof": float(r.get("roof", INF)), "flap": _vec(r["flap"]) if r.has("flap") else Vector3.ZERO, "seams": [], "stripe": float(r.get("stripe", 0.0))}
 	for k: String in ["hip", "u", "f", "neck", "head", "wheel_c", "eye"]:
 		out[k] = _vec(r[k])
 	for k: String in ["shoulders", "elbows", "hands", "poles", "lamps"]:
