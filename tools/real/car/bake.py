@@ -73,8 +73,21 @@ def dedupe(A):
 	return [P[f], N[f], C[f], K[f], UV[f], B[f], W[f], rank[T[ok]], L[ok]]
 
 
-def save(model, out, rig=None, extra=None, fleet=None, low=None):
-	"""Writes car.bin and car.json. low: a Model of its own for low graphics (else pack_car.gd thins the full one)."""
+def soften(ao, T, k, rounds):
+	"""The occlusion of the vertices k evened out along the triangles' edges (light paint shows every grain of it)."""
+	E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+	E = E[k[E[:, 0]] & k[E[:, 1]]]
+	E = np.concatenate([E, E[:, ::-1]])
+	n = np.bincount(E[:, 0], minlength=len(ao))
+	for _ in range(rounds):
+		s = np.bincount(E[:, 0], ao[E[:, 1]], minlength=len(ao))
+		ao = np.where(n > 0, (ao + s) / (1 + n), ao)
+	return ao
+
+
+def save(model, out, rig=None, extra=None, fleet=None, low=None, grain=56, even=0):
+	"""Writes car.bin and car.json. low: a Model of its own for low graphics (else pack_car.gd thins the full one);
+	grain: rays a vertex for the occlusion; even: how often it is evened out over the paint."""
 	os.makedirs(out, exist_ok=True)
 	head = {"sets": {}, "rig": _plain(rig or {}), **_plain(extra or {})}
 	f = open(os.path.join(out, "car.bin"), "wb")
@@ -101,7 +114,9 @@ def save(model, out, rig=None, extra=None, fleet=None, low=None):
 				stand[np.unique(T[(L & 4) > 0])] = True
 				k &= ~stand
 			# what stands still sees everything; a wheel sees only itself (it turns)
-			ao[k] = occlusion(P[k], N[k], seen)
+			ao[k] = occlusion(P[k], N[k], seen, grain)
+			if even:
+				ao = soften(ao, T, K <= STRIPE, even)
 			for s in SPINS:
 				k = (b0 == s) & ~stand
 				if k.any():

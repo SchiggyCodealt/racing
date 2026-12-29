@@ -3,8 +3,9 @@ cover (airbox, engine cover, undercut side pods in one piece)."""
 import math
 import numpy as np
 from lib import *
-from surf import Skin, trim
+from surf import trim
 from racer_body import densify
+from aero import skin
 
 FRONT = (1.45, 0.34)
 REAR = (-1.42, 0.35)
@@ -75,11 +76,11 @@ def cover_net():
 
 
 def tub():
-	return Skin(tub_net(), .0015)
+	return skin(tub_net(), .0015)
 
 
 def cover():
-	return Skin(cover_net(), .002)
+	return skin(cover_net(), .002)
 
 
 def u_at(s, stations, z):

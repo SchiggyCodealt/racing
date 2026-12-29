@@ -36,20 +36,23 @@ def _tub(m, t):
 	S = lambda w, z0, z1, y, e: np.stack([w * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** e, np.broadcast_to(y, (n,)), (z0 + z1) / 2 + (z1 - z0) / 2 * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** e], 1)
 	o = norm(P * [1, 0, 1] + [0, 0, .10])
 	rows = [P - N * .010 - o * .004, P - N * .030 - o * .006, P - [0, .055, 0] + o * .016, S(.288, -.64, .47, .575, .62), S(.290, -.62, .47, .42, .62), S(.255, -.56, .46, .24, .62), S(.215, -.50, .44, .158, .62), S(.12, -.4, .34, .150, .7)]
-	w = sheet(np.stack(rows, 0), closed_v=True, angle=60, kind=CARBON, col=0x232529, name="tub.wall")
+	w = sheet(np.stack(rows, 0), closed_v=True, angle=60, kind=SATIN, col=0x141518, name="tub.wall")
 	if ((np.array([0, .45, -.1]) - w.P) * w.N * [1, 0, 1]).sum() < 0:
 		w.flip()
-	mid = w.P[w.T].mean(1)
-	w.T = w.T[~((mid[:, 2] > .20) & (np.abs(mid[:, 0]) < .262) & (mid[:, 1] < .645) & (mid[:, 1] > .152))]
+	# (open towards the footwell: whole columns and rows of it, so the edge is straight)
+	q = w.UV[w.T].mean(1) * [len(rows) - 1, n]
+	front = np.cos(a) > .73
+	j = np.floor(q[:, 1] * (n - 1) / n + 1e-6).astype(int) % n
+	w.T = w.T[~(front[j] & front[(j + 1) % n] & (q[:, 0] > 3) & (q[:, 0] < 6))]
 	m.add(w)
-	m.add(lay(rrect(.46, 1.0, .10, 4), .005, 0, kind=CARBON, col=0x1d1f22, name="tub.floor").move(0, .148, -.06))
+	m.add(lay(rrect(.46, 1.0, .10, 4), .005, 0, kind=SATIN, col=0x101113, name="tub.floor").move(0, .148, -.06))
 	G = []
 	for z in (.20, .34, .50, .70, .92, 1.14, 1.26):
 		zz = max(z, .34)
 		w_, yt, yb = _at(zz, 5) - .032, _at(zz, 2) - .028, _at(zz, 1) + .022
 		wt = _at(zz, 7) - .010
 		G.append(np.c_[round_poly([(w_ * .80, yb), (w_, (yb + yt) * .52), (wt, yt), (-wt, yt), (-w_, (yb + yt) * .52), (-w_ * .80, yb)], [.05, .10, .05, .05, .10, .05], 5), np.full(36, z)])
-	f = sheet(np.array(G), closed_v=True, angle=60, kind=CARBON, col=0x1b1c1f, name="tub.footwell")
+	f = sheet(np.array(G), closed_v=True, angle=60, kind=SATIN, col=0x101113, name="tub.footwell")
 	if (f.N * ([0, .42, 0] - f.P) * [1, 1, 0]).sum() < 0:
 		f.flip()
 	# (its first ring only fills the corner beside the wheel: open above the thighs)

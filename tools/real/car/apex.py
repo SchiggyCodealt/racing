@@ -11,8 +11,8 @@ import rig
 WHEELS = [((.834, .34, 1.45), .34, .33, True), ((-.834, .34, 1.45), .34, .33, True), ((.834, .35, -1.42), .35, .44, False), ((-.834, .35, -1.42), .35, .44, False)]
 NOZZLES = [((0, .535, -2.24), .052)]
 LAMPS = [(.14, .26, 2.36), (-.14, .26, 2.36)]
-BONNET = (0, .775, .66)
-MOUNTS = {"blower": [.80, -1.30, .62, .42], "bottles": [[.47, .655, .02, 0.0, 0.0], [.375, .60, -.72, 0.0, -.18]], "skirt": [.80, .115, -.95, .60],
+BONNET = (0, .730, .84)
+MOUNTS = {"blower": [.955, -1.25, .60, .36], "bottles": [[.42, .715, -.02, 0.0, .02], [.56, .70, -.02, 0.0, .04]], "skirt": [.80, .115, -.95, .60],
 	"wing": {"at": [1.13, -1.96], "span": 1.16, "chord": .30, "side": [.585, 1.10, -2.33, -1.92]},
 	"coils": [[.15, .455, 1.40, .55, .27, 1.44], [.13, .47, -1.36, .52, .275, -1.41]], "exhaust": "one round pipe on the middle line, blued, 10 cm across, out of the engine cover's open end above the rain light"}
 
@@ -24,7 +24,7 @@ ATLAS = {"number": "4", "tyre": "GP SLICK", "size": "270/68 R18   SOFT", "disc":
 	"tyre_band": (226, 30, 24), "tyres_ink": (17, 17, 19), "oil_ink": (196, 24, 34)}
 
 THIN = ("driver.torso", "driver.leg", "driver.boot", "driver.lower", "driver.upper", "driver.hans", "shell", "arm", "hub", "wheel.disc", "wheel.barrel", "wheel.caliper", "wheel.bobbin", "wheel.piston",
-	"tail", "wing.neck", "small", "tub", "pedal", "seat", "swheel.button", "mirror", "pod", "floor", "diffuser", "exhaust", "body.lip", "nose", "airbox")
+	"tail", "wing.neck", "small", "tub", "pedal", "seat", "swheel.button", "mirror", "pod", "floor", "diffuser", "exhaust", "body.lip", "nose.camera", "nose.stalk", "nose.lampback", "nose.pitot", "airbox")
 
 
 def build(parts=("ext", "wheels", "inside", "driver")):
@@ -57,7 +57,7 @@ def decals():
 	return [
 		d(1, 0, 1.93, .165, a.ROUNDEL, .2, .6), d(0, -.835, .945, .20, a.ROUNDEL, .03, .3),
 		d(0, -.02, .512, .72, a.WORDMARK_DARK, .55), d(0, 1.02, .470, .30, a.TYRES, .1, .4), d(0, 1.02, .405, .22, a.OIL, .1, .4),
-		d(2, .270, -.93, .085, a.FUEL, .4), d(1, .185, .585, .042, a.ESTOP, .5), d(1, -.185, .585, .042, a.KILL, .5),
+		d(2, .425, -.865, .080, a.FUEL, .4), d(1, .185, .585, .042, a.ESTOP, .5), d(1, -.185, .585, .042, a.KILL, .5),
 		d(0, .47, .565, .075, a.CHECK, .6), d(2, .50, .30, .13, a.WARN, .5), d(2, -.50, .30, .13, a.WARN, .5)]
 
 
@@ -104,5 +104,5 @@ if __name__ == "__main__":
 	lo = np.min([p.P.min(0) for p in m.parts], 0)
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": 0x1b1c20}
-	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": 0.0, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s))
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": 0.0, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s), grain=128, even=3)
 	print("%.0f s" % (time.time() - t0))
