@@ -32,7 +32,7 @@ ATLAS = {"number": "24", "tyre": "LE MANS 24", "size": "310/71 R18   MEDIUM", "d
 	"tyre_band": (242, 196, 40), "tyres_ink": (236, 238, 240), "oil_ink": (198, 244, 50), "extra": _extra}
 
 THIN = ("driver.torso", "driver.leg", "driver.boot", "driver.lower", "driver.upper", "driver.hans", "shell", "arm", "hub", "wheel.disc", "wheel.barrel", "wheel.caliper", "wheel.bobbin", "wheel.piston",
-	"tail", "wing.neck", "small", "switch", "kit", "tub", "pedal", "seat", "dash", "lamp", "swheel.button", "mirror", "chassis", "pod", "floor", "diffuser", "front", "exhaust", "cabin", "wiper", "well")
+	"tail", "wing.neck", "small", "switch", "kit", "tub", "pedal", "seat", "dash", "lamp", "swheel.button", "mirror", "chassis", "pod", "floor", "diffuser", "front", "exhaust", "cabin", "wiper", "well", "number", "roof.scoop", "wheel.cover", "wheel.rim", "wing.bolt")
 
 
 def build(parts=("ext", "wheels", "inside", "driver")):
@@ -55,3 +55,66 @@ def build(parts=("ext", "wheels", "inside", "driver")):
 		if p.name.startswith(THIN) and p.kind != TAIL:
 			p.lod |= 2
 	return m, (s, c), k, rg
+
+
+def decals():
+	import atlas as a
+	def d(mode, c, d_, w, region, lo=0.0, hi=9.0):
+		h = w * (region[3] - region[2]) * a.H / ((region[1] - region[0]) * a.W)
+		return [[c, d_, w / 2, h / 2], list(region), [mode, lo, hi, 0]]
+	return [
+		d(1, 0, 1.86, .26, a.ROUNDEL, .2, .8), d(0, -.74, .452, .50, a.WORDMARK, .7), d(0, .26, .462, .32, a.TYRES, .7), d(0, .26, .395, .24, a.OIL, .7),
+		d(0, -1.66, .985, .72, a.WORDMARK_DARK, 0, .03), d(2, .50, -1.235, .10, a.FUEL, .5), d(1, .45, 2.45, .10, a.TOW, .2),
+		d(2, -.56, -.965, .055, a.ESTOP, .5), d(2, -.485, -.965, .055, a.KILL, .5), d(0, -1.05, .325, .10, a.CHECK, .7), d(2, .84, -1.27, .16, a.WARN, .5), d(2, -.84, -1.27, .16, a.WARN, .5)]
+
+
+def side_view(m):
+	"""The silhouette's parts, far to near: {mat, pts, color} as world/car_shapes.gd profile()."""
+	import bake
+	out = []
+	def add(mat, col=None, eps=.006, **kw):
+		for q in bake.silhouette(m, eps=eps, **kw):
+			e = {"mat": mat, "pts": q}
+			if col is not None:
+				e["color"] = col
+			out.append(e)
+	add("carbon", names=["wing.neck", "wing.main", "wing.flap"])
+	add("carbon", names=["floor.main", "floor.splitter", "floor.sill", "diffuser", "chassis", "front.canard", "tail"], eps=.008)
+	add("accent", names=["roof.fin", "roof.lip"], eps=.005)
+	add("paint", names=["body.skin", "body.line", "body.lower", "body.louvre", "cab.skin", "roof.scoop"], eps=.005)
+	add("glass", names=["window.glass", "window.side.glass"])
+	add("carbon", names=["body.lower"], eps=.006)
+	add("accent", names=["wing.end", "mirror.shell", "floor.fence", "body.line"])
+	add("head", names=["lamp.lens", "number.plate"])
+	add("metal", 0xb01010, names=["tail.blade", "tail.block"])
+	return out
+
+
+def fleet(m, sk):
+	"""The AI fleet's thousand triangles: coarse skins, the glass, the dark rest."""
+	import surf
+	s, c = sk
+	keep = lambda names: merge([p for p in m.parts if any(p.name.startswith(n) for n in names)])
+	hold = sb.both(lambda x: sb.front_arch(s, x)) + sb.both(lambda x: sb.rear_arch(s, x))
+	kw = dict(flange=None, tol=.008, hmin=.10, hmax=.42, edge_tol=.008, edge_hmax=.24, kind=PAINT)
+	win = [sb.windscreen(c)] + sb.both(lambda x: sb.side_window(c, x))
+	fin = decimate(keep(["roof.fin"]), 24)
+	ends = merge([decimate(q, 24) for q in m.parts if q.name == "wing.end"])
+	paint = merge(surf.trim(s, holes=hold, **kw) + surf.trim(c, holes=win, **kw) + [fin, ends])
+	glass = [q for w in win for q in surf.trim(c, only=w, **{**kw, "kind": DARK_GLASS})]
+	dark = glass + [decimate(keep([n]), k) for n, k in (("floor.splitter", 60), ("floor.main", 50), ("diffuser.main", 24), ("chassis.tub", 60), ("tail.panel", 40), ("wing.main", 28), ("wing.flap", 20), ("wing.neck", 40), ("roof.scoop", 40))]
+	return {"fleet_paint": paint, "fleet_dark": merge(dark)}
+
+
+if __name__ == "__main__":
+	import bake
+	import time
+	t0 = time.time()
+	out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/car/sarthe"
+	m, s, c, rg = build()
+	print(m.report(), "%.0f s" % (time.time() - t0), flush=True)
+	lo = np.min([p.P.min(0) for p in m.parts], 0)
+	hi = np.max([p.P.max(0) for p in m.parts], 0)
+	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": 0x1b1c20}
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": False, "stripe": .055, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s), grain=112, even=2)
+	print("%.0f s" % (time.time() - t0))

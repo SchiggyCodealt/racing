@@ -165,14 +165,14 @@ def nose_inlet(s):
 
 def windscreen(s, g=0.0):
 	"""From above: its foot swept round, its top edge well back over the driver."""
-	h = [(0, .955 + g), (.15, .925 + g), (.27, .835 + g), (.355 + g, .69), (.397 + g, .55), (.402 + g, .42), (.375 + g, .28), (.325 + g, .085), (.285, .02 - g), (.15, -.005 - g), (0, -.012 - g)]
+	h = [(0, .955 + g), (.15, .928 + g), (.29, .845 + g), (.395 + g, .70), (.447 + g, .55), (.450 + g, .41), (.418 + g, .26), (.366 + g, .075), (.320, -.005 - g), (.16, -.055 - g), (0, -.066 - g)]
 	h = np.array(h)
 	q = np.concatenate([h, h[-2:0:-1] * [-1, 1]])
 	return s.top(spline(q, 150, closed=True)[:-1])
 
 
 def side_window(s, sx, g=0.0):
-	p = round_poly([(.43, .722), (.205, .870), (.02, .925), (-.34, .935), (-.46, .885), (-.42, .715), (.10, .690)], [.03, .12, .10, .06, .05, .05, .2], 6)
+	p = round_poly([(.40, .718), (.19, .858), (.01, .918), (-.34, .934), (-.46, .885), (-.42, .715), (.10, .688)], [.03, .12, .10, .06, .05, .05, .2], 6)
 	return s.side(densify(p, .02), sx)
 
 
@@ -216,7 +216,7 @@ class Cuts:
 		return self.arch_f + self.arch_r + [self.cab, self.nose] + self.lamp + self.duct + self.louvre + self.scoop
 
 
-SK = dict(tol=.0008, hmin=.014, hmax=.085, edge_tol=.0004, edge_hmax=.05)
+SK = dict(tol=.0010, hmin=.015, hmax=.095, edge_tol=.0004, edge_hmax=.05)
 
 
 def panels(s, k, **kw):
@@ -224,4 +224,4 @@ def panels(s, k, **kw):
 
 
 def cab_panels(c, k, **kw):
-	return trim(c, holes=[k.screen] + k.side, gaps=k.cab_gaps, kind=PAINT, name="cab.skin", **{**SK, "flange": .022, **kw})
+	return trim(c, holes=[k.screen] + k.side, gaps=k.cab_gaps, kind=PAINT, name="cab.skin", **{**SK, "flange": .022, "tol": .0012, "hmin": .018, **kw})
