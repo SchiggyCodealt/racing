@@ -239,7 +239,7 @@ func _car_upgrades(t) -> void:
 	var grow_max := 0.0
 	for id: String in Cars.ids():
 		var real := CarReal.has(id)
-		var most := 13000 if real else 6000
+		var most := 12000 + 1900 * maxi(CarBuild.rig(id)["nozzles"].size() - 2, 0) if real else 6000 # (tips and rings for every tail pipe)
 		var tri := {}
 		for lv: Array in [[1, 0, 0, 0], [3, 0, 0, 0], [0, 1, 0, 0], [0, 3, 0, 0], [0, 0, 1, 0], [0, 0, 3, 0], [0, 0, 0, 3], [0, 0, 0, 0, 1], [0, 0, 0, 0, 3], [3, 3, 3, 3, 3],
 				[10, 0, 0, 0], [0, 10, 0, 0], [0, 0, 10, 0], [0, 0, 0, 10], [0, 0, 0, 0, 10], [10, 10, 10, 10, 10]]:
@@ -314,6 +314,7 @@ func _car_parts(t) -> void:
 			lv.resize(top.size())
 			var before := 0.0
 			var wide := 0.0
+			var tips := _solid(CarParts.piece(id, CarParts.ENGINE, top, rig, 1)) if real and p == CarParts.NITRO else {} # (its rings sit on them)
 			for k in range(1, top[p] + 1):
 				if p < CarParts.BLOWER and k < top[p] and not real:
 					continue # (the first five: _car_upgrades)
@@ -351,22 +352,23 @@ func _car_parts(t) -> void:
 				if (p >= CarParts.BLOWER or real) and (k == 1 or k == top[p]):
 					for isle: PackedInt32Array in _islands(kit):
 						islands += 1
-						if not _touches(kit, isle, body):
+						if not _touches(kit, isle, body) and (tips.is_empty() or not _touches(kit, isle, tips)):
 							loose.append("%s's %s %d at %s" % [id, Upgrades.PARTS[p].name, k, kit.pos[kit.idx[isle[0] * 3]]])
 				if real and p == CarParts.SPRINGS and rig["wheels"][0]["c"].x > 0.0 and k == top[p] and not CarParts.mounts(id, rig).get("bare", false) and _shows(kit, body):
 					showing.append(id)
 			sum += CarParts.piece(id, p, lv, rig, 1).triangles()
 		var all := CarBuild.upgrades(id, top, 1).triangles()
 		sums = sums and all == sum
-		most[kind] = maxi(most[kind], all)
-		most_light[kind] = maxi(most_light[kind], CarBuild.upgrades(id, top, 0).triangles())
+		var pipes := maxi(rig["nozzles"].size() - 2, 0) if real else 0 # (every tail pipe has its own tip and rings: more than two of them may cost more)
+		most[kind] = maxi(most[kind], all - pipes * 1900)
+		most_light[kind] = maxi(most_light[kind], CarBuild.upgrades(id, top, 0).triangles() - pipes * 500)
 		var car := CarModel.new(id, {"levels": top})
 		var in_car: AABB = car.upgrade_mesh.mesh.get_aabb()
 		boxed = boxed and car.upgrade_mesh.custom_aabb.encloses(in_car) and in_car.end.y < 2.0
 		car.free()
 	t.check(CarParts.Old.PLACES.size() == Cars.ids().size() and grows, "every part has a piece on every car (all eleven on %s, six on the others), at least %.0f %% more of it at each level%s" % [", ".join(fitted), least * 100.0,
 		"" if shrunk.is_empty() else ": not " + ", ".join(shrunk)])
-	t.check(sums and most[0] < 12500 and most_light[0] < 5500 and most[1] < 32000 and most_light[1] < 9000, "everything at its top is the sum of the parts: at most %d triangles, %d on low detail (the old pieces: %d, %d)" % [most[1], most_light[1], most[0], most_light[0]])
+	t.check(sums and most[0] < 12500 and most_light[0] < 5500 and most[1] < 31500 and most_light[1] < 8300, "everything at its top is the sum of the parts: with two tail pipes at most %d triangles, %d on low detail (the old pieces: %d, %d)" % [most[1], most_light[1], most[0], most_light[0]])
 	t.check(inside_out == 0 and low > 0.045 and boxed, "no triangle inside out (%d), nothing in the road (lowest %.2f m), all of it inside the box that decides what is drawn" % [inside_out, low])
 	t.check(loose.is_empty(), "each of the %d separate pieces touches its car%s" % [islands, "" if loose.is_empty() else ": " + "; ".join(loose)])
 	t.check(off_wheel.is_empty() and showing.is_empty(), "covers and brakes stay inside the rims, paint and covers on the tyres' side; no coil-over shows above the body%s" % ["" if off_wheel.is_empty() and showing.is_empty() else ": " + ", ".join(off_wheel) + " / " + ", ".join(showing)])

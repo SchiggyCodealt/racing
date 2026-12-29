@@ -144,8 +144,8 @@ def tip(k):
 	t = .0035 if k < 4 else .0045
 	roll = .0042 + .0004 * min(k, 6)
 	a = np.radians([-60, 0, 60, 120, 180])
-	lip = [(roll * .9 - roll * math.cos(q) , r - t * .2 + roll * math.sin(q)) for q in np.radians([-60, 15, 90])]
-	sec = [(l, r - t), (.012, r - t)] + lip + [(.013, r), (l, r)]
+	lip = [(roll * .9 - roll * math.cos(q) , r - t * .2 + roll * math.sin(q)) for q in np.radians([-60, 90] if LIGHT else [-60, 15, 90])]
+	sec = [(l, r - t), (.012, r - t)] + lip + [(.013, r), (l, r), (l + .014, .0515)] # (its end closes on the car's own pipe)
 	body = ring(sec, seg, kind=METAL, col=STEEL, angle=50)
 	inner = np.hypot(body.P[:, 0], body.P[:, 1]) < r - t * .55
 	z = np.clip(body.P[:, 2], 0, None)
@@ -156,7 +156,7 @@ def tip(k):
 	C[inner] = C[inner] * .35 + lin(0x2a2522) * .4
 	body.C = C
 	out.append(body)
-	out.append(_facing(Part(*_fan(ellipse(r - t * .5, r - t * .5, 18), .10), kind=MATTE, col=BLACK), 2, -1))
+	out.append(_facing(Part(*_fan(ellipse(r - t * .5, r - t * .5, _n(18)), .10), kind=MATTE, col=BLACK), 2, -1))
 	if k >= 4: # the inner pipe: perforated, set back from the lip
 		q = r * .74
 		core = ring([(.095, q), (.008, q - .002), (.008, q + .002)], 20, kind=GRILLE, col=0x8d8378)
@@ -174,10 +174,10 @@ def tip(k):
 		s = r + .0035
 		out.append(skin([(l, s), (.0400, s), (.0388, s - .001), (.0388, r - .001)], 28, kind=CARBON, col=CF))
 		n = 3 + (k - 7) * 2
-		for i in range(n):
+		for i in range(0 if LIGHT else n):
 			b = (i + .5) / n * 2 * math.pi
 			out.append(stud((s * math.cos(b) * .998, s * math.sin(b) * .998, .050), (math.cos(b), math.sin(b), 0), .007, .0028, col=BRASS if k == 10 else 0xb8bcc3))
-	if k == 10: # a machined ring at the lip
+	if k == 10 and not LIGHT: # a machined ring at the lip
 		out.append(skin([(.033, r - .001), (.032, r + .0055), (.019, r + .0055), (.018, r - .001)], 26, kind=METAL, col=BRASS))
 	elif k in (3, 6, 9) and not LIGHT: # a clamp with its screw
 		zz = .100 if k < 7 else .062
@@ -209,10 +209,10 @@ def collar(k):
 		out.append(stud(f, d, .0125, .0115, 6, BRASS))
 		p = f + d * .011
 		if LIGHT:
-			out.append(pipe([p - d * .008, p + [0, 0, .010], p - d * .012 + [0, 0, .150]], .0045, 6, kind=BRUSHED, col=BRAID))
+			out.append(pipe([p - d * .003, p - d * .012 + [0, 0, .150]], .0045, 6, kind=BRUSHED, col=BRAID))
 			continue
 		out.append(cyl(.0052, .010, 6, 0, "z", caps=(True, False), kind=METAL, col=ANO_RED).move(*(p + [0, 0, .001])))
-		out.append(braided(spline([p + [0, 0, .004], p + [0, 0, .030], p + d * .002 + [0, 0, .060], p - d * .004 + [0, 0, .100], p - d * .012 + [0, 0, .150]], 5), .0040, 5))
+		out.append(braided(spline([p + [0, 0, .004], p + [0, 0, .030], p + d * .002 + [0, 0, .060], p - d * .004 + [0, 0, .100], p - d * .012 + [0, 0, .150]], 3), .0040, 5))
 	return out
 
 
@@ -224,7 +224,7 @@ def flap(k):
 	"""Rubber behind the wheel under an alloy bar: longer each level; printed from 3, a stripe from 5, a second bar and stays from 7."""
 	w = .33
 	h = .24 + .012 * k
-	n = 9
+	n = 5 if LIGHT else 9
 	y = np.linspace(.012, -h, n)
 	z = -.004 - .030 * (np.clip(-y, 0, None) / .36) ** 2
 	th = np.interp(-y, [0, h - .03, h - .02, h], [.0050, .0050, .0085, .0085]) / 2
@@ -343,14 +343,14 @@ def disc(k):
 				a = (i + j / len(rows)) / n * 2 * math.pi
 				hs.append(ellipse(.0042, .0042, 5) + np.array([math.cos(a), math.sin(a)]) * r * q)
 	col = 0xa4a6aa if k < 4 else 0x46474b if k == 4 else 0x2c2c2f
-	v, f = tri2d(ellipse(r, r, _n(44)), [ellipse(ri, ri, _n(24))[::-1]] + [q[::-1] for q in hs])
+	v, f = tri2d(ellipse(r, r, _n(38)), [ellipse(ri, ri, _n(24))[::-1]] + [q[::-1] for q in hs])
 	face = Part(np.c_[np.zeros(len(v)), v[:, 1], v[:, 0]], f, N=np.tile([1.0, 0, 0], (len(v), 1)), kind=DISC, col=col)
 	nn = np.cross(face.P[face.T[:, 1]] - face.P[face.T[:, 0]], face.P[face.T[:, 2]] - face.P[face.T[:, 0]])
 	face.T[nn[:, 0] < 0] = face.T[nn[:, 0] < 0][:, ::-1]
 	out = [face]
 	if hs:
 		out.append(_facing(lathe([(-.003, r * .97), (-.003, ri + .004)], 24, "x", kind=MATTE, col=0x070707), 0))
-	edge = lathe([(0, r), (-.012, r)], _n(44), "x", kind=DISC, col=0x6d6e72 if k < 4 else 0x2a2a2c)
+	edge = lathe([(0, r), (-.012, r)], _n(38), "x", kind=DISC, col=0x6d6e72 if k < 4 else 0x2a2a2c)
 	out.append(_radial(edge))
 	# grooves: curved, dark
 	g = 0 if LIGHT else [8, 10, 12, 0, 8][k - 1]
@@ -449,7 +449,7 @@ def coil(k):
 	out.append(skin([(L, .011), (L * .44, .011)], 9, "y", kind=METAL, col=0x7d8087)) # the rod
 	out.append(skin([(L * .60, .010), (L * .595, .0195), (.045, .0195), (.03, .010)], 11, "y", **dk)) # the body
 	for y0 in () if LIGHT else (.0, L): # the eyes
-		out.append(skin([(.012, .004), (.012, .0180), (-.012, .0180), (-.012, .004)], 9, "x", kind=SATIN, col=GRAPHITE).move(0, y0, 0))
+		out.append(skin([(.012, .004), (.012, .0180), (-.012, .0180), (-.012, .004)], 7, "x", kind=SATIN, col=GRAPHITE).move(0, y0, 0))
 	out.append(None if LIGHT else cyl(.012, .035, 6, .0, "y", caps=(False, False), kind=SATIN, col=GRAPHITE).move(0, L - .025, 0))
 	lo, hi = .115 - .006 * k, L - .045
 	s = r + wire * .6
@@ -895,7 +895,7 @@ def bottle(k):
 	# the hose: out of the valve's side, round and down into the car
 	x = .013
 	out += an((x, cy, v), (1, 0, 0), .0085 + .0004 * k, .022)
-	out.append(braided(spline([(x + .018, cy, v), (x + .040, cy + .003, v + .002), (x + .062, cy - .010, v + .016), (x + .068, cy * .45, v + .030), (x + .064, -.035, v + .034)], 8), rr, 6))
+	out.append(braided(spline([(x + .018, cy, v), (x + .040, cy + .003, v + .002), (x + .062, cy - .010, v + .016), (x + .068, cy * .45, v + .030), (x + .064, -.035, v + .034)], 4), rr, 6))
 	out.append(skin([(.003, rr - .001), (.003, rr + .007), (-.003, rr + .007)], 10, "y", kind=SATIN, col=RUBBER).move(x + .066, .003, v + .033))
 	if k >= 4: # a heater blanket's plug and wire: the serious ones
 		out.append(pipe(spline([(-r * .5, cy + r * .82, -B + .05), (-r * .9, cy + r * .72, -B + .015), (-r * 1.0, cy * .4, -B - .012), (-r * .9, -.02, -B - .010)], 6), .0032, 4, kind=SATIN, col=0x9c1c14))
