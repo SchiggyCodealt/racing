@@ -38,7 +38,7 @@ ATLAS = {"number": "3", "tyre": "GT SLICK", "size": "345/70 R20   MEDIUM", "shel
 LOOK = {"suit": 0x2454a8, "suit2": 0xeef2f8, "trim": 0x101424, "boots": 0x17181b, "gloves": 0xeef2f8, "palms": 0x17181b, "belts": 0x15161a, "sunstrip": 0xffc21a, "helmet_dark": 0x17181b}
 
 THIN = ("driver", "shell", "arm", "hub", "wheel.disc", "wheel.barrel", "wheel.caliper", "wheel.bobbin", "wheel.piston", "tail", "wing", "small", "switch", "kit", "pedal", "seat", "dash", "lamp", "swheel.button", "mirror", "well",
-	"floor", "diffuser", "front", "exhaust", "cage", "cabin", "door", "window.scoop", "window.slider", "wheel.nut", "body.louvre", "body.gill")
+	"floor", "diffuser", "front", "exhaust", "cage", "cabin", "door", "window.scoop", "window.slider", "tail.blade", "wiper", "door", "body.gill", "wheel.rim", "wheel.nut", "body.louvre", "body.gill")
 
 
 def build(parts=("ext", "wheels", "inside", "driver")):
@@ -50,6 +50,7 @@ def build(parts=("ext", "wheels", "inside", "driver")):
 	if "wheels" in parts:
 		thunder_ext.car_wheels(m)
 	rg = rig.make((.34, .328, -.50), .43, (.34, .760, -.245), .30, WHEELS, look=LOOK)
+	kit.elbows(rg, (.22, -.95, -.05), (-.50, -.82, -.1))
 	if "inside" in parts:
 		import thunder_inside
 		thunder_inside.inside(m, s, c, rg)
@@ -117,6 +118,14 @@ def fleet(m, s, c):
 	return {"fleet_paint": merge(sk + ends), "fleet_dark": merge(gl + dark)}
 
 
+def light(m, s, c):
+	"""The model for low graphics."""
+	q = kit.low_model(m, s, c.holes(), [])
+	kit.low_tyre(q, WHEELS)
+	print("low:", q.report())
+	return q
+
+
 def main(car, name, out, rig_more):
 	"""Builds car (a module like this one) and writes car.bin and car.json."""
 	import bake
@@ -131,7 +140,7 @@ def main(car, name, out, rig_more):
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	print("box", lo.round(3), hi.round(3))
 	pr = {"parts": car.side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in car.WHEELS[::2]], "rim": car.RIM}
-	bake.save(m, out, {**rg, "nozzles": car.NOZZLES, "lamps": car.LAMPS, "bonnet": car.BONNET, "mounts": car.MOUNTS, **rig_more}, {"profile": pr, "decals": car.decals(), "box": [lo, hi]}, car.fleet(m, s, c))
+	bake.save(m, out, {**rg, "nozzles": car.NOZZLES, "lamps": car.LAMPS, "bonnet": car.BONNET, "mounts": car.MOUNTS, **rig_more}, {"profile": pr, "decals": car.decals(), "box": [lo, hi]}, car.fleet(m, s, c), car.light(m, s, c))
 	print("%.0f s" % (time.time() - t))
 
 

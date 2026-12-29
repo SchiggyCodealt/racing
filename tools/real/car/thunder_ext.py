@@ -60,7 +60,7 @@ def _glass(m, s, c):
 		F = frame(s.nor(q)[0])
 		sc = mesh_sdf(lambda P: np.maximum(sd_ellipsoid(P, (0, 0, 0), (.060, .028, .026)), -sd_ellipsoid(P, (.045, 0, .004), (.050, .021, .018))), (-.07, -.035, .0), (.07, .035, .03), .0045, 260, kind=SATIN, col=0x15161a, name="window.scoop")
 		m.add(sc.xf(F @ np.diag([1, 1, 1.0]) @ (np.eye(3) if sx < 0 else np.diag([-1.0, -1, 1])), s.ev(q)[0]))
-	cabin.wiper(m, s, (-.34, .352), (.20, .334), .62)
+	cabin.wiper(m, s, (-.43, .290), (.02, .300), .56)
 
 
 def _front(m, s, c):
