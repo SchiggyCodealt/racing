@@ -42,7 +42,6 @@ SIDES = [ # (path, radius, bend) on both sides
 OVER = [ # right across the car
 	(across([B_LOW, B_WAIST, (.500, 1.420, -.690), (.405, 1.590, -.705)]), R1, .13),      # the main hoop
 	(across([A_TOP]), R1, .02),
-	(across([(.452, .905, .600)]), R1, .02),
 	(across([TOWER]), R2, .02),
 	(across([NOSE_T]), R2, .02),
 	(across([NOSE_B]), R2, .02),

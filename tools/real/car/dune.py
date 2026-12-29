@@ -48,7 +48,7 @@ def build(parts=("ext", "wheels", "cockpit", "driver")):
 	if "wheels" in parts:
 		for i, (q, r, w, f) in enumerate(WHEELS):
 			dune_wheels.wheel(m, np.array(q), r, w, f, i)
-	rg = rig.make((0, .56, -.28), .28, (0, .990, -.005), .36, WHEELS, look=LOOK, knee=(.150, .200, .430), ankle=(.110, -.130, .800))
+	rg = rig.make((0, .56, -.28), .28, (0, .968, -.005), .36, WHEELS, look=LOOK, knee=(.150, .200, .430), ankle=(.110, -.130, .800))
 	if "cockpit" in parts:
 		import dune_inside
 		dune_inside.cockpit(m, s, rg)
@@ -64,7 +64,7 @@ def build(parts=("ext", "wheels", "cockpit", "driver")):
 	for p in m.parts:
 		if p.lod & 4:
 			continue
-		if p.name.startswith(THIN) and p.kind != TAIL:
+		if p.name.startswith(THIN) and p.kind != TAIL and p.name not in ("engine.box", "engine.filter"):
 			p.lod |= 2
 		if p.name.startswith(INSIDE):
 			p.lod |= 1
@@ -100,10 +100,20 @@ def side_view(m):
 	add("helmet", 0xf0f0ec, names=["helmet.shell"])
 	add("helmet", 0x10161f, names=["helmet.visor"])
 	add("paint", names=["body.nose", "body.flank", "body.roof", "body.lid"], eps=.005)
-	add("carbon", names=["cage.tube.stand", "floor.pan", "arm.trail.stand", "lamp.bowl"], eps=.005)
+	add("carbon", names=["floor.pan", "arm.trail.stand", "lamp.bowl"], eps=.005)
+	for p in m.parts: # (tube by tube: together their outline would close the gaps between them)
+		if p.name == "cage.tube.stand" and p.P[:, 0].mean() > -.01 and np.ptp(p.P[:, 2]) + np.ptp(p.P[:, 1]) > .25:
+			one = Model()
+			one.add(p)
+			for q in bake.silhouette(one, eps=.008):
+				out.append({"mat": "carbon", "pts": q})
 	add("metal", 0x8cc63f, names=["coil.spring.stand"])
 	add("head", names=["lamp.lens"], eps=.004)
 	add("metal", 0xb01010, names=["tail.light"])
+	w = max((p for p in m.parts if p.name == "small.whip"), key=lambda p: np.ptp(p.P[:, 1])).P
+	c = np.array([w[(w[:, 1] >= a) & (w[:, 1] <= b)].mean(0)[[2, 1]] for a, b in zip(np.linspace(w[:, 1].min(), w[:, 1].max(), 7)[:-1], np.linspace(w[:, 1].min(), w[:, 1].max(), 7)[1:])])
+	c = np.r_[[w[w[:, 1].argmin(), [2, 1]]], c, [w[w[:, 1].argmax(), [2, 1]]]]
+	out.append({"mat": "carbon", "pts": np.round(np.r_[c - [.007, 0], c[::-1] + [.007, 0]], 3)}) # (thinner than silhouette() keeps)
 	add("metal", 0xf0641e, names=["small.flag"])
 	return out
 
@@ -111,11 +121,13 @@ def side_view(m):
 def fleet(m, s):
 	"""The AI fleet's thousand triangles: the panels, the frame's main tubes and the dark rest (world/car_build.gd adds the wheels)."""
 	keep = lambda names: merge([p for p in m.parts if any(p.name.startswith(n) for n in names) and not p.name.endswith((".stand", "back"))])
-	paint = merge([decimate(keep([n]), k) for n, k in (("body.nose", 160), ("body.flank", 60), ("body.roof", 60), ("body.lid", 40))])
+	import surf
+	sk = [q for k in (s["nose"], *s["flank"], s["roof"], s["lid"]) for q in surf.trim(k, flange=None, tol=.004, hmin=.07, hmax=.35, edge_tol=.004, edge_hmax=.3, kind=PAINT)]
+	paint = merge(sk + [p for p in m.parts if p.name == "front.wall"])
 	tubes = [p for p in m.parts if p.name == "cage.tube.stand"]
 	big = sorted(tubes, key=lambda p: -np.linalg.norm(p.P.max(0) - p.P.min(0)))[:22]
 	dark = [decimate(p, 24) for p in big]
-	dark += [decimate(keep([n]), k) for n, k in (("engine.case", 12), ("engine.head", 24), ("engine.shroud", 40), ("tank.shell", 40), ("floor.pan", 20), ("helmet.shell", 90), ("driver.torso", 60), ("driver.upper", 50), ("seat.shell", 60), ("arm.trail", 24), ("front.wall", 8))]
+	dark += [decimate(keep([n]), k) for n, k in (("engine.case", 12), ("engine.head", 24), ("engine.shroud", 40), ("tank.shell", 40), ("floor.pan", 20), ("helmet.shell", 90), ("driver.torso", 60), ("driver.upper", 50), ("seat.shell", 60), ("arm.trail", 24))]
 	return {"fleet_paint": paint, "fleet_dark": merge(dark)}
 
 

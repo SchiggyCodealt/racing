@@ -182,7 +182,7 @@ def coil(m, top, low, up, w, r=.047, turns=8, col=GREEN):
 	k = .20 + .62 * t
 	P = np.array([at(q, r * math.cos(b), r * math.sin(b)) for q, b in zip(k, a)])
 	put(tube(P, .0066, 7, kind=GLOSS, col=col, name="coil.spring"))
-	put(cyl(r + .004, L * .60, 8, 0, "z", kind=GLOSS, col=col, name="coil.spring.stand", caps=(False, False)).xf(F, at(.51)), True)
+	put(cyl(r + .004, L * .60, 8, 0, "z", kind=GLOSS, col=0x4f7d1a, name="coil.spring.stand", caps=(False, False)).xf(F, at(.51)), True)
 	put(tube([at(.06), at(.50)], .0290, 16, kind=METAL, col=0xb4b7bd, name="coil.body"))
 	put(tube([at(.46), at(.93)], .0105, 10, kind=METAL, col=0xd5d8dd, name="coil.shaft"))
 	put(tube([at(.04), at(.95)], .020, 5, kind=METAL, col=0x9a9da3, name="coil.body.stand"), True)

@@ -18,8 +18,13 @@ NAME = atlas.reg(1724, 462, 2040, 542)
 def bar(m, path, r, bend=.06, seg=10, kind=FRAME, col=0x2b2e33, name="cage.tube", coarse=None):
 	"""A bent tube of the frame, and its coarse copy for the lighter meshes."""
 	P = db.round_path(path, bend)
-	m.add(tube(P, r, seg, kind=kind, col=col, name=name), lod=1)
 	Q = P if len(P) < 5 else np.array([P[0]] + [P[i] for i in range(1, len(P) - 1) if (i % 3) == 1] + [P[-1]])
+	for _ in range(2): # (corners just outside the tubes it runs into: the baked shade must not spread from inside them along the whole bar)
+		a, b = P[0], P[1]
+		L = np.linalg.norm(b - a)
+		new = [a + (b - a) * t for t in (min(.3, .05 / L), min(.45, .12 / L)) + ((.5,) if len(P) == 2 else ())]
+		P = np.concatenate([P[:1], new, P[1:]])[::-1]
+	m.add(tube(P, r, seg, kind=kind, col=col, name=name), lod=1)
 	m.add(tube(Q, r, 5, caps=False, kind=kind, col=col, name=name + ".stand"), lod=4)
 
 

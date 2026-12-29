@@ -80,16 +80,16 @@ def _dash(m, s, rg):
 	m.add(tube(e + [0, .002, -.002], .0125, 10, kind=FABRIC, col=HIDE, name="dash.roll"))
 	# the display in the middle, in a box with a hood
 	q = round_poly([(-.088, -.046), (.088, -.046), (.088, .046), (-.088, .046)], .012, 4)
-	m.add(put(prism(q, .050, .006, kind=SATIN, col=0x0f1012, name="dash.pod"), 0, .875, .020))
-	m.add(put(prism(offset_loop(np.array(q), -.002), .005, .0015, holes=[rrect(.150, .072, .004, 3)], seg=1, kind=GLOSS, col=0x15161a, name="dash.bezel"), 0, .875, .047))
+	m.add(put(prism(q, .050, .006, kind=SATIN, col=0x0f1012, name="dash.pod"), 0, .893, .020))
+	m.add(put(prism(offset_loop(np.array(q), -.002), .005, .0015, holes=[rrect(.150, .072, .004, 3)], seg=1, kind=GLOSS, col=0x15161a, name="dash.bezel"), 0, .893, .047))
 	d = Part([(-.0745, -.0355, 0), (.0745, -.0355, 0), (.0745, .0355, 0), (-.0745, .0355, 0)], [(0, 1, 2), (0, 2, 3)], uv=[(0, 1), (1, 1), (1, 0), (0, 0)], kind=DISPLAY, col=0x05070a, name="dash.display")
-	m.add(put(d, 0, .875, .0462))
+	m.add(put(d, 0, .893, .0462))
 	hd = [(-.92, .20), (-.92, .46), (-.80, .56), (.80, .56), (.92, .46), (.92, .20), (.88, .20), (.88, .44), (.78, .52), (-.78, .52), (-.88, .44), (-.88, .20)] # (ten times as big: see kestrel_inside)
 	hd = np.array(hd)
 	hd = hd if surf._ccw(hd) else hd[::-1]
-	m.add(put(prism(hd, .80, 0, kind=SATIN, col=0x0f1012, name="dash.hood").scale(.1), 0, .875, .040))
+	m.add(put(prism(hd, .80, 0, kind=SATIN, col=0x0f1012, name="dash.hood").scale(.1), 0, .893, .040))
 	for i, x in ((0, -.142), (3, .142)):
-		ki.dial(m, F, c0 + F @ np.array([x, .030, .008]), i, .030)
+		ki.dial(m, F, c0 + F @ np.array([x, .040, .008]), i, .030)
 	for i, (x, col) in enumerate(((-.142, 0xd02a1e), (.142, 0x2f9e44))):
 		m.add(put(cyl(.0075, .008, 14, .002, "z", kind=GLOSS, col=col, name="dash.lamp", caps=(False, True)), x, .822, .004))
 	for sx in (1, -1): # the switch panels at the sides, turned to him
