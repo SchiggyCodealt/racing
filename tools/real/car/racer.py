@@ -14,6 +14,11 @@ import driver
 WHEELS = [((.86, .37, 1.45), .37, .30, True), ((-.86, .37, 1.45), .37, .30, True), ((.86, .40, -1.42), .40, .36, False), ((-.86, .40, -1.42), .40, .36, False)]
 NOZZLES = [((.22, .38, -2.42), .05), ((-.22, .38, -2.42), .05)]
 LAMPS = [(.79, .42, 2.20), (-.79, .42, 2.20)] # where the headlights' light starts
+BONNET = (0, .93, .62) # the bonnet camera's place
+# where the upgrades' pieces go (docs/3d-cars.md "Mounts")
+MOUNTS = {"blower": [.80, -1.44, 1.0, 0.0], "bottles": [[.47, .79, -1.48, 0.0, 0.0], [.47, .76, -2.1, 0.0, 0.0]], "skirt": [.9, .23, -.95, 1.0],
+	"wing": {"at": [1.3, -2.02], "span": 1.9, "chord": .34, "side": [.97, 1.28, -2.42, -1.98]},
+	"coils": [[.40, .62, 1.33, .60, .33, 1.38], [.40, .68, -1.30, .60, .36, -1.36]]}
 
 
 # parts whose triangles pack_car.gd may halve (soft, dark or tiny things)
@@ -104,5 +109,5 @@ if __name__ == "__main__":
 	lo = np.min([p.P.min(0) for p in m.parts], 0)
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": 0xc3c7cf}
-	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": .13}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s))
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": True, "stripe": .13, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s))
 	print("%.0f s" % (time.time() - t))

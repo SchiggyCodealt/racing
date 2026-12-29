@@ -4,10 +4,11 @@
 ## (assets/real/cars/<car>.res), as the rest of the game wants them. A car that has none here keeps its
 ## look from world/car_shapes.gd (CarBuild and CarModel ask has() first).
 ##
-##   CarReal.has("racer")              # true: it comes from a resource
+##   CarReal.has("racer")              # true: it comes from a resource (there is a file for it)
 ##   CarReal.mesh("racer", "opaque")   # the ArrayMesh: "opaque" (150k triangles, its levels of detail inside), "mid"
 ##                                     # (rivals and ghosts), "low" (low graphics), "glass", "low_glass", "shadow"
-##   CarReal.rig("racer")              # CarBuild.rig's fields, and eye (the driver's eyes), lamps, stripe
+##   CarReal.rig("racer")              # CarBuild.rig's fields, and eye (the driver's eyes), bonnet (the bonnet camera's place), lamps,
+##                                     # stripe, mounts (where the upgrades' pieces go: docs/3d-cars.md)
 ##   CarReal.kit("racer", 1)           # the opaque mesh as a CarKit (the upgrades' fitting, the tests)
 ##   CarReal.material(id) / glass_material()
 ##
@@ -19,16 +20,19 @@ const Kit = preload("res://world/car_kit.gd")
 const SHADER = preload("res://world/shaders/car_real.gdshader")
 const GLASS := preload("res://world/shaders/car_real_glass.gdshader")
 
-const CARS := ["racer"]
 const PATH := "res://assets/real/cars/%s.res"
-const ATLAS := "res://assets/real/cars/car_atlas.png"
+const ATLAS := "res://assets/real/cars/car_atlas.png"      # the Racer's
+const OWN_ATLAS := "res://assets/real/cars/car_atlas_%s.png" # every other car's: its number, its driver's helmet, its tyres
 
+static var _has: Dictionary = {}
 static var _data: Dictionary = {}
 static var _kits: Dictionary = {}
 
 
 static func has(id: String) -> bool:
-	return CARS.has(id)
+	if not _has.has(id):
+		_has[id] = ResourceLoader.exists(PATH % id)
+	return _has[id]
 
 
 static func data(id: String) -> Resource:
@@ -99,7 +103,8 @@ static func material(id: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	var r := rig(id)
-	m.set_shader_parameter("atlas", load(ATLAS))
+	var own := OWN_ATLAS % id
+	m.set_shader_parameter("atlas", load(own if ResourceLoader.exists(own) else ATLAS))
 	m.set_shader_parameter("stripe_half", r.get("stripe", 0.0))
 	m.set_shader_parameter("axles", r["axles"])
 	var d: Array = data(id).get_meta("decals", [])

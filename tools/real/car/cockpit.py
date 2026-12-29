@@ -128,22 +128,11 @@ def tub(m, s, rg, rb):
 	m.add(e)
 
 
-def dash(m, s, rg):
-	"""The cowl behind the windscreen: a hooded display, warning lights, a switch panel on each side."""
-	z = .335
-	# the dash panel across the front of the opening, curved
-	xs = np.linspace(-.36, .36, 21)
-	zz = z - .16 * (np.abs(xs) / .36) ** 2.4
-	yt = np.array([s.ev(s.top([(x, z + .055 - .15 * (abs(x) / .36) ** 2.4)]))[0, 1] for x in xs]) - .012
-	rows = [np.stack([xs, yt, zz + .05], 1), np.stack([xs, yt - .004, zz + .010], 1), np.stack([xs, yt - .016, zz], 1), np.stack([xs, yt - .085, zz + .020], 1), np.stack([xs, yt - .10, zz + .055], 1)]
-	p = sheet(np.stack(rows, 0), angle=70, kind=CARBON, col=CF, name="dash.panel")
-	if p.N[:, 2].mean() > 0:
-		p.flip()
-	m.add(p)
-	# the display pod on top: a hood, a bezel, the screen
-	c = np.array([0, .7365, .318])
+def pod(m, c, tilt=.26):
+	"""The dash's display (speed, tyres, fuel) at c, turned to the driver and leaning back by `tilt`: a hood, a bezel, the screen, lamps."""
+	c = np.array(c, float)
 	F = np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]) # (faces the driver)
-	F = rot("x", .26) @ F
+	F = rot("x", tilt) @ F
 	def put(q, x=0, y=0, zf=0.0):
 		return q.xf(F, c + F @ np.array([x, y, zf]))
 	m.add(put(prism(rrect(.186, .080, .014, 5), .034, .007, seg=2, kind=SATIN, col=0x121316, name="dash.pod"), 0, 0, -.018))
@@ -162,41 +151,62 @@ def dash(m, s, rg):
 			q = put(cyl(.0065, .006, 14, .002, "z", kind=GLOSS, col=col, name="dash.lamp", caps=(False, True)), 0, 0)
 			q.move(x + (.018 if x > 0 else -.018) * k, -.030, .012)
 			m.add(q)
-	# switch panels: on the tub's sides, turned to the driver
-	for sx, reg_ in ((-1, atlas.SWITCHES_R), (1, atlas.SWITCHES_L)):
-		n = norm(np.array([-sx * .74, .52, -.42]))
-		Zf = n
-		Yf = norm(np.array([0, 1.0, 0]) - n * n[1])
-		Xf = np.cross(Yf, Zf)
-		B = np.stack([Xf, Yf, Zf], 1)
-		o = np.array([sx * .335, .525, .085])
-		Q = Model()
-		Q.add(prism(rrect(.20, .105, .010, 4), .016, .004, seg=2, kind=CARBON, col=CF, name="switch.panel").move(0, 0, -.008))
-		Q.add(label(.192, .097, reg_, name="switch.labels").move(0, 0, .0004))
-		if sx < 0:
-			for i in range(5):
-				x = -.072 + i * .036
-				_toggle(Q, x, .022, up=i % 2 == 0, guard=i in (0, 4), col=0xd02a1e if i in (0, 4) else 0xb9bdc4)
-			for i, col in enumerate((0x2f9e44, 0xf2f2f2, 0xf0a000)):
-				Q.add(cyl(.0105, .004, 18, .001, "z", kind=METAL, col=0x7b7e84, name="switch.button", bseg=1).move(-.066 + i * .036, -.026, .002))
-				Q.add(cyl(.0078, .009, 16, .0022, "z", kind=GLOSS, col=col, name="switch.button").move(-.066 + i * .036, -.026, .0045))
-			_dial(Q, .062, -.024, .015, 0xc89b2a)
-		else:
-			_dial(Q, -.062, .010, .017, 0x202226)
-			_dial(Q, -.012, .010, .013, 0x2b4fa0)
-			for i in range(3):
-				_toggle(Q, .036 + i * .024, .012, up=i != 1)
-			# fire handle: a red T
-			Q.add(cyl(.006, .03, 10, .001, "z", kind=METAL, col=0xb9bdc4, name="switch.pull").move(.030, -.032, .015))
-			Q.add(tube([(.004, -.032, .032), (.056, -.032, .032)], .0062, 10, kind=GLOSS, col=0xd02a1e, name="switch.pull"))
-		for x in (-.092, .092):
-			for y in (-.044, .044):
-				for b in bolt((x, y, 0), (0, 0, 1), .007, .0025, 8, name="switch.bolt"):
-					Q.add(b, lod=1)
-		for q in Q.parts:
-			m.add(q.xf(B, o))
-		# its bracket to the tub
+
+
+def switches(m, o, n, sx, arm=True):
+	"""A panel with switches, 0.2 x 0.105 m, its middle at o, facing n: the right one's (sx = -1: toggles, buttons) or the left one's
+	(1: dials, the fire handle); arm: its bracket outwards."""
+	o, n = np.array(o, float), norm(np.array(n, float))
+	reg_ = atlas.SWITCHES_R if sx < 0 else atlas.SWITCHES_L
+	Zf = n
+	Yf = norm(np.array([0, 1.0, 0]) - n * n[1])
+	Xf = np.cross(Yf, Zf)
+	B = np.stack([Xf, Yf, Zf], 1)
+	Q = Model()
+	Q.add(prism(rrect(.20, .105, .010, 4), .016, .004, seg=2, kind=CARBON, col=CF, name="switch.panel").move(0, 0, -.008))
+	Q.add(label(.192, .097, reg_, name="switch.labels").move(0, 0, .0004))
+	if sx < 0:
+		for i in range(5):
+			x = -.072 + i * .036
+			_toggle(Q, x, .022, up=i % 2 == 0, guard=i in (0, 4), col=0xd02a1e if i in (0, 4) else 0xb9bdc4)
+		for i, col in enumerate((0x2f9e44, 0xf2f2f2, 0xf0a000)):
+			Q.add(cyl(.0105, .004, 18, .001, "z", kind=METAL, col=0x7b7e84, name="switch.button", bseg=1).move(-.066 + i * .036, -.026, .002))
+			Q.add(cyl(.0078, .009, 16, .0022, "z", kind=GLOSS, col=col, name="switch.button").move(-.066 + i * .036, -.026, .0045))
+		_dial(Q, .062, -.024, .015, 0xc89b2a)
+	else:
+		_dial(Q, -.062, .010, .017, 0x202226)
+		_dial(Q, -.012, .010, .013, 0x2b4fa0)
+		for i in range(3):
+			_toggle(Q, .036 + i * .024, .012, up=i != 1)
+		# fire handle: a red T
+		Q.add(cyl(.006, .03, 10, .001, "z", kind=METAL, col=0xb9bdc4, name="switch.pull").move(.030, -.032, .015))
+		Q.add(tube([(.004, -.032, .032), (.056, -.032, .032)], .0062, 10, kind=GLOSS, col=0xd02a1e, name="switch.pull"))
+	for x in (-.092, .092):
+		for y in (-.044, .044):
+			for b in bolt((x, y, 0), (0, 0, 1), .007, .0025, 8, name="switch.bolt"):
+				Q.add(b, lod=1)
+	for q in Q.parts:
+		m.add(q.xf(B, o))
+	if arm: # its bracket to the tub
 		m.add(tube([o - n * .01, o - n * .01 + np.array([sx * .05, -.03, .0])], .012, 8, kind=METAL, col=0x3b3d42, name="switch.arm"))
+
+
+def dash(m, s, rg):
+	"""The Racer's cowl behind the windscreen: a hooded display, warning lights, a switch panel on each side."""
+	z = .335
+	# the dash panel across the front of the opening, curved
+	xs = np.linspace(-.36, .36, 21)
+	zz = z - .16 * (np.abs(xs) / .36) ** 2.4
+	yt = np.array([s.ev(s.top([(x, z + .055 - .15 * (abs(x) / .36) ** 2.4)]))[0, 1] for x in xs]) - .012
+	rows = [np.stack([xs, yt, zz + .05], 1), np.stack([xs, yt - .004, zz + .010], 1), np.stack([xs, yt - .016, zz], 1), np.stack([xs, yt - .085, zz + .020], 1), np.stack([xs, yt - .10, zz + .055], 1)]
+	p = sheet(np.stack(rows, 0), angle=70, kind=CARBON, col=CF, name="dash.panel")
+	if p.N[:, 2].mean() > 0:
+		p.flip()
+	m.add(p)
+	pod(m, (0, .7365, .318))
+	# switch panels: on the tub's sides, turned to the driver
+	for sx in (-1, 1):
+		switches(m, (sx * .335, .525, .085), (-sx * .74, .52, -.42), sx)
 	# a loom of cables from the panels forward
 	for sx in (1, -1):
 		for k in range(3):
@@ -242,6 +252,10 @@ def seat(m, rg):
 
 
 def pedals(m, rg):
+	import driver
+	hip, ank = rg["hip"], np.array(rg.get("ankle", driver.ANKLE))
+	o_ = hip + [0, .015, 1.22] + [0, ank[1] - driver.ANKLE[1], ank[2] - driver.ANKLE[2]] - [0, .275, 1.0]
+	n_ = len(m.parts)
 	for x, col, h in ((.10, 0xb9bdc4, .13), (.0, 0xb9bdc4, .15), (-.115, 0xb9bdc4, .19)):
 		o = rrect(.062 if x >= 0 else .050, h, .010, 3)
 		hs = [ellipse(.0060, .0060, 6) + [dx, dy] for dx in (-.014, .014) for dy in np.arange(-h / 2 + .022, h / 2 - .012, .034)]
@@ -249,6 +263,8 @@ def pedals(m, rg):
 		m.add(q.rot("x", -.42).move(x, .275, 1.0))
 		m.add(tube([(x, .275, 1.008), (x, .33, 1.10), (x, .42, 1.13)], .009, 8, kind=METAL, col=0x55585e, name="pedal.arm"))
 	m.add(lay(rrect(.36, .24, .02, 3), .006, .002, kind=BRUSHED, col=0x8d9096, name="pedal.rest").rot("x", -.10).move(0, .146, .90))
+	for q in m.parts[n_:]:
+		q.move(*o_)
 
 
 def kit(m, rg):

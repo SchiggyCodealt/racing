@@ -28,7 +28,8 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
 | `pieces.py` | parts any racing car needs: louvres, lamps, wings, latches, tow loops, fillers, grilles |
 | `wheels.py`, `cockpit.py`, `driver.py`, `rig.py` | the wheels with brakes and suspension; the cockpit; the driver; where they all are |
 | `racer_body.py`, `racer_ext.py`, `racer.py` | the Racer: its skin's net and openings; its outside; all put together, its decals, side view and the AI fleet's simple shape |
-| `atlas.py` | the one texture all cars share: lettering, numbers, labels, the displays |
+| `cabin.py` | closed cabins: windows, lining, roll cage, dashboard, wipers, the inside mirror |
+| `atlas.py` | a car's texture: lettering, its number, labels, the displays, the helmet |
 | `bake.py` | joins the parts, bakes ambient occlusion into the vertices, writes `car.bin` + `car.json` |
 | `pack_car.gd` | levels of detail, the lighter meshes, the resource |
 
@@ -44,5 +45,12 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
 
 ## Another car
 
-Copy `racer_body.py` (the net and the openings), `racer_ext.py` and `racer.py`, keep the wheels, the hip and the steering
-wheel where `car_shapes.gd` has them, add its id to `CARS` in `world/car_real.gd`.
+[docs/3d-cars.md](../../../docs/3d-cars.md) says what a finished car has. In short: `<car>_body.py` (the net and the openings), `<car>_ext.py`, `<car>_inside.py`, `<car>.py` with
+`ATLAS` (its number, helmet, tyres); closed cabins with `cabin.py`; the wheels stay where `car_shapes.gd` has them. Then
+
+    /opt/bpyenv/bin/python tools/real/car/<car>.py /tmp/car/<car>
+    godot --headless --path . --script res://tools/real/car/pack_car.gd -- in=/tmp/car/<car> car=<car>
+    /opt/bpyenv/bin/python tools/real/car/atlas.py assets/real/cars/car_atlas_<car>.png <car>
+    godot --headless --path . --import
+
+The game uses `assets/real/cars/<car>.res` as soon as it is there.

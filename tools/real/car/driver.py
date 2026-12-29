@@ -7,7 +7,15 @@ import atlas
 import surf
 from pieces import *
 
-SUIT, SUIT2, TRIM_ = 0xdadbdf, 0xb71c2b, 0x1b1c20
+# the driver's clothes (rg["look"] of a car changes any of them); the helmet's colours are the car's atlas' (atlas.py)
+LOOK = {"suit": 0xdadbdf, "suit2": 0xb71c2b, "trim": 0x1b1c20, "boots": 0xb71c2b, "gloves": 0xc01f33, "palms": 0x17181b, "belts": 0xc4161f, "sunstrip": 0xd7263d,
+	"helmet_dark": 0x17181b}
+# where the knees and the ankles are, from the hip (the left ones): rg["knee"], rg["ankle"]
+KNEE, ANKLE = (.150, .195, .455), (.110, -.010, .940)
+
+
+def look(rg):
+	return {**LOOK, **rg.get("look", {})}
 
 
 def _noise(p, k, seed=0):
@@ -30,6 +38,7 @@ def _folds(p, axis, k, amp, seed=0, sharp=3.0):
 
 def driver(m, rg):
 	hip, u, f = rg["hip"], rg["u"], rg["f"]
+	SUIT, SUIT2, TRIM_ = (look(rg)[k] for k in ("suit", "suit2", "trim"))
 	X = np.array([1.0, 0, 0])
 	at = lambda a, b=0.0, x=0.0: hip + u * a + f * b + X * x
 	# ---- torso
@@ -61,8 +70,8 @@ def driver(m, rg):
 	# ---- legs (they don't move)
 	for sx in (1, -1):
 		h = hip + X * sx * .095 + [0, .0, .03]
-		knee = np.array([sx * .150, .455, .235])
-		ankle = np.array([sx * .110, .250, .720])
+		knee = hip + np.array(rg.get("knee", KNEE)) * [sx, 1, 1]
+		ankle = hip + np.array(rg.get("ankle", ANKLE)) * [sx, 1, 1]
 		ax1, ax2 = norm(knee - h), norm(ankle - knee)
 		def leg(q):
 			d = sd_capsule(q, h, knee, .088, .062)
@@ -72,7 +81,7 @@ def driver(m, rg):
 			nh = np.exp(-(np.linalg.norm(q - h, axis=1) / .16) ** 2)
 			return d + _folds(q, ax1, 85, .0048, 11 + sx) * (.4 + .6 * nh) + _folds(q, ax2, 100, .0052, 17 + sx) * (.3 + .7 * nk)
 		p = mesh_sdf(leg, np.minimum(np.minimum(h, knee), ankle) - .12, np.maximum(np.maximum(h, knee), ankle) + .12, .012, 850, kind=FABRIC, col=SUIT, name="driver.leg")
-		k = lambda P, sx=sx: P[:, 0] * sx - (.172 - .05 * (P[:, 2] - .2))
+		k = lambda P, sx=sx: (P[:, 0] - hip[0]) * sx - (.172 - .05 * (P[:, 2] - hip[2] - .42))
 		m.add(colour(p, [(lambda P: k(P) + .006, TRIM_), (k, SUIT2)]))
 		def boot(q):
 			a = ankle + [0, -.01, .02]
@@ -80,7 +89,7 @@ def driver(m, rg):
 			d = smin(d, sd_capsule(q, a + [0, -.03, .015], a + [0, .045, .175], .040, .033), .03)
 			sole = (q - (a + [0, -.072, .0])) @ norm(np.array([0, 1.0, -.42]))
 			return np.maximum(d, -sole)
-		b = mesh_sdf(boot, ankle - [.09, .14, .10], ankle + [.09, .15, .28], .010, 440, kind=SATIN, col=0xb71c2b, name="driver.boot")
+		b = mesh_sdf(boot, ankle - [.09, .14, .10], ankle + [.09, .15, .28], .010, 440, kind=SATIN, col=look(rg)["boots"], name="driver.boot")
 		m.add(colour(b, [(lambda P, a=ankle: .014 - (P - (a + [0, -.082, .0])) @ norm(np.array([0, 1.0, -.42])), 0x111113), (lambda P, a=ankle: P[:, 1] - a[1] - .055, 0x111113),
 			(lambda P, a=ankle: .006 - np.abs((P - a) @ norm(np.array([0, -.3, 1.0])) - .085), 0xe8e8e8, [lambda P, a=ankle: (P - a) @ norm(np.array([0, -.3, 1.0])) - .091, lambda P, a=ankle: (P - a) @ norm(np.array([0, -.3, 1.0])) - .079])]))
 	# ---- arms
@@ -153,8 +162,8 @@ def glove(rg, i, sx, E, H, wrist, bone):
 	s_ = lambda P: (P - wrist) @ fo
 	palm_ = lambda P: .019 - l(P)[:, 0]
 	hand = lambda P: s_(P) - .016
-	lay_ = [(lambda P: np.minimum(palm_(P), hand(P)), 0x17181b, [palm_, hand]), band(s_, .004, .0105, 0xd9d9d9), band(s_, .004, .0078, 0x17181b)]
-	return colour(p, lay_, 0xc01f33)
+	lay_ = [(lambda P: np.minimum(palm_(P), hand(P)), look(rg)["palms"], [palm_, hand]), band(s_, .004, .0105, 0xd9d9d9), band(s_, .004, .0078, 0x17181b)]
+	return colour(p, lay_, look(rg)["gloves"])
 
 
 HR = np.array([.1255, .1330, .1500])
@@ -246,13 +255,13 @@ def helmet(m, rg):
 		n = n if n @ p > 0 else -n
 		H.add(cyl(.0085, .006, 14, .0014, "z", kind=METAL, col=0x7b7e84, name="helmet.post").xf(frame(n), p + n * .002))
 	strip_ = loop([(-80, 27), (0, 31), (80, 27), (76, 20), (0, 23.5), (-76, 20)], [2, 0, 2, 2, 0, 2])
-	H.add(surf.trim(sk, only=strip_, r=.0004, flange=None, tol=.0004, hmin=.008, hmax=.02, offset=.0040, kind=GLOSS, col=0xd7263d, name="helmet.sunstrip"))
+	H.add(surf.trim(sk, only=strip_, r=.0004, flange=None, tol=.0004, hmin=.008, hmax=.02, offset=.0040, kind=GLOSS, col=look(rg)["sunstrip"], name="helmet.sunstrip"))
 	# a lip spoiler at the back and the air inlets on top
 	def lip(q):
 		w = np.interp(np.abs(q[:, 0]), [0, .07, .10], [1, 1, .3])
 		d = sd_box(q, (0, .055, -.142), (.078, .0045, .030), .004, rot("x", -.42))
 		return smin(d, _helmet_sd(q) + .002, .010)
-	sp = mesh_sdf(lambda q: np.maximum(lip(q), -(_helmet_sd(q) - .0006)), (-.10, -.02, -.20), (.10, .11, -.08), .0045, 420, kind=GLOSS, col=0x17181b, name="helmet.spoiler")
+	sp = mesh_sdf(lambda q: np.maximum(lip(q), -(_helmet_sd(q) - .0006)), (-.10, -.02, -.20), (.10, .11, -.08), .0045, 420, kind=GLOSS, col=look(rg)["helmet_dark"], name="helmet.spoiler")
 	H.add(sp)
 	for sx in (1, -1):
 		n = norm(np.array([sx * .30, .93, .28]))
@@ -324,7 +333,7 @@ def belts(m, rg, suit, at):
 		if False:
 			s.flip()
 		return s
-	RED = 0xc4161f
+	RED = look(rg)["belts"]
 	bk = at(.115, .135)
 	bk, bn = on(bk, .010, f)
 	for sx in (1, -1):

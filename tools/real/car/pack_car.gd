@@ -88,6 +88,9 @@ static func _rig(r: Dictionary) -> Dictionary:
 		out[k] = _vec(r[k])
 	for k: String in ["shoulders", "elbows", "hands", "poles", "lamps"]:
 		out[k] = r[k].map(_vec)
+	if r.has("bonnet"):
+		out["bonnet"] = _vec(r["bonnet"])
+	out["mounts"] = r.get("mounts", {}) # (plain numbers, as docs/3d-cars.md lists them)
 	var b: Array = r["wheel_basis"] # (rows)
 	out["wheel_basis"] = Basis(Vector3(b[0][0], b[1][0], b[2][0]), Vector3(b[0][1], b[1][1], b[2][1]), Vector3(b[0][2], b[1][2], b[2][2]))
 	out["wheels"] = r["wheels"].map(func(w: Dictionary) -> Dictionary: return {"c": _vec(w["c"]), "r": float(w["r"]), "w": float(w["w"]), "front": bool(w["front"])})

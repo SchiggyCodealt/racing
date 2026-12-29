@@ -91,10 +91,11 @@ def setup(size, spp, hdri):
 	return sc
 
 
-def shoot(model, views, out, size=(960, 540), spp=24, clay=False, hdri="/home/user/w/sky/assets/real/sky/riviera.hdr", only=None, sun=3.0):
+def shoot(model, views, out, size=(960, 540), spp=24, clay=False, hdri=None, only=None, sun=3.0):
 	import bpy
 	from mathutils import Matrix, Vector
-	sc = setup(size, spp, hdri)
+	import os
+	sc = setup(size, spp, hdri or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../assets/real/sky/riviera.hdr"))
 	by = {}
 	for p in model.parts:
 		if only and not any(p.name.startswith(o) for o in only):
