@@ -47,6 +47,10 @@ STYLE = {"number": "1", "tyre": "GP SLICK", "size": "300/68 R18   SOFT",
 	"disc": (244, 244, 242), "digits": (17, 17, 19),  # the number's disc
 	# the helmet: its shell, the lower part, the band between, a fine line; and the pattern: "wings" (the Racer's), "halves", "bands", "arrow"
 	"shell": (243, 243, 243), "lower": (22, 23, 27), "band": (205, 26, 44), "line": (170, 174, 182), "pattern": "wings", "letters": (243, 243, 243),
+	# the tyre's lettering, and a coloured band beside it (its colour; None: none)
+	"tyre_ink": (214, 214, 208), "tyre_band": None,
+	# RUSH TYRES and RUSH OIL on the paint (dark ones for a light car)
+	"tyres_ink": (244, 244, 242), "oil_ink": (255, 200, 61),
 	"extra": None}
 
 WHITE, INK, RED = (244, 244, 242), (17, 17, 19), (196, 24, 34)
@@ -89,13 +93,17 @@ def draw(path, style=None):
 	under(SIDEWALL, (205, 205, 200))
 	for k in range(2):
 		ox = k * 1024
-		grey = (214, 214, 208)
+		grey = tuple(st["tyre_ink"])
 		text(ox + 330, 66, "TRACK RUSH", bold(80), grey, skew=.18, stretch=1.45)
 		text(ox + 760, 52, st["tyre"], bold(46), grey, skew=.18, stretch=1.35)
-		text(ox + 762, 88, st["size"], semi(20), grey)
+		text(ox + 762, 88, st["size"], semi(20), tuple(st["tyre_band"]) if st["tyre_band"] else grey)
 		# an arrow for the way it turns
 		d.polygon([(q[0] * S, q[1] * S) for q in ((ox + 925, 58), (ox + 962, 58), (ox + 962, 46), (ox + 990, 66), (ox + 962, 86), (ox + 962, 74), (ox + 925, 74))], fill=grey + (255,))
 	d.rectangle((0, 112 * S, W * S, 115 * S), fill=(150, 150, 146, 255))
+	if st["tyre_band"]: # (two arcs near the tread, as the soft compound's sign, and a fine ring)
+		for k in range(2):
+			for a0, a1 in ((40, 610), (660, 1000)):
+				d.rectangle(((k * 1024 + a0) * S, 13 * S, (k * 1024 + a1) * S, 27 * S), fill=tuple(st["tyre_band"]) + (255,))
 	d.rectangle((0, 12 * S, W * S, 13.5 * S), fill=(120, 120, 116, 160))
 
 	# ---- the helmet, unrolled: its middle ahead, 360 x 180 degrees
@@ -154,10 +162,10 @@ def draw(path, style=None):
 	text(1664, 176, "TRACK RUSH", bold(108), WHITE, skew=.18, stretch=1.42)
 	under(WORDMARK_DARK, INK)
 	text(1664, 276, "TRACK RUSH", bold(108), INK, skew=.18, stretch=1.42)
-	under(TYRES, WHITE)
-	text(1472, 356, "RUSH TYRES", bold(58), WHITE, skew=.18, stretch=1.35)
-	under(OIL, (255, 200, 61))
-	text(1854, 356, "RUSH OIL", bold(58), (255, 200, 61), skew=.18, stretch=1.35)
+	under(TYRES, st["tyres_ink"])
+	text(1472, 356, "RUSH TYRES", bold(58), st["tyres_ink"], skew=.18, stretch=1.35)
+	under(OIL, st["oil_ink"])
+	text(1854, 356, "RUSH OIL", bold(58), st["oil_ink"], skew=.18, stretch=1.35)
 	# ---- stickers
 	def sticker(r, col, edge=None):
 		a, b, c, e = box(r)
