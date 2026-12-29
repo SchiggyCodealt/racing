@@ -5,11 +5,12 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 640x400 --script res://tests/visual/car_sheet.gd -- \
 ##       car=racer views=front34,rear34,eye,wheel cols=2 out=/tmp/car/sheet.png
 ##
-## Options: car; views: front34 rear34 side front rear top low chase eye down hands wheel rwheel nose tail engine driver mirror;
+## Options: car; views: front34 rear34 side front rear top low chase eye cockpit bonnet (the game's own cameras: world/car_views.gd) down hands wheel rwheel nose tail engine driver mirror;
 ## up=3,3,..(upgrade levels) looks=paint,livery,glow ghost=1 detail=0|1 rival=1 steer=rad brake=1 boost=1 celebrate=s
 ## speed=m/s sun=0.. (its energy) dirt=0..1 fov.
 
 const Leave = preload("res://game/leave.gd")
+const CarViews = preload("res://world/car_views.gd")
 const VIEWS := {
 	"front34": [Vector3(3.5, 1.55, 4.9), Vector3(0, 0.42, 0.15), 36.0], "rear34": [Vector3(-3.3, 1.75, -5.0), Vector3(0, 0.45, -0.2), 36.0],
 	"side": [Vector3(7.5, 0.95, 0), Vector3(0, 0.5, 0), 36.0], "front": [Vector3(0, 0.9, 7.0), Vector3(0, 0.5, 0), 28.0], "rear": [Vector3(0, 1.1, -7.0), Vector3(0, 0.55, 0), 28.0],
@@ -96,8 +97,15 @@ func _run() -> void:
 			var e: Vector3 = car.rig.get("eye", Vector3(0, 0.94, -0.42))
 			q = [e, e + Vector3(0, -0.16, 1.0), 70.0]
 			car.skeleton.set_bone_pose_scale(CarBuildKit.HEAD_BONE, Vector3.ONE * 0.001) # (inside the helmet)
-		cam.fov = float(o.get("fov", str(q[2])))
-		cam.look_at_from_position(q[0], q[1], Vector3.UP if v != "top" else Vector3.BACK)
+		car.view = CarViews.clean(v)
+		if car.view != "chase":
+			cam.fov = float(o.get("fov", str(CarViews.fov_of(v, sp))))
+			var seat := CarViews.new(car.car_id, car.rig)
+			for i in 60: # (the head has settled)
+				cam.global_transform = seat.pose(v, car.feel(), 1.0 / 60.0)
+		else:
+			cam.fov = float(o.get("fov", str(q[2])))
+			cam.look_at_from_position(q[0], q[1], Vector3.UP if v != "top" else Vector3.BACK)
 		for i in int(o.get("frames", "4")):
 			await process_frame
 		await RenderingServer.frame_post_draw

@@ -1150,6 +1150,7 @@ func _minimap_state() -> Dictionary:
 ## The race display of this frame.
 func _render_hud(dt: float) -> void:
 	var hud := app.ui.hud
+	hud.start_card.stay = StartCard.FADE if camera.view == "cockpit" else StartCard.STAY # (it lies over the wheel)
 	if phase == "countdown":
 		hud.countdown(str(ceili(clock)))
 	elif go_timer > 0.0:

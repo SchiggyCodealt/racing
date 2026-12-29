@@ -186,6 +186,8 @@ func _initialize() -> void:
 	scenario = str(opts.get("scenario", "races"))
 	out_dir = str(opts.get("out", ProjectSettings.globalize_path("user://e2e")))
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	if scenario == "views" and str(opts.get("drawn", "1")) == "0": # (nor the menu: a town's first pictures take minutes in software)
+		RenderingServer.render_loop_enabled = false
 	var scene: PackedScene = load("res://main.tscn")
 	app = scene.instantiate()
 	root.add_child(app)
@@ -502,8 +504,10 @@ func views_run() -> void:
 	var tid := str(opts.get("track", "monaco"))
 	var cid := str(opts.get("cars", "racer"))
 	var kind := str(opts.get("kind", "trial"))
-	await pick(tid, cid)
+	if app.ui.menu.selected_track != Tracks.ids().find(tid) or UiData.picked_car() != cid: # (track=<id> is the game's option too)
+		await pick(tid, cid)
 	await start_race(kind)
+	RenderingServer.render_loop_enabled = true
 	var m: Node = app.mode
 	if not check(m != app.menu_mode and m.get("camera") is ChaseCamera, "%s, %s: a race (%s)" % [tid, cid, race_name()]):
 		return
@@ -517,11 +521,13 @@ func views_run() -> void:
 		var eye: Vector3 = model.rig.get("eye", (model.rig["head"] as Vector3) + Vector3(0, 0, 0.1))
 		return "cockpit" if p.distance_to(eye) < 0.2 else "bonnet" if p.z > 0.0 and p.y < 1.6 else "chase" if p.z < -5.0 else "?"
 	check(cam.view == "chase" and place.call() == "chase", "the race starts behind the car")
-	await shot("views_start")
+	if not opts.has("only"):
+		await shot("views_start")
 	for v: String in ["bonnet", "cockpit"]:
 		await key(KEY_V)
 		check(cam.view == v and place.call() == v and model.view == v and app.ui.hud.clock.lines[2].contains("Camera"), "V: %s, at once (\"%s\")" % [v, app.ui.hud.clock.lines[2]])
-		await shot("views_start_" + v)
+		if not opts.has("only") or str(opts.only) == v:
+			await shot("views_start_" + v)
 	if kind != "watch":
 		var run: Dictionary = Medals.medal_times(track, cid).get("run", {"aLat": 20.0, "lookK": 1.0})
 		autopilot(float(run.aLat), float(run.lookK))
@@ -551,7 +557,8 @@ func views_run() -> void:
 	await frames(3)
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
 	check(m.get("paused") == true and place.call() == "cockpit" and raw.settings.get("view") == "cockpit", "the pause holds the picture; the save file has the camera")
-	await shot("views_pause")
+	if not opts.has("only"):
+		await shot("views_pause")
 	await key(KEY_ESCAPE)
 	await leave_race()
 	check(app.mode == app.menu_mode, "out of the race")
@@ -1241,6 +1248,8 @@ func settings_set() -> void:
 	await shot("settings_controls")
 	await key(KEY_DOWN) # Game
 	await key(KEY_RIGHT)
+	await key(KEY_RIGHT) # Camera Behind the car -> Bonnet
+	await key(KEY_DOWN)
 	await key(KEY_RIGHT) # Race your best run On -> Off
 	await frames(3)
 	await shot("settings_game")
@@ -1253,6 +1262,7 @@ func settings_set() -> void:
 	check(UiData.get_setting("vsync") == false and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED, "vertical sync off applied")
 	check(is_equal_approx(float(UiData.get_setting("ui_scale")), 0.8) and is_equal_approx(app.ui.ui_scale, 0.8), "interface at 80 % applied")
 	check(UiData.get_setting("ghost") == false, "best run ghost off")
+	check(UiData.get_setting("view") == "bonnet", "the camera on the bonnet")
 	check(UiData.get_setting("grime") == false and not ScreenGrime.enabled, "mud and snow on the screen off applied")
 	check(is_equal_approx(float(UiData.get_setting("vol_music")), 0.6) and UiData.get_setting("mute_unfocused") == false
 		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), GameAudio.volume_db(0.6)),
@@ -1272,6 +1282,7 @@ func settings_check() -> void:
 	await key(KEY_ESCAPE)
 	check(UiData.picked_car() == Cars.ids()[1], "after a restart: the picked car (%s)" % UiData.picked_car())
 	check(UiData.get_setting("grime") == false and not ScreenGrime.enabled, "after a restart: screen dirt and snow off")
+	check(UiData.get_setting("view") == "bonnet", "after a restart: the camera on the bonnet")
 	check(is_equal_approx(float(UiData.get_setting("vol_music")), 0.6) and UiData.get_setting("mute_unfocused") == false
 		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), GameAudio.volume_db(0.6)),
 		"after a restart: music 60% on the Music bus, mute in the background off")
