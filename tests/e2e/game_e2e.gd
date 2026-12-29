@@ -152,6 +152,12 @@ extends SceneTree
 ##   garage    the garage (v6.43.0): the picked car on its turntable with its parts and looks, turning; the
 ##             looks picked with the keys and the mouse, kept for that car; another car; from the car
 ##             page and back; then a time trial: the car in the race wears them. Shots: garage, garage_looks, garage_race.
+##   views     the cameras of a race: on track=<id> (default monaco) with cars=<id> (default racer), kind=trial|duel|grid|watch:
+##             V from behind the car onto the bonnet and into the cockpit on the start line; the medal autopilot (watch: the
+##             AI) drives to each place of at=<m,m,..> (metres from the line, default the hairpin and the tunnel of Monaco)
+##             and there a shot from each camera (only=cockpit: just that one); Enter and Esc in the cockpit; the save file has the choice. With drawn=0
+##             nothing is drawn on the way. Shots: views_start, views_start_bonnet, views_start_cockpit, views_<m>_<camera>,
+##             views_pause.
 ##   Every other scenario starts by owning every car, every track open (the terminal's unlock
 ##   tracks) and picking My AI as the opponent (they were written before the career: they drive
 ##   every car on every track and race the car's own network).
@@ -236,6 +242,8 @@ func _main() -> void:
 			await cup_run()
 		"garage":
 			await garage_run()
+		"views":
+			await views_run()
 		_:
 			check(false, "unknown scenario " + scenario)
 	print("E2E %s: %d passed, %d failed (%.1f s)" % [scenario, passed, failed, (Time.get_ticks_msec() - t0) / 1000.0])
@@ -487,6 +495,66 @@ func stop_autopilot() -> void:
 	app.input.pad_steer = 0.0
 	app.input.pad_throttle = 0.0
 	app.input.pad_brake = 0.0
+
+
+## V steps through the cameras of a real race, a picture from each.
+func views_run() -> void:
+	var tid := str(opts.get("track", "monaco"))
+	var cid := str(opts.get("cars", "racer"))
+	var kind := str(opts.get("kind", "trial"))
+	await pick(tid, cid)
+	await start_race(kind)
+	var m: Node = app.mode
+	if not check(m != app.menu_mode and m.get("camera") is ChaseCamera, "%s, %s: a race (%s)" % [tid, cid, race_name()]):
+		return
+	var cam: ChaseCamera = m.get("camera")
+	var model: CarModel = m.get("model")
+	var car: Car = m.get("car")
+	var track: BuiltTrack = m.get("track")
+	# where the camera is in the car, and what it sees of it
+	var place := func() -> String:
+		var p: Vector3 = model.global_transform.affine_inverse() * cam.global_position
+		var eye: Vector3 = model.rig.get("eye", (model.rig["head"] as Vector3) + Vector3(0, 0, 0.1))
+		return "cockpit" if p.distance_to(eye) < 0.2 else "bonnet" if p.z > 0.0 and p.y < 1.6 else "chase" if p.z < -5.0 else "?"
+	check(cam.view == "chase" and place.call() == "chase", "the race starts behind the car")
+	await shot("views_start")
+	for v: String in ["bonnet", "cockpit"]:
+		await key(KEY_V)
+		check(cam.view == v and place.call() == v and model.view == v and app.ui.hud.clock.lines[2].contains("Camera"), "V: %s, at once (\"%s\")" % [v, app.ui.hud.clock.lines[2]])
+		await shot("views_start_" + v)
+	if kind != "watch":
+		var run: Dictionary = Medals.medal_times(track, cid).get("run", {"aLat": 20.0, "lookK": 1.0})
+		autopilot(float(run.aLat), float(run.lookK))
+	for at: String in str(opts.get("at", "1175,1640")).split(",", false):
+		var to := roundi(float(at) / track.seg_len)
+		fast(true)
+		var there := await wait_until(func() -> bool: return m.get("phase") == "race" and car.idx >= to and car.idx < to + 60, 600.0)
+		fast(false)
+		if not check(there, "%s m: the car gets there" % at):
+			break
+		var off := PackedStringArray()
+		for v: String in ["cockpit", "chase", "bonnet"]:
+			if not opts.has("only") or str(opts.only) == v:
+				await frames(1)
+				if cam.view != v or place.call() != v:
+					off.append("%s: %s" % [v, place.call()])
+				await shot("views_%s_%s" % [at, v])
+				if opts.has("only"):
+					continue
+			await key(KEY_V)
+		check(off.is_empty() and cam.view == "cockpit", "%s m, at %.0f km/h: V steps through the cameras%s" % [at, car.speed * 3.6, "" if off.is_empty() else ", but " + ", ".join(off)])
+	stop_autopilot()
+	if kind != "watch":
+		await key(KEY_ENTER)
+		check(cam.view == "cockpit" and place.call() == "cockpit", "back at the checkpoint, still in the cockpit")
+	await key(KEY_ESCAPE)
+	await frames(3)
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
+	check(m.get("paused") == true and place.call() == "cockpit" and raw.settings.get("view") == "cockpit", "the pause holds the picture; the save file has the camera")
+	await shot("views_pause")
+	await key(KEY_ESCAPE)
+	await leave_race()
+	check(app.mode == app.menu_mode, "out of the race")
 
 
 func fast(on: bool) -> void:

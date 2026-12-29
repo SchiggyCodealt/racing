@@ -1580,7 +1580,7 @@ func _settings(t) -> void:
 	var ctl: bool = s.part == "controls" and s.controls.is_empty()
 	_keys(menu, ["ArrowDown"])
 	var acts := _count(s.action, 1)
-	t.check(ctl and s.part == "game" and s.controls.keys() == ["ghost", "terminal", "reset"], "down the list: Sound, Controls, Game")
+	t.check(ctl and s.part == "game" and s.controls.keys() == ["view", "ghost", "terminal", "reset"], "down the list: Sound, Controls, Game")
 	var resets := _count(menu.reset_requested)
 	s.controls.reset.pressed.emit()
 	s.controls.terminal.pressed.emit()
@@ -1589,12 +1589,16 @@ func _settings(t) -> void:
 	_keys(menu, []) # (the frame it closed in)
 	s.controls.ghost.pick(1)
 	t.check(UiData.get_setting("ghost") == false, "the ghost off")
+	var from: Variant = s.controls.view.value
+	s.controls.view.pick(2)
+	t.check(from == "chase" and UiData.get_setting("view") == "cockpit" and s.controls.view.options.map(func(o: Dictionary) -> String: return o.id) == Array(preload("res://world/car_views.gd").ORDER),
+		"the camera: behind the car until another is picked, every one the race has")
 	# every control of the game is listed
 	var listed := {}
 	for r: Array in SettingsPage.DRIVING + SettingsPage.MENUS:
 		for c: Variant in (r[1] as Array) + (r[2] if r[2] is Array else []):
 			listed[c] = true
-	var missing := ["KeyR", "KeyG", "Space", "ShiftLeft", "Enter", "Escape", "KeyQ", "KeyE", "KeyC", "KeyU", "KeyT", "KeyO", "KeyH", "Backquote", "PadRT", "PadLT", "PadX", "PadY", "PadB", "PadStart", "PadBack",
+	var missing := ["KeyR", "KeyG", "KeyV", "Space", "ShiftLeft", "Enter", "Escape", "KeyQ", "KeyE", "KeyC", "KeyU", "KeyT", "KeyO", "KeyH", "Backquote", "PadRT", "PadLT", "PadX", "PadY", "PadB", "PadStart", "PadBack",
 		"PadLB", "PadRB"].filter(func(c: String) -> bool: return not listed.has(c))
 	t.check(missing.is_empty(), "the controls list every key and button%s" % ("" if missing.is_empty() else ", not: %s" % ", ".join(missing)))
 	s.show_focus(false)
