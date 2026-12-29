@@ -236,3 +236,69 @@ def pin(m, p, n, r=.011, name="small.pin"):
 	for q in (prism(ellipse(r * 1.9, r * 1.9, 20), .0022, .0008, seg=1, bottom=False, kind=METAL, col=0x9a9da3, name=name), cyl(r * .55, .013, 12, .003, "z", kind=METAL, col=0xc9ccd2, name=name, caps=(False, True)).move(0, 0, .006),
 			tube([(-r * 1.5, 0, .0075), (r * 1.6, 0, .0075), (r * 2.1, r * .7, .0065), (r * 1.4, r * 1.1, .006), (-r * .6, r * .35, .009)], .0013, 5, kind=METAL, col=0xc9ccd2, name=name)):
 		m.add(q.xf(F, p), lod=1)
+
+
+# ---- the light model (low graphics): made part by part, for the simplifier of the engine turns wheels into pentagons
+
+LOW_SKIP = ("small", "wing.bolt", "wing.foot", "wing.gurney", "window.seal", "window.catch", "window.slider", "window.scoop", "window.rear.seal", "screen.seal", "shell.gap", "arm", "hub", "wheel.bobbin", "wheel.piston", "wheel.valve", "wheel.pin",
+	"wheel.barrel", "wheel.bell", "lamp.barrel", "lamp.unit", "lamp.drlback", "tail.bladeback", "tail.block", "exhaust.ring", "exhaust.dark", "wiper", "swheel.ridge", "swheel.bolt", "swheel.button", "swheel.knob", "swheel.release", "swheel.labels", "switch", "dash.vent",
+	"dash.loom", "dash.lamp", "dash.leg", "kit.cable", "kit.pipe", "kit.plug", "kit.strap", "kit.valve", "driver.adjuster", "driver.tether", "helmet.pivot", "helmet.vent", "helmet.post", "helmet.scoop", "helmet.spoiler", "helmet.seal", "driver.buckle",
+	"floor.stay", "body.gill", "body.louvre", "cabin.rib", "cage.pad", "cage.foot", "front.blade", "mirror.arm", "mirror.foot", "tail.fin", "pedal", "seat.mount", "seat.pad", "engine.bolt", "engine.small")
+LOW = {"wheel.face": 1500, "wheel.rim": 700, "wheel.nut": 240, "wheel.disc": 300, "wheel.caliper": 320, "driver": 300, "helmet.shell": 300, "helmet": 90, "swheel": 260, "seat": 220, "cage.tube": 560, "exhaust": 420, "wing.neck": 120, "wing": 90, "floor": 130,
+	"diffuser": 70, "lamp.drl": 260, "tail.blade": 420, "well": 260, "dash": 160, "kit": 90, "cabin": 160, "door": 60, "mirror": 120, "mirror.glass": 400, "mirror.inside.glass": 100, "front": 90, "tail": 90, "lamp": 90, "shell": 160}
+
+
+def low_model(m, s, holes, gaps, budgets=None, skip=(), only=None):
+	"""A light Model of a car: its skins cut again coarsely, light tyres, everything else thinned to its budget (triangles a name; prefixes)."""
+	b = {**LOW, **(budgets or {})}
+	keys = sorted(b, key=len, reverse=True)
+	out = Model()
+	sk = only if only else [(s, holes, gaps)]
+	for sn, h, g in sk:
+		for p in surf.trim(sn, holes=h, gaps=g, kind=PAINT, name="body.skin", tol=.005, hmin=.05, hmax=.30, edge_tol=.0025, edge_hmax=.20, flange=.014, r=.0018):
+			out.add(p)
+	by = {}
+	for p in m.parts:
+		if p.name.startswith(LOW_SKIP + tuple(skip)) or p.name in ("body.skin",) or p.w2 is not None and not p.name.startswith("driver") or p.kind in (SCREEN, LENS):
+			continue
+		by.setdefault((p.name, p.kind, p.bone, p.w2 is not None), []).append(p)
+	per = {}
+	for k in by:
+		per.setdefault(k[0], []).append(k)
+	for (name, kind, bone, bl), ps in by.items():
+		if name == "wheel.tyre":
+			continue
+		if name.endswith(("display", "led", "tyre", "name", "label", "boxlabel")) or bl:
+			if not bl or sum(len(p.T) for p in ps) < 200:
+				for p in ps:
+					out.parts.append(p.copy())
+			continue
+		k = next((q for q in keys if name.startswith(q)), None)
+		n = (b[k] if k else 60) / (len(per[name]) if name.startswith(("wheel", "exhaust")) else 1)
+		q = merge([p.copy() for p in ps])
+		if q.C is not None: # (one colour: the thinner forgets the vertices')
+			q.col = np.median(q.C, 0)
+		if len(q.T) > n:
+			q = decimate(q, int(n), 50.0)
+			q.kind, q.bone, q.name = kind, bone, name
+			q.C = None
+		out.parts.append(q)
+	return out
+
+
+def low_tyre(m, wheels_, seg=26):
+	"""Light tyres with their lettering: the outside and the tread."""
+	for i, (c, R, W, f) in enumerate(wheels_):
+		sx = 1 if c[0] > 0 else -1
+		for q in wheels.tyre(R, W, R * .68, seg):
+			x = q.P[q.T][:, :, 0].mean(1)
+			q.T = q.T[x > -W * .42]
+			m.add(q.xf(np.diag([sx, 1.0, sx]), c), bone=SPIN0 + i)
+
+
+def elbows(rg, *poles):
+	"""The rig with other directions for the elbows (left, right): (a closed cabin has no room beside the driver)."""
+	from rig import ik, UPPER_ARM, FOREARM
+	rg["poles"] = [norm(np.array(p, float)) for p in poles]
+	rg["elbows"] = [ik(rg["shoulders"][i], rg["hands"][i], UPPER_ARM, FOREARM, rg["poles"][i]) for i in range(2)]
+	return rg

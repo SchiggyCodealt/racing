@@ -47,8 +47,8 @@ func _initialize() -> void:
 	res.set_meta("mid", _mesh(mid, mid["idx"], _levels(mid, WORLD_LODS.slice(1))))
 	print("mid: ", mid["idx"].size() / 3)
 	# the light model: the 24k level and what is under it, in a mesh of its own
-	var light := _pick(op, 24000)
-	var low := _compact(op, light)
+	# (a car may bring its own, "light": bake.py save's `low`)
+	var low := _load_set(sets["light"]) if sets.has("light") else _compact(op, _pick(op, 24000))
 	var low_levels := _levels(low, [[9000, 0.02], [3500, 0.07]])
 	res.set_meta("low", _mesh(low, low["idx"], low_levels))
 	print("low: ", low["idx"].size() / 3)

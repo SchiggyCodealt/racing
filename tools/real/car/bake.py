@@ -73,7 +73,8 @@ def dedupe(A):
 	return [P[f], N[f], C[f], K[f], UV[f], B[f], W[f], rank[T[ok]], L[ok]]
 
 
-def save(model, out, rig=None, extra=None, fleet=None):
+def save(model, out, rig=None, extra=None, fleet=None, low=None):
+	"""Writes car.bin and car.json. low: a Model of its own for low graphics (else pack_car.gd thins the full one)."""
 	os.makedirs(out, exist_ok=True)
 	head = {"sets": {}, "rig": _plain(rig or {}), **_plain(extra or {})}
 	f = open(os.path.join(out, "car.bin"), "wb")
@@ -84,22 +85,23 @@ def save(model, out, rig=None, extra=None, fleet=None):
 		return [at, int(np.asarray(a).size)]
 	opaque = [p for p in model.parts if p.kind not in GLASS_KINDS]
 	glass = [p for p in model.parts if p.kind in GLASS_KINDS]
-	for name, parts in (("opaque", opaque), ("glass", glass)):
+	light = [p for p in low.parts if p.kind not in GLASS_KINDS] if low else []
+	for name, parts in (("opaque", opaque), ("glass", glass), ("light", light)):
 		if not parts:
 			continue
 		A = dedupe(join(parts))
 		P, N, C, K, UV, B, W, T, L = A
 		ao = np.ones(len(P))
-		if name == "opaque":
+		if name != "glass":
 			b0 = B[:, 0]
-			still = [p for p in opaque if p.bone not in SPINS]
+			still = [p for p in parts if p.bone not in SPINS]
 			k = ~np.isin(b0, list(SPINS))
 			# what stands still sees everything; a wheel sees only itself (it turns)
-			ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone != HEAD_BONE or True])
+			ao[k] = occlusion(P[k], N[k], parts)
 			for s in SPINS:
 				k = b0 == s
 				if k.any():
-					ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone == s], far=.5) * .92
+					ao[k] = occlusion(P[k], N[k], [p for p in parts if p.bone == s], far=.5) * .92
 		head["sets"][name] = {"n": len(P), "tris": len(T), "pos": put(P, "f4"), "nor": put(N, "f4"), "col": put(np.clip(np.c_[C, ao], 0, 1), "f4"),
 			"kind": put(K, "f4"), "uv": put(UV, "f4"), "bones": put(B, "i4"), "weights": put(W, "f4"), "idx": put(T, "i4"), "lod": put(L, "i4")}
 		print(name, len(P), "vertices", len(T), "triangles")
