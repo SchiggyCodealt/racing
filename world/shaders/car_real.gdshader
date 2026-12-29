@@ -146,6 +146,23 @@ vec3 display(vec2 uv) {
 	return c;
 }
 
+// a round instrument (v_atlas.x from 3 on: 3 + which one): its face lies in the atlas' free region, 150 pixels apart; the
+// needle shows the revs (0), the speed up to 260 km/h (1), the boost (2), and what stays about the same (3 oil, 4 water)
+vec3 dial(vec2 uv) {
+	float k = floor(uv.x) - 3.0;
+	vec2 q = vec2(fract(uv.x), uv.y) - 0.5;
+	vec3 c = textureLod(atlas, vec2(1024.0 + 79.0 + k * 150.0 + q.x * 148.0, 546.0 + q.y * 148.0) / vec2(2048.0, 1024.0), clamp(log2(length(fwidth(q)) * 105.0), 0.0, 4.0)).rgb;
+	float t = k < 0.5 ? show_revs : k < 1.5 ? show_speed / 260.0 : k < 2.5 ? 0.12 + 0.8 * show_boost : k < 3.5 ? 0.62 : 0.48;
+	float a = radians(-135.0 + 270.0 * clamp(t, 0.0, 1.02));
+	vec2 d = vec2(sin(a), -cos(a));
+	float along = dot(q, d);
+	float off = abs(dot(q, vec2(d.y, -d.x)));
+	float fw = max(length(fwidth(q)), 1e-5);
+	float needle = clamp((0.016 - 0.018 * along - off) / fw + 0.5, 0.0, 1.0) * step(-0.08, along) * step(along, 0.40);
+	c = mix(c, vec3(1.0, 0.22, 0.02), needle);
+	return mix(c, vec3(0.012), clamp((0.055 - length(q)) / fw + 0.5, 0.0, 1.0));
+}
+
 void fragment() {
 	int k = int(v_kind + 0.5);
 	float ao = COLOR.a;
@@ -291,7 +308,12 @@ void fragment() {
 	} else if (k == 16) {
 		alb = vec3(0.004);
 		rough = 0.12;
-		if (v_atlas.x >= 1.9999) { // a shift light
+		if (v_atlas.x >= 2.9999) { // a round instrument, lit from behind
+			vec3 c = dial(v_atlas);
+			alb = c * 0.5;
+			rough = 0.25;
+			emit = c * 0.22;
+		} else if (v_atlas.x >= 1.9999) { // a shift light
 			float t = (v_atlas.x - 2.0);
 			float on = step(t * 0.55 + 0.42, show_revs);
 			vec3 c = t < 0.34 ? vec3(0.03, 1.0, 0.15) : t < 0.67 ? vec3(1.0, 0.05, 0.02) : vec3(0.12, 0.25, 1.0);

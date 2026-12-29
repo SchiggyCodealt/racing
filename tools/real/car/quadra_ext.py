@@ -13,7 +13,7 @@ from pieces import *
 import quadra_body as qb
 from quadra_body import SI, SC, WA, SH, BE, RC, CE
 
-SKIN = dict(tol=.0008, hmin=.009, hmax=.085, edge_tol=.0004, edge_hmax=.05)
+SKIN = dict(tol=.0008, hmin=.011, hmax=.09, edge_tol=.0004, edge_hmax=.05)
 RUBBER = 0x101113
 STEEL_WHITE = 0xe9e7df
 
@@ -42,8 +42,8 @@ def _skins(m, s, c):
 	for uv, w, closed in c.gaps:
 		q = surf.tidy(s, uv, .0015, .12, closed=closed)
 		P, N = s.ev(q), s.nor(q)
-		a, b = s.ev(s.offset(q, .014, False)), s.ev(s.offset(q, -.014, False))
-		p = sheet(np.stack([a - N * .014, b - N * .014], 0), angle=70, kind=MATTE, col=BLACK, name="shell.gap")
+		a, b = s.ev(s.offset(q, .007, False)), s.ev(s.offset(q, -.007, False))
+		p = sheet(np.stack([a - N * .015, b - N * .015], 0), angle=70, kind=MATTE, col=BLACK, name="shell.gap")
 		if (p.N.mean(0) @ N.mean(0)) < 0:
 			p.flip()
 		m.add(p, lod=1)
@@ -138,7 +138,7 @@ def _nose(m, s):
 		uv = surf.tidy(b, o, .0004, .03)
 		m.add(tube(b.ev(uv) + b.nor(uv) * .0005, .0032, 5, closed=True, kind=MATTE, col=RUBBER, name="nose.indicatorseal"), lod=1)
 	# the bumper: a black bar round the nose, rubber along its face
-	path = path_round(half([(.842, 1.846), (.830, 1.985), (.812, 2.068), (.60, 2.112), (0, 2.140)]), [0, .3, .055, .6, 0, .6, .055, .3, 0])
+	path = path_round(half([(.842, 1.846), (.830, 1.985), (.812, 2.068), (.60, 2.112), (0, 2.140)]), [0, .3, .055, .6, .6, .6, .055, .3, 0])
 	bar = [(-.03, .452), (.028, .452), (.036, .458), (.040, .468), (.040, .536), (.036, .546), (.028, .552), (-.05, .552)]
 	m.add(sweep_band(path, bar, kind=SATIN, col=0x141517, name="bumper.front"))
 	strip = [(.038, .486), (.049, .488), (.052, .494), (.052, .512), (.049, .518), (.038, .520)]
@@ -217,7 +217,7 @@ def _tail(m):
 	for k in (GLOSS,):
 		m.add(tube(np.array([(x, .642, at(x, .642)[0][2] - .000) for x in np.linspace(-.728, .728, 15)]), .0035, 6, kind=ACCENT, name="tail.line"))
 	# the bumper
-	path = path_round(half([(.843, -1.800), (.832, -1.955), (.816, -2.066), (.60, -2.092), (0, -2.108)]), [0, .3, .05, .5, 0, .5, .05, .3, 0])
+	path = path_round(half([(.843, -1.800), (.832, -1.955), (.816, -2.066), (.60, -2.092), (0, -2.108)]), [0, .3, .05, .5, .5, .5, .05, .3, 0])
 	bar = [(-.03, .455), (.026, .455), (.034, .461), (.038, .471), (.038, .545), (.034, .555), (.026, .561), (-.05, .561)]
 	m.add(sweep_band(path, bar, kind=SATIN, col=0x141517, name="bumper.rear"))
 	strip = [(.036, .490), (.047, .492), (.050, .498), (.050, .518), (.047, .524), (.036, .526)]
@@ -255,18 +255,18 @@ def _glass(m, s, c):
 		cabin.window(m, s, uv, name=nm)
 	for uv in c.sides:
 		cabin.window(m, s, uv, band=.016, name="window.side")
-	cabin.wiper(m, s, (.52, .715), (.18, .345), blade=.46)
-	cabin.wiper(m, s, (-.16, .760), (-.46, .420), blade=.44)
+	cabin.wiper(m, s, (.06, .778), (.49, .600), blade=.46)
+	cabin.wiper(m, s, (-.53, .738), (-.10, .640), blade=.44)
 	# rain gutters along the roof's edge, down the pillars
 	for sx in (1, -1):
-		uv = s.line(RC, .52, -1.36, sx, 70, dv=-.026)
+		uv = s.line(RC, .585, -1.41, sx, 80, dv=-.026)
 		uv = surf.tidy(s, uv, .0008, .09, closed=False)
 		P, N = s.ev(uv), s.nor(uv)
-		m.add(tube(P + N * .0030, .0052, 6, kind=SATIN, col=0x121316, name="trim.gutter", flat=.8))
+		m.add(tube(P + N * .0045, .0052, 6, kind=SATIN, col=0x121316, name="trim.gutter", flat=.8))
 		# the rubber along the doors' top
-		uv = surf.tidy(s, s.line(BE, .545, -1.02, sx, 40, dv=-.006), .0008, .12, closed=False)
+		uv = surf.tidy(s, s.line(BE, .545, -1.02, sx, 60, dv=.012), .0004, .05, closed=False)
 		P, N = s.ev(uv), s.nor(uv)
-		m.add(tube(P + N * .002, .0065, 6, kind=MATTE, col=RUBBER, name="trim.belt"))
+		m.add(tube(P + N * .0052, .0062, 6, kind=MATTE, col=RUBBER, name="trim.belt"))
 	# the heated rear window's lines, tape across the windscreen's top: a sun strip
 	for i in range(7):
 		k = i / 6
@@ -275,7 +275,7 @@ def _glass(m, s, c):
 		uv = s.top([(a * x, z - .045 * (1 - (a * x / .62) ** 2)) for a in np.linspace(-1, 1, 9)])
 		m.add(tube(s.ev(uv) - s.nor(uv) * .0045, .0008, 3, kind=MATTE, col=0x3a1d12, name="window.wire"), lod=1)
 	bow = lambda x: .072 * (1 - (abs(x) / .65) ** 2)
-	o = s.top(densify([(x, .200 + bow(x)) for x in np.linspace(-.572, .572, 25)] + [(x, .262 + bow(x)) for x in np.linspace(.585, -.585, 25)], .03))
+	o = s.top(densify([(x, .200 + bow(x)) for x in np.linspace(-.572, .572, 25)] + [(x, .236 + bow(x)) for x in np.linspace(.580, -.580, 25)], .03))
 	for p in surf.trim(s, only=o, offset=-.0012, flange=None, tol=.001, hmin=.02, hmax=.09, kind=ACCENT, name="window.strip"):
 		m.add(p)
 		q = p.copy().flip()

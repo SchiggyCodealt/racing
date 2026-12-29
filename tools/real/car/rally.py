@@ -117,8 +117,11 @@ def loft(stations, soft, bulge=None, na=6, nf=None, h=.11, nc=7):
 class Body(surf.Skin):
 	"""A Skin made by loft(): s.col[j] = v of feature j on the left side."""
 
-	def __init__(self, stations, soft, fair=.0003, **kw):
+	def __init__(self, stations, soft, fair=.0003, fit=None, **kw):
 		net, at = loft(stations, soft, **kw)
+		if fit is not None:
+			net = fit(net)
+		self.net = net
 		super().__init__(net, fair)
 		self.col = np.interp(at, np.arange(len(self.v)), self.v)
 
@@ -161,8 +164,37 @@ def path_round(pts, r, h=.05, n=7):
 		k = int(math.ceil(np.linalg.norm(a - q[-1]) / h))
 		b = q[-1]
 		q += [b + (a - b) * j / k for j in range(1, k)] + [a]
-	q = np.array(q)
-	return q[np.r_[True, np.linalg.norm(np.diff(q, axis=0), axis=1) > 1e-4]]
+	k = [q[0]]
+	for a in q[1:-1]:
+		if min(np.linalg.norm(a - k[-1]), np.linalg.norm(a - q[-1])) > .0035:
+			k.append(a)
+	return np.array(k + [q[-1]])
+
+
+def inner_edge(path, d):
+	"""The path (x, z) moved inwards by d: z of it at |x|, for fit_end()."""
+	P = np.asarray(path, float)
+	t = norm(np.gradient(P, axis=0))
+	n = np.stack([t[:, 1], -t[:, 0]], 1)
+	if (n * (P - P.mean(0))).sum() < 0:
+		n = -n
+	q = P - n * d
+	q = q[q[:, 0] >= -1e-6]
+	q = q[np.argsort(q[:, 0], kind="stable")]
+	i = int(np.argmax(np.abs(q[:, 0]) >= q[:, 0].max() - 1e-9))
+	return lambda x: np.interp(np.abs(x), q[:i + 1, 0], q[:i + 1, 1])
+
+
+def fit_end(net, end, edge, side, reach=.16):
+	"""Pulls the net's first (end = 0) or last (-1) row to z = edge(x) on top and z = side at the sides, fading out over `reach`."""
+	N = net.copy()
+	row = net[end]
+	want = np.where(np.abs(row[:, 0]) > np.abs(row[:, 0]).max() - .03, side, edge(row[:, 0]))
+	d = want - row[:, 2]
+	k = np.clip(1 - np.abs(net[:, :, 2] - row[None, :, 2]) / reach, 0, 1)
+	k = k * k * (3 - 2 * k)
+	N[..., 2] += k * d[None]
+	return N
 
 
 def half(pts):
@@ -613,3 +645,244 @@ def rig(hip, lean, wheel_c, tilt, wheels, R=.170, **more):
 	rg["elbows"] = [rigs.ik(rg["shoulders"][i], rg["hands"][i], rigs.UPPER_ARM, rigs.FOREARM, rg["poles"][i]) for i in range(2)]
 	rg["R"] = R
 	return rg
+
+
+# =============================================================================
+# the inside of a rally car
+# =============================================================================
+
+SHELL = 0x8f9094 # the painted steel inside
+
+def _panel(m, G, n, kind=SATIN, col=SHELL, angle=50, name="cabin.panel", **kw):
+	"""A sheet through a grid of points, turned to face n."""
+	p = sheet(np.array(G, float), angle=angle, kind=kind, col=col, name=name)
+	if p.N.mean(0) @ np.asarray(n, float) < 0:
+		p.flip()
+	m.add(p, **kw)
+	return p
+
+
+def floor(m, x=.80, z1=.94, z0=-1.12, y=.232, toe=(.80, .46), foot=.47, tunnel=(.115, .36), col=SHELL, wheel=.80, back=.93, name="cabin.floor"):
+	"""The floor with its tunnel, the toe board, the walls beside the footwells, the bulkhead behind."""
+	tw, ty = tunnel
+	zs = np.linspace(z1, z0, 9)
+	prof = [(x, y + .10), (x - .02, y), (tw + .045, y), (tw + .012, ty - .02), (tw - .02, ty)]
+	prof = prof + [(-a, b) for a, b in prof[::-1]]
+	r = np.array(round_poly(prof, [0, .03, .03, .02, .02, .02, .02, .03, .03, 0], 3))
+	_panel(m, [[(a, b, z) for a, b in r] for z in zs], (0, 1, 0), col=col, name=name)
+	# the toe board and the engine's bulkhead
+	_panel(m, [[(a, y - .01, z1 - .16) for a in (-foot, foot)], [(a, y + .10, z1) for a in (-foot, foot)], [(a, .90, z1 + .02) for a in (-foot, foot)]], (0, .3, -1), col=0x2a2c30, name=name)
+	for sx in (1, -1):
+		_panel(m, [[(sx * foot, b, z) for z in (z1 + .02, wheel)] for b in (y - .01, .90)], (-sx, 0, 0), col=0x2a2c30, name=name)
+		_panel(m, [[(sx * a, b, wheel) for a in (foot, x + .05)] for b in (y - .01, .90)], (0, 0, -1), col=0x2a2c30, name=name)
+	_panel(m, [[(a, b, z0 - (b - y) * .12) for a in np.linspace(-x - .02, x + .02, 3)] for b in (y - .02, back)], (0, 0, 1), col=col, name=name)
+
+
+def inner_arch(m, c, r, xi, xo, sx, col=SHELL, name="cabin.arch"):
+	"""A rear wheel house as it stands in the cabin."""
+	a = np.linspace(0, math.pi, 13)
+	p = np.stack([c[0] + r * np.cos(a), c[1] + r * np.sin(a)], 1)
+	p = np.concatenate([p, [(c[0] - r, .22), (c[0] + r, .22)]])
+	q = prism(p, xo - xi, .025, axis="x", seg=2, kind=SATIN, col=col, name=name)
+	m.add(q.move(sx * (xi + xo) / 2), lod=2)
+
+
+def door_card(m, x, z0, z1, y0, y1, sx, col=0x46484d, lean=.012, handle=True, kind=FABRIC, name="door.card"):
+	"""The door's inside: a flat card with a pocket, a pull, a winder, screws."""
+	X = lambda y: sx * (x - lean * (y - y0) / (y1 - y0))
+	o = np.array(rrect(abs(z1 - z0), y1 - y0, .03, 4)) + [(z0 + z1) / 2, (y0 + y1) / 2]
+	v, f = tri2d(o)
+	p = Part(np.c_[[X(b) for b in v[:, 1]], v[:, 1], v[:, 0]], f, angle=40, kind=kind, col=col, name=name)
+	if p.N[:, 0].mean() * sx > 0:
+		p.flip()
+	m.add(p)
+	m.add(tube(np.c_[[X(b) - sx * .001 for b in o[:, 1]], o[:, 1], o[:, 0]], .005, 5, closed=True, kind=MATTE, col=0x0f1012, name=name), lod=2)
+	if not handle:
+		return
+	zc = z0 + (z1 - z0) * .62
+	yb = y0 + (y1 - y0) * .30
+	m.add(rbox(.045, .13, .46, .012, 2, kind=MATTE, col=0x141518, name="door.pocket").move(X(yb) - sx * .020, yb, zc), lod=2)
+	yh = y0 + (y1 - y0) * .72
+	m.add(tube(spline([(X(yh), yh, zc - .10), (X(yh) - sx * .045, yh, zc - .085), (X(yh) - sx * .045, yh, zc + .085), (X(yh), yh, zc + .10)], 12), .010, 8, kind=FABRIC, col=0xb02318, name="door.pull"))
+	m.add(cyl(.026, .012, 20, .003, "x", kind=METAL, col=0x8d9096, name="door.latch").move(X(yh + .06), yh + .06, z1 - (z1 - z0) * .10))
+	m.add(rbox(.012, .018, .09, .004, 1, kind=METAL, col=0xb4b7bd, name="door.latch").move(X(yh + .06) - sx * .014, yh + .06, z1 - (z1 - z0) * .10 - .03))
+
+
+def cage(m, hoop_z, hoop, roof, front, back, col=0x2b2d31, door=True, r=.020, x_door=.74, sill=.30, arch=0.0, kind=GLOSS):
+	"""hoop: [(x, y)] half of the main hoop from its foot to the middle; roof: [(x, y, z)] its corner, the front corner, front: the
+	A-pillar bar down to its foot; back: the stays' feet (x, y, z)."""
+	import cabin as cb
+	h = [(x, y, hoop_z) for x, y in hoop]
+	k = dict(r=r, col=col, kind=kind)
+	cb.cage(m, [h + [(-x, y, z) for x, y, z in h[::-1]]], bend=.09, **k)
+	top = h[-2] # (its corner)
+	for sx in (1, -1):
+		s = np.array([sx, 1, 1])
+		a = (np.array(top) - [.016, .014, 0]) * s
+		cb.cage(m, [[a] + [np.array(q) * s for q in roof] + [np.array(q) * s for q in front]], bend=.07, **k)
+		cb.cage(m, [[a, np.array(back) * s]], **{**k, "r": r * .9})
+		if door:
+			fy = front[-1][1]
+			zf = front[-1][2] - .06
+			cb.cage(m, [[(sx * x_door, sill + .04, hoop_z), (sx * x_door, .56, zf)], [(sx * x_door, .60, hoop_z), (sx * x_door, sill + .06, zf)]], **{**k, "r": r * .85})
+	f = np.array(roof[-1])
+	u = f + [-.13, arch, -.005]
+	cb.cage(m, [[f, u, u * [-1, 1, 1], f * [-1, 1, 1]] if arch else [f, f * [-1, 1, 1]]], **{**k, "r": r * .9})
+	cb.cage(m, [[np.array(top) - [.04, .02, 0], np.array([-hoop[0][0], hoop[0][1] + .12, hoop_z])], [np.array(top) - [.03, .015, 0], f * [-1, 1, 1] + [.03, .003, 0]]], **{**k, "r": r * .85})
+	for sx in (1, -1):
+		p, q = np.array(h[-2]) * [sx, 1, 1], np.array(h[-3]) * [sx, 1, 1]
+		cb.pad(m, p + (q - p) * .28, p + (q - p) * .85, .031)
+
+
+def seat(m, rg, hip=None, empty=False, col=None, belts=0xc4161f):
+	"""A bucket seat; an empty one gets its cushion shown and the belts laid over it."""
+	import cockpit
+	r = dict(rg)
+	if hip is not None:
+		r["hip"] = np.array(hip, float)
+	M = Model()
+	cockpit.seat(M, r)
+	for p in M.parts:
+		if col is not None and p.name == "seat.shell":
+			p.set(col=col)
+		m.add(p)
+	hip, u, f = r["hip"], r["u"], r["f"]
+	for sx in (1, -1): # its rails and side mounts
+		m.add(rbox(.012, .10, .42, .004, 1, kind=SATIN, col=0x3b3d42, name="seat.mount").move(hip[0] + sx * .205, hip[1] - .135, hip[2] + .10), lod=2)
+	if empty:
+		X = np.array([1.0, 0, 0])
+		at = lambda a, b=0.0, x=0.0: hip + u * a + f * b + X * x
+		for sx in (1, -1):
+			c = spline([at(.50, -.10, sx * .075), at(.40, -.084, sx * .078), at(.25, -.090, sx * .080), at(.10, -.086, sx * .070), at(-.02, -.02, sx * .055), at(-.055, .12, sx * .05)], 14)
+			m.add(strip(c + X * .024, c - X * .024, .003, kind=FABRIC, col=belts, name="seat.belt"))
+			c = spline([at(-.02, -.02, sx * .20), at(-.04, .06, sx * .17), at(-.055, .14, sx * .11), at(-.056, .17, sx * .05)], 9)
+			d = norm(np.cross(np.gradient(c, axis=0), u))
+			m.add(strip(c + d * .023, c - d * .023, .003, kind=FABRIC, col=belts, name="seat.belt"))
+		m.add(cyl(.030, .014, 24, .004, "y", kind=METAL, col=0xb4b7bd, name="seat.buckle").move(*(at(-.050, .165))))
+
+
+def round_wheel(m, rg, spokes=3, col=0x141416, marker=0xf2b705, dish=.045, pad=None, spoke_col=0x2b2d31, grip=.0155, flat=False, holes=True):
+	"""A round steering wheel of radius rg["R"], its frame as cockpit.steering_wheel's (z away from the driver)."""
+	R = rg["R"]
+	W = Model()
+	a = np.linspace(0, 2 * math.pi, 57)[:-1]
+	rad = np.full(len(a), R)
+	P = np.c_[np.cos(a) * rad, np.sin(a) * rad, np.zeros(len(a))]
+	if flat:
+		P[:, 1] = np.maximum(P[:, 1], -R * .80)
+	W.add(tube(P, grip, 12, closed=True, up=(0, 0, 1), kind=MATTE, col=col, name="swheel.rim"))
+	if marker is not None:
+		b = np.linspace(-.075, .075, 5) + math.pi / 2
+		W.add(tube(np.c_[np.cos(b) * R, np.sin(b) * R, np.zeros(5)], grip + .0008, 12, up=(0, 0, 1), kind=FABRIC, col=marker, name="swheel.marker"))
+	ang = [math.pi, 0, -math.pi / 2] if spokes == 3 else [math.pi * .97, math.pi * .03, -math.pi * .36, -math.pi * .64]
+	for t in ang:
+		r = np.linspace(.040, R - .004, 7)
+		z = dish * (1 - np.clip((r - .045) / (R - .055), 0, 1) ** 1.5)
+		w = np.interp(r, [.04, .08, R], [.026, .021, .016])
+		d, e = np.array([math.cos(t), math.sin(t), 0]), np.array([-math.sin(t), math.cos(t), 0])
+		c = d * r[:, None] + np.c_[np.zeros((7, 2)), z]
+		W.add(strip(c + e * w[:, None], c - e * w[:, None], .0045, kind=BRUSHED, col=spoke_col, name="swheel.spoke"))
+		if holes:
+			for k in (.42, .60, .78):
+				p = d * (R * k) + [0, 0, np.interp(R * k, r, z) - .0028]
+				W.add(cyl(.0085 - .003 * (k - .4) * 2, .0006, 14, 0, "z", kind=MATTE, col=0x050506, name="swheel.hole", caps=(True, True)).move(*p), lod=1)
+	W.add(cyl(.050, .012, 32, .003, "z", kind=SATIN, col=0x17181b, name="swheel.hub").move(0, 0, dish + .002))
+	for i in range(6):
+		t = i * math.pi / 3 + .5
+		W.add(cyl(.0045, .004, 10, .001, "z", kind=METAL, col=0x9a9da3, name="swheel.bolt", bseg=1).move(math.cos(t) * .040, math.sin(t) * .040, dish - .006), lod=1)
+	W.add(cyl(.027, .014, 26, .005, "z", kind=GLOSS, col=0x0c0c0e if pad is None else pad, name="swheel.horn").move(0, 0, dish - .009))
+	W.add(cyl(.032, .05, 22, .004, "z", kind=SATIN, col=0x26282d, name="swheel.hub").move(0, 0, dish + .030))
+	for p in W.parts:
+		m.add(p.xf(rg["wheel_basis"], rg["wheel_c"]), bone=STEERING)
+
+
+def column(m, rg, l=.42, stalks=True):
+	"""The steering column in its square shroud, with the stalks."""
+	B, c = rg["wheel_basis"], rg["wheel_c"]
+	z = B[:, 2]
+	at = lambda x, y, d: c + B @ np.array([x, y, d])
+	m.add(rbox(.085, .075, .20, .014, 2, kind=MATTE, col=0x17181b, name="dash.column").xf(B, c + z * .200))
+	m.add(tube([c + z * .10, c + z * l], .020, 12, kind=METAL, col=0x55585e, name="dash.column"))
+	if stalks:
+		for sx in (1, -1):
+			m.add(tube(spline([at(sx * .035, .0, .125), at(sx * .10, .010, .118), at(sx * .150, .018, .098)], 7), [.006, .0055, .005, .005, .0055, .0065, .007], 8, kind=MATTE, col=0x101113, name="dash.stalk"))
+
+
+def dial(m, c, F, r, k, rim=0x9a9da3, name="dash.dial"):
+	"""A round instrument at c, F: its frame (z to the driver); k: which face (car_real.gdshader: 0 revs, 1 speed, 2 boost, 3 oil, 4 water)."""
+	c = np.asarray(c, float)
+	b = lathe([(-.012, r * 1.10), (.004, r * 1.10), (.0075, r * 1.06), (.0060, r * .985), (-.004, r * .965)][::-1], 34, "z", kind=SATIN, col=0x0b0c0e, name=name + ".bezel", angle=60)
+	ring = lathe([(.0066, r * 1.06), (.0082, r * 1.03), (.0062, r * .985)][::-1], 34, "z", kind=METAL, col=rim, name=name + ".ring", angle=70)
+	for q in (b, ring):
+		if q.N[:, 2].mean() < 0:
+			q.flip()
+		m.add(q.xf(F, c))
+	o = ellipse(r * .975, r * .975, 28)
+	v, f = tri2d(o)
+	d = Part(np.c_[v, np.full(len(v), -.003)], f, uv=np.c_[3.0 + k + .5 + v[:, 0] / (2 * r) * .97, .5 - v[:, 1] / (2 * r) * .97], angle=40, kind=DISPLAY, col=0x05070a, name=name)
+	m.add(d.xf(F, c))
+
+
+def facing(tilt=.0, turn=0.0):
+	"""A frame looking back at the driver: x to his right (as he reads), y up, leaning back by `tilt`, turned by `turn` to the left."""
+	return rot("y", turn) @ rot("x", tilt) @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]])
+
+
+def lever(m, foot, top, knob=.021, col=0x111113, boot=True, name="lever.gear"):
+	"""A gear lever with its gaiter and knob."""
+	a, b = np.array(foot, float), np.array(top, float)
+	d = norm(b - a)
+	m.add(tube([a, b], .0075, 8, kind=METAL, col=0x9a9da3, name=name))
+	k = lathe([(knob * 1.05, 0), (knob * .95, knob * .5), (knob * .45, knob * .95), (0, knob), (-knob * .7, knob * .72), (-knob * 1.15, knob * .42)], 18, "z", kind=GLOSS, col=col, name=name, angle=80)
+	if (k.N * k.P).sum() < 0:
+		k.flip()
+	m.add(k.xf(frame(d, (0, 0, 1)), b))
+	if boot:
+		g = lathe([(.085, .012), (.060, .020), (.055, .030), (.035, .034), (.030, .046), (.008, .054), (.0, .070)], 16, "z", kind=FABRIC, col=0x17181a, name=name + ".boot", angle=50)
+		if (g.N * g.P * [1, 1, 0]).sum() < 0:
+			g.flip()
+		m.add(g.xf(frame((0, 1, 0), (0, 0, 1)), a - [0, .0, 0]))
+
+
+def handbrake(m, foot, l=.34, lean=.10, name="lever.brake"):
+	"""The hydraulic handbrake: an upright alloy lever with its cylinder and hose, a red grip."""
+	a = np.array(foot, float)
+	u = np.array([0, math.cos(lean), math.sin(lean)])
+	m.add(rbox(.060, .014, .17, .003, 1, kind=METAL, col=0x55585e, name=name).move(*a))
+	for sx in (1, -1):
+		m.add(plate(round_poly([(-.045, 0), (.05, 0), (.018, .075), (-.018, .075)], .008, 3), .004, .001, kind=METAL, col=0x8d9096, name=name).move(a[0] + sx * .020, a[1] + .005, a[2]))
+	m.add(tube([a + u * .02, a + u * l], [.011, .009], 8, kind=METAL, col=0xb9bdc4, name=name))
+	m.add(tube([a + u * (l - .13), a + u * (l - .005), a + u * (l + .004)], [.0155, .0165, .010], 12, kind=FABRIC, col=0xb02318, name=name))
+	c = a + np.array([0, .040, .030])
+	m.add(tube([c, c + [0, -.004, .11]], .0135, 10, kind=METAL, col=0xc9ccd2, name=name))
+	m.add(tube(spline([c + [0, 0, .11], c + [-.01, .01, .16], c + [-.02, -.03, .24]], 7), .004, 5, kind=MATTE, col=0x0f1011, name=name), lod=1)
+
+
+def extinguisher(m, c, turn=0.0, name="kit"):
+	"""The Racer's bottle, lying at c."""
+	import cockpit
+	M = Model()
+	cockpit.kit(M, None)
+	o = np.array([-.300, .195, .10])
+	for p in M.parts:
+		if p.name in ("kit.bottle", "kit.strap", "kit.valve", "kit.label"):
+			p.P = p.P - o
+			m.add(p.xf(rot("y", turn), c), lod=p.lod | 2)
+
+
+def box(m, c, size, F=None, col=0x1b1c1f, kind=SATIN, r=.006, region=None, lw=None, name="kit.unit"):
+	"""A box with a label on its face (z of F)."""
+	from cockpit import label
+	F = np.eye(3) if F is None else F
+	m.add(rbox(size[0], size[1], size[2], r, 2, kind=kind, col=col, name=name).xf(F, c))
+	if region is not None:
+		h = (region[3] - region[2]) * atlas.H / ((region[1] - region[0]) * atlas.W)
+		w = lw or size[0] * .8
+		m.add(label(w, w * h, region, name=name + "label").xf(F, np.asarray(c) + F @ np.array([0, 0, size[2] / 2 + .0008])))
+
+
+def map_light(m, a, b, name="kit.maplight"):
+	"""The co-driver's lamp on its bent neck."""
+	a, b = np.array(a, float), np.array(b, float)
+	m.add(tube(spline([a, a + [0, .06, -.02], (a + b) / 2 + [0, .06, 0], b + [0, .02, 0], b], 14), .0045, 6, kind=SATIN, col=0x0f1012, name=name))
+	m.add(cyl(.014, .032, 14, .004, "y", kind=SATIN, col=0x0f1012, name=name).move(*b))
