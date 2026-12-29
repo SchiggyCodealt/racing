@@ -29,6 +29,7 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
 | `wheels.py`, `cockpit.py`, `driver.py`, `rig.py` | the wheels with brakes and suspension; the cockpit; the driver; where they all are |
 | `racer_body.py`, `racer_ext.py`, `racer.py` | the Racer: its skin's net and openings; its outside; all put together, its decals, side view and the AI fleet's simple shape |
 | `cabin.py` | closed cabins: windows, lining, roll cage, dashboard, wipers, the inside mirror |
+| `rally.py` | the rally cars' kit: a body from its feature lines, box arches, gravel tyres, lamps, mud flaps, a scoop, cage, seats, levers, round dials; `far_wheel` for `bake.far()` (a car's own coarse levels, `"small": True`) |
 | `atlas.py` | a car's texture: lettering, its number, labels, the displays, the helmet |
 | `bake.py` | joins the parts, bakes ambient occlusion into the vertices, writes `car.bin` + `car.json` |
 | `pack_car.gd` | levels of detail, the lighter meshes, the resource |

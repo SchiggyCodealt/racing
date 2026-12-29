@@ -368,7 +368,7 @@ class Flare:
 		self.C = np.stack([c[0] + rx * np.cos(self.phi), c[1] + ry * np.sin(self.phi)], 1)
 		self.slope, self.rb, self.lean = slope, rb, lean
 
-	def part(self, sx, lip=.030, r=.006, **kw):
+	def part(self, sx, lip=.030, r=.006, coarse=False, **kw):
 		s = self.s
 		m = len(self.O)
 		uv = s.side(self.O, 1)
@@ -390,6 +390,8 @@ class Flare:
 			a, b = p + u / lu * du, p + v / lv * dv
 			return [(1 - t) ** 2 * a + 2 * t * (1 - t) * p + t * t * b for t in np.linspace(0, 1, n)]
 		rows = [A, A0] + arc(B, A0, C, self.rb, 5) + [B * .35 + C * .65] + arc(C, B, D, r, 4) + [D]
+		if coarse: # (for the coarse levels: its corners alone)
+			rows = [A0, B, C, D]
 		G = np.stack(rows, 0)
 		p = sheet(G, angle=48, **{**dict(kind=PAINT, name="body.flare"), **kw})
 		if (p.N * [1, 0, 0]).sum() < 0:

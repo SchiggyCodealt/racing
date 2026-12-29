@@ -91,11 +91,11 @@ def decals():
 		h = w * (region[3] - region[2]) * a.H / ((region[1] - region[0]) * a.W)
 		return [[c, d_, w / 2, h / 2], list(region), [mode, lo, hi, 0]]
 	return [
-		d(0, .175, .690, .300, a.ROUNDEL, .7, .93), d(1, 0, 1.560, .30, a.ROUNDEL, .5, 1.0), d(2, 0, -.98, .36, a.ROUNDEL, 1.2),
+		d(0, .175, .705, .300, a.ROUNDEL, .7, .93), d(1, 0, 1.600, .25, a.ROUNDEL, .5, 1.0), d(2, 0, -.98, .36, a.ROUNDEL, 1.2),
 		d(0, 1.305, .7600, .19, a.WORDMARK_DARK, .9), d(0, -1.250, .8300, .19, a.WORDMARK_DARK, .9),
 		d(0, -.30, .400, .20, a.TYRES, .7, .93), d(0, .47, .800, .17, a.OIL, .7, .93),
 		d(1, -.60, 1.18, .07, a.ESTOP, .5, 1.05), d(1, -.52, 1.18, .07, a.KILL, .5, 1.05),
-		d(1, .47, 1.72, .09, a.TOW, .5, 1.0), d(0, .56, .895, .07, a.CHECK, .7, .93), d(0, -1.640, .715, .09, a.FUEL, .7, .93)]
+		d(1, .47, 1.72, .09, a.TOW, .5, 1.0), d(0, .56, .895, .07, a.CHECK, .7, .93), d(0, -1.640, 1.075, .08, a.FUEL, .5, .93)]
 
 
 def side_view(m):
@@ -124,7 +124,7 @@ def side_view(m):
 	return out
 
 
-FAR_SKIP = ("wheel", "nose.slat", "nose.box", "nose.housing", "nose.unit", "nose.line", "dam.duct", "dam.bar", "dam.blade", "dam.mesh", "dam.core", "dam.tow", "tail.lamp", "tail.glass", "tail.middle", "tail.box", "tail.slat", "tail.tow",
+FAR_SKIP = ("wheel", "nose.slat", "nose.box", "nose.housing", "nose.unit", "nose.line", "dam.duct", "dam.bar", "dam.blade", "dam.mesh", "dam.core", "dam.tow", "tail.lamp", "tail.glass", "tail.middle", "tail.box", "tail.slat", "tail.tow", "tail.fin",
 	"shell", "cowl", "cabin.head", "window", "dash.dial", "dash.trip", "dash.vent", "mirror.inside", "wing.bolt", "hub", "arm", "pod.lamp.leg", "pod.lamp.rib", "under.guard", "small", "flap.bolt", "spare", "flare")
 
 
@@ -141,6 +141,9 @@ def coarse(m, s):
 			m.add(p, lod=bit)
 		def patch(b, uv, kind, col, lift, name):
 			m.add(surf.trim(b, only=uv, offset=lift, **{**kw, "kind": kind, "col": col}, name=name), lod=bit)
+		for f in qb.flares(s, 16 if bit == bake.FAR else 10):
+			for sx in (1, -1):
+				m.add(f.part(sx, coarse=True, name="body.far"), lod=bit)
 		patch(s, c.cowl, SATIN, 0x0e0f11, -.002, "cowl.far")
 		for v in c.vents:
 			patch(s, v, SATIN, 0x0e0f11, .003, "cowl.far")
@@ -156,7 +159,7 @@ def coarse(m, s):
 		for i, (q, r, w, f) in enumerate(WHEELS):
 			rally.far_wheel(m, np.array(q), r, w, i, r * .585, bit, 12, GOLD, 20 if bit == bake.FAR else 14, wide=.42, hub=.30)
 	inside = dict.fromkeys(("dash", "seat", "cabin", "door", "swheel", "driver", "under", "well"), .30)
-	bake.far(m, 9500, 3700, skip=FAR_SKIP, given=("body.skin", "body.nose", "body.tail"), weight={**inside, "pod": 1.2, "helmet": .6, "cage": .5, "body.flare": 1.2, "tail": .8})
+	bake.far(m, 9500, 3700, skip=FAR_SKIP, given=("body.skin", "body.nose", "body.tail", "body.flare"), weight={**inside, "pod": 1.2, "helmet": .6, "cage": .5, "tail": .8})
 
 
 def fleet(m, s):

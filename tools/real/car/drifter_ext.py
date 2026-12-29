@@ -284,20 +284,20 @@ def _glass(m, s, c):
 		m.add(q.set(kind=MATTE, col=0x0a0a0b))
 
 
-def _film(m, s, c, sx, poly, kind, col=None, lift=.0006, name="trim.stripe"):
+def _film(m, s, c, sx, poly, kind, col=None, lift=.0011, name="trim.stripe"):
 	uv = s.side(densify(np.array(poly, float), .03), sx)
 	kw = dict(kind=kind, name=name)
 	if col is not None:
 		kw["col"] = col
-	for p in surf.trim(s, only=uv, gaps=c.gaps, offset=lift, flange=None, tol=.0012, hmin=.012, hmax=.12, edge_hmax=.12, r=.0014, **kw):
+	for p in surf.trim(s, only=uv, gaps=c.gaps, offset=lift, flange=None, tol=.0006, hmin=.012, hmax=.09, edge_hmax=.09, r=.0014, **kw):
 		m.add(p)
 
 
 def _sides(m, s, c):
 	for sx in (1, -1):
 		# slashes across the door, rising to the tail
-		_film(m, s, c, sx, [(.640, .315), (.360, .315), (-.560, .860), (-.660, .860), (-.660, .825)], ACCENT)
-		_film(m, s, c, sx, [(.325, .315), (.255, .315), (-.560, .798), (-.560, .839)], GLOSS, 0xf4f4f2)
+		_film(m, s, c, sx, [(.640, .315), (.315, .315), (-.660, .850), (-.660, .872)], ACCENT)
+		_film(m, s, c, sx, [(.262, .315), (.205, .315), (-.660, .790), (-.660, .821)], GLOSS, 0xf4f4f2)
 		# the sill: a black skirt with a fin
 		P = np.array([[.852, .205, z] for z in np.linspace(.735, -.665, 9)])
 		sec = [(-.05, -.012), (.022, -.012), (.045, -.006), (.048, .004), (.030, .012), (.018, .030), (.012, .062), (-.02, .070)]
@@ -405,7 +405,7 @@ def _small(m, s):
 		m.add(cyl(.018, .016, 16, .005, "y", kind=MATTE, col=0x0e0e10, name="small.aerial").move(p[0], p[1] + .006, p[2]))
 		m.add(tube([p, p + [0, h * .5, -h * .22], p + [0, h * .97, -h * .52]], [.0034, .0024, .0014], 6, kind=MATTE, col=0x0e0e10, name="small.aerial"))
 	# the fuel's cap on the right
-	p, n = side_at(-1.640, .800, -1)
+	p, n = side_at(-1.480, 1.105, -1)
 	F = frame(n)
 	m.add(cyl(.056, .006, 32, .002, "z", kind=SATIN, col=0x141517, name="small.fuel").xf(F, p))
 	m.add(cyl(.047, .010, 32, .003, "z", kind=BRUSHED, col=0xa9adb3, name="small.fuel").xf(F, p + n * .001))

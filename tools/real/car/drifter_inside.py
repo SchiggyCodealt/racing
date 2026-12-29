@@ -47,10 +47,11 @@ def _shell(m, s, c):
 		rally.inner_arch(m, qb.REAR, .480, .560, .86, sx)
 		rail = lambda d: [(.797, .895 + d), (.790, .917 + d), (.758, .929 + d), (.747, .948 + d), (.750, .972 + d), (.774, .978 + d)]
 		rally.door_card(m, .806, -.556, .740, .252, .912, sx, rail=rail(-.028))
-		rally.door_card(m, .812, -1.880, -.566, .252, .942, sx, rail=rail(.012), handle=False, col=SHELL, name="door.rear")
+		rally.door_card(m, .812, -1.700, -.566, .252, .942, sx, rail=rail(.012), handle=False, col=SHELL, name="door.rear")
+		_panel(m, [[(sx * a, y, z) for a, z in ((.806, -1.698), (.770, -1.800), (.735, -1.890))] for y in np.linspace(.465, .985, 5)], (-sx, 0, 0), name="door.rear")
 		m.add(rbox(.10, .09, 1.70, .02, 2, kind=SATIN, col=SHELL, name="cabin.sill").move(sx * .805, .252, -.05), lod=2)
 	rally.cage(m, -.600, [(.700, .27), (.705, .92), (.572, 1.318), (0, 1.352)], [(.552, 1.288, .070)], [(.700, .960, .690), (.710, .28, .760)], (.560, .640, -1.560), col=0xdedfe0, x_door=.735, arch=.045)
-	cabin.cage(m, [[(.540, 1.255, -.735), (-.560, .720, -1.500)], [(-.540, 1.255, -.735), (.560, .720, -1.500)]], r=.017, col=0xdedfe0, kind=GLOSS)
+	cabin.cage(m, [[(.540, 1.255, -.735), (-.560, .800, -1.500)], [(-.540, 1.255, -.735), (.560, .800, -1.500)]], r=.017, col=0xdedfe0, kind=GLOSS)
 
 
 def _dash(m, rg):
@@ -122,8 +123,8 @@ def TRIP():
 
 def _things(m, rg):
 	cockpit.pedals(m, rg)
-	rally.seat(m, rg, wings=.13)
-	rally.seat(m, rg, hip=(-.29, .425, -.32), empty=True, wings=.13, belts=0xff9f1c)
+	rally.seat(m, rg, wings=.09, kind=SATIN)
+	rally.seat(m, rg, hip=(-.29, .425, -.32), empty=True, wings=.09, belts=0xff9f1c, kind=SATIN)
 	# the sequential lever and the handbrake stand side by side next to the wheel
 	m.add(rbox(.11, .10, .22, .012, 2, kind=METAL, col=0x55585e, name="lever.box").move(.030, .400, .190))
 	rally.lever(m, (.010, .440, .200), (.050, .800, .150), knob=.023, col=0xe8e8e4, boot=False)
@@ -141,7 +142,7 @@ def _things(m, rg):
 	# the spare wheel, leaning on the boot's floor, strapped down
 	import drifter
 	T = rot("x", -.42) @ rot("z", math.pi / 2)
-	at = np.array([0, .735, -1.330])
+	at = np.array([0, .715, -1.330])
 	for p in [decimate(merge(rally.gravel_tyre(.355, .230, .215, rows=3, around=22, seg=30)), 1500), decimate(merge([q for q in drifter.rim(.230, .215, 1)]), 1500)]:
 		p.tex = False
 		m.add(p.xf(T, at).set(name="spare.wheel"))
@@ -151,4 +152,4 @@ def _things(m, rg):
 		p = [at + n * .070 + e * .05, at + n * .128 + e * .20, at + n * .128 + e * .335, at + n * .06 + e * .372, at - n * .06 + e * .372]
 		m.add(tube(np.array(p), .012, 6, kind=FABRIC, col=0xff9f1c, name="spare.strap", flat=.25, up=n))
 	m.add(cyl(.055, .02, 20, .004, "x", kind=METAL, col=0x8d9096, name="spare.nut").xf(T, at + n * .075))
-	m.add(rbox(.30, .16, .40, .02, 2, kind=SATIN, col=0x3b3d42, name="spare.cradle").move(0, .545, -1.33), lod=2)
+	m.add(rbox(.30, .16, .40, .02, 2, kind=SATIN, col=0x3b3d42, name="spare.cradle").move(0, .530, -1.33), lod=2)
