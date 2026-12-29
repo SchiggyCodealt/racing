@@ -31,6 +31,7 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
 | `apex*.py`, `sarthe*.py` | the Apex (a single-seater: a tub and a cover as two skins, halo, wings) and the Sarthe (a closed prototype: body and cabin as two skins) |
 | `aero.py` | what those two share: wing elements lofted from sections, wishbones with a wing's section, spoked rims with an aero ring, a part cut into two kinds along a line |
 | `cabin.py` | closed cabins: windows, lining, roll cage, dashboard, wipers, the inside mirror |
+| `rally.py` | the rally cars' kit: a body from its feature lines, box arches, gravel tyres, lamps, mud flaps, a scoop, cage, seats, levers, round dials; `far_wheel` for `bake.far()` (a car's own coarse levels, `"small": True`) |
 | `atlas.py` | a car's texture: lettering, its number, labels, the displays, the helmet |
 | `bake.py` | joins the parts, bakes ambient occlusion into the vertices, writes `car.bin` + `car.json` |
 | `pack_car.gd` | levels of detail, the lighter meshes, the resource |

@@ -9,6 +9,7 @@ import quadra_ext
 import quadra_inside
 import rally
 import driver
+from rally import densify
 
 WHEELS = [((.843, .35, 1.276), .35, .27, True), ((-.843, .35, 1.276), .35, .27, True), ((.843, .35, -1.221), .35, .27, False), ((-.843, .35, -1.221), .35, .27, False)]
 NOZZLES = [((.48, .292, -2.185), .042)]
@@ -23,6 +24,11 @@ WHITE = 0xf2f2ee
 # parts whose triangles pack_car.gd may halve (soft, dark or tiny things)
 THIN = ("driver.torso", "driver.leg", "driver.boot", "driver.lower", "driver.upper", "driver.hans", "shell", "arm", "hub", "wheel.disc", "wheel.barrel", "wheel.caliper", "wheel.bobbin", "wheel.piston",
 	"wheel.window", "tail.", "small", "switch", "kit", "pedal", "seat", "dash", "lamp", "mirror", "under", "well", "cabin", "door", "cage", "window.wire", "wiper", "flap", "exhaust", "cowl", "lever", "nose", "dam", "bumper")
+
+# the little things that the coarser levels leave out
+SMALL = ("switch", "pedal", "kit", "lever", "dash.vent", "dash.fuse", "dash.knob", "dash.kill", "dash.lamp", "dash.stalk", "seat.mount", "seat.slot", "under.exhaust", "under.axle", "under.silencer", "wheel.bobbin", "wheel.piston",
+	"wheel.valve", "wheel.barrel", "small.pin", "small.lock", "driver.adjuster", "driver.buckle", "helmet.vent", "helmet.pivot", "helmet.post", "helmet.scoop", "swheel.bolt", "swheel.hole", "arm.boot", "arm.ball", "hub.snout",
+	"cage.pad", "door.latch", "door.pull", "door.pocket", "nose.bar", "dam.hosemesh", "trim.gutter", "trim.belt", "window.side.seal", "window.wire", "flap.strip", "tail.lock", "tail.platelamp")
 
 
 def _extra(k):
@@ -84,7 +90,7 @@ def rim(W, rr, side):
 
 
 def rigged():
-	return rally.rig((.29, .43, -.24), .24, (.29, .815, .135), .36, WHEELS, .170, look=LOOK)
+	return rally.rig((.29, .440, -.24), .24, (.29, .815, .135), .36, WHEELS, .170, look=LOOK)
 
 
 def build(parts=("ext", "wheels", "inside", "driver")):
@@ -104,6 +110,8 @@ def build(parts=("ext", "wheels", "inside", "driver")):
 	for p in m.parts:
 		if p.name.startswith(THIN) and p.kind != TAIL:
 			p.lod |= 2
+		if p.name.startswith(SMALL):
+			p.lod |= 1
 	return m, s, c, rg
 
 
@@ -147,6 +155,39 @@ def side_view(m):
 	return out
 
 
+def coarse(m, s):
+	"""The car from 15 m on (bake.py far): its big skins cut again with fewer triangles, all the rest thinned part by part."""
+	import bake
+	import surf
+	import quadra_ext as qe
+	c = qb.Cuts(s)
+	for bit, k in ((bake.FAR, 1.0), (bake.FARTHER, 2.6)):
+		kw = dict(flange=None, tol=.0025 * k, hmin=.03 * k, hmax=.24 * k, edge_tol=.002 * k, edge_hmax=.14 * k, kind=PAINT)
+		for p in surf.trim(s, holes=c.arch_f + c.arch_r + c.windows() + [c.cowl], name="body.far", **kw) + sum([surf.trim(b, name="body.far", **kw) for b in (qb.nose_skin(), qb.tail_skin(), qb.dam_skin(), qb.valance_skin())], []):
+			p.lod = bit
+			m.add(p)
+		q = surf.trim(s, only=c.cowl, offset=-.002, **{**kw, "kind": SATIN, "col": 0x0e0f11}, name="cowl.far")
+		m.add(q, lod=bit)
+		# (the grille and the tail's panel lie on the uncut skins)
+		b = qb.nose_skin()
+		h = b.front(densify([(-.735, .594), (.735, .594), (.735, .722), (-.735, .722)], .1))
+		m.add(surf.trim(b, only=h, offset=.002, **{**kw, "kind": MATTE, "col": 0x0c0d0f}, name="nose.far"), lod=bit)
+		b = qb.tail_skin()
+		h = b.front(densify([(-.735, .640), (.735, .640), (.735, .800), (-.735, .800)], .1), back=True)
+		m.add(surf.trim(b, only=h, offset=.002, **{**kw, "kind": SATIN, "col": 0x0f1012}, name="tail.far"), lod=bit)
+		for sx in (1, -1):
+			for x, w, kind, col in ((.662, .118, GLOSS, 0xd9660a), (.465, .240, TAIL, 0x500404), (.309, .072, GLOSS, 0xe6e4de)):
+				x *= sx
+				h = b.front([(x - w / 2, .653), (x + w / 2, .653), (x + w / 2, .787), (x - w / 2, .787)], back=True)
+				m.add(surf.trim(b, only=h, offset=.008, **{**kw, "kind": kind, "col": col}, name="tail.far"), lod=bit)
+		for i, (q, r, w, f) in enumerate(WHEELS):
+			rally.far_wheel(m, np.array(q), r, w, i, r * .59, bit, 8, WHITE, 20 if bit == bake.FAR else 14)
+	inside = dict.fromkeys(("dash", "seat", "cabin", "door", "swheel", "driver", "under", "well", "arm", "hub"), .30)
+	bake.far(m, 9500, 3600, skip=("wheel", "nose.slat", "nose.bar", "nose.box", "tail.box", "tail.lamp", "tail.amber", "tail.white", "tail.tow", "dam.tow", "shell", "cowl", "dam.duct", "dam.hose", "cabin.head", "window", "body.slat",
+		"dash.dial", "dash.trip", "mirror.inside", "wing.bolt", "hub", "arm", "lamp.rally.leg", "under.guard", "small", "flap.bolt"), given=("body.skin", "body.nose", "body.tail", "body.dam", "body.valance"),
+		weight={**inside, "lamp": 1.2, "helmet": .6, "cage": .5, "body.flare": 1.2, "tail": .8})
+
+
 def fleet(m, s):
 	"""The AI fleet's thousand triangles (racer.py fleet)."""
 	import surf
@@ -171,6 +212,9 @@ if __name__ == "__main__":
 	lo = np.min([p.P.min(0) for p in m.parts], 0)
 	hi = np.max([p.P.max(0) for p in m.parts], 0)
 	print("box", lo.round(3), hi.round(3))
+	fl = fleet(m, s)
 	pr = {"parts": side_view(m), "wheels": [{"z": q[2], "y": q[1], "r": r} for q, r, w, f in WHEELS[::2]], "rim": WHITE}
-	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": False, "stripe": 0.0, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi]}, fleet(m, s))
+	coarse(m, s)
+	print("far", [sum(len(p.T) for p in m.parts if p.lod & b) for b in (4, 8)], "%.0f s" % (time.time() - t), flush=True)
+	bake.save(m, out, {**rg, "nozzles": NOZZLES, "lamps": LAMPS, "open": False, "stripe": 0.0, "bonnet": BONNET, "mounts": MOUNTS}, {"profile": pr, "decals": decals(), "box": [lo, hi], "small": True}, fl)
 	print("%.0f s" % (time.time() - t))

@@ -32,16 +32,15 @@ def _shell(m, s, c):
 	cabin.lining(m, s, c.windows(), reg, .020, kind=SATIN, col=0x7c7d80)
 	# the headlining: a dark cloth under the roof
 	roof = s.top(densify_([(-.52, .06), (.52, .06), (.52, -.92), (-.52, -.92)]))
-	for p in surf.trim(s, only=roof, offset=-.026, flange=None, tol=.002, hmin=.04, hmax=.14, edge_hmax=.12, kind=FABRIC, col=0x2a2b2e, name="cabin.head"):
+	for p in surf.trim(s, only=roof, offset=-.026, flange=None, tol=.002, hmin=.04, hmax=.14, edge_hmax=.12, kind=MATTE, col=0x34353a, name="cabin.head"):
 		m.add(p.flip(), lod=2)
 	rally.floor(m, x=.800, z1=.94, z0=-1.12, y=.232, foot=.485, wheel=.815, back=.92)
 	for sx in (1, -1):
 		rally.inner_arch(m, qb.REAR, .462, .545, .86, sx)
 		# the front wheel houses' backs are the footwell's walls; the doors
-		rally.door_card(m, .806, -.575, .640, .262, .912, sx)
-		rally.door_card(m, .812, -1.14, -.590, .262, .912, sx, handle=False, col=SHELL, kind=SATIN, name="door.rear")
-		m.add(tube(np.array([(sx * .792, .916, z) for z in (.640, .30, -.10, -.578)]), .021, 10, up=(1, 0, 0), flat=.8, kind=MATTE, col=0x141518, name="door.rail"))
-		m.add(tube(np.array([(sx * .792, .916, z) for z in (-.588, -.85, -1.13)]), .021, 10, up=(1, 0, 0), flat=.8, kind=SATIN, col=SHELL, name="door.rail"))
+		rail = [(.797, .850), (.790, .872), (.756, .884), (.744, .905), (.748, .936), (.772, .942)]
+		rally.door_card(m, .806, -.578, .640, .262, .868, sx, rail=rail)
+		rally.door_card(m, .812, -1.14, -.588, .262, .868, sx, rail=rail, handle=False, col=SHELL, name="door.rear")
 		m.add(rbox(.10, .09, 1.74, .02, 2, kind=SATIN, col=SHELL, name="cabin.sill").move(sx * .800, .262, -.22), lod=2)
 	# the shelf behind, with the strut brace over it
 	m.add(rbox(1.56, .012, .46, .004, 1, kind=FABRIC, col=0x26272a, name="cabin.shelf").move(0, .912, -1.310), lod=2)
@@ -122,8 +121,8 @@ def TRIP():
 
 def _things(m, rg):
 	cockpit.pedals(m, rg)
-	rally.seat(m, rg, col=0x1c1d20)
-	rally.seat(m, rg, hip=(-.29, .415, -.30), empty=True, col=0x1c1d20, belts=0xd9a406)
+	rally.seat(m, rg, wings=.055)
+	rally.seat(m, rg, hip=(-.29, .415, -.30), empty=True, wings=.055, belts=0xd9a406)
 	rally.lever(m, (.0, .368, .100), (.030, .640, .055), boot=True)
 	rally.handbrake(m, (.085, .372, -.020))
 	rally.extinguisher(m, np.array([-.29, .300, -.86]), math.pi / 2)

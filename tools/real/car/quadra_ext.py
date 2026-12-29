@@ -194,7 +194,18 @@ def _tail(m):
 	b = qb.tail_skin()
 	at = lambda x, y: _fp(b, x, y, True)
 	hole = b.front(densify(round_poly([(-.735, .640), (.735, .640), (.735, .800), (-.735, .800)], .014, 5), .02), back=True)
-	m.add(surf.trim(b, holes=[hole], kind=PAINT, name="body.tail", flange=.018, **SKIN))
+	# (the boot lid's edges run on down the panel to the lamps)
+	gaps = []
+	for sx in (1, -1):
+		q = b.front([(sx * .690, y) for y in np.linspace(.965, .800, 14)], back=True)
+		q = np.concatenate([[[q[0, 0] + (.05 if q[0, 0] > b.U / 2 else -.05), q[0, 1]]], q])
+		gaps.append((q, .003, False))
+	m.add(surf.trim(b, holes=[hole], gaps=gaps, kind=PAINT, name="body.tail", flange=.018, **SKIN))
+	for sx in (1, -1):
+		P = np.array([at(sx * .690, y)[0] for y in (.80, .86, .92, .945)])
+		m.add(tube(P + [0, 0, .016], .006, 5, kind=MATTE, col=BLACK, name="shell.gap"), lod=1)
+	p, n = at(0, .845)
+	m.add(cyl(.013, .006, 18, .0015, "z", kind=METAL, col=0xb4b7bd, name="tail.lock", bseg=1).xf(frame(n), p + n * .001))
 	xs = np.linspace(-.75, .75, 21)
 	back = np.array([[at(x, .72)[0] * [1, 0, 1] + [0, y, d] for x in xs] for y, d in ((.628, .006), (.628, .030), (.812, .030), (.812, .006))])
 	q = sheet(back, angle=40, kind=SATIN, col=0x0b0c0e, name="tail.box")

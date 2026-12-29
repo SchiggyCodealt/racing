@@ -11,6 +11,7 @@ extends SceneTree
 ## UV2 = (kind, rest y), CUSTOM0.xy = the texture atlas' UV or a pattern's.
 
 const WORLD_LODS := [[60000, 0.0016], [34000, 0.005], [15000, 0.013], [7000, 0.032], [2600, 0.09]]
+const FAR := {"far": 8, "farther": 16} # (bake.py's bits)
 
 var _dir := ""
 var _raw := PackedByteArray()
@@ -54,20 +55,44 @@ func _initialize() -> void:
 		op = _compact(op, keep)
 	elif o.has("marks"):
 		op = _compact(op, keep + stand)
+	if head.get("small", false): # (a car can ask that its little things, lod 1, are still known after the thinning: the coarser levels leave them out)
+		op = _load_set(sets["opaque"])
+		var flags: PackedInt32Array = op["lod"]
+		var all := PackedInt32Array()
+		var lods := PackedInt32Array()
+		for little in 2:
+			for soft in 2:
+				var part := PackedInt32Array()
+				for t in flags.size():
+					if (flags[t] & 25) == little and (flags[t] >> 1 & 1) == soft:
+						part.append_array(op["idx"].slice(t * 3, t * 3 + 3))
+				if soft == 1 and part.size() > 0:
+					part = _steps(op, part)[0][0]
+				all.append_array(part)
+				for t in part.size() / 3:
+					lods.append(little)
+		for t in flags.size(): # the coarse levels' own parts (bake.py far())
+			for k: String in FAR:
+				if flags[t] & int(FAR[k]):
+					if not op.has(k):
+						op[k] = PackedInt32Array()
+					op[k].append_array(op["idx"].slice(t * 3, t * 3 + 3))
+		op = _sub(op, all)
+		op["lod"] = lods
 	var levels := _levels(op, WORLD_LODS)
 	res.set_meta("opaque", _mesh(op, op["idx"], levels))
 	print("opaque: ", op["idx"].size() / 3, " triangles; levels ", levels.map(func(l: Array) -> String: return "%d at %.4f" % [l[0].size() / 3, l[1]]))
 	# rivals and ghosts: the second level in a mesh of its own (so only its corners are moved by the bones)
-	var mid := _compact(op, _pick(op, 48000))
+	var mid := _sub(op, _pick(op, 48000))
 	res.set_meta("mid", _mesh(mid, _all(mid), _levels(mid, WORLD_LODS.slice(1))))
 	print("mid: ", _all(mid).size() / 3)
 	# the light model: the 24k level and what is under it, in a mesh of its own
 	# (a car may bring its own, "light": bake.py save's `low`)
-	var low := _load_set(sets["light"]) if sets.has("light") else _compact(op, _pick(op, 24000))
+	var low := _load_set(sets["light"]) if sets.has("light") else _sub(op, _pick(op, 24000))
 	var low_levels := _levels(low, [[9000, 0.02], [3500, 0.07]])
 	res.set_meta("low", _mesh(low, _all(low), low_levels))
 	print("low: ", _all(low).size() / 3)
-	var sh := _compact(op, _pick(op, 16000))
+	var sh := _sub(op, _pick(op, 16000))
 	res.set_meta("shadow", _mesh(sh, _all(sh), _levels(sh, [[6000, 0.02], [2500, 0.07]]), true))
 	print("shadow: ", sh["idx"].size() / 3)
 	if sets.has("glass"):
@@ -230,8 +255,10 @@ func _all(s: Dictionary) -> PackedInt32Array:
 	return s["idx"] + s["stand"] if s.has("stand") else s["idx"]
 
 
-## The simplified triangles nearest to `want` in number (with the stand-ins, where there are any, as they are).
+## The simplified triangles nearest to `want` in number (the coarse levels' own parts, where the car has some; with the stand-ins, where there are any, as they are).
 func _pick(s: Dictionary, want: int) -> PackedInt32Array:
+	if s.has("far") and want <= 16000:
+		return s["far" if want > 8000 else "farther"]
 	if s.has("stand") and s["stand"].size() > 0 and want <= 50000:
 		var rest := s.duplicate()
 		rest.erase("stand")
@@ -298,6 +325,22 @@ func _without_small(s: Dictionary, d: float) -> PackedInt32Array:
 		if s["size"][t] >= d and (lod.is_empty() or (lod[t] & 1) == 0):
 			out.append_array([idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]])
 	return out
+
+
+## _compact, with the coarse levels' own parts kept beside the triangles `idx`.
+func _sub(s: Dictionary, idx: PackedInt32Array) -> Dictionary:
+	var all := idx.duplicate()
+	for k: String in FAR:
+		if s.has(k):
+			all.append_array(s[k])
+	var o := _compact(s, all)
+	var at := idx.size()
+	for k: String in FAR:
+		if s.has(k):
+			o[k] = o["idx"].slice(at, at + s[k].size())
+			at += s[k].size()
+	o["idx"] = o["idx"].slice(0, idx.size())
+	return o
 
 
 ## A set with only the vertices that `idx` uses.

@@ -2,8 +2,8 @@
 belt, roof edge, middle), bands round the nose and the tail, box-flared arches with their wheel houses, gravel tyres,
 struts, mud flaps, rally lamps, and the inside of a rally car: cage, seats, lever, handbrake, boxes, dials.
 
-	net = loft(STATIONS, SOFT)            # stations of feature points -> the net of a surf.Skin
-	s = Skin(net, .0003); s.col           # s.col[j]: where feature j runs (its v on the left; the right one: s.V - v)"""
+	net = loft(STATIONS, SOFT)            # stations of feature points -> the net of a Net (a surf.Skin)
+	s = Body(STATIONS, SOFT); s.col           # s.col[j]: where feature j runs (its v on the left; the right one: s.V - v)"""
 import math
 import numpy as np
 from lib import *
@@ -71,7 +71,7 @@ def _section(q, bulge, na, nf):
 		u, v = u / lu, v / lv
 		th = math.acos(max(-1.0, min(1.0, float(u @ v))))
 		d = max(r[j] / max(math.tan(th / 2), 1e-6), .003)
-		du, dv = min(d, .46 * lu), min(d, .46 * lv)
+		du, dv = min(d, .38 * lu), min(d, .38 * lv) # (room for the flat between two bends)
 		a = P[j] + u * du
 		b = last(dv / lv) if j == J - 2 else P[j] + v * dv
 		t = np.linspace(0, 1, na)[:, None]
@@ -100,7 +100,7 @@ def loft(stations, soft, bulge=None, na=6, nf=None, h=.11, nc=7):
 	J = len(stations[0])
 	bulge = [0.0] * (J - 1) if bulge is None else bulge
 	nf = [3] * (J - 1) if nf is None else nf
-	rows, _ = _stations(stations, soft, h, nc)
+	rows, tt = _stations(stations, soft, h, nc)
 	net = []
 	for q in rows:
 		l = _section(q, bulge, na, nf)
@@ -111,19 +111,82 @@ def loft(stations, soft, bulge=None, na=6, nf=None, h=.11, nc=7):
 		at.append(i + (na - 1) / 2)
 		i += na
 	at.append(i + nf[J - 2])
-	return np.array(net), np.array(at)
+	return np.array(net), np.array(at), tt
 
 
-class Body(surf.Skin):
+def joint(paths, r, n=7):
+	"""Curves in uv put end to end, the corners between them rounded."""
+	o = [np.asarray(p, float) for p in paths]
+	out = o[0]
+	for p in o[1:]:
+		a, b = out, p
+		c = (a[-1] + b[0]) / 2
+		a = a[np.linalg.norm(a - c, axis=1) > r]
+		b = b[np.linalg.norm(b - c, axis=1) > r]
+		t = np.linspace(0, 1, n)[:, None]
+		out = np.concatenate([a, (1 - t) ** 2 * a[-1] + 2 * t * (1 - t) * c + t * t * b[0], b])
+	return out
+
+
+class _Hermite:
+	"""A surface through a grid of values that never overshoots between them, however uneven the grid (modified Akima slopes both
+	ways, bicubic patches), with RectBivariateSpline's ev()."""
+
+	def __init__(self, u, v, Z):
+		from scipy.interpolate import Akima1DInterpolator as A
+		slope = lambda x, y: A(x, y, axis=0, method="makima")(x, nu=1)
+		self.u, self.v, self.Z = u, v, Z
+		self.U, self.V = slope(u, Z), slope(v, Z.T).T
+		self.W = slope(u, self.V)
+
+	def ev(self, x, y, dx=0, dy=0):
+		x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+		i = np.clip(np.searchsorted(self.u, x, "right") - 1, 0, len(self.u) - 2)
+		j = np.clip(np.searchsorted(self.v, y, "right") - 1, 0, len(self.v) - 2)
+		h, k = self.u[i + 1] - self.u[i], self.v[j + 1] - self.v[j]
+		def basis(t, l, d):
+			if d == 0:
+				return (1 + 2 * t) * (1 - t) ** 2, t * (1 - t) ** 2 * l, t * t * (3 - 2 * t), t * t * (t - 1) * l
+			return 6 * t * (t - 1) / l, (1 - t) * (1 - 3 * t), 6 * t * (1 - t) / l, t * (3 * t - 2)
+		a, b = basis((x - self.u[i]) / h, h, dx), basis((y - self.v[j]) / k, k, dy)
+		o = 0.0
+		for p, (p0, p1) in enumerate(((a[0], a[1]), (a[2], a[3]))):
+			for q, (q0, q1) in enumerate(((b[0], b[1]), (b[2], b[3]))):
+				n = (i + p, j + q)
+				o = o + p0 * (q0 * self.Z[n] + q1 * self.V[n]) + p1 * (q0 * self.U[n] + q1 * self.W[n])
+		return o
+
+
+class Net(surf.Skin):
+	"""A Skin exactly through its net's points (surf.Skin's splines ripple where the net's spacing is uneven)."""
+
+	even = True # (surf.trim: triangles by the grid's cells)
+
+	def __init__(self, net):
+		self.pts = P = np.asarray(net, float)
+		self.u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1))]
+		self.v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2).mean(0))]
+		self.U, self.V = self.u[-1], self.v[-1]
+		self.f = [_Hermite(self.u, self.v, P[..., k]) for k in range(3)]
+		self._bvh = None
+
+
+class Body(Net):
 	"""A Skin made by loft(): s.col[j] = v of feature j on the left side."""
 
-	def __init__(self, stations, soft, fair=.0003, fit=None, **kw):
-		net, at = loft(stations, soft, **kw)
+	def __init__(self, stations, soft, fit=None, **kw):
+		na = kw.get("na", 6)
+		net, at, tt = loft(stations, soft, **kw)
 		if fit is not None:
 			net = fit(net)
 		self.net = net
-		super().__init__(net, fair)
+		super().__init__(net)
 		self.col = np.interp(at, np.arange(len(self.v)), self.v)
+		# lines the panels' triangles must follow: the beginning, the middle and the end of every bend
+		v = np.concatenate([self.v[[int(round(a - (na - 1) / 2 + q)) for q in (0, na // 3, na - 1 - na // 3, na - 1)]] for a in at[1:-1]])
+		k = np.abs(tt - np.round(tt)) # (rows near a station: its bend; with a wide one the skin's own lines do)
+		u = [self.u[i] for i in range(len(tt)) if soft[int(round(tt[i]))] < .12 and (i % 2 == 0 or i in (0, len(tt) - 1))]
+		self.must = (np.array(u), np.concatenate([v, self.V - v]))
 
 	def line(self, j, z0, z1, sx=1, n=80, dv=0.0):
 		"""uv along feature j (or between two: 3.5) from z0 to z1; dv: metres above it."""
@@ -133,6 +196,18 @@ class Body(surf.Skin):
 		z = self.ev(np.stack([U, np.full(600, v)], 1))[:, 2]
 		u = np.interp(-np.linspace(z0, z1, n), -z, U)
 		return np.stack([u, np.full(n, v)], 1)
+
+	def girth(self, z, v0, v1, sx=1, n=60):
+		"""uv round the car at z from v0 to v1 (measured on the left side)."""
+		v = np.linspace(v0, v1, n)
+		v = v if sx > 0 else self.V - v
+		U = np.linspace(0, self.U, 500)
+		return np.array([(np.interp(-z, -self.ev(np.stack([U, np.full(500, q)], 1))[:, 2], U), q) for q in v])
+
+	def v_at(self, z, y, sx=1):
+		"""v (as on the left side) where the side is y high at z."""
+		q = self.side([(z, y)], 1)[0]
+		return q[1]
 
 	def across(self, zs, v0=-.05, v1=None, n=170):
 		"""uv across the whole car: zs(k) = z at k = 0 (the middle) .. 1 (the left edge); the same on the right."""
@@ -224,8 +299,8 @@ def band_net(path, prof, rows=None):
 	return G
 
 
-def band(path, prof, fair=0.0):
-	return surf.Skin(band_net(path, prof), fair)
+def band(path, prof):
+	return Net(band_net(path, prof))
 
 
 def sweep_band(path, prof, closed=True, caps=True, angle=40, **kw):
@@ -293,7 +368,7 @@ class Flare:
 		self.C = np.stack([c[0] + rx * np.cos(self.phi), c[1] + ry * np.sin(self.phi)], 1)
 		self.slope, self.rb, self.lean = slope, rb, lean
 
-	def part(self, sx, lip=.030, r=.006, **kw):
+	def part(self, sx, lip=.030, r=.006, coarse=False, **kw):
 		s = self.s
 		m = len(self.O)
 		uv = s.side(self.O, 1)
@@ -315,6 +390,8 @@ class Flare:
 			a, b = p + u / lu * du, p + v / lv * dv
 			return [(1 - t) ** 2 * a + 2 * t * (1 - t) * p + t * t * b for t in np.linspace(0, 1, n)]
 		rows = [A, A0] + arc(B, A0, C, self.rb, 5) + [B * .35 + C * .65] + arc(C, B, D, r, 4) + [D]
+		if coarse: # (for the coarse levels: its corners alone)
+			rows = [A0, B, C, D]
 		G = np.stack(rows, 0)
 		p = sheet(G, angle=48, **{**dict(kind=PAINT, name="body.flare"), **kw})
 		if (p.N * [1, 0, 0]).sum() < 0:
@@ -326,6 +403,48 @@ class Flare:
 	def at(self, z, y):
 		"""A point on the face."""
 		return np.array([self.face - self.lean * abs(y - self.c[1]), y, z])
+
+
+def gap_strips(m, s, gaps):
+	"""What shows in the panels' gaps: a dark strip under each."""
+	for uv, w, closed in gaps:
+		q = surf.tidy(s, uv, .0015, .12, closed=closed)
+		P, N = s.ev(q), s.nor(q)
+		a, b = s.ev(s.offset(q, .007, False)), s.ev(s.offset(q, -.007, False))
+		p = sheet(np.stack([a - N * .015, b - N * .015], 0), angle=70, kind=MATTE, col=BLACK, name="shell.gap")
+		if (p.N.mean(0) @ N.mean(0)) < 0:
+			p.flip()
+		m.add(p, lod=1)
+
+
+def scoop(m, s, rows, kind=ACCENT, name="roof.vent"):
+	"""An air scoop on the roof, open to the front: rows [(z, half its width, its height)] from the mouth back; the mouth is a
+	dark opening behind a lip."""
+	g, inner = [], []
+	y_at = lambda x, z: s.ev(s.top([(x, z)]))[0][1]
+	for z, w, h in rows:
+		o = half([(w, -.012), (w, h * .55), (w - .022, h), (0, h * 1.06)])
+		o = resample(round_poly(np.r_[o], [0, .012, .02, 0, .02, .012, 0], 4), 27)
+		g.append([[x, y_at(x, z) + y, z] for x, y in o])
+	G = np.array(g[1:])
+	v = sheet(G, angle=60, kind=kind, name=name)
+	if v.N[:, 1].mean() < 0:
+		v.flip()
+	m.add(v)
+	z, w, h = rows[1]
+	c = G[0].mean(0)
+	k = (G[0] - c) * [.93, .90, 1] + c
+	lip = sheet(np.stack([G[0], G[0] + [0, 0, .003], k + [0, 0, .003], k + [0, 0, -.10]], 0), angle=40, kind=kind, name=name)
+	if lip.N[:, 2].mean() < 0:
+		lip.flip()
+	m.add(lip)
+	d = np.concatenate([k + [0, 0, -.045], (k[:1] + k[-1:]) / 2 + [0, 0, -.045]])
+	q = Part(d, [(i, i + 1, len(d) - 1) for i in range(len(d) - 2)], angle=40, kind=MATTE, col=0x030304, name="roof.mouth")
+	if q.N[:, 2].mean() < 0:
+		q.flip()
+	m.add(q)
+	y0 = y_at(0, z)
+	m.add(tube([(0, y0 - .01, z - .012), (0, y0 + h, z - .016)], .004, 6, kind=SATIN, col=0x141517, name="roof.mouth"))
 
 
 def arch_hole(s, sx, c, rx, ry, y0, z0=None, z1=None):
@@ -473,6 +592,34 @@ def wheel(m, c, R, W, front, i, rim, rr, caliper_col, disc_r=None, tyre=None, xi
 	for p in up:
 		m.add(p.xf(turn, c), bone=UPRIGHT0 + i)
 	strut(m, c, W, front, i, sx, xi)
+
+
+def far_wheel(m, c, R, W, i, rr, bit, spokes=8, col=0xf4f4f0, seg=20, dish=.036, wide=.55, hub=.40):
+	"""Wheel i as the coarse levels show it (bake.py far): a tyre, a dark well, flat spokes, a rim's ring. ~400 or 200 triangles."""
+	sx = 1 if c[0] > 0 else -1
+	h = W / 2
+	turn = np.diag([sx, 1.0, sx])
+	parts = [lathe([(h - .022, rr), (h, (R + rr) / 2), (h - .030, R - .003), (-h + .030, R - .003), (-h, (R + rr) / 2), (-h + .022, rr)], seg, "x", angle=50, kind=TYRE, col=0x141415, name="wheel.far"),
+		lathe([(-h + .022, rr), (h - .105, rr * .93), (h - .105, 0)], seg, "x", angle=40, kind=SATIN, col=0x1b1c1f, name="wheel.far"),
+		lathe([(h - .022, rr + .002), (h - .034, rr * .86)], seg, "x", angle=60, kind=GLOSS, col=col, name="wheel.far"),
+		lathe([(h - dish - .010, rr * hub), (h - dish - .016, 0)], max(8, seg // 2), "x", angle=60, kind=GLOSS, col=col, name="wheel.far")]
+	parts[1].flip()
+	P, T = [], []
+	for k in range(spokes):
+		a = (k + .0) / spokes * 2 * math.pi
+		w = wide * math.pi / spokes
+		n = len(P)
+		for r, x, f in ((rr * hub * .9, h - dish - .010, 1.0), (rr * .90, h - .034, .8)):
+			f = f * w * (1.0 if r > rr * .6 else 1.5)
+			P += [(x, r * math.sin(a - f), r * math.cos(a - f)), (x, r * math.sin(a + f), r * math.cos(a + f))]
+		T += [(n, n + 1, n + 3), (n, n + 3, n + 2)]
+	parts.append(Part(np.array(P), np.array(T), angle=30, kind=GLOSS, col=col, name="wheel.far"))
+	for q in parts[0], parts[2], parts[3], parts[4]:
+		if (q is parts[0] and (q.N * q.P * [0, 1, 1]).sum() < 0) or (q is not parts[0] and q.N[:, 0].mean() < 0):
+			q.flip()
+	for q in parts:
+		q = q.xf(turn, c)
+		m.add(q, bone=SPIN0 + i, lod=bit)
 
 
 def strut(m, c, W, front, i, sx, xi):
@@ -687,16 +834,15 @@ def inner_arch(m, c, r, xi, xo, sx, col=SHELL, name="cabin.arch"):
 	m.add(q.move(sx * (xi + xo) / 2), lod=2)
 
 
-def door_card(m, x, z0, z1, y0, y1, sx, col=0x46484d, lean=.012, handle=True, kind=FABRIC, name="door.card"):
-	"""The door's inside: a flat card with a pocket, a pull, a winder, screws."""
+def door_card(m, x, z0, z1, y0, y1, sx, col=0x4a4c52, lean=.012, handle=True, kind=SATIN, rail=None, rail_col=0x18191c, name="door.card"):
+	"""The door's inside: a flat card with a pocket, a pull, a latch; rail: the padded top [(x, y)] up to the window."""
 	X = lambda y: sx * (x - lean * (y - y0) / (y1 - y0))
-	o = np.array(rrect(abs(z1 - z0), y1 - y0, .03, 4)) + [(z0 + z1) / 2, (y0 + y1) / 2]
-	v, f = tri2d(o)
-	p = Part(np.c_[[X(b) for b in v[:, 1]], v[:, 1], v[:, 0]], f, angle=40, kind=kind, col=col, name=name)
-	if p.N[:, 0].mean() * sx > 0:
-		p.flip()
-	m.add(p)
-	m.add(tube(np.c_[[X(b) - sx * .001 for b in o[:, 1]], o[:, 1], o[:, 0]], .005, 5, closed=True, kind=MATTE, col=0x0f1012, name=name), lod=2)
+	_panel(m, [[(X(b), b, z) for z in np.linspace(z0, z1, 9)] for b in np.linspace(y0, y1, 6)], (-sx, 0, 0), kind=kind, col=col, name=name)
+	for b in (y0 + (y1 - y0) * .52, y0 + (y1 - y0) * .90): # pressed beads
+		m.add(tube(np.array([(X(b) + sx * .003, b, z) for z in np.linspace(z0 + .02, z1 - .02, 5)]), .006, 6, kind=kind, col=col, name=name), lod=2)
+	if rail is not None:
+		r = np.array(round_poly(rail, [0] + [.012] * (len(rail) - 2) + [0], 4))
+		_panel(m, [[(sx * a, b, z) for z in np.linspace(z0, z1, 5)] for a, b in r], (-sx, .6, 0), kind=MATTE, col=rail_col, angle=60, name="door.rail")
 	if not handle:
 		return
 	zc = z0 + (z1 - z0) * .62
@@ -734,31 +880,61 @@ def cage(m, hoop_z, hoop, roof, front, back, col=0x2b2d31, door=True, r=.020, x_
 		cb.pad(m, p + (q - p) * .28, p + (q - p) * .85, .031)
 
 
-def seat(m, rg, hip=None, empty=False, col=None, belts=0xc4161f):
-	"""A bucket seat; an empty one gets its cushion shown and the belts laid over it."""
-	import cockpit
-	r = dict(rg)
-	if hip is not None:
-		r["hip"] = np.array(hip, float)
-	M = Model()
-	cockpit.seat(M, r)
-	for p in M.parts:
-		if col is not None and p.name == "seat.shell":
-			p.set(col=col)
-		m.add(p)
-	hip, u, f = r["hip"], r["u"], r["f"]
-	for sx in (1, -1): # its rails and side mounts
-		m.add(rbox(.012, .10, .42, .004, 1, kind=SATIN, col=0x3b3d42, name="seat.mount").move(hip[0] + sx * .205, hip[1] - .135, hip[2] + .10), lod=2)
+def seat(m, rg, hip=None, empty=False, shell=0x17181b, cloth=0x2a2b2f, belts=0xc4161f, wings=.10, kind=GLOSS, name="seat"):
+	"""A bucket seat round hip: a shell with side bolsters and head wings, padded inside; an empty one has its belts laid over it."""
+	hip = rg["hip"] if hip is None else np.array(hip, float)
+	u, f = rg["u"], rg["f"]
+	Y, Z = np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
+	c = lambda y, z: hip + Y * y + Z * z
+	b = lambda a, k: hip + u * a - f * k
+	# (the middle of the inside, half width, how high the sides stand, how far they lean out)
+	st = [(c(-.050, .365), .205, .030, .00), (c(-.072, .30), .212, .070, .00), (c(-.095, .17), .216, .095, .01), (c(-.108, .03), .218, .125, .01), (c(-.088, -.075), .218, .160, .012),
+		(b(.03, .118), .214, .165, .012), (b(.14, .122), .206, .145, .012), (b(.27, .124), .212, .130, .018), (b(.39, .124), .232, .120, .024), (b(.50, .122), .238, .095, .02), (b(.585, .128), .190, .060, .01), (b(.66, .136), .152, wings, .012), (b(.76, .142), .146, wings, .012), (b(.835, .150), .120, wings * .45, .0)]
+	from scipy.interpolate import PchipInterpolator
+	C = np.array([q[0] for q in st])
+	d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
+	k = np.linspace(0, d[-1], 26)
+	C = PchipInterpolator(d, C)(k)
+	W, H, L = (PchipInterpolator(d, np.array([q[i] for q in st]))(k) for i in (1, 2, 3))
+	T = norm(np.gradient(C, axis=0))
+	N = np.stack([np.zeros(len(T)), -T[:, 2], T[:, 1]], 1) # into the seat
+	if (N[3] @ Y) < 0:
+		N = -N
+	X = np.array([1.0, 0, 0])
+	def rows(g, t): # the section: over the left side, across, over the right side
+		o = []
+		for i in range(len(C)):
+			w, h, l = W[i], H[i], L[i]
+			hf = [(w + l + t, h), (w + l * .9 + t, h * .72), (w + l * .4 + t, h * .35), (w * .90 + t, .012 - t), (w * .55, .003 - t), (0, -t)]
+			if g: # the padding: softer
+				hf = [(w + l - .004, h - .004), (w + l * .9 - .020, h * .70), (w + l * .4 - .024, h * .36), (w * .82, .020), (w * .45, .012), (0, .014)]
+			hf = np.array(hf + [(-a, b2) for a, b2 in hf[-2::-1]])
+			hf = spline(hf, 19)
+			o.append(C[i] + X * hf[:, :1] + N[i] * hf[:, 1:])
+		return np.array(o)
+	inner, outer = rows(True, 0.0), rows(False, .012)
+	for G, s_, kd, cl, nm in ((inner, 1, FABRIC, cloth, ".pad"), (outer, -1, kind, shell, ".shell")):
+		p = sheet(G, angle=70, kind=kd, col=cl, name=name + nm)
+		i0 = len(p.P) // 2
+		if (p.N * np.repeat(N, 19, 0)).sum() * s_ < 0 if len(p.P) == len(N) * 19 else p.N[:, 1].mean() * s_ < 0:
+			p.flip()
+		m.add(p, lod=0)
+	# the rolled edge all round
+	e = np.concatenate([(inner[:, 0] + outer[:, 0]) / 2, (inner[-1, 1:-1] + outer[-1, 1:-1]) / 2, ((inner[:, -1] + outer[:, -1]) / 2)[::-1], ((inner[0, 1:-1] + outer[0, 1:-1]) / 2)[::-1]])
+	m.add(tube(e, .0095, 6, closed=True, up=(1, 0, 0), kind=MATTE, col=0x0f1012, name=name + ".edge"), lod=2)
+	for sx in (1, -1): # its rails and side mounts, the belts' slots
+		m.add(plate(round_poly([(-.10, -.20), (.24, -.20), (.24, -.12), (.10, -.03), (-.06, -.03)], .015, 3), .006, .001, kind=SATIN, col=0x3b3d42, name=name + ".mount").move(hip[0] + sx * .238, hip[1], hip[2] + .04), lod=2)
+		m.add(prism(rrect(.070, .022, .009, 3), .004, .001, bottom=False, kind=SATIN, col=0x07070a, name=name + ".slot").xf(frame(f, u), hip + u * .535 - f * .108 + X * sx * .075), lod=1)
 	if empty:
 		X = np.array([1.0, 0, 0])
 		at = lambda a, b=0.0, x=0.0: hip + u * a + f * b + X * x
 		for sx in (1, -1):
-			c = spline([at(.50, -.10, sx * .075), at(.40, -.084, sx * .078), at(.25, -.090, sx * .080), at(.10, -.086, sx * .070), at(-.02, -.02, sx * .055), at(-.055, .12, sx * .05)], 14)
+			c = spline([at(.535, -.104, sx * .075), at(.42, -.100, sx * .078), at(.25, -.100, sx * .080), at(.10, -.096, sx * .070), at(-.03, -.045, sx * .055), at(-.062, .10, sx * .05)], 14)
 			m.add(strip(c + X * .024, c - X * .024, .003, kind=FABRIC, col=belts, name="seat.belt"))
-			c = spline([at(-.02, -.02, sx * .20), at(-.04, .06, sx * .17), at(-.055, .14, sx * .11), at(-.056, .17, sx * .05)], 9)
+			c = spline([at(.02, -.03, sx * .185), at(-.03, .03, sx * .165), at(-.068, .10, sx * .11), at(-.072, .13, sx * .05)], 9)
 			d = norm(np.cross(np.gradient(c, axis=0), u))
 			m.add(strip(c + d * .023, c - d * .023, .003, kind=FABRIC, col=belts, name="seat.belt"))
-		m.add(cyl(.030, .014, 24, .004, "y", kind=METAL, col=0xb4b7bd, name="seat.buckle").move(*(at(-.050, .165))))
+		m.add(cyl(.030, .014, 24, .004, "y", kind=METAL, col=0xb4b7bd, name="seat.buckle").move(*(at(-.066, .125))))
 
 
 def round_wheel(m, rg, spokes=3, col=0x141416, marker=0xf2b705, dish=.045, pad=None, spoke_col=0x2b2d31, grip=.0155, flat=False, holes=True):
