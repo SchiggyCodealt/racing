@@ -43,7 +43,19 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
   gives such a part a coarse copy for them; `lod |= 1` keeps a part out of them. Both only count with `pack_car.gd -- ... marks=1` (kestrel, dune).
 - `rig["eye"]` is the driver's eyes, for a cockpit camera (hide the head: scale bone 11 to nearly 0). The instruments
   take speed, gear, revs and boost from `CarModel.update()`'s state.
-- Upgrade pieces (`world/car_parts.gd` PLACES) are drawn with the same shader and must touch the body: `tests/test_world.gd` checks it.
+- Upgrade pieces (below) are drawn with the same shader and must touch the body: `tests/test_world.gd` checks it.
+
+## The upgrades' pieces
+
+`upgrades.py` models every piece at every level once (with a light model for low graphics); `world/car_parts.gd` puts them on each car:
+its `SPOTS` over the car's own `rig["mounts"]`, and what `fit_upgrades.gd` measured on it (`assets/real/cars/upgrades_fit.res`).
+
+    /opt/bpyenv/bin/python tools/real/car/upgrades.py /tmp/car/up                                      # after a change to a piece
+    godot --headless --path . --script res://tools/real/car/pack_upgrades.gd -- in=/tmp/car/up
+    godot --headless --path . --script res://tools/real/car/fit_upgrades.gd [-- car=<car>]             # after a change to a car's body, mounts or SPOTS
+    godot --headless --path . --script res://tests/run_tests.gd -- world                               # touching, inside out, growing, triangles
+
+A new car needs its entry in `SPOTS`; until its `.res` is there it has the old pieces (`world/car_parts_old.gd`: goes when all nine are done).
 
 ## Another car
 
