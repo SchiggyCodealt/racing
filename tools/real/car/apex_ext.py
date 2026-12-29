@@ -56,6 +56,22 @@ def _skins(m, t, c, k):
 	rows = [P - N * .014 - o * .008, P - o * .008 + N * .001, P - o * .004 + N * .005, P + o * .003 + N * .0055, P + o * .008 + N * .003, P + o * .0095 - N * .002]
 	p = sheet(np.stack(rows, 0), closed_v=True, angle=70, kind=MATTE, col=0x0d0d0f, name="body.lip")
 	m.add(out_of(p, P.mean(0) - [0, .3, 0]))
+	# a low clear deflector on its front edge
+	uv = ab.cockpit(t, .012)
+	P, N = t.ev(uv), t.nor(uv)
+	k = (P[:, 2] > .17)
+	a = np.arctan2(P[k][:, 0], P[k][:, 2] + .1)
+	P, N, a = P[k][np.argsort(a)], N[k][np.argsort(a)], np.sort(a)
+	h = .050 * (1 - (a / a.max()) ** 4) + .002
+	T = P + UP * h[:, None] - norm(P * [1, 0, 1] + [0, 0, .1]) * (h * .55)[:, None]
+	g = sheet(np.stack([P - N * .004, P * .5 + T * .5 + UP * .001, T]), angle=80, kind=SCREEN, col=0xffffff, name="screen.glass")
+	out_of(g, [0, .6, -.1])
+	i = g.copy().flip()
+	i.P = i.P + i.N * .0025
+	m.add([g, i])
+	m.add(tube(T, .0016, 5, kind=GLOSS, col=0x9fb0ba, name="screen.edge"), lod=2)
+	b = strip(P - N * .002 + norm(P * [1, 0, 1] + [0, 0, .1]) * .003, P * .82 + T * .18 + norm(P * [1, 0, 1] + [0, 0, .1]) * .003, .0025, kind=SATIN, col=0x0d0e10, name="screen.band")
+	m.add(b)
 
 
 # =============================================================================
@@ -142,7 +158,9 @@ def _nose(m, t):
 		P, N = t.ev(uv), t.nor(uv)
 		a, b = P + N * .0035, P + N * .0035
 		m.add(tube(P + N * .001, .0135, 10, kind=GLOSS, col=0x0a0a0c, name="nose.lampback", up=(0, 0, 1)))
-		m.add(tube((P + N * .0085)[1:-1], .0072, 8, kind=HEAD, col=0xffffff, name="nose.lamp", up=(0, 0, 1)))
+		m.add(tube((P + N * .0110)[1:-1], .0068, 8, kind=HEAD, col=0xffffff, name="nose.lamp", up=(0, 0, 1)))
+		q = tube((P + N * .0045)[:], .0150, 10, kind=LENS, col=0xffffff, name="nose.lens", up=(0, 0, 1))
+		m.add(q)
 		# the camera on its stalk
 		c = np.array([sx * .235, .375, 1.86])
 		foot = t.ev(t.near((sx * .12, .365, 1.86))[None])[0]
@@ -290,7 +308,7 @@ def _airbox(m, t, c, k):
 	def ring(f, z, lift=0.0):
 		return np.c_[R[:, 0] * f, cen[1] + (R[:, 1] - cen[1]) * f + lift, np.full(len(R), z)]
 	z0 = -.668
-	G = np.stack([ring(1.0, z0 - .004), ring(1.0, z0 + .006), ring(.975, z0 + .014), ring(.93, z0 + .015), ring(.895, z0 + .006), ring(.87, z0 - .03), ring(.80, z0 - .16, .005)], 0)
+	G = np.stack([ring(.968, z0 - .012), ring(.985, z0 + .002), ring(.972, z0 + .010), ring(.93, z0 + .013), ring(.895, z0 + .005), ring(.87, z0 - .03), ring(.80, z0 - .16, .005)], 0)
 	p = sheet(G, closed_v=True, angle=75, kind=ACCENT, name="airbox.lip")
 	if p.N[p.P[:, 2] > z0 + .012][:, 2].mean() < 0:
 		p.flip()
@@ -303,8 +321,6 @@ def _airbox(m, t, c, k):
 	# below the mouth: a bulkhead behind the driver's head, carbon, down into the tub
 	low = np.concatenate([bot[::-1], [[-.205, .80, 0], [-.235, .70, 0], [.235, .70, 0], [.205, .80, 0]]])[:, :2]
 	m.add(prism(low, .012, .003, kind=CARBON, col=CF, name="airbox.bulkhead").move(0, 0, z0 - .004))
-	for sx in SIDES: # (its cheeks back to the tub's rim, under the cover)
-		m.add(prism(rrect(.05, .10, .01, 3), .02, .004, axis="x", kind=CARBON, col=CF, name="airbox.cheek").move(sx * .200, .775, z0 - .012))
 	# the camera on top
 	top = c.ev(ab.cv(c, -.80, 0)[None])[0]
 	m.add(plate(round_poly([(-.835, top[1] - .02), (-.83, top[1] + .012), (-.775, top[1] + .012), (-.76, top[1] - .02)], .006, 3), .016, .004, kind=CARBON, col=CF, name="airbox.stalk"))
@@ -452,7 +468,7 @@ def _mirrors(m, t):
 		a = np.linspace(0, 2 * math.pi, 10, endpoint=False)
 		for q, r in zip(p, np.linspace(.022, .017, 12)):
 			G.append(q + np.stack([np.zeros(10), np.sin(a) * .0050, np.cos(a) * r], 1))
-		m.add(outward(loft(np.array(G), True, 60, kind=CARBON, col=CF, name="mirror.arm")))
+		m.add(outward(loft(np.array(G), True, 60, kind=SATIN, col=0x0e0f11, name="mirror.arm")))
 		q = round_poly([(.485, .640), (.480, .775), (.430, .775), (.400, .628)], .004, 2)
 		m.add(plate(q, .0045, .0012, kind=CARBON, col=CF, name="mirror.vane").rot("z", sx * .10, (0, .70, 0)).move(sx * .585))
 
@@ -476,12 +492,12 @@ def _small(m, t, c, k):
 				uv = ab.cv(c, z, 7.62 - .5 * max(0, -z - .5) + d, sx)[None]
 				m.add(dzus(c.ev(uv)[0], c.nor(uv)[0], .0055, name="small.dzus"), lod=1)
 		# aerials
-		p, n = at(t, sx * .115, .86)
+		p, n = at(t, sx * .135, .64)
 		m.add(cyl(.010, .010, 12, .003, "y", kind=MATTE, col=0x0e0e10, name="small.aerial").move(p[0], p[1] + .003, p[2]))
 		m.add(tube([p, p + [0, .075, -.03]], [.0026, .0013], 6, kind=MATTE, col=0x0e0e10, name="small.aerial"))
 	# the kill switch and the neutral button beside the hatch: decals; the fuel coupling on the left of the engine cover
-	uv = ab.cv(c, -.80, 4.55, 1)[None]
-	m.add(filler(c.ev(uv)[0], c.nor(uv)[0], .034, name="small.filler"))
+	uv = ab.cv(c, -.76, 6.45, 1)[None]
+	m.add(filler(c.ev(uv)[0], c.nor(uv)[0], .032, name="small.filler"))
 	# the jack's socket under the gearbox's end is hidden; the starter's hole in the crash structure's side
 	m.add(cyl(.014, .008, 16, .002, "x", kind=METAL, col=0xc0392b, name="small.starter").move(.066, .385, -2.20))
 

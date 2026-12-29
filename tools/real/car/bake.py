@@ -73,7 +73,20 @@ def dedupe(A):
 	return [P[f], N[f], C[f], K[f], UV[f], B[f], W[f], rank[T[ok]], L[ok]]
 
 
-def save(model, out, rig=None, extra=None, fleet=None):
+def soften(ao, T, k, rounds):
+	"""The occlusion of the vertices k evened out along the triangles' edges (light paint shows every grain of it)."""
+	E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+	E = E[k[E[:, 0]] & k[E[:, 1]]]
+	E = np.concatenate([E, E[:, ::-1]])
+	n = np.bincount(E[:, 0], minlength=len(ao))
+	for _ in range(rounds):
+		s = np.bincount(E[:, 0], ao[E[:, 1]], minlength=len(ao))
+		ao = np.where(n > 0, (ao + s) / (1 + n), ao)
+	return ao
+
+
+def save(model, out, rig=None, extra=None, fleet=None, grain=56, even=0):
+	"""grain: rays a vertex for the occlusion; even: how often it is evened out over the paint."""
 	os.makedirs(out, exist_ok=True)
 	head = {"sets": {}, "rig": _plain(rig or {}), **_plain(extra or {})}
 	f = open(os.path.join(out, "car.bin"), "wb")
@@ -95,7 +108,9 @@ def save(model, out, rig=None, extra=None, fleet=None):
 			still = [p for p in opaque if p.bone not in SPINS]
 			k = ~np.isin(b0, list(SPINS))
 			# what stands still sees everything; a wheel sees only itself (it turns)
-			ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone != HEAD_BONE or True])
+			ao[k] = occlusion(P[k], N[k], [p for p in opaque if p.bone != HEAD_BONE or True], grain)
+			if even:
+				ao = soften(ao, T, K <= STRIPE, even)
 			for s in SPINS:
 				k = b0 == s
 				if k.any():

@@ -11,6 +11,12 @@ from pieces import *
 UP = np.array([0, 1.0, 0])
 
 
+def skin(net, fair=.002):
+	"""A Skin in two steps: the net's points evened out, then a surface through them (a fitted one alone may swing out between them)."""
+	s = surf.Skin(net, fair)
+	return surf.Skin(s.ev(np.stack(np.meshgrid(s.u, s.v, indexing="ij"), -1)), 0.0)
+
+
 def out_of(p, c):
 	"""Turns a surface so that it faces away from c (a point, or a function of points giving one each)."""
 	q = c(p.P) if callable(c) else np.asarray(c, float)
