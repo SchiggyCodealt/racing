@@ -23,6 +23,21 @@ def away(p, c, k=(1, 1, 1), inwards=False):
 	return p
 
 
+def shape(edges, r=.02, h=.02):
+	"""A closed outline of smooth edges (each a list of points, a curve through them) that meet in corners rounded by r."""
+	from shapely.geometry import Polygon
+	q = np.concatenate([(spline(e, 24) if len(e) > 2 else resample(e, 6))[:-1] for e in edges])
+	g = Polygon(q).buffer(0)
+	g = g.buffer(-r).buffer(r, quad_segs=6) if r else g
+	c = np.array(g.exterior.coords)
+	return resample(c, max(12, int(g.exterior.length / h)))[:-1]
+
+
+def mirrored_loop(half):
+	"""The other half of edges given from the middle to the middle on the left (x > 0)."""
+	return list(half) + [[(-x, z) for x, z in e[::-1]] for e in half[::-1]]
+
+
 def poly_at(q, t):
 	q = np.asarray(q, float)
 	d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]

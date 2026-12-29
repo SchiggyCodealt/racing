@@ -28,7 +28,7 @@ def exterior(m, s, c):
 
 
 def _skins(m, s, c):
-	for p in surf.trim(s, holes=c.holes(), gaps=c.gaps, kind=PAINT, name="body.skin", tol=.0008, hmin=.014, hmax=.085, edge_tol=.0004, edge_hmax=.05, flange=.014):
+	for p in surf.trim(s, holes=c.holes(), gaps=c.gaps, kind=PAINT, name="body.skin", tol=.0010, hmin=.016, hmax=.095, edge_tol=.0004, edge_hmax=.05, flange=.014):
 		m.add(p)
 	for uv, w, closed in c.gaps:
 		gap_back(m, s, uv, closed)
@@ -198,6 +198,14 @@ def _tail(m, s, c):
 			p = at([(x, y)], .030)[0]
 			m.add(rbox(.050, .028, .014, .004, 1, kind=TAIL, col=0x500404, name="tail.block").move(*p))
 		m.add(lens(s, c.taillamp[i], name="tail.lens"))
+		# the bumper's corner: an outlet with a mesh behind two fins
+		m.add(bucket(s, c.bumper[i], .07, back=(0, 0, 1.0), cone=.94, kind=MATTE, col=BLACK, name="tail.dark"))
+		for p in skin_mesh(s, c.bumper[i], .034, (0, 1), .018, name="tail.mesh"):
+			m.add(p)
+		for k in (.33, .66):
+			a, b = [np.array(tb.BUMPER[q]) for q in (0, 1)], [np.array(tb.BUMPER[q]) for q in (3, 2)]
+			q = s.front([((a[0] * (1 - k) + a[1] * k) * (1 - t_) + (b[0] * (1 - k) + b[1] * k) * t_) * [sx, 1] for t_ in np.linspace(-.02, 1.02, 7)], back=True)
+			m.add(strip(s.ev(q) - s.nor(q) * .001, s.ev(q) - s.nor(q) * .036, .007, kind=GLOSS, col=0x0a0a0c, name="tail.fin"))
 	# the outlet over the pipes: mesh, a rain light in its middle
 	m.add(bucket(s, c.tailmesh, .09, back=(0, 0, 1.0), cone=.95, kind=MATTE, col=BLACK, name="tail.dark"))
 	for p in skin_mesh(s, c.tailmesh, .020, (0, 1), .018, name="tail.mesh"):
@@ -340,7 +348,7 @@ def face(W, rr, side):
 		holes.append(round_poly(polar([(rr * .60, 0), (r1, 8.6), (r1 + .001, 0), (r1, -8.6)], a), [.006, .008, 0, .008], 4))
 	deep = .030 if W > .4 else .022
 	dish = lambda r: h - .040 - deep * np.clip((ro - r) / (ro - .06), 0, 1) ** 1.6 + .016 * np.clip((r - r1 + .02) / .03, 0, 1) * 0
-	q = dished(ellipse(ro, ro, 60), holes, .028, .0045, dish, [.10, .145, .19, .23], kind=BRUSHED, col=0x5a5f69, name="wheel.face")
+	q = dished(ellipse(ro, ro, 60), holes, .028, .0045, dish, [.10, .145, .19, .23], seg=1, kind=BRUSHED, col=0x5a5f69, name="wheel.face")
 	return [q, cyl(.047, .026, 28, .004, "x", kind=SATIN, col=0x24262b, name="wheel.hub").move(h - .058)]
 
 
