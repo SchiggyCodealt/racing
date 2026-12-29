@@ -15,7 +15,7 @@ fits every car. Frames (x = left or outwards, y = up, z = forward):
 	caliper   the outer half of the caliper on that disc, at the top (y) of it
 	coil      a coil-over standing on y = 0, .40 long
 	roots     a supercharger for an engine under the bonnet or in the open: its foot at y = 0, .30 to .45 long
-	airbox    sealed intakes for cars with their engine behind the driver: one on each side of a fin; airbox1: one in the middle
+	airbox    a sealed intake for cars with their engine behind the driver, the left one (..r: the right one); airbox1: one in the middle
 	skirt     a blade along the left sill, 1 long (stretched), x = 0 the sill's edge
 	fin       one of the fins that stand on it
 	wing      the added wing's section, its leading edge at the origin, chord 1, span 1 (stretched)
@@ -620,16 +620,16 @@ def _text_on_top(region, w, y0, zs, hs, il):
 	return _facing(p, 1)
 
 
-def airbox(k, twin=True):
+def airbox(k, sides=(1,), twin=True):
 	"""Sealed carbon intakes with a filter in their mouths, clamped down; from 2 on charge pipes, from 3 on the supercharger's
-	snail beside them; twin: one each side of a fin on the middle line (from x = .045)."""
+	snail beside them; twin: the one on one side of a fin (its inner side at x = .046)."""
 	out = []
 	l = .30 + .035 * k
 	h = .070 + .013 * k
 	w = (.085 + .010 * k) if twin else (.17 + .018 * k)
 	xc = .046 + w / 2 if twin else 0.0
 	alu = 0xc2c6cc
-	for sx in ((1, -1) if twin else (1,)):
+	for sx in (sides if twin else (1,)):
 		zs = np.array([.50, .44, .20, -.05, -.28, -.42, -.50]) * l
 		hh = np.array([1.0, 1.0, 1.0, .93, .70, .40, .12]) * h
 		ww = np.array([1.0, 1.0, .98, .95, .86, .72, .50]) * w
@@ -662,7 +662,7 @@ def airbox(k, twin=True):
 			p.P = np.stack([sx * (xc + hw + .0008), np.interp(zz, zs[::-1], hh[::-1]) * .42 + b, zz], 1)
 			p.shade(80)
 			out.append(_facing(p, 0, sx))
-	for sx in (1, -1):
+	for sx in sides if twin else (1, -1):
 		x0 = xc + w / 2 - .012
 		if k >= 2: # the charge pipe: out of the box, down through the deck; blue hoses with clamps at both ends
 			r = .020 + .0015 * k
@@ -919,7 +919,8 @@ def pieces():
 		d["coil%d" % k] = lambda k=k: coil(k)
 		d["roots%d" % k] = lambda k=k: roots(k)
 		d["airbox%d" % k] = lambda k=k: airbox(k)
-		d["airbox1_%d" % k] = lambda k=k: airbox(k, False)
+		d["airbox%dr" % k] = lambda k=k: airbox(k, (-1,))
+		d["airbox1_%d" % k] = lambda k=k: airbox(k, twin=False)
 		d["skirt%d" % k] = lambda k=k: skirt(k)
 		d["skirt%dr" % k] = lambda k=k: [p.mirrored() for p in skirt(k)]
 		d["fin%d" % k] = lambda k=k: fin(k)

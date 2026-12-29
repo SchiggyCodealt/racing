@@ -44,13 +44,16 @@ const COIL := 0.4
 
 ## What a car's mounts leave open, or what sits better elsewhere (metres in the car's frame; x is the left piece's).
 ##   charger  "roots" (a blower on the engine), "airbox" (an intake on each side of a fin), "airbox1" (one in the middle)
-##   blower   [y, z, size, pitch] its foot on the middle line
-##   bottles  [[x, y, z, yaw, pitch], the second pair (level 4 on)]: fit_upgrades.gd sets them down on what is under them
+##   blower   [y, z, size, pitch (+ nose down)] its foot on the middle line; an airbox also [x, roll] of its left half
+##   bottles  [[x, y, z, yaw, pitch], the second pair (level 4 on)]: fit_upgrades.gd sets them down on what is under them; a sixth
+##            number `true`: exactly there; a seventh: the middle the pair stands on both sides of (0: the car's)
 ##   skirt    [x, y, rear z, front z] of the edge the blade is bolted to; x: where to look for it from
 ##   wing     {at: [y, z] of the plane's front edge, chord, side: [x, foot y, rear z, front z] of the end plates (the plane reaches from one to
 ##            the other; fit_upgrades.gd puts them against the car's own), posts: [[x, z]] its supports}
+##   bare     true: open wheels, the coil-overs are in sight (round the car's own dampers)
 ##   coils    [[top x, y, z, bottom x, y, z, how thick (1)] front, rear]
-##   flaps    [[x, top y, z, width, lowest y], ...] the left ones: the rear one, a front one (level 4 on)
+##   flaps    [[x, top y, z, width, lowest y], ...] the left ones: the rear one, a front one (level 4 on). Without it fit_upgrades.gd
+##            hangs them on the wheel houses' rear walls; "hub": on stays from the rear uprights (open wheels)
 const SPOTS := {
 	"racer": {
 		"charger": "airbox", "blower": [0.775, -1.36, 1.0, 0.0],
@@ -58,7 +61,21 @@ const SPOTS := {
 		"skirt": [1.0, 0.108, -0.80, 0.86],
 		"wing": {"at": [1.40, -2.02], "chord": 0.34, "side": [0.966, 1.24, -2.44, -1.98], "posts": [[0.5, -2.02]]},
 		"coils": [[0.47, 0.40, 1.27, 0.625, 0.165, 1.32, 0.72], [0.52, 0.64, -1.36, 0.60, 0.32, -1.40, 0.9]],
-		"flaps": [[0.875, 0.445, -1.893, 0.34, 0.075]],
+	},
+	"kestrel": {
+		"charger": "roots", "blower": [0.715, 1.02, 0.80, 0.10],
+		"bottles": [[-0.205, 0.45, -0.322, PI, 1.2, true, -0.29], [0.30, 0.80, -1.70, 0.0, 0.0]],
+		"skirt": [0.85, 0.163, -0.78, 0.82],
+		"wing": {"at": [0.97, -1.80], "chord": 0.27, "side": [0.68, 0.92, -2.09, -1.77], "posts": [[0.36, -1.86]]},
+		"coils": [[0.602, 0.60, 1.25, 0.612, 0.24, 1.26, 0.62], [0.598, 0.62, -1.20, 0.602, 0.25, -1.21, 0.62]],
+	},
+	"apex": {
+		"charger": "airbox", "blower": [0.565, -0.98, 0.85, -0.33, 0.165, -0.42],
+		"bottles": [[0.47, 0.655, 0.02, 0.0, 0.0], [0.69, 0.11, -0.80, 0.0, 0.0]],
+		"skirt": [0.81, 0.105, -0.68, 0.50],
+		"wing": {"at": [1.17, -1.96], "chord": 0.30, "side": [0.585, 1.06, -2.33, -1.92], "posts": [[0.2, -2.05]]},
+		"coils": [[0.15, 0.455, 1.40, 0.55, 0.27, 1.44], [0.13, 0.47, -1.36, 0.52, 0.275, -1.41]], "bare": true,
+		"flaps": "hub",
 	},
 }
 
@@ -104,7 +121,7 @@ static func piece(id: String, p: int, levels: PackedInt32Array, rg: Dictionary, 
 			NITRO:
 				_collars(kit, rg, k, e)
 			LOOSE:
-				_flaps(kit, at, k)
+				_flaps(kit, at, rg, f, k)
 			WEIGHT:
 				_covers(kit, rg, f, k)
 			BLOWER:
@@ -240,24 +257,41 @@ static func _tip(e: int) -> Vector2:
 	return Vector2(1.12 + 0.1 * mini(e, 3) + 0.03 * maxi(e - 3, 0), 0.03 * mini(e, 3) + 0.005 * maxi(e - 3, 0))
 
 
+## The mouth of tail pipe `nz` with a tip of engine level e. Pipes that end side by side: bigger tips are moved apart, as far as their pipe
+## still ends inside them.
+static func _mouth(rg: Dictionary, nz: Array, e: int) -> Vector3:
+	var at: Vector3 = nz[0]
+	var r: float = nz[1] * _tip(e).x
+	var push := Vector3.ZERO
+	for o: Array in rg["nozzles"]:
+		var d: Vector3 = at - o[0]
+		d.z = 0.0
+		if d.length() > 0.001:
+			push += d.normalized() * clampf(r * 1.2 + 0.004 - d.length() * 0.5, 0.0, r - float(nz[1]) - 0.001)
+	return at + push - Vector3(0, 0, _tip(e).y)
+
+
 static func _tips(kit: Bolted, rg: Dictionary, k: int) -> void:
 	for nz: Array in rg["nozzles"]:
 		var q: float = nz[1] / PIPE
-		kit.put(_mesh("tip%d" % k), Transform3D(Basis.from_scale(Vector3(q, q, 1.0)), nz[0] + Vector3(0, 0, -_tip(k).y)), Kit.BODY)
+		kit.put(_mesh("tip%d" % k), Transform3D(Basis.from_scale(Vector3(q, q, 1.0)), _mouth(rg, nz, k)), Kit.BODY)
 
 
 static func _collars(kit: Bolted, rg: Dictionary, k: int, e: int) -> void:
 	for nz: Array in rg["nozzles"]:
 		var q: float = nz[1] * _tip(e).x / PIPE
-		kit.put(_mesh("collar%d" % k), Transform3D(Basis.from_scale(Vector3(q, q, 1.0)), nz[0] + Vector3(0, 0, -_tip(e).y)), Kit.BODY)
+		kit.put(_mesh("collar%d" % k), Transform3D(Basis.from_scale(Vector3(q, q, 1.0)), _mouth(rg, nz, e)), Kit.BODY)
 
 
 # =============================================================================
 # on the body
 # =============================================================================
 
-static func _flaps(kit: Bolted, at: Dictionary, k: int) -> void:
-	var spots: Array = at.get("flaps", [])
+static func _flaps(kit: Bolted, at: Dictionary, rg: Dictionary, f: Dictionary, k: int) -> void:
+	if at.get("flaps") is String:
+		_hub_flaps(kit, rg, k)
+		return
+	var spots: Array = at.get("flaps", f.get("flaps", []))
 	for i in spots.size():
 		if i > 0 and k < 4:
 			break
@@ -267,10 +301,43 @@ static func _flaps(kit: Bolted, at: Dictionary, k: int) -> void:
 			kit.put(_mesh("flap%d" % k), Transform3D(Basis.from_scale(Vector3(float(s[3]) / 0.342, high, 1.0)), Vector3(sx * s[0], s[1], s[2])), Kit.BODY)
 
 
+## Behind the rear wheels of a car without wheel houses: on two stays from the upright, so they rise and fall with the wheel.
+static func _hub_flaps(kit: Bolted, rg: Dictionary, k: int) -> void:
+	for i in [2, 3]:
+		var wd: Dictionary = rg["wheels"][i]
+		var c: Vector3 = wd["c"]
+		var sx := signf(c.x)
+		var r: float = wd["r"]
+		var w: float = wd["w"]
+		var top := Vector3(c.x, c.y + 0.02, c.z - r - 0.035)
+		kit.put(_mesh("flap%d" % k), Transform3D(Basis.from_scale(Vector3((w + 0.02) / 0.342, minf(1.0, (top.y - 0.075) / 0.36), 1.0)), top), Kit.UPRIGHT0 + i)
+		var inner := absf(c.x) - w * 0.5
+		for y: float in [0.10, -0.08]:
+			var a := Vector3(sx * (inner + 0.03), c.y + y, c.z)
+			var b := Vector3(sx * (inner - 0.03), c.y + y * 0.5, c.z - r * 0.72)
+			_rod(kit, a, b, 2.2, Kit.UPRIGHT0 + i)
+			_rod(kit, b, top + Vector3(-sx * w * 0.42, -0.006, -0.004), 2.2, Kit.UPRIGHT0 + i)
+
+
+## A round bar from a to b, `thick` times the rod's 4.2 mm radius.
+static func _rod(kit: Bolted, a: Vector3, b: Vector3, thick: float, bone: int) -> void:
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.UP).normalized()
+	kit.put(_mesh("rod"), Transform3D(Basis(x * thick, b - a, x.cross(y) * thick), (a + b) * 0.5), bone)
+
+
 static func _charger(kit: Bolted, at: Dictionary, k: int) -> void:
 	var b: Array = at["blower"]
 	var kind: String = at.get("charger", "roots")
-	kit.put(_mesh("%s%d" % ["airbox1_" if kind == "airbox1" else kind, k]), Transform3D(Basis(Vector3.RIGHT, b[3]) * Basis.from_scale(Vector3.ONE * float(b[2])), Vector3(0, b[0], b[1])), Kit.BODY)
+	var turn := Basis(Vector3.RIGHT, b[3])
+	var size := Basis.from_scale(Vector3.ONE * float(b[2]))
+	if kind != "airbox":
+		kit.put(_mesh("%s%d" % ["airbox1_" if kind == "airbox1" else kind, k]), Transform3D(turn * size, Vector3(0, b[0], b[1])), Kit.BODY)
+		return
+	var x: float = b[4] if b.size() > 4 else 0.0
+	var roll: float = b[5] if b.size() > 5 else 0.0
+	for sx: float in [1.0, -1.0]:
+		kit.put(_mesh("airbox%d%s" % [k, "" if sx > 0.0 else "r"]), Transform3D(turn * Basis(Vector3.BACK, sx * roll) * size, Vector3(sx * x, b[0], b[1])), Kit.BODY)
 
 
 ## The blade follows the sill it is bolted to; the fins stand on it, turned out a little; thin stays hold it from level 3.
@@ -340,7 +407,10 @@ static func _bottles(kit: Bolted, at: Dictionary, f: Dictionary, k: int) -> void
 		var n := k if i == 0 else k - 2 # (the second pair comes with level 4, two sizes behind)
 		var q: Transform3D = spots[i]
 		for sx: float in [1.0, -1.0]:
-			kit.put(_mesh("bottle%d" % n), _on_side(q, sx), Kit.BODY)
+			var xf := _on_side(q, sx)
+			if sx < 0.0:
+				xf.origin.x += 2.0 * float((f["middles"] as Array)[i])
+			kit.put(_mesh("bottle%d" % n), xf, Kit.BODY)
 
 
 ## A place on the left as it is on the right (sx -1): what stands there is turned, not mirrored, so that its lettering reads.

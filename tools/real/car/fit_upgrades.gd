@@ -8,7 +8,7 @@ extends SceneTree
 ## stand out, disc_r, disc_x (its own disc's radius and outer face), caliper_r, caliper_x, caliper_a (its own caliper's outside and angle),
 ## barrel (the room inside the rim there); sill [[z, x]] the edge a skirt is bolted to; bottles: a Transform3D for each left bottle, set
 ## down on what is under it; posts: the same for the supports of the added wing; plate: where its
-## end plates are, against the outside of the car's own.
+## end plates are, against the outside of the car's own; flaps: car_parts.gd SPOTS' flaps, on the wheel houses' rear walls (rear, front).
 
 const Kit = preload("res://world/car_kit.gd")
 const Real = preload("res://world/car_real.gd")
@@ -64,6 +64,8 @@ static func measure(id: String) -> Dictionary:
 			if x > 0.0:
 				c.append(Vector2(z, x))
 		out["sill"] = c
+	out["flaps"] = [_flap(tm, rg["wheels"][2]), _flap(tm, rg["wheels"][0])].filter(func(a: Array) -> bool: return not a.is_empty())
+	out["middles"] = at.get("bottles", []).map(func(b: Array) -> float: return b[6] if b.size() > 6 else 0.0)
 	out["bottles"] = []
 	for b: Array in at.get("bottles", []):
 		var yaw := Basis(Vector3.UP, b[3])
@@ -89,6 +91,26 @@ static func measure(id: String) -> Dictionary:
 		var high: float = float(at["wing"]["at"][0]) + 0.02 if p.size() < 3 else p[2]
 		out["posts"].append(_set_down(func(x: float, z: float) -> Vector3: return Vector3(p[0] + x, down.call(p[0] + x, high, p[1] + z), p[1] + z), Vector2(0.012, 0.06)))
 	return out
+
+
+## A mud flap for left wheel wd: its bar on the lower edge of the wheel house's rear wall; [x, top y, z, width, lowest y] or [].
+static func _flap(tm: TriangleMesh, wd: Dictionary) -> Array:
+	var c: Vector3 = wd["c"]
+	var low := INF
+	var z := 0.0
+	for i in 40:
+		var y := c.y + 0.25 - i * 0.01
+		var ok := true
+		var zz := 0.0
+		for x: float in [-0.3, 0.0, 0.3]:
+			var h := tm.intersect_ray(Vector3(c.x + x * float(wd["w"]), y, c.z - float(wd["r"]) * 0.8), Vector3.FORWARD)
+			ok = ok and not h.is_empty() and h["position"].z > c.z - float(wd["r"]) - 0.22
+			if ok:
+				zz += h["position"].z / 3.0
+		if ok and y > 0.24:
+			low = y
+			z = zz
+	return [] if low == INF else [c.x, low + 0.02, z, float(wd["w"]) + 0.01, 0.075]
 
 
 ## Where something with four feet at (+-half.x, +-half.y) comes to stand on a ground (x, z) -> point: a level frame on their middle plane,
