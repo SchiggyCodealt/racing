@@ -403,6 +403,48 @@ class Flare:
 		return np.array([self.face - self.lean * abs(y - self.c[1]), y, z])
 
 
+def gap_strips(m, s, gaps):
+	"""What shows in the panels' gaps: a dark strip under each."""
+	for uv, w, closed in gaps:
+		q = surf.tidy(s, uv, .0015, .12, closed=closed)
+		P, N = s.ev(q), s.nor(q)
+		a, b = s.ev(s.offset(q, .007, False)), s.ev(s.offset(q, -.007, False))
+		p = sheet(np.stack([a - N * .015, b - N * .015], 0), angle=70, kind=MATTE, col=BLACK, name="shell.gap")
+		if (p.N.mean(0) @ N.mean(0)) < 0:
+			p.flip()
+		m.add(p, lod=1)
+
+
+def scoop(m, s, rows, kind=ACCENT, name="roof.vent"):
+	"""An air scoop on the roof, open to the front: rows [(z, half its width, its height)] from the mouth back; the mouth is a
+	dark opening behind a lip."""
+	g, inner = [], []
+	y_at = lambda x, z: s.ev(s.top([(x, z)]))[0][1]
+	for z, w, h in rows:
+		o = half([(w, -.012), (w, h * .55), (w - .022, h), (0, h * 1.06)])
+		o = resample(round_poly(np.r_[o], [0, .012, .02, 0, .02, .012, 0], 4), 27)
+		g.append([[x, y_at(x, z) + y, z] for x, y in o])
+	G = np.array(g[1:])
+	v = sheet(G, angle=60, kind=kind, name=name)
+	if v.N[:, 1].mean() < 0:
+		v.flip()
+	m.add(v)
+	z, w, h = rows[1]
+	c = G[0].mean(0)
+	k = (G[0] - c) * [.93, .90, 1] + c
+	lip = sheet(np.stack([G[0], G[0] + [0, 0, .003], k + [0, 0, .003], k + [0, 0, -.10]], 0), angle=40, kind=kind, name=name)
+	if lip.N[:, 2].mean() < 0:
+		lip.flip()
+	m.add(lip)
+	d = np.concatenate([k + [0, 0, -.045], (k[:1] + k[-1:]) / 2 + [0, 0, -.045]])
+	q = Part(d, [(i, i + 1, len(d) - 1) for i in range(len(d) - 2)], angle=40, kind=MATTE, col=0x030304, name="roof.mouth")
+	if q.N[:, 2].mean() < 0:
+		q.flip()
+	m.add(q)
+	y0 = y_at(0, z)
+	m.add(tube([(0, y0 - .01, z - .012), (0, y0 + h, z - .016)], .004, 6, kind=SATIN, col=0x141517, name="roof.mouth"))
+
+
 def arch_hole(s, sx, c, rx, ry, y0, z0=None, z1=None):
 	"""The hull's own opening under a flare: open downwards."""
 	a = np.linspace(0, math.pi, 50)

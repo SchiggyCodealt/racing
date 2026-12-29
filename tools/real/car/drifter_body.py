@@ -16,13 +16,13 @@ SI, SC, WA, SH, BE, RC, CE = range(7)
 
 def _st(ce, rc, be, sh, wa, sc):
 	(cy, cz), (rx, ry, rz, rr), (bx, by, bz, br), (sx, sy, sz), (wx, wy, wz), (qx, qy, qz) = ce, rc, be, sh, wa, sc
-	return [(qx - .10, qy - .008, qz, .01), (qx, qy, qz, .030), (wx, wy, wz, .30), (sx, sy, sz, .045), (bx, by, bz, br), (rx, ry, rz, rr), (0, cy, cz, .01)]
+	return [(qx - .10, qy - .008, qz, .01), (qx, qy, qz, .030), (wx, wy, wz, .30), (sx, sy, sz, .016), (bx, by, bz, br), (rx, ry, rz, rr), (0, cy, cz, .01)]
 
 
 STATIONS = [
-	_st((.812, 2.070), (.440, .800, 2.050, .022), (.640, .772, 1.985, .06), (.786, .706, 1.880), (.836, .50, 1.862), (.814, .212, 1.862)),
-	_st((.872, 1.780), (.478, .860, 1.765, .022), (.690, .832, 1.745, .06), (.820, .764, 1.720), (.858, .50, 1.720), (.834, .205, 1.720)),
-	_st((.930, 1.340), (.515, .918, 1.330, .022), (.732, .888, 1.320, .06), (.846, .818, 1.310), (.874, .51, 1.310), (.844, .200, 1.310)),
+	_st((.812, 2.070), (.440, .800, 2.050, .022), (.650, .784, 1.985, .06), (.788, .742, 1.880), (.836, .50, 1.862), (.814, .212, 1.862)),
+	_st((.872, 1.780), (.478, .860, 1.765, .022), (.696, .838, 1.745, .06), (.822, .784, 1.720), (.858, .50, 1.720), (.834, .205, 1.720)),
+	_st((.930, 1.340), (.515, .918, 1.330, .022), (.736, .891, 1.320, .06), (.848, .826, 1.310), (.874, .51, 1.310), (.844, .200, 1.310)),
 	_st((.972, 1.040), (.545, .960, .990, .022), (.752, .924, .970, .05), (.858, .852, .960), (.880, .52, .960), (.848, .200, .960)),
 	_st((.990, .975), (.660, .966, .860, .034), (.788, .934, .830, .034), (.863, .864, .820), (.882, .52, .820), (.849, .200, .820)),
 	_st((1.368, .215), (.588, 1.312, .110, .065), (.796, .958, .100, .030), (.870, .886, .100), (.887, .53, .100), (.852, .200, .100)),
@@ -66,10 +66,9 @@ class _End:
 		x = np.maximum.accumulate(T[:, 0])
 		net = rally.fit_end(net, self.k, lambda a: np.interp(np.abs(a), x, T[:, 1]), self.path[0, 1], reach=.22 if self.k == 0 else .12)
 		r = net[self.k][len(net[0]) // 2:]
-		r = r[np.argsort(-r[:, 0], kind="stable")]
-		x = -r[:, 0]
-		i = int(np.argmax(x > self.turn)) if (x > self.turn).any() else len(x)
-		self.xy = (x[:i], r[:i, 1])                   # height over x along the edge
+		x = np.maximum.accumulate(-r[:, 0])
+		i = int(np.argmax(x >= self.turn)) + 1
+		self.xy = (x[:i], r[:i, 1])                   # height over x along the edge, from the middle out
 		up = net[self.k][len(net[0]) // 2:][::-1]      # (from the right sill up)
 		j = int(np.argmax(-up[:, 0]))
 		e = j + int(np.argmax(-up[j:, 0] < self.turn - .02))
@@ -175,3 +174,24 @@ class Cuts:
 
 	def windows(self):
 		return [self.screen, self.rear] + self.sides
+
+
+# ---- openings of the nose and the tail
+def wrap(b, front, side, back=False, r=.012):
+	"""An opening of a band that runs round its left corner: its points seen from the front (x, y), then those seen from the side
+	(z, y), in order round it. Returns it on both sides."""
+	out = []
+	for sx in (1, -1):
+		p = [b.front([(sx * x, y)], back=back)[0] if len(q) == 2 else None for q in front for x, y in [q]]
+		p = p + [b.side([q], sx)[0] for q in side]
+		o = round_poly(np.array(p), r, 5)
+		out.append(densify(o if surf._ccw(o) else o[::-1], .012))
+	return out
+
+
+def lamps(b):
+	return wrap(b, [(.725, .622), (.560, .630), (.420, .668), (.385, .706), (.560, .716), (.725, .712)], [(1.972, .708), (1.925, .694), (1.940, .650), (1.980, .628)])
+
+
+def tail_lamps(b):
+	return wrap(b, [(.700, .808), (.560, .820), (.450, .872), (.445, .925), (.560, .938), (.700, .930)], [(-1.965, .926), (-1.890, .915), (-1.905, .850), (-1.965, .812)], back=True)
