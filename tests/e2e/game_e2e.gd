@@ -152,10 +152,10 @@ extends SceneTree
 ##   garage    the garage (v6.43.0): the picked car on its turntable with its parts and looks, turning; the
 ##             looks picked with the keys and the mouse, kept for that car; another car; from the car
 ##             page and back; then a time trial: the car in the race wears them. Shots: garage, garage_looks, garage_race.
-##   views     the cameras of a race: on track=<id> (default monaco) with cars=<id> (default racer), kind=trial|duel|grid|watch:
+##   views     the cameras of a race: on track=<id> (default rookie-oval) with cars=<id> (default racer), kind=trial|duel|grid|watch:
 ##             V from behind the car onto the bonnet and into the cockpit on the start line; the medal autopilot (watch: the
-##             AI) drives to each place of at=<m,m,..> (metres from the line, default the hairpin and the tunnel of Monaco)
-##             and there a shot from each camera (only=cockpit: just that one); Enter and Esc in the cockpit; the save file has the choice. With drawn=0
+##             AI) drives to each place of at=<m,m,..> (metres from the line, default 300; on monaco 1225 is the
+##             hairpin, 1640 the tunnel) and there a shot from each camera (only=cockpit: just that one); Enter and Esc in the cockpit; the save file has the choice. With drawn=0
 ##             nothing is drawn on the way. Shots: views_start, views_start_bonnet, views_start_cockpit, views_<m>_<camera>,
 ##             views_pause.
 ##   Every other scenario starts by owning every car, every track open (the terminal's unlock
@@ -501,11 +501,13 @@ func stop_autopilot() -> void:
 
 ## V steps through the cameras of a real race, a picture from each.
 func views_run() -> void:
-	var tid := str(opts.get("track", "monaco"))
+	var tid := str(opts.get("track", "rookie-oval"))
 	var cid := str(opts.get("cars", "racer"))
 	var kind := str(opts.get("kind", "trial"))
 	if app.ui.menu.selected_track != Tracks.ids().find(tid) or UiData.picked_car() != cid: # (track=<id> is the game's option too)
 		await pick(tid, cid)
+	if kind != "trial":
+		app.ui.menu.select_opponent("pro")
 	await start_race(kind)
 	RenderingServer.render_loop_enabled = true
 	var m: Node = app.mode
@@ -531,7 +533,7 @@ func views_run() -> void:
 	if kind != "watch":
 		var run: Dictionary = Medals.medal_times(track, cid).get("run", {"aLat": 20.0, "lookK": 1.0})
 		autopilot(float(run.aLat), float(run.lookK))
-	for at: String in str(opts.get("at", "1175,1640")).split(",", false):
+	for at: String in str(opts.get("at", "300")).split(",", false):
 		var to := roundi(float(at) / track.seg_len)
 		fast(true)
 		var there := await wait_until(func() -> bool: return m.get("phase") == "race" and car.idx >= to and car.idx < to + 60, 600.0)
@@ -545,8 +547,6 @@ func views_run() -> void:
 				if cam.view != v or place.call() != v:
 					off.append("%s: %s" % [v, place.call()])
 				await shot("views_%s_%s" % [at, v])
-				if opts.has("only"):
-					continue
 			await key(KEY_V)
 		check(off.is_empty() and cam.view == "cockpit", "%s m, at %.0f km/h: V steps through the cameras%s" % [at, car.speed * 3.6, "" if off.is_empty() else ", but " + ", ".join(off)])
 	stop_autopilot()

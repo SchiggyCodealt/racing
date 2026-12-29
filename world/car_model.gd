@@ -120,6 +120,8 @@ var view := "chase":
 		view = v
 		if _detail() != was:
 			_apply_detail()
+		if glass_mesh != null and Real.has(car_id):
+			(glass_mesh.material_override as ShaderMaterial).set_shader_parameter("inside", 1.0 if v == "cockpit" else 0.0)
 		_pose_bones()
 ## The car's opaque material (a ShaderMaterial; a StandardMaterial3D for a ghost) and the glass's.
 var materials: Array[Material] = []
