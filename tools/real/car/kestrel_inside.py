@@ -105,15 +105,21 @@ def dash(m, s, rg):
 	# (share of the way back, along z, up)
 	top = sheet(rows([(0, .050, -.004), (.35, 0, .001), (.75, 0, -.001), (.95, 0, -.008), (1.0, -.005, -.021), (.97, 0, -.034), (.90, 0, -.041)]), angle=75, kind=FABRIC, col=LEATHER, name="dash.roll")
 	m.add(turned(top, (0, .68, .42), (0, 1, 1)))
-	face = sheet(rows([(.90, 0, -.040), (.88, .0, -.050), (.80, .004, -.155), (.72, .010, -.168), (.30, .03, -.172)]), angle=40, kind=PAINT, name="dash.face")
-	m.add(turned(face, (0, .66, .50), (0, 1, 1)))
+	pf = [(.90, 0, -.040), (.88, .0, -.050), (.80, .004, -.155), (.72, .010, -.168), (.30, .03, -.172)]
+	G = rows(pf)
+	face = [sheet(G[:13], angle=40, kind=PAINT, name="dash.face"), sheet(G[28:], angle=40, kind=PAINT, name="dash.face"), sheet(G[12:29], angle=40, kind=SATIN, col=0x121316, name="dash.face")]
+	for q in face:
+		m.add(turned(q, (0, .66, .50), (0, 1, 1)))
+	for i in (12, 28): # bright strips where the paint meets the middle's black panel
+		m.add(tube(G[i, :4] + [0, 0, -.001], .0022, 6, kind=METAL, col=0xc4c8ce, name="dash.trim"))
 	j = np.arange(2, 39)
 	g = rows([(.915, -.006, -.0385)])[j, 0]
 	m.add(tube(g, .0014, 5, kind=FABRIC, col=YELLOW, name="dash.seam"), lod=1)
 	def spot(x, y):
 		"""A place on the painted face and a frame that looks out of it."""
 		k = np.interp(x, xs, np.arange(41))
-		a, b = rows([(.88, .0, -.050), (.80, .004, -.155)])[int(round(k))]
+		R = rows([(.88, .0, -.050), (.80, .004, -.155)])
+		a, b = R[int(k)] + (R[min(int(k) + 1, 40)] - R[int(k)]) * (k - int(k))
 		t = (y - a[1]) / (b[1] - a[1])
 		up = norm(a - b)
 		p, q = rows([(.84, 0, -.10)])[[max(int(k) - 2, 0), min(int(k) + 2, 40)], 0]
@@ -156,8 +162,9 @@ def dash(m, s, rg):
 	m.add(cyl(.0125, .012, 20, .003, "z", kind=GLOSS, col=0xc21a12, name="dash.starter").xf(B, p + B[:, 2] * .006))
 	p, B = spot(-.34, .668)
 	q = ck.label(.150, .038, NAME, name="dash.name")
-	q.kind, q.col = PAINT, lin(0x101113)
-	m.add(q.xf(B, p + B[:, 2] * .0012))
+	m.add(prism(rrect(.162, .046, .012, 4), .005, .0015, kind=GLOSS, col=0x15161c, name="dash.plate").xf(B, p + B[:, 2] * .001))
+	q.kind, q.col = GLOSS, lin(0x15161c)
+	m.add(q.xf(B, p + B[:, 2] * .0040))
 	p, B = spot(-.34, .622)
 	m.add(tube(spline([p + B @ np.array(v) for v in ((-.095, 0, -.005), (-.092, 0, .024), (-.075, 0, .032), (.075, 0, .032), (.092, 0, .024), (.095, 0, -.005))], 22), .0082, 10, kind=METAL, col=0xc4c8ce, name="dash.handle"))
 	# the switches under it on a slanted panel that runs down to the tunnel
