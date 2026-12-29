@@ -91,7 +91,7 @@ def _front(m, s, c):
 		q = [(sx * x, 1.60 + .02 * (x > .2)) for x in np.linspace(.040, .335, 7)]
 		a = s.top(q)
 		m.add(strip(s.ev(a) - s.nor(a) * .002, s.ev(a) - s.nor(a) * .040 + [0, 0, -.045], .005, kind=CARBON, col=CF, name="front.blade"))
-		m.add(canard(s, sx, (2.05, .215), (1.945, .285), .050, name="front.canard"))
+		m.add(canard(s, sx, (2.10, .212), (1.965, .275), .062, name="front.canard"))
 	badge(m, s, s.front([(0, .288)])[0], .062, .062, atlas_sign("swirl"), r=.5)
 
 

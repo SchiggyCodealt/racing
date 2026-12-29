@@ -170,7 +170,7 @@ class Cuts:
 		rear = spline([(.915, -1.085), (.74, -.940), (.56, -.800), (.42, -.745), (0, -.730)], 50)
 		self.gaps.append((s.top(np.concatenate([rear, (rear * [-1, 1])[::-1][1:]])), .0035, False))
 		for x in (1, -1):
-			self.gaps.append((s.side(densify(np.array([(2.045, .330), (1.955, .300)]), .02, False), x), .003, False))
+			self.gaps.append((s.side(densify(np.array([(2.060, .338), (1.918, .300)]), .02, False), x), .003, False))
 			self.gaps.append((s.side(densify(np.array([(-1.990, .520), (-2.07, .655), (-2.30, .655)]), .02, False), x), .003, False))
 
 	def windows(self):
