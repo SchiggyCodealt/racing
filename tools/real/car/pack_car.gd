@@ -4,6 +4,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --script res://tools/real/car/pack_car.gd -- in=/tmp/car/racer car=racer
 ##
+## marks=1: the parts' marks lod 1 (little things: only in the full mesh) and 4 (lib.py stand_in: coarse copies for the lighter meshes) are heeded.
 ## The resource is a plain Resource with metadata: opaque, glass (ArrayMesh, LODs inside), mid (rivals, ghosts), low, low_glass (for "low"
 ## graphics), shadow (what casts the shadow), fleet_paint, fleet_dark (Geo arrays for the AI fleet), rig, profile, decals.
 ## One surface each; per vertex: COLOR = albedo (sRGB) and the baked ambient occlusion in alpha, UV = rest (x, z),
@@ -29,31 +30,45 @@ func _initialize() -> void:
 	var sets: Dictionary = head["sets"]
 	var op := _load_set(sets["opaque"])
 	# (the parts racer.py marks THIN give half their triangles where it shows least)
+	# marks=1: the marks 1 (only in the full mesh) and 4 (stand-ins: only in the lighter ones, never simplified: lib.py stand_in) count too
+	var stand := PackedInt32Array()
+	if o.has("marks"):
+		op["mark"] = PackedInt32Array()
+		op["mark"].resize(op["pos"].size())
+		for t in op["lod"].size():
+			for j in 3:
+				op["mark"][op["idx"][t * 3 + j]] = op["lod"][t]
 	var keep := PackedInt32Array()
 	var thin := PackedInt32Array()
 	for t in op["lod"].size():
+		if o.has("marks") and op["lod"][t] & 4:
+			stand.append_array(op["idx"].slice(t * 3, t * 3 + 3))
+			continue
 		(thin if op["lod"][t] & 2 else keep).append_array(op["idx"].slice(t * 3, t * 3 + 3))
 	print("whole: ", op["idx"].size() / 3, ", thinned: ", thin.size() / 3)
 	if thin.size() > 0:
 		var half: Array = _steps(op, thin)[0]
 		print("  to ", half[0].size() / 3, " error ", half[1])
 		keep.append_array(half[0])
+		keep.append_array(stand)
 		op = _compact(op, keep)
+	elif o.has("marks"):
+		op = _compact(op, keep + stand)
 	var levels := _levels(op, WORLD_LODS)
 	res.set_meta("opaque", _mesh(op, op["idx"], levels))
 	print("opaque: ", op["idx"].size() / 3, " triangles; levels ", levels.map(func(l: Array) -> String: return "%d at %.4f" % [l[0].size() / 3, l[1]]))
 	# rivals and ghosts: the second level in a mesh of its own (so only its corners are moved by the bones)
 	var mid := _compact(op, _pick(op, 48000))
-	res.set_meta("mid", _mesh(mid, mid["idx"], _levels(mid, WORLD_LODS.slice(1))))
-	print("mid: ", mid["idx"].size() / 3)
+	res.set_meta("mid", _mesh(mid, _all(mid), _levels(mid, WORLD_LODS.slice(1))))
+	print("mid: ", _all(mid).size() / 3)
 	# the light model: the 24k level and what is under it, in a mesh of its own
 	# (a car may bring its own, "light": bake.py save's `low`)
 	var low := _load_set(sets["light"]) if sets.has("light") else _compact(op, _pick(op, 24000))
 	var low_levels := _levels(low, [[9000, 0.02], [3500, 0.07]])
-	res.set_meta("low", _mesh(low, low["idx"], low_levels))
-	print("low: ", low["idx"].size() / 3)
+	res.set_meta("low", _mesh(low, _all(low), low_levels))
+	print("low: ", _all(low).size() / 3)
 	var sh := _compact(op, _pick(op, 16000))
-	res.set_meta("shadow", _mesh(sh, sh["idx"], _levels(sh, [[6000, 0.02], [2500, 0.07]]), true))
+	res.set_meta("shadow", _mesh(sh, _all(sh), _levels(sh, [[6000, 0.02], [2500, 0.07]]), true))
 	print("shadow: ", sh["idx"].size() / 3)
 	if sets.has("glass"):
 		var gl := _load_set(sets["glass"])
@@ -210,8 +225,17 @@ func _steps(s: Dictionary, idx: PackedInt32Array) -> Array:
 	return out
 
 
-## The simplified triangles nearest to `want` in number.
+## All triangles of a lighter set: its own and the stand-ins.
+func _all(s: Dictionary) -> PackedInt32Array:
+	return s["idx"] + s["stand"] if s.has("stand") else s["idx"]
+
+
+## The simplified triangles nearest to `want` in number (with the stand-ins, where there are any, as they are).
 func _pick(s: Dictionary, want: int) -> PackedInt32Array:
+	if s.has("stand") and s["stand"].size() > 0 and want <= 50000:
+		var rest := s.duplicate()
+		rest.erase("stand")
+		return _pick(rest, maxi(want - s["stand"].size() / 3, want / 4)) + s["stand"]
 	var big := _without_small(s, 0.0 if want > 50000 else 0.012 if want > 20000 else 0.03 if want > 9000 else 0.06 if want > 4000 else 0.12)
 	if big.size() / 3 <= want:
 		return big
@@ -292,4 +316,18 @@ func _compact(s: Dictionary, idx: PackedInt32Array) -> Dictionary:
 				o["bones"].append(s["bones"][i * 4 + j])
 				o["weights"].append(s["weights"][i * 4 + j])
 		o["idx"].append(map[i])
+	if s.has("mark"): # (the marks go with the corners; the stand-ins keep to themselves)
+		var mark := PackedInt32Array()
+		mark.resize(map.size())
+		for i: int in map:
+			mark[map[i]] = s["mark"][i]
+		o["mark"] = mark
+		var all: PackedInt32Array = o["idx"]
+		o["idx"] = PackedInt32Array()
+		o["stand"] = PackedInt32Array()
+		for t in range(0, all.size(), 3):
+			var k := mark[all[t]]
+			(o["stand"] if k & 4 else o["idx"]).append_array(all.slice(t, t + 3))
+			if not k & 4:
+				o["lod"].append(k & 1)
 	return o

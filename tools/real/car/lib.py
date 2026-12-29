@@ -692,6 +692,17 @@ def decimate(p, tris, angle=60.0):
 # soft shapes: signed distance fields turned into meshes
 # =============================================================================
 
+def stand_in(m, p, tris=None, part=None):
+	"""Keeps p's shape in the lighter meshes, where the simplifier would tear it (tubes, a helmet): p itself (already in m)
+	shows in the full one only, a coarser copy - `part`, or p with about `tris` triangles - in the lighter ones, as it is.
+	Only with pack_car.gd's marks=1."""
+	q = decimate(p.copy(), tris) if part is None else part
+	q.name, q.lod = p.name + ".stand", 4
+	q.P = q.P + q.N * .0004 # (so that no corner is taken for one of the fine part's)
+	p.lod |= 1
+	return m.add(q, lod=4)
+
+
 def smin(a, b, k):
 	h = np.maximum(k - np.abs(a - b), 0) / k
 	return np.minimum(a, b) - h * h * k * 0.25

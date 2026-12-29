@@ -47,7 +47,7 @@ def _skins(m, s, c):
 	o = norm(np.cross(norm(np.roll(P, -1, 0) - np.roll(P, 1, 0)), N))
 	o = o if (o * (P - P.mean(0))).sum() > 0 else -o
 	a = np.radians([-150, -110, -60, -10, 40, 90, 130, 165])
-	G = np.stack([P + o * (.0035 + .0135 * math.sin(t)) + N * (.0025 + .0085 * math.cos(t)) for t in a], 0)
+	G = np.stack([P - o * .0045 - N * .020] + [P + o * (.0035 + .0135 * math.sin(t)) + N * (.0025 + .0085 * math.cos(t)) for t in a], 0) # (it hangs down inside over the skin's edge)
 	p = sheet(G, closed_v=True, angle=80, kind=FABRIC, col=0x1a1614, name="body.lip")
 	near = np.argmin(np.linalg.norm(p.P[:, None, ::1] - (P + o * .0035)[None], axis=2), 1)
 	if ((p.P - (P + o * .0035)[near]) * p.N).sum() < 0:
@@ -167,7 +167,9 @@ def _floor(m, s):
 def well(m, s, sx, c, r, arch, xi, name):
 	"""A wheel house: from the opening's edge inwards, and its inner wall with a hole for the wishbones."""
 	a = np.radians(np.linspace(-26, 206, 34))
-	z, y = c[0] + r * np.cos(a), c[1] + r * np.sin(a)
+	low = np.radians(14)
+	col = np.where(np.sin(a) < -math.sin(low), math.cos(low), np.abs(np.cos(a))) * np.sign(np.cos(a)) # (straight down below, as the opening)
+	z, y = c[0] + r * col, c[1] + r * np.sin(a)
 	xo = np.full(len(a), np.nan)
 	for i in range(len(a)):
 		uv = s.ray((sx * 3, y[i], z[i]), (-sx, 0, 0))
@@ -176,12 +178,13 @@ def well(m, s, sx, c, r, arch, xi, name):
 	ok = np.isfinite(xo) & (xo > .7)
 	xo = np.interp(np.arange(len(a)), np.where(ok)[0], xo[ok]) - .010
 	r2 = r + .014
-	row = lambda x, rr: np.stack([sx * np.broadcast_to(x, a.shape), np.maximum(c[1] + rr * np.sin(a), .118), c[0] + rr * np.cos(a)], 1)
+	foot = np.where(z > c[0], .158 if c is kb.FRONT else .125, .125 if c is kb.FRONT else .268) # (not below the skin's edge)
+	row = lambda x, rr: np.stack([sx * np.broadcast_to(x, a.shape), np.maximum(c[1] + rr * np.sin(a), foot), c[0] + rr * col], 1)
 	G = np.stack([row(xo, r + .001), row(xo - .02, r2), row(xo * .5 + xi * .5, r2 + .004), row(xi + .03, r2 + .002), row(xi, r2 - .03)], 0)
 	for g in G.reshape(-1, 3): # (the wing's inner side comes down lower than the wheel house's round)
 		uv = s.ray((g[0], 3, g[2]), (0, -1, 0))
 		if uv is not None and abs(g[0]) < .84:
-			g[1] = min(g[1], s.ev(uv)[1] - .020)
+			g[1] = min(g[1], s.ev(uv)[1] - .032)
 	m.add(turned(sheet(G, angle=60, kind=MATTE, col=0x131417, name=name), (0, c[1], c[0]), (0, 1, 1), True))
 	G = np.stack([row(xi, r2 - .03), row(xi - .004, .20), row(xi - .010, .165), row(xi - .035, .160)], 0)
 	p = sheet(G, angle=40, kind=MATTE, col=0x101114, name=name)
@@ -255,7 +258,9 @@ def _hoop(m, s, x0):
 	y0 = deck(z0)
 	half = [(.148, y0 - .02), (.146, y0 + .10), (.140, y0 + .225), (.110, y0 + .318), (.055, y0 + .358), (0, y0 + .366)]
 	h = spline([(x0 + x, y, z0 - .02 * (y - y0)) for x, y in half] + [(x0 - x, y, z0 - .02 * (y - y0)) for x, y in half[-2::-1]], 40)
-	m.add(tube(h, .0195, 12, kind=GLOSS, col=0x1a1b1f, name="roll.hoop"))
+	hoop = tube(h, .0195, 12, kind=GLOSS, col=0x1a1b1f, name="roll.hoop")
+	m.add(hoop)
+	stand_in(m, hoop, part=tube(h[::3], .0195, 5, kind=GLOSS, col=0x1a1b1f))
 	for sx in (1, -1):
 		m.add(rbox(.075, .012, .075, .005, 1, kind=METAL, col=0x3b3d42, name="roll.foot").move(x0 + sx * .148, y0 + .004, z0))
 		for dx in (-.026, .026):

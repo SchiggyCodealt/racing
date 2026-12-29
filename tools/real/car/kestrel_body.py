@@ -124,9 +124,16 @@ def vof(s, col, sx=1):
 	return np.interp(j, np.arange(len(s.v)), s.v)
 
 
+def opening(c, r):
+	"""A wheel's opening: round over it, then nearly straight down to the sill."""
+	a = arc(c, r, -14, 194, 84)
+	d = np.array([-.0, -.30])
+	return np.concatenate([[a[0] + d * [1, k] for k in (1, .75, .5, .25)], a, [a[-1] + d * [1, k] for k in (.25, .5, .75, 1)]])
+
+
 def front_arch(s, sx, grow=0.0):
 	r = .383 + grow
-	pts = arc(FRONT, r, -31, 211, 90)
+	pts = opening(FRONT, r)
 	pts = pts[pts[:, 1] > .10]
 	uv = s.side(pts, sx)
 	v = out_v(s, sx)
@@ -135,7 +142,7 @@ def front_arch(s, sx, grow=0.0):
 
 def rear_arch(s, sx, grow=0.0):
 	r = .398 + grow
-	pts = arc(REAR, r, -31, 211, 90)
+	pts = opening(REAR, r)
 	uv = s.side(pts[pts[:, 1] > .10], sx)
 	v = out_v(s, sx)
 	return uv, [(uv[-1, 0], v), (uv[0, 0], v)]

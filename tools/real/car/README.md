@@ -39,6 +39,8 @@ Look at it: `tests/visual/car_sheet.gd` (several views, liveries, upgrades, ghos
 - Material kinds and bones are `world/car_kit.gd`'s; kinds 11 to 22 are new (`lib.py`), drawn by `world/shaders/car_real.gdshader`.
 - One opaque surface, one glass surface, one shadow mesh: three draw calls. At most 150,000 triangles (`racer.py` THIN names
   the parts that give half of theirs).
+- The lighter meshes (rivals, low graphics) are simplified by a program that tears thin tubes, helmets and rims apart. `lib.stand_in(m, part, tris)`
+  gives such a part a coarse copy for them; `lod |= 1` keeps a part out of them. Both only count with `pack_car.gd -- ... marks=1` (kestrel, dune).
 - `rig["eye"]` is the driver's eyes, for a cockpit camera (hide the head: scale bone 11 to nearly 0). The instruments
   take speed, gear, revs and boost from `CarModel.update()`'s state.
 - Upgrade pieces (`world/car_parts.gd` PLACES) are drawn with the same shader and must touch the body: `tests/test_world.gd` checks it.

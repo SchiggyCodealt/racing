@@ -14,13 +14,17 @@ WHEELS = [((.784, .34, 1.276), .34, .26, True), ((-.784, .34, 1.276), .34, .26, 
 NOZZLES = [((.062, .338, -2.115), .042), ((-.062, .338, -2.115), .042)]
 LAMPS = [(.70, .545, 1.95), (-.70, .545, 1.95)]
 BONNET = (0, .83, .60)
-MOUNTS = {"blower": [.70, 1.0, .9, 0.0], "bottles": [[-.30, .33, -.36, 0.0, .35], [.30, .84, -1.62, 0.0, 0.0]], "skirt": [.85, .20, -.80, .86],
+MOUNTS = {"blower": [.722, 1.0, .9, 0.0], "bottles": [[.50, .825, -1.02, 0.0, 0.0], [.30, .832, -1.62, 0.0, 0.0]], "skirt": [.845, .178, -.78, .86],
 	"wing": {"at": [1.06, -1.80], "span": 1.40, "chord": .28, "side": [.71, 1.05, -2.10, -1.76], "posts": [[.40, .775, -1.86]]},
-	"coils": [[.44, .60, 1.16, .60, .30, 1.21], [.43, .63, -1.10, .60, .31, -1.16]]}
+	"coils": [[.605, .66, 1.21, .628, .30, 1.23], [.595, .685, -1.15, .612, .31, -1.17]]}
 
+# what only the driver sees: not in the lighter meshes (the triangles go to what shows from outside)
+INSIDE = ("pedal", "kit", "switch", "cabin.mat", "cabin.pocket", "cabin.pull", "cabin.latch", "cabin.gate", "cabin.boot", "cabin.brake", "cabin.bulkhead", "cabin.footwell", "dash.ring", "dash.lamp", "dash.starter",
+	"dash.trim", "dash.stalk", "dash.column", "seat.rail", "seat.loop", "seat.slot", "seat.buckle", "wheel.valve", "lamp.drlback", "driver.leg", "driver.boot", "driver.adjuster", "driver.tether", "exhaust.dark", "floor.stay",
+	"hub.snout", "arm.ball", "wheel.piston", "wheel.bobbin", "wheel.bell", "shell.inner", "swheel.spoke", "swheel.boss", "swheel.button", "front.radiator")
 # parts whose triangles pack_car.gd may halve (soft, dark or tiny things)
 THIN = ("driver.torso", "driver.leg", "driver.boot", "driver.lower", "driver.upper", "driver.hans", "shell", "arm", "hub", "wheel.disc", "wheel.barrel", "wheel.caliper", "wheel.bobbin", "wheel.piston",
-	"tail", "roll", "small", "switch", "kit", "pedal", "seat", "dash", "lamp", "mirror", "chassis", "floor", "diffuser", "front", "exhaust", "body.lip", "well", "cabin")
+	"tail", "roll", "small", "switch", "kit", "pedal", "seat", "dash.p", "dash.f", "dash.h", "dash.r", "lamp", "mirror", "chassis", "floor", "diffuser", "front", "exhaust", "body.lip", "well", "cabin")
 LOOK = {"suit": 0x2c4a9a, "suit2": 0xf2c14e, "trim": 0x14151a, "boots": 0x17181c, "gloves": 0xf2c14e, "belts": 0x1c1d22, "sunstrip": 0x2b2d42, "helmet_dark": 0x1a1c2b}
 
 
@@ -68,25 +72,33 @@ def build(parts=("ext", "wheels", "cockpit", "driver")):
 		kestrel_inside.cockpit(m, s, rg)
 	if "driver" in parts:
 		driver.driver(m, rg)
+		for p in [q for q in m.parts if q.name.startswith("helmet.")]:
+			if p.name in ("helmet.shell", "helmet.visor"):
+				stand_in(m, p, 420 if p.name == "helmet.shell" else 90)
+				if p.name == "helmet.shell": # (without the atlas: one colour)
+					m.parts[-1].tex, m.parts[-1].col = False, lin(0x22253e)
+			else:
+				p.lod |= 1
 	for p in m.parts:
-		if p.name.startswith(THIN) and p.kind != TAIL:
+		if p.name.startswith(THIN) and p.kind != TAIL and p.name != "dash.ring":
 			p.lod |= 2
+		if p.name.startswith(INSIDE):
+			p.lod |= 1
 	return m, s, c, rg
 
 
 def name_plate(m, s):
-	"""The car's name across the tail, laid on the paint."""
+	"""The car's name across the tail: an enamel plate in a bright frame."""
 	from kestrel_inside import NAME
-	x = np.linspace(.165, -.165, 15) # (seen from behind: the left end first)
-	g = []
-	for y in (.638, .610, .580, .552):
-		uv = s.front(np.stack([x, np.full(15, y)], 1), back=True)
-		g.append(s.ev(uv) + s.nor(uv) * .0009)
-	u0, u1, v0, v1 = NAME
-	uv = np.stack(np.meshgrid(np.linspace(v0, v1, 4), np.linspace(u0, u1, 15), indexing="ij")[::-1], -1)
-	p = sheet(np.array(g), uv=uv, angle=80, kind=PAINT, name="body.name")
-	p.tex = True
-	m.add(p if p.N[:, 2].mean() < 0 else p.flip())
+	from cockpit import label
+	uv = s.front([(0, .600)], back=True)
+	p, n = s.ev(uv)[0], s.nor(uv)[0]
+	F = np.stack([[-1.0, 0, 0], norm(np.array([0, 1.0, 0]) - n * n[1]), n], 1)
+	m.add(prism(rrect(.372, .098, .020, 5), .012, .003, kind=METAL, col=0xc4c8ce, name="body.plate").xf(F, p + n * .001))
+	m.add(prism(rrect(.360, .086, .015, 5), .003, .001, kind=GLOSS, col=0x15161c, name="body.plate").xf(F, p + n * .0068))
+	q = label(.316, .080, NAME, name="body.name")
+	q.kind, q.col = GLOSS, lin(0x15161c)
+	m.add(q.xf(F, p + n * .0086))
 
 
 def decals():
@@ -98,7 +110,7 @@ def decals():
 	return [
 		d(0, .035, .462, .335, a.ROUNDEL, .7), d(1, 0, 1.43, .29, a.ROUNDEL, .2, .8),
 		d(0, .625, .452, .26, a.TYRES, .7), d(0, .625, .392, .20, a.OIL, .7), d(0, -.62, .335, .30, a.WORDMARK_DARK, .7),
-		d(2, .705, -1.115, .085, a.FUEL, .5), d(1, .44, 2.055, .08, a.TOW, .15), d(2, -.62, .50, .05, a.KILL, .5), d(0, -.60, .60, .075, a.CHECK, .7)]
+		d(2, .705, -1.115, .085, a.FUEL, .5), d(2, -.62, .50, .05, a.KILL, .5), d(0, -.60, .60, .075, a.CHECK, .7)]
 
 
 def side_view(m):
@@ -111,7 +123,7 @@ def side_view(m):
 			if col is not None:
 				e["color"] = col
 			out.append(e)
-	add("carbon", names=["roll.hoop"])
+	add("carbon", names=["roll.hoop.stand"])
 	add("helmet", 0x2c4a9a, names=["driver.upper", "driver.torso"], eps=.012)
 	add("helmet", 0x22253e, names=["helmet.shell"])
 	add("helmet", 0x10161f, names=["helmet.visor"])
@@ -130,7 +142,7 @@ def side_view(m):
 def fleet(m, s):
 	"""The AI fleet's thousand triangles: a coarse skin and the dark rest (world/car_build.gd adds the wheels)."""
 	import surf
-	keep = lambda names: merge([p for p in m.parts if any(p.name.startswith(n) for n in names)])
+	keep = lambda names: merge([p for p in m.parts if any(p.name.startswith(n) for n in names) and not p.name.endswith(".stand")])
 	hold = [kb.front_arch(s, x, 0) for x in (1, -1)] + [kb.rear_arch(s, x, 0) for x in (1, -1)] + [kb.cockpit(s)]
 	sk = surf.trim(s, holes=hold, flange=None, tol=.006, hmin=.08, hmax=.35, edge_tol=.006, edge_hmax=.2, kind=PAINT)
 	paint = merge(sk + [decimate(p, 40) for p in m.parts if p.name == "roll.fairing"])
