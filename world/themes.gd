@@ -17,6 +17,7 @@
 ## much the cars' headlights light the road, world/car_model.gd; none when missing);
 ## v6.28 extra: town (houses along the streets: {near, far} m from the road edge, at most max of
 ## them, h [min, max] m tall, facade colours and a roof colour; world/track_scenery.gd);
+## v8.0: real (the look of the theme on tracks with a real place, or since v8.2 with land of their own; units and keys: world/real/air.gd);
 ## v6.4 extras: woods (a forest: {count, spacing, peak, near, open}, more trees close to the road, see
 ## world/track_scenery.gd; none = as before),
 ## sky.aurora (0..1: the northern lights, with auroraColor and auroraEdge for the
@@ -54,6 +55,19 @@ const THEMES := {
 		"accent": [0xe8742c, 0xf6efe4], "lamps": false,
 		"scenery": ["saguaro", "barrel", "shrubDry", "rockRed"],
 		"tuft": {"color": 0xb59a5c, "tip": 0xe0cc8a},
+		"real": {
+			# (v8.2) a hot, hazy plain, thin cloud: Scythian Tombs
+			"sky": {"map": "desert", "squeeze": 0.55, "energy": 0.5, "mean": [1.017, 0.996, 0.985], "tint": [1.02, 1.0, 0.98], "haze": 0.85, "haze_height": 0.11, "glow": 0.3, "neutral": 0.1},
+			"sun": {"color": 0xffe0b6, "energy": 2.35, "elevation": 27.0, "azimuth": 345.0},
+			"ground": {"albedo": [0.46, 0.29, 0.18], "lit": 0.9},
+			"fog": {"color": [1.12, 1.0, 0.86], "near": 260.0, "far": 7500.0, "curve": 0.62, "most": 0.9, "aerial": 0.0, "scatter": 0.18},
+			"tone": {"mapper": "agx", "exposure": 1.2, "white": 14.0, "contrast": 1.6, "saturation": 1.18, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 250.0, "strength": 0.5},
+			"weather": "haze",
+			"air": {"drift": [0.72, 0.42, 0.24]},
+			"loose": {"off": "dirt", "dirt": 0xb98a66, "gravel": 0xb8977a, "sand": 0xd0a57a},
+		},
 	},
 	"alpine": {
 		"sky": {"zenith": 0x1b58bd, "horizon": 0xd2e3f3, "below": 0xdbe5ee, "clouds": 0.36, "cloudLit": 0xffffff, "cloudShade": 0xa9b8cc, "haze": 0.4},
@@ -68,6 +82,19 @@ const THEMES := {
 		"accent": [0xd6262e, 0xf4f6f8], "lamps": false,
 		"scenery": ["pineSnow", "pine", "rockGrey"],
 		"tuft": null,
+		"real": {
+			# (v8.2) a high valley in the first snow, crisp: Kloofendal 38d, small high clouds; the sun from behind the road's climb
+			"sky": {"map": "alpine", "squeeze": 0.55, "energy": 0.46, "mean": [0.908, 1.008, 1.189], "tint": [0.97, 1.0, 1.04], "haze": 0.55, "haze_height": 0.07, "glow": 0.18, "neutral": 0.3},
+			"sun": {"color": 0xffefda, "energy": 2.25, "elevation": 34.0, "azimuth": 22.0},
+			"ground": {"albedo": [0.34, 0.35, 0.33], "lit": 0.8},
+			"fog": {"color": [0.82, 0.98, 1.24], "near": 450.0, "far": 10000.0, "curve": 0.62, "most": 0.82, "aerial": 0.0, "scatter": 0.1},
+			"tone": {"mapper": "agx", "exposure": 1.08, "white": 14.0, "contrast": 1.62, "saturation": 1.22, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 70.0, "strength": 0.5},
+			"weather": "crisp",
+			"air": {},
+			"loose": {"off": "land", "land": 0x7d705a, "dirt": 0x9b8a70, "gravel": 0xa39d91, "snow": 0xeef2f7},
+		},
 	},
 	"canyon": {
 		"sky": {"zenith": 0x3874c2, "horizon": 0xeecaa6, "below": 0xa65a38, "clouds": 0.24, "cloudLit": 0xfff1e4, "cloudShade": 0xc9a58e, "haze": 0.8},
@@ -82,6 +109,19 @@ const THEMES := {
 		"accent": [0x1f9fb8, 0xf3ebe1], "lamps": false,
 		"scenery": ["shrubDry", "hoodoo", "rockRed", "juniper"],
 		"tuft": {"color": 0x9f8a55, "tip": 0xd2b878},
+		"real": {
+			# (v8.2) late golden light along a gorge: Evening Road 01, rippled clouds
+			"sky": {"map": "canyon", "squeeze": 0.55, "energy": 0.44, "mean": [0.868, 1.025, 1.145], "tint": [1.05, 1.0, 0.95], "haze": 0.7, "haze_height": 0.10, "glow": 0.35, "neutral": 0.2},
+			"sun": {"color": 0xffcd92, "energy": 2.3, "elevation": 19.0, "azimuth": 210.0},
+			"ground": {"albedo": [0.42, 0.21, 0.12], "lit": 0.6},
+			"fog": {"color": [1.12, 0.96, 0.82], "near": 350.0, "far": 8000.0, "curve": 0.62, "most": 0.86, "aerial": 0.0, "scatter": 0.25},
+			"tone": {"mapper": "agx", "exposure": 1.32, "white": 14.0, "contrast": 1.6, "saturation": 1.2, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 100.0, "strength": 0.35},
+			"weather": "clear",
+			"air": {"drift": [0.7, 0.38, 0.2]},
+			"loose": {"off": "dirt", "dirt": 0xb97d5e, "gravel": 0xb48c70, "sand": 0xcf9f78},
+		},
 	},
 	"dusk": {
 		"sky": {"zenith": 0x1f2a63, "horizon": 0xff9152, "below": 0x3a2c38, "clouds": 0.5, "cloudLit": 0xffa070, "cloudShade": 0x5b4b72, "haze": 1.6},
@@ -142,6 +182,19 @@ const THEMES := {
 		"accent": [0xe0641c, 0xf5efe4], "lamps": false, "woods": {"count": 1.25, "spacing": 9.0, "peak": 0.85, "near": 90.0, "open": 0.3},
 		"scenery": ["oakAutumn", "mapleRed", "birch", "pine", "bushAutumn", "rock"],
 		"tuft": {"color": 0x8d7f40, "tip": 0xcfae5c},
+		"real": {
+			# (v8.2) a soft morning in the woods, mist in the hollows, leaves coming down: Kloofendal 28d Misty
+			"sky": {"map": "autumn", "squeeze": 0.55, "energy": 0.58, "mean": [0.969, 0.999, 1.1], "tint": [1.0, 1.0, 1.0], "haze": 0.60, "haze_height": 0.10, "glow": 0.3, "neutral": 0.2},
+			"sun": {"color": 0xffdfb2, "energy": 1.9, "elevation": 22.0, "azimuth": 140.0},
+			"ground": {"albedo": [0.27, 0.19, 0.10], "lit": 0.55},
+			"fog": {"color": [1.03, 1.0, 0.95], "near": 180.0, "far": 7000.0, "curve": 0.62, "most": 0.88, "aerial": 0.0, "scatter": 0.3},
+			"tone": {"mapper": "agx", "exposure": 1.42, "white": 14.0, "contrast": 1.5, "saturation": 1.2, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 200.0, "strength": 0.3},
+			"weather": "morning_mist",
+			"air": {"mist": 0.010, "mist_height": 2.8, "mist_all": 0.03, "mist_tint": [1.06, 0.90, 0.68]},
+			"loose": {"off": "land", "land": 0x5f4c39, "dirt": 0x7d6650, "gravel": 0x9a907f, "mud": 0x4c3a2a},
+		},
 	},
 	"arctic": {
 		# polar night: moonlight on the snow, stars and the northern lights; lamps, glowing stripes and headlights
@@ -158,6 +211,20 @@ const THEMES := {
 		"accent": [0x22c8f0, 0xeef4fa], "lamps": true, "glow": true, "headlights": 1.0,
 		"scenery": ["pineSnow", "rockSnow", "pineSnow", "rockGrey"],
 		"tuft": null,
+		"real": {
+			# (v8.2) Lapland at night: Qwantani Moonrise with a high moon, stars and the northern lights; the moon is the "sun"
+			"sky": {"map": "arctic", "squeeze": 0.55, "energy": 0.013, "mean": [0.696, 1.044, 1.463], "tint": [0.62, 0.72, 0.9], "haze": 0.5, "haze_height": 0.07, "glow": 0.5, "neutral": 0.25},
+			"sun": {"color": 0xc6d6ff, "energy": 0.15, "elevation": 30.0, "azimuth": 35.0},
+			"ground": {"albedo": [0.62, 0.68, 0.78], "lit": 0.85},
+			"fog": {"color": [0.42, 0.66, 1.05], "near": 400.0, "far": 9000.0, "curve": 0.62, "most": 0.8, "aerial": 0.0, "scatter": 0.0},
+			"tone": {"mapper": "agx", "exposure": 2.1, "white": 14.0, "contrast": 1.5, "saturation": 1.15, "punch": 1.0},
+			"glow": {"intensity": 0.5, "threshold": 1.6, "levels": [0.0, 0.7, 1.0, 0.9, 0.6, 0.3, 0.0]},
+			"wind": {"to": 80.0, "strength": 0.25},
+			"weather": "clear",
+			"night": {"moon": 2.0, "glow": 0.5, "stars": 0.5, "aurora": 0.26, "north": 180.0, "lamp": 0.03, "soft": 2.2},
+			"air": {},
+			"loose": {"off": "snow", "dirt": 0x7d7468, "gravel": 0x8f8e8c, "snow": 0xe9eef5, "ice": 0xdfe8ee},
+		},
 	},
 	"highland": {
 		# cold, clear late autumn in the mountains: golden larches and moor grass, snow on the peaks and on
@@ -175,6 +242,19 @@ const THEMES := {
 		"accent": [0xd89a1c, 0xf3f2ee], "lamps": false,
 		"scenery": ["larch", "pineLow", "pineHigh", "rockSnow", "bushAutumn"],
 		"tuft": {"color": 0x7d7e3e, "tip": 0xc8b062},
+		"real": {
+			# (v8.2) broken cloud, showers passing, shafts of sun on the hills: Farm Field
+			"sky": {"map": "highland", "squeeze": 0.55, "energy": 0.56, "mean": [0.93, 1.005, 1.153], "tint": [0.98, 1.0, 1.02], "haze": 0.65, "haze_height": 0.09, "glow": 0.2, "neutral": 0.25},
+			"sun": {"color": 0xffeed4, "energy": 2.15, "elevation": 34.0, "azimuth": 22.0},
+			"ground": {"albedo": [0.24, 0.26, 0.17], "lit": 0.7},
+			"fog": {"color": [0.86, 0.98, 1.14], "near": 350.0, "far": 8000.0, "curve": 0.62, "most": 0.9, "aerial": 0.0, "scatter": 0.12},
+			"tone": {"mapper": "agx", "exposure": 1.3, "white": 14.0, "contrast": 1.54, "saturation": 1.2, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 60.0, "strength": 0.6},
+			"weather": "showers",
+			"air": {"bank": 0.010, "bank_at": 1.15, "bank_half": 30.0, "bank_sky": 0.38},
+			"loose": {"off": "land", "land": 0x62553f, "dirt": 0x8a7a63, "gravel": 0x99948a, "snow": 0xeef2f7},
+		},
 	},
 	# v6.23 (the rally stages, tracks 16-19)
 	"pinewood": {
@@ -191,6 +271,19 @@ const THEMES := {
 		"accent": [0xf2c21a, 0xf4f3ee], "lamps": false, "woods": {"count": 1.5, "spacing": 8.0, "peak": 0.9, "near": 80.0, "open": 0.25},
 		"scenery": ["pine", "pineTall", "birchGreen", "bush", "rock"], "posts": false,
 		"tuft": {"color": 0x5f8f3a, "tip": 0xa6bf62},
+		"real": {
+			# (v8.2) a bright northern summer morning, fair-weather clouds: Sunflowers
+			"sky": {"map": "pinewood", "squeeze": 0.55, "energy": 0.46, "mean": [0.919, 1.019, 1.045], "tint": [0.97, 0.98, 1.06], "haze": 0.6, "haze_height": 0.08, "glow": 0.2, "neutral": 0.25},
+			"sun": {"color": 0xffecce, "energy": 2.25, "elevation": 32.0, "azimuth": 298.0},
+			"ground": {"albedo": [0.24, 0.25, 0.15], "lit": 0.6},
+			"fog": {"color": [0.86, 1.0, 1.16], "near": 500.0, "far": 10000.0, "curve": 0.62, "most": 0.85, "aerial": 0.0, "scatter": 0.15},
+			"tone": {"mapper": "agx", "exposure": 1.3, "white": 14.0, "contrast": 1.62, "saturation": 1.22, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 110.0, "strength": 0.4},
+			"weather": "fair",
+			"air": {},
+			"loose": {"off": "land", "land": 0x806a4d, "dirt": 0xa58a6a, "gravel": 0xb0a38d, "sand": 0xc7af8a},
+		},
 	},
 	"dunes": {
 		# the open desert at midday: pale dunes to the horizon, a white-hot sky, a few palms and dry scrub
@@ -206,6 +299,19 @@ const THEMES := {
 		"accent": [0x1f8fd0, 0xf6efe4], "lamps": false,
 		"scenery": ["shrubDry", "palmOasis", "rockRed", "shrubDry"], "posts": false,
 		"tuft": null,
+		"real": {
+			# (v8.2) a low warm sun through blowing sand: Hilly Terrain 01
+			"sky": {"map": "dunes", "squeeze": 0.55, "energy": 0.40, "mean": [0.788, 1.044, 1.184], "tint": [1.22, 0.97, 0.78], "haze": 0.9, "haze_height": 0.13, "glow": 0.45, "neutral": 0.15},
+			"sun": {"color": 0xffc68c, "energy": 2.4, "elevation": 13.0, "azimuth": 192.0},
+			"ground": {"albedo": [0.52, 0.37, 0.22], "lit": 0.9},
+			"fog": {"color": [1.18, 0.99, 0.78], "near": 160.0, "far": 5500.0, "curve": 0.6, "most": 0.93, "aerial": 0.0, "scatter": 0.3},
+			"tone": {"mapper": "agx", "exposure": 1.32, "white": 14.0, "contrast": 1.62, "saturation": 1.15, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 57.0, "strength": 0.9},
+			"weather": "blowing_sand",
+			"air": {"drift": [0.80, 0.58, 0.36]},
+			"loose": {"off": "sand", "dirt": 0xc6a274, "gravel": 0xbfa580, "sand": 0xdcb98a},
+		},
 	},
 	"frozen": {
 		# a winter morning on a frozen lake: a low, rosy sun, long blue shadows, snowy pines along the shore
@@ -221,6 +327,19 @@ const THEMES := {
 		"accent": [0xe8421c, 0xf4f6f8], "lamps": false,
 		"scenery": ["pineSnow", "pineSnow", "rockSnow"], "posts": false,
 		"tuft": null,
+		"real": {
+			# (v8.2) a pale low sun over the ice, a little snow in the air: Snow Field
+			"sky": {"map": "frozen", "squeeze": 0.55, "energy": 0.6, "mean": [0.995, 1.003, 0.982], "tint": [0.98, 1.0, 1.05], "haze": 0.75, "haze_height": 0.10, "glow": 0.3, "disc": 14.0, "neutral": 0.1},
+			"sun": {"color": 0xffdcb6, "energy": 1.35, "elevation": 15.0, "azimuth": 214.0},
+			"ground": {"albedo": [0.55, 0.60, 0.68], "lit": 0.9},
+			"fog": {"color": [0.96, 1.0, 1.06], "near": 160.0, "far": 5000.0, "curve": 0.6, "most": 0.93, "aerial": 0.0, "scatter": 0.2},
+			"tone": {"mapper": "agx", "exposure": 1.2, "white": 14.0, "contrast": 1.6, "saturation": 1.12, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 75.0, "strength": 0.6},
+			"weather": "light_snow",
+			"air": {"drift": [0.90, 0.94, 1.0]},
+			"loose": {"off": "snow", "dirt": 0x7d7468, "gravel": 0x8f8e8c, "snow": 0xf0f4f8, "ice": 0xe4edf2},
+		},
 	},
 	"jungle": {
 		# the rainy season: a low grey sky, mist between the trees, everything dark green and dripping
@@ -237,6 +356,19 @@ const THEMES := {
 		"woods": {"count": 1.6, "spacing": 7.5, "peak": 0.9, "near": 70.0, "open": 0.2},
 		"scenery": ["palmJungle", "treeJungle", "fern", "treeJungle", "rock"], "posts": false,
 		"tuft": {"color": 0x3f7a30, "tip": 0x7fae4a},
+		"real": {
+			# (v8.2) the monsoon: heavy cloud, rain, mist hanging in the trees: Overcast Soil
+			"sky": {"map": "jungle", "squeeze": 0.55, "energy": 0.72, "mean": [1.008, 0.998, 1.0], "tint": [0.95, 1.0, 1.03], "haze": 0.85, "haze_height": 0.12, "glow": 0.0, "disc": 0.0, "neutral": 0.1},
+			"sun": {"color": 0xf4f6f4, "energy": 0.32, "elevation": 48.0, "azimuth": 345.0},
+			"ground": {"albedo": [0.15, 0.16, 0.10], "lit": 0.6},
+			"fog": {"color": [0.80, 0.90, 0.90], "near": 40.0, "far": 3000.0, "curve": 0.6, "most": 0.93, "aerial": 0.0, "scatter": 0.0},
+			"tone": {"mapper": "agx", "exposure": 1.45, "white": 14.0, "contrast": 1.6, "saturation": 1.18, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 120.0, "strength": 0.5},
+			"weather": "rain",
+			"air": {"mist": 0.005, "mist_height": 10.0, "mist_all": 0.12, "bank": 0.006, "bank_at": 0.95, "bank_half": 42.0, "bank_sky": 0.46, "bank_wide": 620.0},
+			"loose": {"off": "land", "land": 0x74482f, "dirt": 0x8a5638, "gravel": 0x8a6248, "mud": 0x684432},
+		},
 	},
 	# v6.28 (the grand-prix circuits, tracks 20-22)
 	"riviera": {
@@ -324,10 +456,38 @@ const THEMES := {
 		"scenery": ["pine", "broadleaf", "pineTall", "broadleaf", "bush"],
 		"tuft": {"color": 0x6a9238, "tip": 0xb4c060},
 	},
+	# v8.2 (Mountain Pass): the high pass; a copy of alpine as the classic look, a light of its own as the realistic one
+	"pass": {
+		"sky": {"zenith": 0x1b58bd, "horizon": 0xd2e3f3, "below": 0xdbe5ee, "clouds": 0.36, "cloudLit": 0xffffff, "cloudShade": 0xa9b8cc, "haze": 0.4},
+		"sun": {"color": 0xf1f5ff, "intensity": 3.0, "elevation": 34.0, "azimuth": 205.0},
+		"hemi": {"sky": 0xdbe9ff, "ground": 0x9aa4b0, "intensity": 0.3},
+		"env": 0.95,
+		"fog": {"color": 0xcfe0ef, "near": 380.0, "far": 3300.0},
+		"exposure": 0.88,
+		"bloom": {"strength": 0.18, "radius": 0.4, "threshold": 1.7},
+		"ground": {"a": 0xe9eef4, "b": 0xdfe6ee, "dry": 0x8f9a7c, "dirt": 0x7d7a74, "rock": 0x7c7f86, "snow": 0xf4f7fb, "far": 0xe4ebf2},
+		"hills": 12.0, "mountains": 330.0, "mountainStyle": "peaks",
+		"accent": [0xd6262e, 0xf4f6f8], "lamps": false,
+		"scenery": ["pineSnow", "pine", "rockGrey"],
+		"tuft": null,
+		"real": {
+			# (v8.2) a high pass between cloud banks: Kloppenheim 03, white cloud with blue gaps
+			"sky": {"map": "pass", "squeeze": 0.55, "energy": 0.66, "mean": [0.98, 0.998, 1.076], "tint": [1.02, 1.0, 0.96], "haze": 0.72, "haze_height": 0.20, "glow": 0.18, "neutral": 0.25},
+			"sun": {"color": 0xfff1de, "energy": 2.15, "elevation": 36.0, "azimuth": 300.0},
+			"ground": {"albedo": [0.32, 0.32, 0.31], "lit": 0.75},
+			"fog": {"color": [0.86, 0.98, 1.16], "near": 450.0, "far": 9000.0, "curve": 0.62, "most": 0.80, "aerial": 0.0, "scatter": 0.1},
+			"tone": {"mapper": "agx", "exposure": 1.28, "white": 14.0, "contrast": 1.48, "saturation": 1.14, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 40.0, "strength": 0.6},
+			"weather": "cloud_banks",
+			"air": {"bank": 0.011, "bank_at": 1.05, "bank_half": 36.0, "bank_sky": 0.42, "in_shade": 0.30},
+			"loose": {"off": "land", "land": 0x7a705f, "dirt": 0x978a78, "gravel": 0x9d988e, "snow": 0xeef2f7},
+		},
+	},
 }
 
 const NAMES := ["meadow", "desert", "alpine", "canyon", "dusk", "night", "seaside", "autumn", "arctic", "highland",
-	"pinewood", "dunes", "frozen", "jungle", "riviera", "parkland", "styria", "sarthe"]
+	"pinewood", "dunes", "frozen", "jungle", "riviera", "parkland", "styria", "sarthe", "pass"]
 
 ## Quality levels (scene.js QUALITY, plus what Godot does with them): render scale
 ## (the web's pixel-ratio cap at 1x DPI), bloom (glow), sun shadow map size and
@@ -353,27 +513,29 @@ const NAMES := ["meadow", "desert", "alpine", "canyon", "dusk", "night", "seasid
 ##   plant_near / plant_far    m: up to here a tree is the full model / the light model; beyond, a picture of it
 ##   grass      m: grass blades up to this far from the camera (0 = none)
 ##   fall       share of the raindrops and flakes
+##   veil       (v8.2) steps of the full-screen pass for mist, low cloud, blowing sand and the shadows of clouds (0 = none);
+##              ten steps are about 30 texture reads a pixel, 0.5-0.8 ms
 const QUALITY := {
 	"ultra": {"scale": 1.0, "bloom": true, "shadow": 8192, "shadow_dist": 420.0, "splits": 4, "scenery": 1.0, "tufts": true,
 		"scenery_shadows": true, "sparks": 1.0, "msaa": 4, "ssao": true, "lamp_lights": true,
 		"terrain_shadows": true,
 		"real": {"shadow": 8192, "shadow_dist": 700.0, "splits": 4, "filter": 4, "contact": true, "msaa": 4, "glow": true, "ssao": 3, "ssil": true,
-			"ssr": true, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 60.0, "plant_far": 190.0, "grass": 60.0, "fall": 1.0}},
+			"ssr": true, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 60.0, "plant_far": 190.0, "grass": 60.0, "fall": 1.0, "veil": 14}},
 	"high": {"scale": 1.0, "bloom": true, "shadow": 4096, "shadow_dist": 320.0, "splits": 4, "scenery": 1.0, "tufts": true,
 		"scenery_shadows": true, "sparks": 1.0, "msaa": 2, "ssao": true, "lamp_lights": true,
 		"terrain_shadows": true,
 		"real": {"shadow": 4096, "shadow_dist": 420.0, "splits": 4, "filter": 3, "contact": false, "msaa": 4, "glow": true, "ssao": 2, "ssil": false,
-			"ssr": false, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 40.0, "plant_far": 130.0, "grass": 35.0, "fall": 1.0}},
+			"ssr": false, "sdfgi": false, "mirrors": true, "plants": 1.0, "plant_near": 40.0, "plant_far": 130.0, "grass": 35.0, "fall": 1.0, "veil": 10}},
 	"medium": {"scale": 1.0, "bloom": false, "shadow": 2048, "shadow_dist": 200.0, "splits": 2, "scenery": 0.75, "tufts": true,
 		"scenery_shadows": true, "sparks": 0.65, "msaa": 2, "ssao": false, "lamp_lights": false,
 		"terrain_shadows": false,
 		"real": {"shadow": 3072, "shadow_dist": 260.0, "splits": 2, "filter": 2, "contact": false, "msaa": 2, "glow": true, "ssao": 1, "ssil": false,
-			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.6, "plant_near": 25.0, "plant_far": 90.0, "grass": 0.0, "fall": 0.6}},
+			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.6, "plant_near": 25.0, "plant_far": 90.0, "grass": 0.0, "fall": 0.6, "veil": 6}},
 	"low": {"scale": 0.85, "bloom": false, "shadow": 1024, "shadow_dist": 110.0, "splits": 1, "scenery": 0.4, "tufts": false,
 		"scenery_shadows": false, "sparks": 0.3, "msaa": 0, "ssao": false, "lamp_lights": false,
 		"terrain_shadows": false,
 		"real": {"shadow": 2048, "shadow_dist": 130.0, "splits": 1, "filter": 0, "contact": false, "msaa": 0, "glow": false, "ssao": 0, "ssil": false,
-			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.3, "plant_near": 0.0, "plant_far": 60.0, "grass": 0.0, "fall": 0.35}},
+			"ssr": false, "sdfgi": false, "mirrors": false, "plants": 0.3, "plant_near": 0.0, "plant_far": 60.0, "grass": 0.0, "fall": 0.35, "veil": 0}},
 }
 const QUALITY_ORDER := ["ultra", "high", "medium", "low"]
 

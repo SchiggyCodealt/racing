@@ -12,10 +12,11 @@ extends RefCounted
 ## was saved is still kept for this session. Browser (localStorage) saves cannot
 ## be carried over.
 ##
-##   SaveData.get_record(track_id, car_id)            -> {time, splits, date, up} or {} (up, v6.11: the
-##                                                    car's upgrade levels on that run, [0, 0, 0, 0, 0] stock)
-##   SaveData.submit_record(track_id, car_id, time, splits[, up]) -> true when it is a new best (unknown car:
-##                                                    false; splits: Array or race.splits; up: the levels)
+##   SaveData.get_record(track_id, car_id)            -> {time, splits, date, up, pen} or {} (up, v6.11: the
+##                                                    car's upgrade levels on that run, [0, 0, 0, 0, 0] stock;
+##                                                    pen, v8.2: the seconds of it for being off the road)
+##   SaveData.submit_record(track_id, car_id, time, splits[, up, pen]) -> true when it is a new best (unknown
+##                                                    car: false; splits: Array or race.splits; up: the levels)
 ##   SaveData.load_ghost(track_id, car_id)            -> the saved ghost (Replay.pack_ghost) or null, unchecked
 ##   SaveData.save_ghost(track_id, car_id, ghost)     -> false when the file can't be written
 ##   SaveData.get_best_score(track_id, car_id)        -> {score, date} or {}
@@ -551,14 +552,16 @@ static func get_record(track_id: String, car_id: String = Cars.DEFAULT_CAR) -> D
 		if r.get("splits") is Array:
 			for s: Variant in r.splits:
 				splits.append(float(s) if _is_num(s) else null)
-		out = {time = float(r.time), splits = splits, date = str(r.get("date", "")), up = Upgrades.clean(r.get("up"))}
+		out = {time = float(r.time), splits = splits, date = str(r.get("date", "")), up = Upgrades.clean(r.get("up")),
+			pen = maxf(0.0, float(r.pen)) if _is_num(r.get("pen")) else 0.0}
 	_mutex.unlock()
 	return out
 
 
 ## Save a time on a track with a car if it beats the best. Returns true when it is a new record.
 ## `up` (v6.11): the car's upgrade levels on that run (kept when not stock).
-static func submit_record(track_id: String, car_id: String, time: float, splits: Variant = [], up: Variant = null) -> bool:
+## `pen` (v8.2): the seconds of it that being off the road added (kept when there were some).
+static func submit_record(track_id: String, car_id: String, time: float, splits: Variant = [], up: Variant = null, pen: float = 0.0) -> bool:
 	if not Cars.has_car(car_id) or not (time > 0.0) or not is_finite(time):
 		return false
 	var prev: Dictionary = get_record(track_id, car_id)
@@ -569,6 +572,8 @@ static func submit_record(track_id: String, car_id: String, time: float, splits:
 	var lv: PackedInt32Array = Upgrades.clean(up)
 	if not Upgrades.is_stock(lv):
 		e.up = Array(lv)
+	if pen > 0.0 and is_finite(pen):
+		e.pen = snappedf(pen, 0.001)
 	_mutex.lock()
 	_set_entry("records", track_id, car_id, e)
 	_mutex.unlock()

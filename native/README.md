@@ -9,7 +9,7 @@ GDScript it replaces, with the same numbers bit for bit:
 
 | C++ | GDScript |
 | --- | --- |
-| `src/car_sim.cpp` (`car_step`, `walls`, `raycast`, ...) | `sim/car.gd`, `sim/collision.gd` |
+| `src/car_sim.cpp` (`car_step`, `walls`, `raycast`, `car_place`, ...) | `sim/car.gd`, `sim/collision.gd`, `sim/land.gd` |
 | `src/fleet_sim.cpp` (`sense`, `forward`, `drive`) | `ai/sensors.gd`, `ai/network.gd` |
 | `src/fleet_sim.cpp` (`step_agent`, `score`, the gates) | `ai/trainer.gd` (`step`, `score`), `sim/race.gd` |
 
@@ -88,8 +88,8 @@ fs.get_fitness(); fs.get_reasons(); fs.get_deaths(); fs.get_best_lap(); fs.get_b
 fs.get_any_gate()                                # an agent passed a gate this run (the best-times entry)
 fs.get_view_states()                             # every car's pose and effect fields (view_stride() each)
 fs.get_inputs(k); fs.get_rays(k); fs.get_acts(k); fs.get_car_state(k)
-fs.get_spec(); fs.version()                      # the spec as set (tests), "trackrush-native 8"
-fs.debug_drive(start_idx, tape, 1.0 / 60.0)      # one car driven by a control tape (tests): its states
+fs.get_spec(); fs.version()                      # the spec as set (tests), "trackrush-native 10"
+fs.debug_drive(start_idx, tape, 1.0 / 60.0, from) # one car driven by a control tape (tests): its states
 ```
 
 The car is data: `set_spec` takes every field of `CarSpec` (`Trainer.spec_data`: the numbers,
@@ -107,8 +107,9 @@ no change here. `car_step` mixes them per axle exactly as `sim/car.gd` does, and
 on asphalt (a track without surfaces runs the version 2 physics bit for bit). The network's
 inputs are unchanged (the AI does not see the surface). `debug_drive(start_idx, tape, dt)`
 drives one car from a sample of the track with a tape of controls (4 numbers a step: steer,
-throttle, handbrake, nitro) and returns 10 numbers a step (x, y, z, yaw, vx, vz, speed, yaw
-rate, progress, slip); `tests/test_ai.gd` compares that with `sim/car.gd` for every car on the
+throttle, handbrake, nitro) and returns 14 numbers a step (x, y, z, yaw, vx, vz, speed, yaw
+rate, progress, slip; version 10: lat, vy, put_backs, wall_hits), from a place of your own with
+`from` = [x, z, yaw, vx, vz, idx]; `tests/test_ai.gd` compares that with `sim/car.gd` for every car on the
 dirt and snow tracks, bit for bit.
 
 Version 8 (v7.5.0): `set_rules`' `speed_cap` holds every car to a speed (m/s, none by default:
@@ -116,6 +117,13 @@ Version 8 (v7.5.0): `set_rules`' `speed_cap` holds every car to a speed (m/s, no
 `Trainer.wall_seconds`; both 0 when walls end a run), so an agent keeps the speed walls took from it
 (`wall_speed`); and the network has a 20th input, the braking margin, from `set_track`'s `speed_plan`
 (`Sensors.speed_plan` of the trained car: one speed a sample; without one the input stays 0).
+
+Version 10 (v8.2.0): the open land beside the road. `set_track` takes `runoff`, the barriers
+(`fenced`, `fence_near` and their wall grid `fence_*`, laid out like `grid_*`) and the land (`land_*`: the
+heights as one packed array, shared by all cars, never copied; the solids and their hash grid), as
+`Trainer.track_data` hands them over; without them a track with open edges has flat ground and no barriers.
+An agent has the race's clock for being off the road (`off_cost` a second, `RaceState`), and a new reason,
+"off the road" (8): walls "crash" ends a run at a tree or at being put back too.
 
 `ai/trainer.gd` does all of this; the game never calls FleetSim directly. Threads: the steps
 of a call run in chunks of 60, each thread stepping every T-th car; the run's shared numbers

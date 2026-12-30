@@ -133,6 +133,8 @@ var sparks: CarEffects.Sparks = null
 ## dust (dirt) and snow spray from the tyres on loose ground (made the first time they are needed)
 var dust: CarEffects.Spray = null
 var spray: CarEffects.Spray = null
+## (v8.2) stones, clods and lumps of snow off the wheels (made the first time they are needed)
+var clods: CarEffects.Clods = null
 var flame: CarEffects.NitroFlame
 var wall := CarEffects.WallState.new()
 ## The pose drawn last frame (interpolated); the camera can use it.
@@ -179,6 +181,14 @@ var _spray_wheel := 0
 ## the track whose surfaces coloured the spray and the tyre marks (_surface_colours)
 var _fx_track: BuiltTrack = null
 var _spray_col: Dictionary = {"dust": Color(0.62, 0.5, 0.37), "snow": Color(0.95, 0.97, 1.0)}
+## (v8.2) the colours of a place's loose ground by surface (themes.gd real.loose; empty: the surfaces' own), and what flies
+var _place_col: Dictionary = {}
+var _clod_acc := 0.0
+var _air_time := 0.0
+## how dirty the car has got since it was built, 0..1, and in what colour
+var _soiled := 0.0
+var _soil := Color(0.115, 0.098, 0.082)
+var _soil_shown := -1.0
 var _first := true
 var _fade := 1.0
 var _fist_side := 0
@@ -321,9 +331,11 @@ func _init(p_car_id := "racer", opts := {}) -> void:
 		# soft contact shadow under the car, projected on whatever is below (curbs, banking)
 		var blob := Decal.new()
 		blob.name = "ContactShadow"
-		blob.texture_albedo = _blob_texture()
-		blob.size = Vector3(2.6 * shape["width"] * (shape["track"] if not shape["fenders"] else 1.0), 2.0, 5.4 * (shape["front"] + shape["rear"]) / 2.0)
-		blob.position = Vector3(0, 0.5, 0)
+		var bt := _blob(car_id, rig)
+		blob.texture_albedo = bt[0]
+		blob.texture_orm = _blob_dull()
+		blob.size = Vector3(bt[1].x, 2.0, bt[1].y)
+		blob.position = Vector3(0, 0.5, bt[2])
 		blob.cull_mask = 0xFFFFF & ~CAR_LAYER
 		blob.upper_fade = 0.2
 		blob.lower_fade = 0.3
@@ -491,25 +503,48 @@ static func _glow_texture(emission: bool) -> ImageTexture:
 	return _glow_tex[emission]
 
 
-static var _blob_tex: ImageTexture = null
+const BLOB_RIM := 0.5 ## m the contact shadow reaches beyond the car
+static var _blob_tex: Dictionary = {}
+static var _blob_orm: ImageTexture = null
 
 
-static func _blob_texture() -> ImageTexture:
-	if _blob_tex != null:
-		return _blob_tex
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
+## The shade of car `id` on the ground right below it (v8.2: its own outline): nearly black under the floor, blacker still where the tyres
+## stand, soft for half a metre round it. [texture, size in m (x, z), its middle's z in the car's frame].
+static func _blob(id: String, p_rig: Dictionary) -> Array:
+	if _blob_tex.has(id):
+		return _blob_tex[id]
+	var hw := 0.0
+	for w: Dictionary in p_rig["wheels"]:
+		hw = maxf(hw, absf((w["c"] as Vector3).x) + 0.12)
+	var bb := CarBuild.body_box(id)
+	var zc := (bb.x + bb.y) * 0.5
+	var hl := (bb.y - bb.x) * 0.5
+	var size := Vector2(hw + BLOB_RIM, hl + BLOB_RIM) * 2.0
+	var img := Image.create(64, 128, false, Image.FORMAT_RGBA8)
+	for y in 128:
 		for x in 64:
-			var r := Vector2(x - 31.5, y - 31.5).length() / 32.0
-			var a := 0.0
-			if r < 0.6:
-				a = lerpf(0.75, 0.35, r / 0.6)
-			elif r < 1.0:
-				a = lerpf(0.35, 0.0, (r - 0.6) / 0.4)
-			img.set_pixel(x, y, Color(0, 0, 0, a))
+			var p := Vector2((x + 0.5) / 64.0 - 0.5, (y + 0.5) / 128.0 - 0.5) * size
+			var q := (p.abs() - Vector2(hw - 0.45, hl - 0.55)).max(Vector2.ZERO)
+			var d := q.length() - 0.30 # (m outside the body's rounded outline, drawn in a little)
+			var a := 0.90 * exp(-pow(maxf(d, 0.0) / 0.26, 1.3))
+			for w: Dictionary in p_rig["wheels"]:
+				var c: Vector3 = w["c"]
+				var e := ((p - Vector2(c.x, c.z - zc)).abs() - Vector2(0.13, 0.14)).max(Vector2.ZERO).length()
+				a = 1.0 - (1.0 - a) * (1.0 - 0.95 * exp(-e / 0.07))
+			var rim := minf(1.0, minf(size.x * 0.5 - absf(p.x), size.y * 0.5 - absf(p.y)) / 0.15)
+			img.set_pixel(x, y, Color(0, 0, 0, a * rim))
 	img.generate_mipmaps()
-	_blob_tex = ImageTexture.create_from_image(img)
-	return _blob_tex
+	_blob_tex[id] = [ImageTexture.create_from_image(img), size, zc]
+	return _blob_tex[id]
+
+
+## No light from the sky there and no mirrored sky either (occlusion 0, rough).
+static func _blob_dull() -> ImageTexture:
+	if _blob_orm == null:
+		var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.0, 0.95, 0.0))
+		_blob_orm = ImageTexture.create_from_image(img)
+	return _blob_orm
 
 
 static var _pool_tex: ImageTexture = null
@@ -572,6 +607,7 @@ func _sync_world(force := false) -> void:
 	if d != detail:
 		detail = d
 		_apply_detail()
+	_soil_shown = -1.0
 	if _mat != null and Real.has(car_id):
 		_mat.set_shader_parameter("dirt", dirt if dirt >= 0.0 else (0.45 if _world != null else 0.06))
 	_build_headlights()
@@ -611,6 +647,13 @@ func _build_headlights() -> void:
 		l.spot_angle = 22.0
 		l.spot_angle_attenuation = 1.2
 		l.spot_attenuation = 0.5
+		if _world != null and _world.air != null:
+			# (v8.2) a wide beam that fades towards its rim, no cone cut out of the dark
+			l.spot_angle = 44.0
+			l.spot_angle_attenuation = 0.32
+			l.light_energy *= 2.2
+			l.spot_range = 110.0
+			l.rotate_y(0.05 * signf(p.x))
 		l.shadow_enabled = false
 		l.light_cull_mask = 0xFFFFF & ~CAR_LAYER
 		l.light_specular = 0.3
@@ -706,6 +749,9 @@ func update(state: Variant, prev_state: Variant = null, alpha := 1.0, dt := 1.0 
 	_pose_bones()
 
 	var xf := global_transform if is_inside_tree() else transform
+
+	if _mat != null:
+		_get_dirty(car, track if track != null else (_world.track if _world != null else null), dt)
 
 	# tyre smoke and skid marks from the rear wheels; on dirt and snow (v6.3) the marks take the
 	# surface's colour, faint tracks stay behind even without a slide, and the tyres throw up
@@ -948,12 +994,17 @@ func _road_tilt(car: CarEffects.Pose, track: BuiltTrack) -> Vector2:
 ## sample: how much of it throws dust that hangs and how much throws lumps that fall (snow, ice,
 ## mud; Surfaces.throw_of), and the weights of the track's two surface slots (Surfaces.slots: the
 ## tyre marks' colours). Zero on asphalt or without a track.
+## (v8.2) Beside the road (on land of the track's own) it is all loose: the surface of the run-off where the road is asphalt.
 static func ground_at(car: CarEffects.Pose, tr: BuiltTrack) -> Vector4:
 	if tr == null or tr.surf_w.is_empty() or car.idx < 0:
 		return Vector4.ZERO
 	var n := tr.surf_n
 	var i := clampi(car.idx, 0, tr.count - 1)
 	var out := Vector4.ZERO
+	if beside_road(car, tr) and tr.surface[i] == Surfaces.ASPHALT:
+		var sl := Surfaces.slots(tr)
+		var clumps := Surfaces.throw_of(tr.verge) == "clumps"
+		return Vector4(0.0 if clumps else 1.0, 1.0 if clumps else 0.0, 1.0 if sl[0] == tr.verge else 0.0, 1.0 if sl[1] == tr.verge else 0.0)
 	for s in n:
 		var w := tr.surf_w[i * n + s]
 		if w <= 0.0:
@@ -967,6 +1018,14 @@ static func ground_at(car: CarEffects.Pose, tr: BuiltTrack) -> Vector4:
 	out.z = sw.x
 	out.w = sw.y
 	return out
+
+
+## (v8.2) Whether the car's middle is beyond the road's edge, on a track with land of its own.
+static func beside_road(car: CarEffects.Pose, tr: BuiltTrack) -> bool:
+	if tr == null or tr.land == null or not tr.open_edges or car.idx < 0:
+		return false
+	var i := clampi(car.idx, 0, tr.count - 1)
+	return absf((car.x - tr.px[i]) * tr.nx[i] + (car.z - tr.pz[i]) * tr.nz[i]) > tr.hw[i]
 
 
 ## The colours of what the track's surfaces throw up and of their tyre marks, set on the pools
@@ -993,47 +1052,181 @@ func _surface_colours(tr: BuiltTrack) -> void:
 		spray.set_color(_spray_col["snow"])
 	if skids != null:
 		skids.set_slots(Surfaces.slots(tr))
+	_place_col = {}
+	if tr.land != null:
+		_place_col = (Themes.get_theme(tr.theme).get("real", {}) as Dictionary).get("loose", {})
+		if skids != null and not _place_col.is_empty():
+			skids.set_place(_place_col, Surfaces.slots(tr))
 
 
-## The dust and snow spray of a car rolling or sliding on loose ground (`ground`: ground_at()).
+## The dust and snow spray of a car rolling or sliding on loose ground (`ground`: ground_at()). (v8.2) What flies depends on the
+## surface (CarEffects.LOOSE), its colour on the place; stones and clods with it; a landing throws up a cloud; wet asphalt gives a
+## mist of water. The field's and ghosts' cars throw less, and nothing far from the camera.
 func _loose_spray(car: CarEffects.Pose, ground: Vector4, slip: float, xf: Transform3D, dt: float, tr: BuiltTrack = null) -> void:
 	if tr != _fx_track:
 		_surface_colours(tr)
-	if car.grounded and ground.x + ground.y > 0.05 and car.speed > 3.0:
-		var strength := clampf(minf(1.0, (car.speed - 3.0) / 35.0) * 0.6 + slip * 0.8, 0.0, 1.0)
-		var rate := (minf(1.0, (car.speed - 3.0) / 35.0) * 30.0 + slip * 30.0) * CarEffects.spark_share
-		_dust_acc = _spray_emit(ground.x, rate, _dust_acc, "dust", car, xf, strength, dt)
-		_spray_acc = _spray_emit(ground.y, rate * 1.4, _spray_acc, "snow", car, xf, strength, dt)
+	var wet: float = _world.air.wet if _world != null and _world.air != null else 0.0
+	var loose := ground.x + ground.y
+	var share := CarEffects.spark_share * _near_share()
+	if car.grounded:
+		if _air_time > 0.3 and loose > 0.3 and car.speed > 8.0 and share > 0.0:
+			_landing(car, ground, xf, share, wet, tr)
+		_air_time = 0.0
+	else:
+		_air_time += dt
+	if car.grounded and car.speed > 3.0 and share > 0.0:
+		var fast := minf(1.0, (car.speed - 3.0) / 35.0)
+		var strength := clampf(fast * 0.6 + slip * 0.8, 0.0, 1.0)
+		var rate := (fast * 38.0 + slip * 30.0) * share
+		if loose > 0.05:
+			_dust_acc = _spray_emit(ground.x, rate, _dust_acc, "dust", car, xf, strength, dt, tr, wet)
+			_spray_acc = _spray_emit(ground.y, rate * 1.2, _spray_acc, "snow", car, xf, strength, dt, tr, wet)
+			_throw(loose, car, xf, fast, slip, share, dt, tr, wet)
+		elif wet > 0.25 and car.speed > 9.0:
+			_spray_acc = _spray_emit(minf(1.0, wet * 1.3), fast * 34.0 * share, _spray_acc, "water", car, xf, fast, dt, tr, wet)
 	if dust != null:
 		dust.update(dt)
 	if spray != null:
 		spray.update(dt)
+	if clods != null:
+		clods.update(dt)
+
+
+## How much of its dust a car throws up, by whose it is and how far from the camera: your own all of it.
+func _near_share() -> float:
+	var s := 0.55 if rival or ghost else 1.0
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null and s < 1.0:
+		s *= 1.0 - smoothstep(90.0, 260.0, cam.global_position.distance_to(global_position))
+	return s if s > 0.05 else 0.0
+
+
+## What the ground under the car throws up (an entry of CarEffects.LOOSE) and its colour: [Dictionary, Color]. kind: "dust",
+## "snow" or "water".
+func _look_of(kind: String, car: CarEffects.Pose, tr: BuiltTrack, wet: float) -> Array:
+	if kind == "water":
+		return [CarEffects.LOOSE["water"], Color(0.80, 0.83, 0.86)]
+	var sid := ""
+	var i := clampi(car.idx, 0, tr.count - 1) if tr != null else 0
+	if tr != null and not tr.surf_w.is_empty():
+		if beside_road(car, tr) and tr.surface[i] == Surfaces.ASPHALT:
+			sid = String(_place_col.get("off", Surfaces.id(tr.verge)))
+		else:
+			var best := 0.0
+			for s in tr.surf_n:
+				var w := tr.surf_w[i * tr.surf_n + s]
+				if w > best and (Surfaces.throw_of(s) == ("puffs" if kind == "dust" else "clumps")):
+					best = w
+					sid = Surfaces.id(s)
+	if not CarEffects.LOOSE.has(sid):
+		return [CarEffects.LOOSE["dirt" if kind == "dust" else "snow"], _spray_col[kind]]
+	var col: Color = Color.hex((int(_place_col[sid]) << 8) | 0xff) if _place_col.has(sid) else _spray_col[kind]
+	if wet > 0.6 and (sid == "dirt" or sid == "gravel" or sid == "land"):
+		return [CarEffects.LOOSE["mud"], col.darkened(0.35)] # (no dust in the rain)
+	return [CarEffects.LOOSE[sid], col]
 
 
 ## Dust or snow puffs from the rear wheels (in turn) at `rate` a second × weight w; returns the
 ## accumulator. The pool is made the first time it is needed.
-func _spray_emit(w: float, rate: float, acc: float, kind: String, car: CarEffects.Pose, xf: Transform3D, strength: float, dt: float) -> float:
+func _spray_emit(w: float, rate: float, acc: float, kind: String, car: CarEffects.Pose, xf: Transform3D, strength: float, dt: float, tr: BuiltTrack, wet: float) -> float:
 	if w <= 0.05:
 		return 0.0
-	acc += dt * rate * w
+	var what := _look_of(kind, car, tr, wet)
+	acc += dt * rate * w * float(what[0].dust)
 	if acc < 1.0:
 		return acc
+	var pool := _pool("dust" if kind == "dust" else "snow")
+	while acc >= 1.0:
+		acc -= 1.0
+		_puff(pool, what, car, xf, strength, randf() * dt)
+	return acc
+
+
+func _pool(kind: String) -> CarEffects.Spray:
 	var pool := dust if kind == "dust" else spray
 	if pool == null:
-		var col: Color = _spray_col.get(kind, Color(0.62, 0.5, 0.37))
-		pool = CarEffects.Spray.new(kind, col, 128 if kind == "dust" else 96)
+		pool = CarEffects.Spray.new(kind, _spray_col.get(kind, Color(0.62, 0.5, 0.37)), 64 if rival or ghost else 176)
 		add_child(pool.node)
 		if kind == "dust":
 			dust = pool
 		else:
 			spray = pool
-	while acc >= 1.0:
-		acc -= 1.0
-		_spray_wheel = 1 - _spray_wheel
-		var c: Vector3 = wheels[2 + _spray_wheel]["c"]
-		var p: Vector3 = xf * Vector3(c.x, 0.03, c.z)
-		pool.emit(p.x, p.y, p.z, car.vx, car.vz, strength)
-	return acc
+	return pool
+
+
+## One puff off the next rear wheel, `late` s ago, drifting outwards.
+func _puff(pool: CarEffects.Spray, what: Array, car: CarEffects.Pose, xf: Transform3D, strength: float, late: float) -> void:
+	_spray_wheel = 1 - _spray_wheel
+	var c: Vector3 = wheels[2 + _spray_wheel]["c"]
+	var p: Vector3 = xf * Vector3(c.x, 0.03, c.z - 0.25)
+	var o := (xf.basis.x * signf(c.x)) * (0.3 + randf() * 1.3) * (0.4 + strength)
+	pool.emit(p.x - car.vx * late, p.y, p.z - car.vz * late, car.vx, car.vz, strength, what[0], what[1], Vector2(o.x, o.z), late)
+
+
+## Stones, clods and lumps off the wheels.
+func _throw(loose: float, car: CarEffects.Pose, xf: Transform3D, fast: float, slip: float, share: float, dt: float, tr: BuiltTrack, wet: float) -> void:
+	if car.speed < 5.0:
+		return
+	var what := _look_of("dust" if dust != null and spray == null else "snow" if spray != null and dust == null else ("dust" if ground_at(car, tr).x > 0.4 else "snow"), car, tr, wet)
+	var d: Dictionary = what[0]
+	_clod_acc += dt * float(d.lumps) * (fast * 16.0 + slip * 34.0) * share * loose
+	if _clod_acc < 1.0:
+		return
+	if clods == null:
+		clods = CarEffects.Clods.new(40 if rival or ghost else 96)
+		add_child(clods.node)
+	while _clod_acc >= 1.0:
+		_clod_acc -= 1.0
+		_clod(d, what[1], car, xf, 1.0 + slip)
+
+
+func _clod(d: Dictionary, col: Color, car: CarEffects.Pose, xf: Transform3D, power: float) -> void:
+	var c: Vector3 = wheels[2 + (randi() & 1)]["c"]
+	var p: Vector3 = xf * Vector3(c.x + (randf() - 0.5) * 0.25, 0.1, c.z - 0.2)
+	var li: Array = d["lump"]
+	var size := lerpf(li[0], li[1], pow(randf(), 2.2))
+	var keep := 0.25 + randf() * 0.5
+	var side: Vector3 = xf.basis.x * (randf() - 0.5) * 5.0
+	clods.emit(p, Vector3(car.vx * keep + side.x, (1.2 + randf() * 3.4) * minf(power, 1.6), car.vz * keep + side.z), size, col, d["wet"], d["bounce"], p.y - 0.08)
+
+
+## A cloud and a shower of stones where the car comes down after a jump.
+func _landing(car: CarEffects.Pose, ground: Vector4, xf: Transform3D, share: float, wet: float, tr: BuiltTrack) -> void:
+	var kind := "dust" if ground.x >= ground.y else "snow"
+	var what := _look_of(kind, car, tr, wet)
+	var hard := clampf(_air_time, 0.4, 1.2)
+	var pool := _pool(kind)
+	for k in roundi(16.0 * share * hard):
+		_puff(pool, what, car, xf, hard, 0.0)
+	if float(what[0].lumps) > 0.0:
+		if clods == null:
+			clods = CarEffects.Clods.new(40 if rival or ghost else 96)
+			add_child(clods.node)
+		for k in roundi(18.0 * share * hard * float(what[0].lumps)):
+			_clod(what[0], what[1], car, xf, 1.3)
+
+
+## (v8.2) The car gets dirty on loose ground, in the ground's colour: a few minutes until it is caked. Asphalt keeps it as it is, rain washes
+## a little of it off.
+func _get_dirty(car: CarEffects.Pose, tr: BuiltTrack, dt: float) -> void:
+	if tr == null or tr.land == null:
+		return
+	var g := ground_at(car, tr)
+	var loose := minf(1.0, g.x + g.y)
+	var wet: float = _world.air.wet if _world != null and _world.air != null else 0.0
+	if loose > 0.3 and car.grounded and car.speed > 5.0:
+		var what := _look_of("dust" if g.x >= g.y else "snow", car, tr, wet)
+		var rate := minf(car.speed, 45.0) / 45.0 * loose * dt * (0.022 if wet > 0.6 else 0.012)
+		var c: Color = (what[1] as Color).srgb_to_linear()
+		c = Color(c.r * 0.8, c.g * 0.8, c.b * 0.8)
+		_soil = _soil.lerp(c, minf(1.0, rate * 2.5 / maxf(_soiled, 0.12)))
+		_soiled = minf(1.0, _soiled + rate)
+	elif wet > 0.6:
+		_soiled = maxf(0.0, _soiled - dt * 0.002)
+	if absf(_soiled - _soil_shown) > 0.01:
+		_soil_shown = _soiled
+		_mat.set_shader_parameter("dirt", clampf((dirt if dirt >= 0.0 else 0.3) + _soiled * 0.9, 0.0, 1.0))
+		_mat.set_shader_parameter("dirt_color", Vector3(_soil.r, _soil.g, _soil.b))
 
 
 ## Forget smoke, skid marks, sparks, dust, flames and a celebration (after a restart / respawn).
@@ -1046,6 +1239,8 @@ func reset_effects() -> void:
 		dust.clear()
 	if spray != null:
 		spray.clear()
+	if clods != null:
+		clods.clear()
 	if sparks != null:
 		sparks.clear()
 		wall.ready = false

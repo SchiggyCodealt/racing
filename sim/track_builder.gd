@@ -35,10 +35,19 @@ extends RefCounted
 ## builder behind it and works on any definition Dictionary.
 
 const SAMPLE_SPACING: float = 2.0 # metres between centre-line samples
-## (v6.27) open edges: the most a car may go beyond the road edge (the terrain is flat 12 m out)
-const RUNOFF: float = 10.0
+## (v6.27, v8.2) open edges: the most a car may go beyond the road edge before it is put back on the road
+const RUNOFF: float = 60.0
+## ... and the least, where another part of the road is near
+const RUNOFF_MIN: float = 1.5
 ## Road grades (rise/run) steeper than this only appear on kicker ramps and their landings.
 const KICKER_GRADE: float = 0.12
+## (v8.2) barriers on a track with open edges: they stand along its asphalt stretches, but only where such a
+## stretch is at least FENCE_MIN m long, and end FENCE_GAP m before the loose ground; an open end leads
+## FENCE_FLARE m away from the road over FENCE_LEAD m, so a car that comes back meets no blunt end.
+const FENCE_MIN: float = 60.0
+const FENCE_GAP: float = 8.0
+const FENCE_LEAD: float = 24.0
+const FENCE_FLARE: float = 5.0
 const DEG: float = PI / 180.0
 const DIV: int = 48 # arc-length table resolution per spline piece
 
@@ -177,14 +186,18 @@ static func build_track(def: Dictionary) -> BuiltTrack:
 	t.start_line = 0 if closed else maxi(0, t.start_idx - 6)
 	t.kickers = find_kickers(t)
 	t.grid = Collision.build_wall_grid(t)
+	t.land = Land.of(String(def.get("site", "")))
 	_build_edges(t, def)
+	if t.open_edges:
+		_build_fences(t, def)
+		_build_walls(t)
 	return t
 
 
 ## (v6.27) The ground beside the road (side_y, for every track) and, on a track with open edges
 ## (every track with loose surfaces unless def.edges is "walls"), the run-off: its surface and how
-## far beyond each edge a car may go (RUNOFF m, or half the way to the next road edge out there,
-## less a metre: the inside of a hairpin, a road running alongside).
+## far beyond each edge a car may go (RUNOFF m, or half the way to another part of the road, less a
+## metre: a road running alongside, the inside of a bend up to its middle; see _build_runoff).
 static func _build_edges(t: BuiltTrack, def: Dictionary) -> void:
 	var n: int = t.count
 	# the terrain level next to the road (world/track_ctx.gd G): the lowest road edge, eroded and
@@ -213,15 +226,57 @@ static func _build_edges(t: BuiltTrack, def: Dictionary) -> void:
 		if si != Surfaces.ASPHALT and tally[si] > 0 and (best < 0 or tally[si] > tally[best]):
 			best = si
 	t.verge = best
+	_build_runoff(t)
+
+
+## How far beyond each edge a car may go. A point at distance D to the side of sample i is nearer to
+## another part of the road's middle, at c + d, from D = d² / 2(n · d) on; the smallest of these is
+## where the two halves meet (on the inside of a bend: its centre). Up to there every point belongs to
+## one place on the road alone: Collision.locate() stays right and the progress can't jump.
+static func _build_runoff(t: BuiltTrack) -> void:
+	var n: int = t.count
+	var far: float = 0.0 # nothing further away than this matters
+	for i in n:
+		far = maxf(far, 2.0 * (t.hw[i] + RUNOFF + 1.0))
+	# every second sample, in cells as wide as that
+	var cells: Dictionary = {}
+	for j in range(0, n, 2):
+		var key := Vector2i(floori(t.px[j] / far), floori(t.pz[j] / far))
+		var list: PackedInt32Array = cells.get(key, PackedInt32Array())
+		list.append(j)
+		cells[key] = list
+	var near: Dictionary = {}
 	var ro := PackedFloat32Array()
 	ro.resize(n * 2)
 	for i in n:
-		for o in 2:
-			var side: float = 1.0 if o == 0 else -1.0
-			var ox: float = t.px[i] + t.nx[i] * (t.hw[i] + 0.05) * side
-			var oz: float = t.pz[i] + t.nz[i] * (t.hw[i] + 0.05) * side
-			var d: float = Collision.raycast(t.grid, ox, oz, t.nx[i] * side, t.nz[i] * side, 2.0 * RUNOFF + 2.0)
-			ro[i * 2 + o] = clampf(d * 0.5 - 1.0, 0.0, RUNOFF)
+		var x: float = t.px[i]
+		var z: float = t.pz[i]
+		var nx: float = t.nx[i]
+		var nz: float = t.nz[i]
+		var key := Vector2i(floori(x / far), floori(z / far))
+		if not near.has(key):
+			var all := PackedInt32Array()
+			for a in range(-1, 2):
+				for b in range(-1, 2):
+					all.append_array(cells.get(key + Vector2i(a, b), PackedInt32Array()))
+			near[key] = all
+		var left: float = INF
+		var right: float = INF
+		for j: int in near[key]:
+			var gap: int = absi(j - i)
+			if gap < 3 or (t.closed and n - gap < 3):
+				continue
+			var dx: float = t.px[j] - x
+			var dz: float = t.pz[j] - z
+			var side: float = dx * nx + dz * nz
+			var d: float = (dx * dx + dz * dz) * 0.5
+			if side > 1e-6:
+				if d < left * side:
+					left = d / side
+			elif side < -1e-6 and d < right * -side:
+				right = d / -side
+		ro[i * 2] = clampf(left - t.hw[i] - 1.0, RUNOFF_MIN, RUNOFF)
+		ro[i * 2 + 1] = clampf(right - t.hw[i] - 1.0, RUNOFF_MIN, RUNOFF)
 	# no sudden steps along the road: the smallest within 4 samples (8 m)
 	var out := PackedFloat32Array()
 	out.resize(n * 2)
@@ -237,6 +292,82 @@ static func _build_edges(t: BuiltTrack, def: Dictionary) -> void:
 				m = minf(m, ro[j * 2 + o])
 			out[i * 2 + o] = m
 	t.runoff = out
+
+
+## (v8.2) Where the barriers of a track with open edges stand (t.fenced, t.fences; see FENCE_MIN above).
+## def.open = [[from, to, side], ...] (control-point indices; side +1 left, -1 right, 0 both) keeps
+## stretches of asphalt open, def.fenced (the same) puts barriers along loose ones.
+static func _build_fences(t: BuiltTrack, def: Dictionary) -> void:
+	var n: int = t.count
+	var f := PackedByteArray()
+	f.resize(n)
+	var gap: int = ceili(FENCE_GAP / t.seg_len)
+	for i in n:
+		var near_loose: bool = false
+		for k in range(-gap, gap + 1):
+			near_loose = near_loose or t.surface[t.wrap(i + k)] != Surfaces.ASPHALT
+		f[i] = 0 if near_loose else 3
+	var per_cp: float = float(n) / (def.points as Array).size()
+	for what: String in ["open", "fenced"]:
+		for r: Array in def.get(what, []):
+			var bits: int = 3 if int(r[2]) == 0 else (1 if int(r[2]) > 0 else 2)
+			for i in range(roundi(float(r[0]) * per_cp), roundi(float(r[1]) * per_cp) + 1):
+				var j: int = t.wrap(i)
+				f[j] = (f[j] & ~bits) if what == "open" else (f[j] | bits)
+	for o in 2:
+		var bit: int = 1 << o
+		var side: float = 1.0 if o == 0 else -1.0
+		var i0: int = 0
+		if t.closed: # begin where no barrier stands, if there is such a place
+			while i0 < n and (f[i0] & bit) != 0:
+				i0 += 1
+			if i0 == n:
+				t.fences.append(_fence_line(t, side, 0, n, true))
+				continue
+		var k: int = 0
+		while k < n:
+			if (f[t.wrap(i0 + k)] & bit) == 0:
+				k += 1
+				continue
+			var a: int = k
+			while k < n and (f[t.wrap(i0 + k)] & bit) != 0:
+				k += 1
+			if (k - a) * t.seg_len < FENCE_MIN:
+				for m in range(a, k):
+					f[t.wrap(i0 + m)] &= ~bit
+				continue
+			t.fences.append(_fence_line(t, side, i0 + a, i0 + k - 1, false))
+	t.fenced = f
+
+
+## The barriers' walls (t.fence_grid) and the samples where the car looks for them (t.fence_near: a few
+## metres beyond both ends of a barrier's line).
+static func _build_walls(t: BuiltTrack) -> void:
+	t.fence_grid = Collision.build_fence_grid(t)
+	t.fence_near = PackedByteArray()
+	t.fence_near.resize(t.count)
+	var reach: int = roundi((FENCE_LEAD + 8.0) / t.seg_len)
+	for f: Dictionary in t.fences:
+		var bit: int = 1 if f.side > 0.0 else 2
+		for i in range(int(f.from) - reach, int(f.to) + reach + 1):
+			if t.closed or (i >= 0 and i < t.count):
+				t.fence_near[t.wrap(i)] |= bit
+
+
+## One barrier's line: the road's edge from sample a to b, and at its open ends the lead away from the road.
+static func _fence_line(t: BuiltTrack, side: float, a: int, b: int, whole: bool) -> Dictionary:
+	var pts := PackedFloat32Array()
+	var lead: int = 0 if whole else roundi(FENCE_LEAD / t.seg_len)
+	for i in range(a - lead, b + lead + (0 if whole else 1)):
+		if not t.closed and (i < 0 or i >= t.count):
+			continue
+		var j: int = t.wrap(i)
+		var out: int = maxi(maxi(a - i, i - b), 0)
+		var u: float = float(out) / maxi(lead, 1)
+		var lat: float = side * (t.hw[j] + FENCE_FLARE * u * u)
+		pts.append(t.px[j] + t.nx[j] * lat)
+		pts.append(t.pz[j] + t.nz[j] * lat)
+	return {side = side, from = a, to = b, closed = whole, pts = pts}
 
 
 static func erode(a: PackedFloat32Array, r: int, cl: bool) -> PackedFloat32Array:

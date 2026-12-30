@@ -24,7 +24,7 @@ void vertex() {
 	vec3 trail_dir;
 	float tall;
 	float who = own(at);
-	mat3 back = transpose(mat3(MODEL_MATRIX)) / dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz);
+	mat3 back = transpose(upright(mat3(MODEL_MATRIX))) / dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz);
 	vec3 wind = back * vec3(real_wind.x, 0.0, real_wind.y);
 	float beat;
 	float slack;
@@ -38,7 +38,7 @@ void vertex() {
 		int clip = id.z & 31;
 		float phase = fract(float(id.w & 31) / 32.0 + who * 0.37);
 		tall = wide * 1.35;
-		int row0 = look * CLIPS * FRAMES;
+		int row0 = look * clips * FRAMES;
 		vec4 grip = vec4(texelFetch(bones, ivec2(58, row0), 0).xyz, 1.0);
 		vec4 dir = vec4(texelFetch(bones, ivec2(59, row0), 0).xyz, 0.0);
 		mat4 m = moved(look, clip, phase, HAND);
@@ -48,6 +48,11 @@ void vertex() {
 		vec3 top = foot + axis * tall;
 		vec3 was = (grip * o).xyz + normalize((dir * o).xyz) * tall * 0.82;
 		trail_dir = (was - top) * 5.0 + wind * 0.45 + vec3(0.0, -0.12, 0.0);
+		if (near_cars > 0) {
+			float busy;
+			foot += back * aside(at, who, busy);
+			foot.y += 0.22 * busy;
+		}
 		beat = 1.7;
 		slack = 0.16;
 	}

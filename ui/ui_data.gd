@@ -279,7 +279,7 @@ static func use_save_data(on: bool = true) -> void:
 static func record(track: String, car: String) -> Variant:
 	if _save:
 		var r := SaveData.get_record(track, car)
-		return {"time": r.time, "splits": r.splits} if not r.is_empty() else null
+		return {"time": r.time, "splits": r.splits, "pen": r.pen} if not r.is_empty() else null
 	return store.records.get(_key(track, car))
 
 

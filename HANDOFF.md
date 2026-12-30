@@ -158,6 +158,8 @@ light, haze, weather, tunnel and reflections. Everything that made the data and 
 - **Saves**: `SaveData._start_fresh` puts what a rebuilt track (`Tracks.rebuilt`) had paid into `career.paid_before`, once, after a copy of the file.
 - **Starting a race while its track is still being built** (a click right after picking Monaco) used to freeze the game: the main thread waited for the
   builder, which waited for the renderer. `GameApp._finish_build_task` keeps answering the renderer (`RenderingServer.force_sync`) until it is done.
+  (v8.2.0) That was not all: on a worker thread `load()` of a shader with an `#include` comes back only after the main loop has gone round, so it still froze
+  on tracks whose first look that was. `GameApp._hold_shaders` loads every shader under `world/` at the start (10 ms) and keeps them.
 - **The tunnel's reflections** need about 150 drawn frames after they come in sight: pictures taken sooner show a blue road.
 - Known to be weak: heights of most houses are estimated; Low still draws about 520,000 triangles at the Casino; nobody walks; the ghost Racer shows
   some of its inside; rain does not wet the road yet.
@@ -178,6 +180,34 @@ light, haze, weather, tunnel and reflections. Everything that made the data and 
 - **Checked**: menu, ui, race_ui, world, game and ai tests; in the real game every car to the finish on Rookie Oval, a grid race, a cup race, an endurance race, every upgrade
   bought and driven, the economy, the unlocking, the terminal, the settings, the cones, the cameras on Monaco with the Thunder; pictures of each car stock and with every
   piece from outside, the cockpit and the bonnet, and from 15 and 30 m. Not checked: the .exe on Windows, the frame rate on a graphics card.
+
+### Release 2a, off the road: the physics and the rules (v8.2.0)
+
+The land itself (roads, heights, looks) is in [docs/3d-offroad.md](docs/3d-offroad.md). What the cars do on it, in `sim/` and, bit for bit the same, in `native/` (version 10):
+
+- **How far** (`TrackBuilder._build_runoff`): `track.runoff[2 i + side]` is how far a car can go at sample i, up to RUNOFF 60 m, at most half way to another part of
+  the road less a metre and never past the middle of a bend, so the nearest sample is one place only and `locate` cannot jump. A move that would skip more than
+  CUT_MAX 25 samples counts as having left.
+- **The ground** beyond the edge is `track.land` (`Land.height`, `slope`), blended in over the shoulder; the height, pitch, roll and gravity along it come from there
+  (`Car._attitude`). It takes off over a crest there too (LAND_LIFT, LAND_LOSS, LAND_CRASH). A track with open edges but no land (test roads) stays flat.
+- **Put back** (`Car._beside_the_road`): beyond the limit, or behind a barrier (FENCE_BEHIND, unless it flies over, FENCE_OVER), the step ends with the car on the road where
+  it left it, along it, at BACK_V 8 m/s: `car.put_back` for that step, `car.put_backs` counts. Everything that follows a car (camera, ghosts' recorder, sound, HUD) looks at `put_back`.
+- **Drag and grip out there**: VERGE_ROLL 13 x the rolling resistance (.17 g), VERGE_GRIP .8 of the loose surface beside it.
+- **Barriers**: collisions on these tracks use `track.fence_grid` near `track.fence_near`; the AI's sensors and raycasts keep the road's edges (`track.grid`). Their ends open
+  over FENCE_LEAD 24 m (16 m stopped a car that came along the edge). **Solids**: `Collision.collide_solids(land, ...)` for the two circles of the car, by the same wall contact; `hit_solid`.
+- **The clock** (`RaceState.off`, `penalty`, `penalties`; OFF_RATE 1, OFF_FREE .3): `penalty` is in `time`, splits and finish. Records and ghosts keep it as `pen` (a ghost is
+  shorter than its time by it), field boards and results have `pen`. The style score (`counts.off`, `counts.backs`) loses the combo and the clean lap as at a wall, no points.
+- **Cones** (`sim/cones.gd`): SHARP 60 m or TURN 50 degrees in 40 m, on the inside, FEW 3 to MANY 5, sharp pieces within JOIN 30 m are one corner; none at a barrier. They cost nothing.
+- **Grips**: `Surfaces.DEFS` and the cars' `dirtGrip`, `snowGrip`: most cars lost half of their gap to asphalt on dirt and a third on snow; Vortex, Apex and Sarthe a third and a quarter:
+  with half of it the Apex and the Sarthe, with their wings, beat the Dune and the Quadra on every stage. `brake` went down to 1.05 (ice 1.08), else every car stopped shorter on dirt than on asphalt.
+  The loose grip upgrade closes 10 % a level of the gap. Asphalt is bit for bit as in v8.1.0: the opponents and medals of the 12 all-asphalt tracks stay.
+- **Training**: `off_cost` (what a second off the road costs, 1), "crash" also ends a run at a tree and at being put back. A network's old score doesn't count on open tracks (no `offCost` in its settings).
+- **Tests**: `tests/test_offroad.gd` (finds its places on whatever road and land there is), `_app_offroad` in `tests/test_game.gd`, e2e `scenario=offroad`. Checks with numbers of the old
+  roads drive on `tests/fixtures/roads_v81.json` (`v81()` in `tests/test_sim.gd`).
+- **After any change to the roads or the land** of the 11 tracks: `tools/medals.gd -- --update --tracks=...` (about 25 min for all, three threads), then `tools/opponents.gd -- --train`, the levels. Until then
+  the tests that count medals and opponents fail. A first `--train` on the first new roads beat the gold time on all 11 with the Racer in 80 generations (40 to 90 s a track).
+- **Known to be weak**: a barrier touched at more than about 20 degrees stops a car as it does on the walled tracks; in dense woods (Pine Ridge, Monsoon Trail) a tree ends most trips
+  long before the limit; the Dune gains nothing on dirt from the loose grip upgrade (it already keeps 99 %).
 
 ## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 

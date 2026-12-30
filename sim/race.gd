@@ -17,10 +17,16 @@ extends RefCounted
 ##   race.lap_times, race.respawn (car.snapshot() at the last gate, {} before),
 ##   race.lap(), race.cp_in_lap(), race.total_gates(), race.cp_per_lap
 ##   RaceState.format_time(t) -> "m:ss.mmm";  RaceState.format_delta(d) -> "+0.123"
-##   race.penalize(s)                          (v6.27) a time penalty (a cone): s added to the clock
-##   race.penalty, race.penalties               the seconds added so far and how many times
+##   race.penalty, race.penalties               (v8.2) the seconds added so far for being off the road,
+##       and the number of trips that cost some; race.off > 0 while one lasts (s; the HUD's red number)
+## (v8.2) Off the road: on a track with open edges the clock runs OFF_RATE s a second faster while the whole
+## car is beside the road and on the ground (car.off_road); the first OFF_FREE s of each trip are free, and
+## a trip ends when the car touches the road again (in the air it only waits).
 ##   race.flag = true                          (v6.33) an endurance race's chequered flag: the car's next
 ##       lap line is its finish (a lapped car finishes a lap or more short: race.lap_times.size() laps)
+
+const OFF_RATE: float = 1.0
+const OFF_FREE: float = 0.3
 
 var track: BuiltTrack
 var laps: int = 1
@@ -39,9 +45,13 @@ var lap_times: PackedFloat64Array = PackedFloat64Array()
 var lap_start: float = 0.0
 ## car snapshot at the last gate ({} before the first)
 var respawn: Dictionary = {}
-## (v6.27) time penalties so far (seconds added to the clock) and their number (cones knocked)
+## (v6.27) time penalties so far (seconds added to the clock) and their number; v8.2: for trips off the road
 var penalty: float = 0.0
 var penalties: int = 0
+## (v8.2) how long the car has been off the road now (s; 0 on it), and what a second of it costs (s: the
+## training page's setting; every race OFF_RATE)
+var off: float = 0.0
+var off_rate: float = OFF_RATE
 ## (v6.33) the chequered flag is out (the leader of an endurance race has finished): the next lap line
 ## this car crosses is its finish, whatever lap it is on
 var flag: bool = false
@@ -66,17 +76,24 @@ func reset() -> void:
 	respawn = {}
 	penalty = 0.0
 	penalties = 0
+	off = 0.0
 	flag = false
 
 
-## (v6.27) Adds `s` seconds to the clock (a knocked cone), until the finish. The splits, lap times,
-## sector times and the finish time that follow all carry it.
-func penalize(s: float) -> void:
-	if finished:
-		return
-	time += s
-	penalty += s
-	penalties += 1
+## (v8.2) One step of being off the road or not (see the header). The splits, lap times, sector times and the
+## finish time that follow all carry what it adds.
+func _off_the_road(car: Car, dt: float) -> void:
+	if car.off_road:
+		var paid: bool = off > OFF_FREE
+		off += dt
+		if off > OFF_FREE:
+			var s: float = (dt if paid else off - OFF_FREE) * off_rate
+			time += s
+			penalty += s
+			if not paid:
+				penalties += 1
+	elif car.grounded:
+		off = 0.0
 
 
 ## The lap being driven (1-based, at most laps).
@@ -102,6 +119,8 @@ func update(car: Car, dt: float) -> Array[Dictionary]:
 	if finished:
 		return events
 	time += dt
+	if track.open_edges:
+		_off_the_road(car, dt)
 	while next_gate < gates.size() and car.prog >= float(gates[next_gate].prog):
 		var g: Dictionary = gates[next_gate]
 		var ev: Dictionary = {kind = g.kind, gate_index = next_gate, time = time}

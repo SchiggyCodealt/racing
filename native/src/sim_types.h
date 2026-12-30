@@ -66,6 +66,28 @@ struct Spec {
 	double engine_torque(double rpm) const;
 };
 
+// sim/collision.gd WallGrid: wall segments and the uniform grid that buckets them.
+struct WallGrid {
+	double cell = 12.0, min_x = 0.0, min_z = 0.0;
+	int cols = 0, rows = 0;
+	std::vector<double> seg_d, inward;
+	std::vector<int32_t> cell_start, cell_segs, seg_cell;
+};
+
+// (v8.2) sim/land.gd Land: the heights beside the road and the solid things on them (h, round and box are
+// 32-bit floats as in GDScript; h points into FleetSim's shared reference of the GDScript array, not a copy).
+struct Land {
+	double x0 = 0.0, z0 = 0.0, step = 4.0;
+	int nx = 0, nz = 0;
+	const float *h = nullptr;
+	std::vector<double> round, box;
+	int gx0 = 0, gz0 = 0, gnx = 0, gnz = 0;
+	std::vector<int32_t> start, items;
+
+	double height(double x, double z) const;
+	double slope_at(double x, double z, double &gx, double &gz) const;
+};
+
 // sim/built_track.gd (BuiltTrack) + its wall grid (Collision.WallGrid), gates and the
 // sensors' heading tables (ai/sensors.gd Headings), as FleetSim needs them.
 struct Track {
@@ -83,11 +105,14 @@ struct Track {
 	bool open_edges = false;
 	std::vector<double> side_y, runoff;
 	int verge = 0;
-	// wall grid (collision.gd WallGrid)
-	double cell = 12.0, min_x = 0.0, min_z = 0.0;
-	int cols = 0, rows = 0;
-	std::vector<double> seg_d, inward;
-	std::vector<int32_t> cell_start, cell_segs, seg_cell;
+	// (v8.2) the land beside the road, the barriers of a track with open edges (their walls and a sprint's ends:
+	// fence_grid) and where they stand (bit 1 left, 2 right)
+	bool has_land = false, has_fences = false;
+	Land land;
+	WallGrid fence_grid;
+	std::vector<int32_t> fenced, fence_near;
+	// the road's edges: what the sensors see, and the walls of a track without open edges
+	WallGrid grid;
 	// gates for the training laps (TrackBuilder.get_gates): progress and kind (0 cp, 1 lap, 2 finish)
 	std::vector<double> gate_prog;
 	std::vector<int32_t> gate_kind;
@@ -106,6 +131,7 @@ struct Track {
 struct Loc {
 	int idx = 0;
 	double t = 0.0, t_raw = 0.0, prog = 0.0, lat = 0.0, nx = 0.0, nz = 0.0, ground_y = 0.0, bank = 0.0, hw = 0.0;
+	double off = 0.0, gx = 0.0, gz = 0.0; // (v8.2) the land's share here, its gradient after slope_at
 };
 
 // collision.gd Collision.Contact: the deepest wall contact.
@@ -140,6 +166,8 @@ struct CarState {
 	double wall_impact = 0, wall_scrape = 0, wall_x = 0, wall_y = 0, wall_z = 0, wall_nx = 0, wall_nz = 0;
 	double nitro = 1.0, boost = 0;
 	bool boosting = false;
+	bool off_road = false, put_back = false; // (v8.2)
+	int put_backs = 0;
 	// internals
 	double sc = 0, ax = 0, ay = 0, fyr = 0, shift = 0;
 	int gear_ = 1; // car.gd _gear
@@ -148,6 +176,7 @@ struct CarState {
 	int wall_t = 1000000;
 	bool wall_now = false;
 	double rub_t = 0;
+	double back_p = 0, back_lat = 0, cut = 0; // (v8.2) car.gd _back_p, _back_lat, _cut
 	// per-step environment shared by the sub-steps (car.gd _env_*)
 	double env_gx = 0, env_gz = 0, env_gn = 9.81, env_drive = 0, env_brake = 0, env_hb = 0, env_esc = 1.0;
 	// the road surface under the axles (car.gd _env_loose ... _env_pk, _mx_*)
@@ -161,6 +190,8 @@ struct CarState {
 	Loc loc;
 	Contact contact;
 	double att_pitch = 0, att_roll = 0;
+	Loc land_at; // (v8.2) car.gd _land_at, _land_edge, _grad_x, _grad_z
+	double land_edge = 0, grad_x = 0, grad_z = 0;
 };
 
 } // namespace trackrush

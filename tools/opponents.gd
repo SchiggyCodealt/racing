@@ -17,7 +17,7 @@ extends SceneTree
 ##       a corner helps the others; same seed as --train); every --every generations the best network
 ##       drives a whole race, and the run stops when --patience generations went by without a race
 ##       PATIENCE_GAIN better than the best so far (and at --tune-gens more generations in any case).
-##       On a track with walls every car drives flat out and then again held to the speed caps of
+##       Every car drives flat out and then again held to the speed caps of
 ##       SLOW_LEVELS: a network that only ever drove flat out leans on the inside walls when a level's
 ##       cap makes it slower than it learned to steer for (--flat-out leaves these runs out, a third of
 ##       the work: for the first passes). The network with the best race is kept, its walls counted,
@@ -28,7 +28,7 @@ extends SceneTree
 ##       Opponents.LEVELS pace × the car's author time, and at least Opponents.MIN_GAP × the level
 ##       above (within TOLERANCE); a level the network flat out doesn't beat has no cap. (v7.5.0)
 ##       A cap at which the car touches a wall is moved a little when it doesn't there. Each
-##       level's cap, measured finish time and, on a track with walls, seconds against them are stored.
+##       level's cap, measured finish time and seconds against walls (v8.2: and off the road) are stored.
 ##   ... -- --check     re-run every stored level's race and compare the times (writes nothing;
 ##                      exits 1 on a difference)
 ## Options: --cars=a,b  --tracks=a,b (only these), --threads=N (FleetSim threads when training,
@@ -61,7 +61,7 @@ const TOLERANCE: float = 0.012
 const PATIENCE_GAIN: float = 0.003
 ## (v7.5.0) Laps a training run on a circuit raced over several laps.
 const RUN_LAPS: int = 2
-## (v7.5.0, --tune on tracks with walls) The levels whose speed caps every car also trains at.
+## (v7.5.0, --tune) The levels whose speed caps every car also trains at.
 const SLOW_LEVELS: PackedStringArray = ["pro", "rookie"]
 
 ## (--walls-cost) How many times the usual walls cost in this run.
@@ -250,6 +250,7 @@ static func _race_text(r: Dictionary) -> String:
 	if not r.finished:
 		return "dnf"
 	return _fmt(r.time) + (" (walls %.1f s, %.0f m/s)" % [r.wall_steps / 60.0, r.wall_speed] if r.wall_steps > 0 else "") + \
+		(" (off the road %.1f s)" % r.off if r.off > 0.0 else "") + \
 		(" (slower %.1f s)" % r.slow_walls if float(r.get("slow_walls", 0.0)) > 0.0 else "")
 
 
@@ -340,7 +341,7 @@ func _tune(cars: PackedStringArray, track_ids: PackedStringArray) -> int:
 			var o: Variant = (read_file(c, from).tracks as Dictionary).get(j.track) if c != j.car else null
 			if o is Dictionary and JsMath.same(o.get("sig"), t.signature()):
 				others.append(Trainer.parse_network_file(o.network).net)
-		var e: Dictionary = tune_one(t, j.car, old, others, every, more, patience, threads, not t.open_edges and not _opt.has("flat-out"))
+		var e: Dictionary = tune_one(t, j.car, old, others, every, more, patience, threads, not _opt.has("flat-out"))
 		if pass_no > 0:
 			e.tuned.pass = pass_no
 		store(j.car, j.track, e)
@@ -511,8 +512,8 @@ func _work() -> void:
 		_mutex.unlock()
 
 
-## Each level's cap, time and (v7.5.0, on tracks with walls) seconds against a wall for a track and car:
-## {ok, levels {id: {cap, time, walls}}, note}. From the
+## Each level's cap, time and (v7.5.0) seconds against a wall and (v8.2, with open land) off the road for a track and car:
+## {ok, levels {id: {cap, time, walls, off}}, note}. From the
 ## fastest level down: the target is pace × author, at least MIN_GAP × the level above; a level
 ## the network flat out does not beat by more than TOLERANCE drives with no cap.
 static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Dictionary:
@@ -566,8 +567,8 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 					if best.err <= TOLERANCE * target:
 						break
 			# (v6.27) still off: halve the gap between the highest cap whose race was slower than the
-			# target and the lowest above it whose race was faster (with cones and a run-off a capped
-			# network can knock cones or run wide where it never does flat out, so the race time is
+			# target and the lowest above it whose race was faster (on open land a capped
+			# network can run wide where it never does flat out, so the race time is
 			# far from what its flat-out speeds predict and the steps above miss)
 			if not best.is_empty() and best.err > TOLERANCE * target:
 				var lo: float = -1.0
@@ -616,8 +617,9 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 			notes.append("%s NOT slower than the level above" % ids[k])
 			ok = false
 		levels[ids[k]] = {cap = best.cap, time = _ms(best.time)}
-		if not t.open_edges:
-			levels[ids[k]].walls = _ms(best.race.wall_steps / 60.0)
+		levels[ids[k]].walls = _ms(best.race.wall_steps / 60.0)
+		if t.open_edges:
+			levels[ids[k]].off = _ms(best.race.off)
 		above = best.time
 	return {ok = ok, levels = levels, note = ", ".join(notes)}
 
@@ -664,8 +666,11 @@ static func check_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Dictio
 		levels[id] = {cap = lv.cap, time = now}
 		if not is_finite(now) or JsMath.roundi(now * 1000.0) != JsMath.roundi(float(lv.time) * 1000.0):
 			notes.append("%s %s, stored %s" % [id, _fmt(now), _fmt(float(lv.time))])
-		if not t.open_edges:
-			levels[id].walls = _ms(r.wall_steps / 60.0)
-			if not JsMath.same(lv.get("walls"), levels[id].walls):
-				notes.append("%s %.3f s against walls, stored %s" % [id, levels[id].walls, str(lv.get("walls"))])
+		levels[id].walls = _ms(r.wall_steps / 60.0)
+		if not JsMath.same(lv.get("walls"), levels[id].walls):
+			notes.append("%s %.3f s against walls, stored %s" % [id, levels[id].walls, str(lv.get("walls"))])
+		if t.open_edges:
+			levels[id].off = _ms(r.off)
+			if not JsMath.same(lv.get("off"), levels[id].off):
+				notes.append("%s %.3f s off the road, stored %s" % [id, levels[id].off, str(lv.get("off"))])
 	return {ok = notes.is_empty(), levels = levels, note = ", ".join(notes)}

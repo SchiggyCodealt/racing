@@ -49,7 +49,7 @@ const TUNE := {
 }
 const TUNE_W := 470.0
 ## Why a car is out (ai/trainer.gd's REASONS), in the table's words.
-const OUT := {"stalled": "stuck", "backwards": "wrong way", "wall": "hit a wall", "too slow": "too slow", "cut off": "too far behind", "time": "out of time"}
+const OUT := {"stalled": "stuck", "backwards": "wrong way", "wall": "hit a wall", "too slow": "too slow", "cut off": "too far behind", "time": "out of time", "off the road": "off the road"}
 
 var stamp: UiStamp
 var gen_l: Label
@@ -348,10 +348,10 @@ func set_note(text: String, tone: Color = UiStyle.TEXT_2) -> void:
 	note_l.add_theme_color_override("font_color", tone)
 
 
-## The round: `stats` (ai/trainer.gd's live_stats), `cones`: this track has cones, not walls; `crash`: a car
-## that hits one is out; `times`: every track's best, [{name, time, lap (null: none)}].
-func set_round(stats: Dictionary, cones: bool, crash: bool, times: Array) -> void:
-	_rows = {"stats": stats, "cones": cones, "crash": crash, "times": times}
+## The round: `stats` (ai/trainer.gd's live_stats), `open_land`: this track has open land beside it; `crash`: a car
+## that hits a wall is out; `times`: every track's best, [{name, time, lap (null: none)}].
+func set_round(stats: Dictionary, open_land: bool, crash: bool, times: Array) -> void:
+	_rows = {"stats": stats, "open": open_land, "crash": crash, "times": times}
 	gen_l.text = "Generation %d" % (int(stats.generation) + 1) # (the AI lab counts the finished ones)
 	_fill_table()
 
@@ -366,13 +366,13 @@ func _fill_table() -> void:
 	var rows: Array = [{"head": true, "text": "This round", "value": clock(float(st.sim_time))},
 		{"text": "Still driving", "value": "%d of %d" % [int(st.alive), int(st.size)], "me": true},
 		{"text": "Finished", "value": str(fin), "dim": fin == 0},
-		{"text": "Out", "value": str(out_n), "aside": why_out(deaths, bool(_rows.cones)), "dim": out_n == 0}]
+		{"text": "Out", "value": str(out_n), "aside": why_out(deaths), "dim": out_n == 0}]
 	if not bool(_rows.crash):
-		rows.append({"text": "Knocked a cone" if bool(_rows.cones) else "Touched a wall", "value": str(int(st.get("wall_cars", 0))), "dim": int(st.get("wall_cars", 0)) == 0})
+		rows.append({"text": "Hit something" if bool(_rows.open) else "Touched a wall", "value": str(int(st.get("wall_cars", 0))), "dim": int(st.get("wall_cars", 0)) == 0})
 	rows.append({"head": true, "text": "Best so far"})
 	var best: Variant = st.get("best_fitness")
 	rows.append({"text": "Score", "value": UiFormat.points(float(best)) if best != null else "—", "dim": best == null, "me": best != null,
-		"tip": "How far it gets, how fast it is there, and a bonus for finishing" + ("" if bool(_rows.crash) or bool(_rows.cones) else ". Walls cost points")})
+		"tip": "How far it gets, how fast it is there, and a bonus for finishing" + ("" if bool(_rows.crash) else ". Walls cost points") + (". So does being off the road" if bool(_rows.open) else "")})
 	var times: Array = _rows.times
 	var room := int((view_rect().size.y - BAR_GAP - TABLE_Y - 2.0 * HEAD_H - (rows.size() - 2) * ROW_H) / ROW_H)
 	var most := times.size() if times.size() <= room else maxi(1, room - 1)
@@ -394,11 +394,11 @@ static func clock(t: float) -> String:
 
 
 ## The two commonest reasons to be out: "20 stuck, 9 wrong way".
-static func why_out(deaths: Dictionary, cones: bool) -> String:
+static func why_out(deaths: Dictionary) -> String:
 	var list: Array = []
 	for k: String in OUT:
 		if int(deaths.get(k, 0)) > 0:
-			list.append([int(deaths[k]), "over the cones" if cones and k == "wall" else OUT[k]])
+			list.append([int(deaths[k]), OUT[k]])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	return ", ".join(PackedStringArray(list.slice(0, 2).map(func(a: Array) -> String: return "%d %s" % a)))
 

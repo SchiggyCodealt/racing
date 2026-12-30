@@ -352,6 +352,9 @@ func _app(t) -> void:
 		_app_cup(t, app)
 	if app.mode != app.menu_mode:
 		app.show_menu()
+	_app_offroad(t, app)
+	if app.mode != app.menu_mode:
+		app.show_menu()
 	_app_audio(t, app)
 	if app.mode != app.menu_mode:
 		app.show_menu()
@@ -894,6 +897,135 @@ func _app_field(t, app: GameApp) -> void:
 	t.check(m.get("phase") == "countdown" and fr2 != fr and not pod.visible and m.get("podium_on") == false and app.ui.race.page() == null and not hud.covered and hud.tower.place == 6,
 		"R: the same drivers on the grid again, the podium and the results gone")
 	t.check(_pause_row(app, "menu") and app.mode == app.menu_mode and app.ui.menu.visible, "the pause's last row: back to the menu")
+	SaveData.use_file(SAVE)
+
+
+## Whether a car can leave the road at sample i towards `side` and drive on straight past the limit of the open land.
+static func way_out(tr: BuiltTrack, i: int, side: float) -> bool:
+	for k in range(0, 50, 5):
+		var j := tr.wrap(i + k)
+		if tr.runoff[2 * j + (0 if side > 0.0 else 1)] < 35.0 or tr.fenced[j] != 0:
+			return false
+	if absf(wrapf(tr.heading(tr.wrap(i + 30)) - tr.heading(i), -PI, PI)) > 0.25:
+		return false
+	var yaw := tr.heading(i) + side * 0.6
+	return tr.land == null or not Collision.collide_solids(tr.land, tr.px[i], tr.pz[i], tr.px[i] + sin(yaw) * 130.0, tr.pz[i] + cos(yaw) * 130.0, 4.0, INF, Collision.Contact.new())
+
+
+## v8.2.0: a time trial that leaves the road: the land beside it hears of the car (TrackMesh.touchers), the
+## red seconds start 0.3 s after the whole car is off, the limit puts it back (a cut, a short fade, a sound, a word),
+## and the finish, the record and the ghost know what it cost; then a grid race there, if its opponents are trained.
+func _app_offroad(t, app: GameApp) -> void:
+	t.section("the app: off the road (v8.2.0)")
+	var path := "user://test_game_offroad.json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	SaveData.use_file(path)
+	SaveData.unlock_tracks(true)
+	var at := Tracks.index_of("dune-sea")
+	app.ui.menu.select_car("racer")
+	app.ui.menu.select(at)
+	var track: BuiltTrack = app.tracks[at] if app.tracks[at] != null else Tracks.build("dune-sea")
+	app.show_track(track)
+	app.start_play({"track": track, "driver": "human"})
+	var m: Node = app.mode
+	var hud: RaceHud = app.ui.hud
+	var car: Car = m.get("car")
+	var race: RaceState = m.get("race")
+	var touches: Array[Vector3] = []
+	var tn: Object = app.world.track_node
+	(tn.get("touchers") as Array).append(func(pos: Vector3, _vel: Vector3) -> void: touches.append(pos))
+	_feed(app, Autopilot.medal(track, 18.0, 1.3, true, Autopilot.DECEL, Cars.spec("racer")))
+	_run_until(m, func() -> bool: return m.get("phase") == "race", 10.0)
+	var side := [0.0, 0.0]
+	_run_until(m, func() -> bool:
+		if race.time > 6.0 and absf(car.lat) < 3.0 and car.grounded and car.speed > 22.0:
+			for s: float in [1.0, -1.0]:
+				if side[0] == 0.0 and way_out(track, car.idx, s):
+					side[0] = s
+					side[1] = track.heading(car.idx) + s * 0.6
+		return side[0] != 0.0, 80.0)
+	t.check(side[0] != 0.0 and race.penalty == 0.0 and hud.clock.lines[3] == "", "Dune Sea: %.1f s on the road: no seconds on the clock" % race.time)
+	touches.clear()
+	var inp := app.input
+	inp.held.clear()
+	inp.feed = func(_speed: float) -> void:
+		inp.pad_steer = clampf(wrapf(side[1] - car.yaw, -PI, PI) * 3.0, -1.0, 1.0)
+		inp.pad_throttle = 1.0
+		inp.pad_brake = 0.0
+	_run_until(m, func() -> bool: return race.off > 0.0, 10.0)
+	var step0: int = m.get("race_step")
+	var free := race.penalty
+	_run_until(m, func() -> bool: return race.penalty > 0.0, 2.0)
+	var free_s := (int(m.get("race_step")) - step0) / 60.0
+	_run_until(m, func() -> bool: return race.penalty >= 0.5, 2.0)
+	var live := bool(hud.clock.get("_pen_live"))
+	var shown: String = hud.clock.lines[3]
+	t.check(free == 0.0 and absf(free_s - RaceState.OFF_FREE) < 0.04 and live and shown == UiFormat.penalty(race.penalty) and touches.size() > 20,
+		"off the road: %.2f s are free, then \"%s\" runs up in red beside the time; the land hears of the car (%d times)" % [free_s, shown, touches.size()])
+	var heard: int = app.audio.total
+	var far := [0.0]
+	_run_until(m, func() -> bool:
+		far[0] = maxf(far[0], absf(car.lat) - track.hw[car.idx] if car.put_backs == 0 else 0.0)
+		return car.put_backs > 0, 20.0)
+	var cam: Camera3D = m.get("camera").get("cam") if m.get("camera").get("cam") is Camera3D else app.get_viewport().get_camera_3d()
+	var pops := " ".join(hud.goals.pops.map(func(p: Dictionary) -> String: return String(p.text)))
+	t.check(car.put_backs == 1 and far[0] > 30.0 and absf(car.lat) < track.hw[car.idx] and car.speed < 12.0 and cam.global_position.distance_to(Vector3(car.x, car.y, car.z)) < 12.0,
+		"%.0f m out: back on the road, %d km/h along it, the camera with it" % [far[0], roundi(car.speed * 3.6)])
+	t.check(app.audio.sounds_since(heard).has("respawn") and (hud.get("_black") as CanvasItem).visible and pops.contains("Put back on the road"), "with a sound, a short fade from black and a word (\"%s\")" % pops)
+	var pen := race.penalty
+	_feed(app, Autopilot.medal(track, 18.0, 1.3, true, Autopilot.DECEL, Cars.spec("racer")))
+	_run_until(m, func() -> bool: return race.time > 1e9, 1.0)
+	t.check(race.penalty == pen and not bool(hud.clock.get("_pen_live")) and hud.clock.lines[3] == UiFormat.penalty(pen) and not (hud.get("_black") as CanvasItem).visible,
+		"on the road again \"%s\" stands still, the picture is clear" % hud.clock.lines[3])
+	_run_until(m, func() -> bool: return m.get("phase") == "finished", 200.0)
+	_feed(app, null)
+	var fs: Dictionary = m.get("finish_state")
+	var rec := SaveData.get_record(track.id, "racer")
+	_run_until(m, func() -> bool: return app.ui.race.page() == app.ui.race.results, 10.0)
+	var said := _results(app)
+	t.check(m.get("phase") == "finished" and is_equal_approx(float(fs.get("penalty", 0.0)), race.penalty) and is_equal_approx(float(rec.get("time", 0.0)), race.finish_time) and
+		absf(float(rec.get("pen", 0.0)) - race.penalty) < 0.001 and said.contains(UiFormat.penalty(race.penalty)) and said.contains("for being off the road"),
+		"the finish %s, %s s of it for being off the road: on the results and in the record" % [UiFormat.time(race.finish_time), UiFormat.penalty(race.penalty)])
+	var g: Dictionary = Replay.unpack_ghost(SaveData.load_ghost(track.id, "racer"), track, race.laps, "racer")
+	var play := Replay.GhostPlayer.new(g) if not g.is_empty() else null
+	var jump := 0.0
+	if play != null:
+		var last := Vector3.ZERO
+		for k in range(0, int(g.end) + 1):
+			play.pose(k)
+			var p := Vector3(play.car.x, play.car.y, play.car.z)
+			if k > 0:
+				jump = maxf(jump, p.distance_to(last))
+			last = p
+	t.check(play != null and jump > 20.0, "its ghost is kept and jumps back onto the road as the car did (%.0f m in one step)" % jump)
+	app.show_menu()
+	if not AiLink.ready() or not Opponents.has_track(track.id, "racer"):
+		print("  (no trained opponents on Dune Sea yet: the grid race there is left out)")
+		SaveData.use_file(SAVE)
+		return
+	app.ui.menu.select(at)
+	app.ui.menu.select_opponent("pro")
+	app.play_field()
+	m = app.mode
+	car = m.get("car")
+	race = m.get("race")
+	_feed(app, null)
+	inp.feed = func(_speed: float) -> void: # (straight on and off to the right)
+		inp.pad_steer = -0.3 if car.idx > track.start_idx + 70 else 0.0
+		inp.pad_throttle = 1.0
+	_run_until(m, func() -> bool: return race.penalty > 1.0, 60.0)
+	_feed(app, null)
+	_run_until(m, func() -> bool: return race.time > 1e9, 1.0)
+	var fr: FieldRace = m.get("field")
+	var mine: Dictionary = {}
+	for row: Dictionary in fr.board(fr.player_index).rows:
+		if bool(row.me):
+			mine = row
+	var line: String = hud.tower.lines[int((m.get("board") as Dictionary).pos) - 1]
+	t.check(race.penalty > 1.0 and is_equal_approx(float(mine.get("pen", 0.0)), race.penalty) and line.contains(" YOU ") and line.contains("(+"),
+		"a grid race there: the standings show the seconds too: \"%s\"" % line)
+	app.show_menu()
 	SaveData.use_file(SAVE)
 
 

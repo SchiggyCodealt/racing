@@ -37,10 +37,10 @@ var load_sensitivity: float = 0.08 # grip per load falls 8 % per extra 100 % loa
 var pac_b: float = 13.0           # magic formula shape (peak at ~8°)
 var pac_c: float = 1.9
 var pac_e: float = 0.97
-## Share of the tyres' asphalt grip kept on dirt (the racer 0.7; the Dune buggy keeps the most) and on
+## Share of the tyres' asphalt grip kept on dirt (the racer 0.85; the Dune buggy keeps the most) and on
 ## packed snow (v6.3; sim/surfaces.gd names these fields per surface).
-var dirt_grip: float = 0.7
-var snow_grip: float = 0.55
+var dirt_grip: float = 0.85
+var snow_grip: float = 0.7
 # --- aero ---------------------------------------------------------------------------
 var drag: float = 0.62            # N per (m/s)²  (½ ρ Cd A)
 var downforce: float = 0.65       # N per (m/s)²  (½ ρ Cl A)

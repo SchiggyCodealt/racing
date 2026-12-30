@@ -17,6 +17,7 @@ uniform int livery = 0;         // (sim/looks.gd LIVERIES, as in car.gdshader)
 uniform vec4 body_box = vec4(-2.3, 2.5, 0.15, 1.1);
 uniform float stripe_half = 0.13; // the car's own stripe over its middle (half its width; 0: none)
 uniform float dirt = 0.2;       // brake dust and road dirt, 0..1
+uniform vec3 dirt_color = vec3(0.115, 0.098, 0.082); // (linear; v8.2: the colour of the ground driven on)
 uniform vec4 axles = vec4(1.45, 0.37, -1.42, 0.40); // (z, y) of the front and the rear wheels' centres
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // what is printed on the paint: a = centre and half size (side: z, y; top: x, z), b = the atlas' region (u0, u1, v0, v1),
@@ -347,14 +348,20 @@ void fragment() {
 	// dirt: up from the road, more behind the wheels; brake dust on the rims
 	if (dirt > 0.0 && dusty > 0.0 && k != 8 && k != 9 && k != 16) {
 		float n = vnoise(p * vec3(9.0, 9.0, 5.0)) * 0.6 + vnoise(p * vec3(31.0, 31.0, 13.0)) * 0.4;
-		float low = smoothstep(0.62, 0.12, p.y + (n - 0.5) * 0.35);
+		float low = smoothstep(0.62 + 0.55 * max(dirt - 0.45, 0.0), 0.12, p.y + (n - 0.5) * 0.35);
 		float behind = smoothstep(0.5, 0.0, abs(p.z + 0.55 - (p.z > 0.0 ? axles.x : axles.z))) * 0.5;
 		float d = clamp((low * (0.45 + behind)) * (0.35 + n), 0.0, 1.0) * dirt * dusty;
+		// (v8.2) a really dirty car: splashed up its tail and dusty on top, thick below
+		if (dirt > 0.45) {
+			float more = (dirt - 0.45) / 0.55;
+			float tail = smoothstep(-0.9, -2.3, p.z) * smoothstep(1.25, 0.3, p.y);
+			d = clamp(d * (1.0 + 0.7 * more) + more * dusty * (0.55 * tail * smoothstep(0.25, 0.7, n) + 0.16 * n), 0.0, 0.95);
+		}
 		if (k == 13 || k == 5) {
 			float r = p.z > 0.0 ? length(p.zy - axles.xy) : length(p.zy - axles.zw);
 			d = max(d, dirt * 0.5 * n * step(r, 0.30) * step(0.55, abs(p.x)));
 		}
-		alb = mix(alb, vec3(0.115, 0.098, 0.082), d);
+		alb = mix(alb, dirt_color, d);
 		rough = mix(rough, 0.9, d);
 		metal *= 1.0 - d;
 		coat *= 1.0 - d;

@@ -33,10 +33,12 @@ const WEB_AUTOPILOT: Dictionary = {
 	"lighthouse-bay": [195.91666666671472, 0],
 	"seaside-stunts": [80.24999999999673, 0],
 }
-## Every track's signature (Tracks.signature: layout, then the road surfaces). Records, ghosts,
+## Every track's signature (Tracks.signature: layout, then the road surfaces) as of v8.1. Records, ghosts,
 ## medals and AI best times are keyed to them, so one changes only when its track is reworked on
 ## purpose (v6.6.0: Hairpin Valley, Technical Trial, Grand Marathon, Mountain Pass, Canyon Run;
 ## V65_SIGS has what they were); the three of v6.4 (tools/gen_tracks.gd) follow them in the menu.
+## v8.2.0 laid the eleven with loose surfaces out anew on land of their own (Tracks.rebuilt): theirs
+## must be another now, with the land in it.
 const SIGS: Dictionary = {
 	"rookie-oval": "1083:2167", "hairpin-valley": "1218:2435|snow492-815", "ramp-rally": "1187:2374|dirt168-730",
 	"banked-speedway": "1422:2844", "technical-trial": "1350:2699", "grand-marathon": "3746:7491",
@@ -176,13 +178,12 @@ func run(checker: Variant) -> bool:
 	return true
 
 
-# ---- open edges and cones (v6.27.0) ---------------------------------------------------
+# ---- open edges (v6.27.0, v8.2.0) ------------------------------------------------------
 
-## The tracks with loose surfaces lose their barriers: a run-off beside the road (its ground sloping
-## down to the terrain's level, as wide as RUNOFF where no other road is near), its surface under the
-## wheels, and cones on both edges that a car knocks over for Cones.PENALTY s each.
+## The tracks with loose surfaces have open land beside the road instead of barriers (driving on it, being put back,
+## its barriers, solids, cones and what it costs: tests/test_offroad.gd); def.edges = "walls" gives them their walls.
 func _open_edges() -> void:
-	t.section("open edges and cones (v6.27.0): no barriers where the road is loose, cones that cost 0.5 s")
+	t.section("open edges (v6.27.0, v8.2.0): open land where the road is loose")
 	var open_ids := PackedStringArray()
 	var match_loose := true
 	for tr in tracks:
@@ -190,78 +191,19 @@ func _open_edges() -> void:
 			open_ids.append(tr.id)
 		match_loose = match_loose and tr.open_edges == tr.has_surfaces()
 	t.check(match_loose and open_ids.size() == 11,
-		"every track with loose surfaces has open edges, the all-asphalt ones keep their barriers (%d: %s)" % [open_ids.size(), ", ".join(open_ids)])
+		"every track with loose surfaces has open edges, the all-asphalt ones their walls (%d: %s)" % [open_ids.size(), ", ".join(open_ids)])
 	var pine := by_id("pine-ridge")
 	var d: Dictionary = pine.def.duplicate(true)
 	d.edges = "walls"
-	var walled: BuiltTrack = Tracks.build_def(d)
-	t.check(not walled.open_edges and walled.signature() == pine.signature() and walled.runoff.is_empty(),
-		"a definition's edges = \"walls\" keeps them; open edges leave the signature as it was (records, ghosts and the AI stay)")
+	var walls: BuiltTrack = Tracks.build_def(d)
+	t.check(not walls.open_edges and walls.signature() == pine.signature() and walls.runoff.is_empty() and Cones.new(walls).count() == 0,
+		"a definition's edges = \"walls\" keeps them; the signature is the same either way")
 	var n := pine.count
-	var ro_ok := pine.runoff.size() == 2 * n and pine.side_y.size() == n
-	var ro_min := INF
-	var ro_max := 0.0
 	var below := true
 	for i in n:
-		for o in 2:
-			var v: float = pine.runoff[i * 2 + o]
-			ro_min = minf(ro_min, v)
-			ro_max = maxf(ro_max, v)
-		var low: float = pine.py[i] - pine.hw[i] * absf(tan(pine.bank[i]))
-		below = below and pine.side_y[i] <= low + 1e-4
-	t.check(ro_ok and ro_min >= 0.0 and ro_max <= TrackBuilder.RUNOFF and below and pine.verge != Surfaces.ASPHALT,
-		"the run-off: 0 to %.0f m a side (here %.1f to %.1f), its ground at or below the lower road edge, its surface %s" % [TrackBuilder.RUNOFF, ro_min, ro_max, Surfaces.id(pine.verge)])
-	# the ground beside the road: the road edge's height, down the slope, then flat
-	var loc := Collision.Loc.new()
-	var i0 := n / 3
-	var lat_edge: float = pine.hw[i0]
-	var heights := PackedFloat64Array()
-	for e in [0.0, 1.0, 3.0, 8.0]:
-		var q := Vector2(pine.px[i0] + pine.nx[i0] * (lat_edge + e), pine.pz[i0] + pine.nz[i0] * (lat_edge + e))
-		heights.append(Collision.locate_near(pine, q.x, q.y, i0, loc).ground_y)
-	var falls := heights[1] <= heights[0] + 1e-6 and heights[2] <= heights[1] + 1e-6 and absf(heights[3] - pine.side_y[i0]) < 0.05
-	t.check(falls, "beside the road the ground falls from the edge to the terrain's level and stays there (%s)" % [heights])
-	# the cones
-	var cones := Cones.new(pine)
-	var sorted := true
-	var on_line := true
-	for k in cones.count():
-		if k > 0 and cones.sample[k] < cones.sample[k - 1]:
-			sorted = false
-		var i: int = cones.sample[k]
-		var lat: float = (cones.x[k] - pine.px[i]) * pine.nx[i] + (cones.z[k] - pine.pz[i]) * pine.nz[i]
-		on_line = on_line and absf(absf(lat) - pine.hw[i] - Cones.EDGE) < 1e-3 and signf(lat) == cones.side[k]
-	t.check(cones.count() > 300 and sorted and on_line and Cones.new(by_id("rookie-oval")).count() == 0 and Cones.new(walled).count() == 0,
-		"%d cones on Pine Ridge, %.2f m beyond each edge, in road order; none where there are barriers" % [cones.count(), Cones.EDGE])
-	var k0 := cones.count() / 2
-	var si: int = cones.sample[k0]
-	var car := Car.new(pine, si)
-	car.place(pine, si, {x = cones.x[k0], z = cones.z[k0], yaw = pine.heading(si), vx = 0.0, vz = 0.0, idx = si, laps = 0})
-	var first := cones.hit(car)
-	var again := cones.hit(car)
-	var was_down := cones.down[k0] == 1
-	cones.reset()
-	t.check(k0 in first and again.is_empty() and was_down and not (1 in cones.down),
-		"a car on a cone knocks it over once (it stays down: %s, then nothing); reset() stands every cone up again" % [first])
-	var race := RaceState.new(pine)
-	race.penalize(Cones.PENALTY)
-	race.penalize(Cones.PENALTY)
-	race.finished = true
-	race.penalize(Cones.PENALTY)
-	t.check(is_equal_approx(race.time, 1.0) and race.penalties == 2 and is_equal_approx(race.penalty, 1.0),
-		"each cone adds %s s to the race clock (none once finished)" % Cones.PENALTY)
-	# driving off on purpose: the run-off holds the car softly, nothing hits a wall
-	var off := Car.new(pine)
-	var furthest := 0.0
-	var finite := true
-	var walls := 0
-	for k in 900:
-		off.step(pine, Car.Controls.new(0.25 if k > 120 else 0.0, 1.0), 1.0 / 60.0)
-		furthest = maxf(furthest, absf(off.lat) - off._hw)
-		finite = finite and is_finite(off.x) and is_finite(off.y) and is_finite(off.speed)
-		walls += 1 if off.hit_wall else 0
-	t.check(finite and walls == 0 and furthest > 2.0 and furthest <= TrackBuilder.RUNOFF + 1.0,
-		"steering off the road at full throttle: out across the run-off, held %.1f m beyond the edge at most, no wall contact" % furthest)
+		below = below and pine.side_y[i] <= pine.py[i] - pine.hw[i] * absf(tan(pine.bank[i])) + 1e-4
+	t.check(pine.runoff.size() == 2 * n and pine.side_y.size() == n and below and pine.verge != Surfaces.ASPHALT and pine.fenced.size() == n and pine.fence_near.size() == n and pine.land != null,
+		"the tables beside the road: its ground at or below the lower road edge, its surface %s, the barriers, the land" % Surfaces.id(pine.verge))
 
 
 # ---- sectors (v6.26.0) ----------------------------------------------------------------
@@ -501,6 +443,18 @@ func walled(tr: BuiltTrack) -> BuiltTrack:
 	return _walled_cache[tr.id]
 
 
+var _v81_cache: Dictionary = {}
+
+## Loose track `id` on its road of v8.1 (tests/fixtures/roads_v81.json), with walls: for checks whose numbers
+## belong to that road.
+func v81(id: String) -> BuiltTrack:
+	if _v81_cache.is_empty():
+		for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/roads_v81.json")).tracks:
+			d.edges = "walls"
+			_v81_cache[d.id] = Tracks.build_def(d)
+	return _v81_cache[id]
+
+
 ## Every track with its barriers (walled()).
 func walled_tracks() -> Array[BuiltTrack]:
 	var out: Array[BuiltTrack] = []
@@ -635,13 +589,13 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 	var kept_bad: PackedStringArray = []
 	for id: String in ids:
 		var same: bool = String(texts.get(id, "")).sha256_text() == String((V65_KEPT.get(id, ["?"]) as Array)[0])
-		if V623_STAGES.has(id) or V628_CIRCUITS.has(id) or V633_LE_MANS.has(id):
-			continue # (newer than v6.5: nothing to compare with; their signatures are pinned below)
+		if V623_STAGES.has(id) or V628_CIRCUITS.has(id) or V633_LE_MANS.has(id) or _anew(id):
+			continue # (newer than v6.5: nothing to compare with; their signatures are checked below)
 		if same != V65_KEPT.has(id) or V65_KEPT.has(id) == V66_REWORKED.has(id):
 			kept_bad.append(id)
 	t.check(kept_bad.is_empty() and V65_KEPT.size() + V66_REWORKED.size() + V623_STAGES.size() + V628_CIRCUITS.size() + V633_LE_MANS.size() == ids.size(),
-		"the %d tracks v6.6 did not rework are bit for bit as in v6.5 (their tracks.json text); the %d reworked ones (%s) are not%s" % [
-			V65_KEPT.size(), V66_REWORKED.size(), ", ".join(V66_REWORKED.keys()), "" if kept_bad.is_empty() else ": wrong " + ", ".join(kept_bad)])
+		"the %d tracks neither v6.6 nor v8.2 reworked are bit for bit as in v6.5 (their tracks.json text); those of v6.6 (%s) are not%s" % [
+			_not_rebuilt(V65_KEPT.keys()).size(), ", ".join(_not_rebuilt(V66_REWORKED.keys())), "" if kept_bad.is_empty() else ": wrong " + ", ".join(kept_bad)])
 	# signatures: the kept ones unchanged (the browser's layouts = v6.2's), the reworked ones new
 	# (neither v6.5's nor v6.2's, so what was made on the old versions stops counting), v6.4's as made
 	var bad_sigs: PackedStringArray = []
@@ -649,7 +603,10 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		var tr: BuiltTrack = by_id(id)
 		var legacy: String = Tracks.legacy_signature(id)
 		var ok: bool = Tracks.signature(id) == String(SIGS.get(id, "?")) and tr.signature() == Tracks.signature(id) and (legacy == "") == (V64_TRACKS.has(id) or V623_STAGES.has(id) or V628_CIRCUITS.has(id) or V633_LE_MANS.has(id))
-		if V66_REWORKED.has(id):
+		if _anew(id): # (v8.2: another road than v8.1's, on its land)
+			ok = Tracks.signature(id) != String(SIGS[id]) and Tracks.signature(id).contains("|land") and tr.signature() == Tracks.signature(id) and \
+				tr.layout_signature() != legacy and (legacy == "" or Tracks.build_web(id).layout_signature() == legacy)
+		elif V66_REWORKED.has(id):
 			ok = ok and tr.layout_signature() != legacy and tr.signature() != String(V65_SIGS[id]) and \
 				Tracks.build_web(id).layout_signature() == legacy
 		elif legacy != "":
@@ -657,7 +614,8 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		if not ok:
 			bad_sigs.append("%s %s" % [id, Tracks.signature(id)])
 	t.check(bad_sigs.is_empty() and SIGS.size() == ids.size(),
-		"track signatures: the kept tracks' unchanged (layouts = v6.2's), the reworked ones' new (not v6.5's or v6.2's; the browser's layout still built for the parity checks), the 3 of v6.4, the 4 stages of v6.23, the 3 circuits of v6.28 and Le Mans (v6.33) as made%s" % [
+		"track signatures: the kept tracks' unchanged (layouts = v6.2's), the reworked ones' new (not v6.5's or v6.2's; the browser's layout still built for the parity checks), the 3 circuits of v6.28 and Le Mans (v6.33) as made, the %d of v8.2 new, with their land%s" % [
+			ids.size() - _not_rebuilt(ids).size(),
 			"" if bad_sigs.is_empty() else ": wrong " + ", ".join(bad_sigs)])
 	# medal times: the kept tracks' unchanged (data/medals.json), the reworked and v6.4 ones for every car
 	var md: Dictionary = Medals.data().get("tracks", {})
@@ -709,11 +667,12 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 ## every hairpin is wide and round enough, the track keeps its hairpins (a hairpin is still a
 ## hairpin) and its dirt and snow stretches (the same surfaces in the same order, each about as
 ## long as before); the numbers against the browser's (v6.5) layout of the same track.
+## (The three with loose surfaces were laid out anew in v8.2: tools/gen_tracks.gd's rules hold for them.)
 func _v66_corners() -> void:
 	t.section("the reworked corners (v6.6)")
 	var lines: PackedStringArray = []
 	var ok: bool = true
-	for id: String in V66_REWORKED:
+	for id: String in _not_rebuilt(V66_REWORKED.keys()):
 		var want: Array = V66_REWORKED[id]
 		var now: BuiltTrack = by_id(id)
 		var old: BuiltTrack = Tracks.build_web(id)
@@ -749,6 +708,16 @@ func _v66_corners() -> void:
 			now.name, a.r, b.r, b.pins, a.pin_r, b.pin_r, a.pin_w, b.pin_w, "" if ra.is_empty() else ", " + " ".join(ra),
 			"" if good and surf_ok else " (WRONG)"])
 	t.check(ok, "the reworked tracks' corners are more forgiving and keep their hairpins and surfaces: %s" % "; ".join(lines))
+
+
+## Did v8.2 lay track `id` out anew (one with loose surfaces)?
+static func _anew(id: String) -> bool:
+	return Tracks.rebuilt(id) and String(SIGS[id]).contains("|")
+
+
+## Those of `ids` whose road v8.2 left alone.
+static func _not_rebuilt(ids: Array) -> Array:
+	return ids.filter(func(id: String) -> bool: return not _anew(id))
 
 
 static func _run_kind(run: String) -> String:
@@ -925,8 +894,8 @@ func _rally_stages() -> void:
 		var sp: CarSpec = Cars.spec(id)
 		var g: PackedFloat64Array = sp.surface_grip
 		ok = ok and g.size() == 7 and g[dirt] == sp.dirt_grip and g[snow] == sp.snow_grip
-		ok = ok and is_equal_approx(g[gravel], minf(1.0, sp.dirt_grip * 1.06)) and is_equal_approx(g[sand], sp.dirt_grip * 0.84)
-		ok = ok and is_equal_approx(g[mud], sp.dirt_grip * 0.8) and is_equal_approx(g[ice], sp.snow_grip * 0.78)
+		ok = ok and is_equal_approx(g[gravel], minf(1.0, sp.dirt_grip * 1.02)) and is_equal_approx(g[sand], sp.dirt_grip * 0.88)
+		ok = ok and is_equal_approx(g[mud], sp.dirt_grip * 0.85) and is_equal_approx(g[ice], sp.snow_grip * 0.76)
 		ok = ok and g[gravel] >= g[dirt] and g[sand] < g[dirt] and g[mud] < g[sand] and g[ice] < g[snow] and g[ice] < g[mud]
 		lines.append("%s %d/%d/%d/%d %%" % [id, roundi(g[gravel] * 100.0), roundi(g[sand] * 100.0), roundi(g[mud] * 100.0), roundi(g[ice] * 100.0)])
 	# an upgraded car: the loose grip part works on all of them
@@ -1089,7 +1058,7 @@ func _surfaces() -> void:
 
 	# the tracks: dirt on Ramp Rally, Mountain Pass and Canyon Run, packed snow on the alpine Hairpin
 	# Valley and Mountain Pass; the start grid on asphalt; the layout (and v6.2 signature) unchanged,
-	# but for the five tracks v6.6 reworked (V66_REWORKED: a new layout, see _v64_tracks).
+	# but for the tracks v6.6 and v8.2 reworked (a new layout, see _v64_tracks).
 	# v6.4: Forest Rally mostly dirt, Northern Lights mostly snow, Summit Rush all three
 	var want: Dictionary = {"ramp-rally": "Asphalt + dirt", "canyon-run": "Asphalt + dirt", "hairpin-valley": "Asphalt + packed snow",
 		"mountain-pass": "Asphalt + dirt + packed snow"}
@@ -1102,7 +1071,7 @@ func _surfaces() -> void:
 	for tr: BuiltTrack in tracks:
 		var summary: String = Surfaces.summary(tr)
 		var legacy: String = Tracks.legacy_signature(tr.id)
-		var sig_ok: bool = ((tr.layout_signature() == legacy) != V66_REWORKED.has(tr.id) or (legacy == "" and (V64_TRACKS.has(tr.id) or V623_STAGES.has(tr.id) or V628_CIRCUITS.has(tr.id) or V633_LE_MANS.has(tr.id)))) and \
+		var sig_ok: bool = ((tr.layout_signature() == legacy) != (V66_REWORKED.has(tr.id) or _anew(tr.id)) or (legacy == "" and (V64_TRACKS.has(tr.id) or V623_STAGES.has(tr.id) or V628_CIRCUITS.has(tr.id) or V633_LE_MANS.has(tr.id)))) and \
 			(tr.signature() == tr.layout_signature()) == (not tr.has_surfaces()) and Tracks.signature(tr.id) == tr.signature()
 		ok = ok and summary == String(want.get(tr.id, "Asphalt")) and sig_ok
 		if tr.has_surfaces():
@@ -1125,12 +1094,12 @@ func _surfaces() -> void:
 				parts.append("%s %d%%" % [Surfaces.id(k), roundi(float(shares[k]) * 100.0)])
 			ok = ok and sums_ok and step_max <= 1.0 / (2 * Surfaces.BLEND + 1) + 1e-5 and grid_ok
 			lines.append("%s: %s (%s)" % [tr.name, ", ".join(parts), tr.signature().get_slice("|", 1)])
-	t.check(ok, "surfaces on %d tracks (4 of v6.3, 3 of v6.4, the 4 stages of v6.23), the other %d all asphalt (the 3 circuits of v6.28 and Le Mans among them); the layouts of v6.2 but for the five reworked in v6.6; blend weights add up to 1 and change at most 1/%d a sample (about %d m from one surface to the next); the start grid on asphalt; %s" % [
+	t.check(ok, "surfaces on %d tracks (4 of v6.3, 3 of v6.4, the 4 stages of v6.23), the other %d all asphalt (the 3 circuits of v6.28 and Le Mans among them); the layouts of v6.2 but for those reworked in v6.6 and v8.2; blend weights add up to 1 and change at most 1/%d a sample (about %d m from one surface to the next); the start grid on asphalt; %s" % [
 		lines.size(), tracks.size() - lines.size(), 2 * Surfaces.BLEND + 1, roundi((2 * Surfaces.BLEND + 1) * 2.0), "; ".join(lines)])
 
 	# asphalt is the old physics: on Ramp Rally the racer drives bit for bit as on the all-asphalt
 	# Ramp Rally until an axle reaches the dirt; then the surface counts
-	var rr: BuiltTrack = by_id("ramp-rally")
+	var rr: BuiltTrack = v81("ramp-rally")
 	var plain: BuiltTrack = asphalt("ramp-rally")
 	var c1 := Car.new(rr)
 	var c2 := Car.new(plain)
@@ -1149,7 +1118,7 @@ func _surfaces() -> void:
 		c1.step(rr, p1.drive(c1), DT)
 		c2.step(plain, p2.drive(c2), DT)
 	t.check(same and same_steps > 300 and c1.prog < c2.prog - 1.0,
-		"asphalt runs the v6.2 physics: on Ramp Rally the racer drives bit for bit as on the all-asphalt track for %.1f s, until the front axle reaches the dirt; 10 s later it is %.0f m behind" % [
+		"asphalt runs the v6.2 physics: on Ramp Rally the racer drives bit for bit as on the all-asphalt track for %.1f s, until the front axle reaches the dirt; 10 s later it is %.1f m behind" % [
 			same_steps * DT, (c2.prog - c1.prog) * rr.seg_len])
 
 	# the change of grip is smooth: across the border onto the dirt at 25 m/s the front axle's grip
@@ -1193,21 +1162,21 @@ func _surfaces() -> void:
 			turn["%s %s" % [id, sid]] = CarStats.skidpad(Cars.spec(id), 30.0)
 	CarStats.surface = "asphalt"
 	var rs: Dictionary = Cars.get_car("racer").stats
-	# (v6.10: the loose-ground brakes and the dirt's rolling drag stop the Racer about as short on
-	# dirt as on asphalt; snow is still longer)
-	ok = brake["racer dirt"] > brake["racer asphalt"] * 0.95 and brake["racer snow"] > brake["racer dirt"] and \
+	# (v6.10, v8.2: the loose-ground brakes and the dirt's rolling drag stop the Racer about as short on
+	# dirt as on asphalt, not shorter; snow is still longer)
+	ok = brake["racer dirt"] > brake["racer asphalt"] * 0.98 and brake["racer snow"] > brake["racer dirt"] and \
 		brake["vortex snow"] / brake["vortex asphalt"] > brake["dune snow"] / brake["dune asphalt"] and \
 		brake["vortex dirt"] / brake["vortex asphalt"] > brake["dune dirt"] / brake["dune asphalt"] and \
-		turn["dune dirt"] > turn["vortex dirt"] + 0.4 and absf(float(Cars.get_car("dune").stats.grip) - float(Cars.get_car("vortex").stats.grip)) < 0.1 and \
+		turn["dune dirt"] > turn["vortex dirt"] + 0.3 and absf(float(Cars.get_car("dune").stats.grip) - float(Cars.get_car("vortex").stats.grip)) < 0.1 and \
 		absf(brake["racer asphalt"] - float(rs.brake100)) < 0.06
 	t.check(ok, "100-0 km/h: the racer stops in %.1f m on asphalt, %.1f on dirt, %.1f on snow; the Dune %.1f / %.1f / %.1f, the Vortex %.1f / %.1f / %.1f. Fastest 30 m turn on dirt: Dune %.2f g, Vortex %.2f g (on asphalt both about %.2f g)" % [
 		brake["racer asphalt"], brake["racer dirt"], brake["racer snow"], brake["dune asphalt"], brake["dune dirt"], brake["dune snow"],
 		brake["vortex asphalt"], brake["vortex dirt"], brake["vortex snow"], turn["dune dirt"], turn["vortex dirt"], float(rs.grip)])
 
-	# (v6.10) better brakes on loose ground: every car stops 10-20 % shorter from 100 km/h on dirt
-	# and snow than in v6.9.0 (V69_BRAKE100), the cars keep their order (the Dune best on snow, as
-	# good as the best on dirt, the Thunder and the Vortex last), and braking hard in a 120 m curve
-	# from 0.45 g no longer spins a car (a little sideslip at most)
+	# (v6.10) better brakes on loose ground: every car stops shorter from 100 km/h on dirt and snow than
+	# in v6.9.0 (V69_BRAKE100), v8.2: none clearly shorter than on asphalt (the drag of the loose ground
+	# helps it a little), the Quadra and the Dune best on snow, the Dune losing the least on dirt, the Thunder and the Vortex among the last,
+	# and braking hard in a 120 m curve from 0.45 g no longer spins a car (a little sideslip at most)
 	var lines_b: PackedStringArray = []
 	var curve_b: PackedStringArray = []
 	ok = true
@@ -1217,10 +1186,11 @@ func _surfaces() -> void:
 		var worst_beta: float = 0.0
 		for id: String in Cars.ids():
 			d[id] = CarStats.brake100(Cars.spec(id))
+			ok = ok and float(d[id]) > float(Cars.get_car(id).stats.brake100) * 0.95
 			if (V69_BRAKE100[sid] as Dictionary).has(id):
 				var old: float = float(V69_BRAKE100[sid][id])
 				var cut: float = 1.0 - float(d[id]) / old
-				ok = ok and cut >= 0.1 and cut <= 0.2
+				ok = ok and cut > 0.0 and cut <= 0.35
 				lines_b.append("%s %s %.1f m (%.1f, -%d %%)" % [id, sid, d[id], old, roundi(cut * 100.0)])
 			else:
 				# (a car newer than v6.9, the Apex of v6.22: no older number; this line threw a script
@@ -1231,13 +1201,14 @@ func _surfaces() -> void:
 			worst_beta = maxf(worst_beta, cb.beta)
 		var order: Array = Cars.ids().duplicate()
 		order.sort_custom(func(x: String, y: String) -> bool: return float(d[x]) < float(d[y]))
-		var best: float = float(d[order[0]])
 		ok = ok and order.slice(4).has("thunder") and order.slice(4).has("vortex")
 		if sid == "snow":
 			# (v6.24: the Quadra stops the shortest on snow, the Dune next)
-			ok = ok and order[0] == "quadra" and order[1] == "dune"
+			ok = ok and order[0] == "quadra" and order.slice(0, 3).has("dune")
 		else:
-			ok = ok and float(d.dune) <= best + 0.2
+			# (against its stop on asphalt the Dune loses the least of all)
+			for id: String in Cars.ids():
+				ok = ok and float(d.dune) / float(Cars.get_car("dune").stats.brake100) <= float(d[id]) / float(Cars.get_car(id).stats.brake100) + 1e-6
 		curve_b.append("%s at most %.1f°" % [sid, worst_beta])
 	CarStats.surface = "asphalt"
 	t.check(ok, "v6.10 brakes on loose ground: %s; braking hard in a 120 m curve from 0.45 g, no car spins (sideslip %s)" % [
@@ -2180,7 +2151,8 @@ func _ghosts() -> void:
 	t.check(ignored == bad.size() and not Replay.unpack_ghost(good, t0, 3).is_empty(),
 		"ghost data: %d of %d foreign or broken saved ghosts ignored (other format, physics, track, layout, laps, car, time, sample count, bad base64, bad nitro data, wrong types)" % [ignored, bad.size()])
 
-	# (v7.0) cone penalties: the run took less time than its result says; its ghost still replays
+	# (v7.0, v8.2) penalties: the run took less time than its result says; its ghost still replays, and
+	# says how many seconds they were
 	var loose: BuiltTrack = null
 	for tr: BuiltTrack in tracks:
 		if tr.open_edges and loose == null:
@@ -2190,9 +2162,9 @@ func _ghosts() -> void:
 		return Replay.unpack_ghost(JSON.parse_string(JSON.stringify(d)), tr, 1).get("end") == 120
 	var broken: Dictionary = Replay.pack_ghost(rec0, {track = loose, laps = 1, time = 3.0, penalty = 1.0})
 	broken.pen = "1"
-	t.check(fits.call(loose, 2.0, 0.0) and fits.call(loose, 3.0, 1.0) and not fits.call(loose, 3.0, 0.5) and fits.call(loose, 3.5, 0.0) and not fits.call(loose, 3.2, 0.0) and
+	t.check(fits.call(loose, 2.0, 0.0) and fits.call(loose, 3.0, 1.0) and not fits.call(loose, 3.0, 0.5) and not fits.call(loose, 3.5, 0.0) and not fits.call(loose, 3.2, 0.0) and
 		not fits.call(t0, 3.0, 0.0) and Replay.unpack_ghost(broken, loose, 1).is_empty(),
-		"a run with cone penalties (%s): its ghost replays, also one saved before v7.0; no such slack on a track with barriers" % loose.name)
+		"a run with seconds of penalties (%s): its ghost says them and replays; one whose time doesn't add up is not read" % loose.name)
 
 	# a ghost keeps its car and its nitro: a Kestrel run that burns nitro in bursts (no refills)
 	var kspec: CarSpec = Cars.spec("kestrel")
@@ -2914,38 +2886,39 @@ func _career() -> void:
 	t.check(ok and j_ok == cjunk.size(), "a damaged career section: %d of %d kinds of junk read as a new career; a hand-edited one is cleaned (whole numbers, known cars once each, the Racer always)" % [j_ok, cjunk.size()])
 
 	# v6.6 reworked five tracks: a version 4 save from v6.5 keeps its career, its records, scores and
-	# ghosts on the old Hairpin Valley move to the archive (their signature is v6.5's), those on
-	# Rookie Oval stay; the rewards already paid on Hairpin Valley stay paid (they are kept by track
-	# id): the new version's medal times pay only the medals and AI wins not paid before
-	var hv_old: String = V65_SIGS["hairpin-valley"]
-	var g_old: Dictionary = {format = Replay.GHOST_FORMAT, physics = pv, track = "hairpin-valley", sig = hv_old, laps = 3, car = "racer",
+	# ghosts on the old Technical Trial move to the archive (their signature is v6.5's), those on
+	# Rookie Oval stay; the rewards already paid on Technical Trial stay paid (they are kept by track
+	# id): the new version's medal times pay only the medals and AI wins not paid before (v8.2's tracks start fresh
+	# instead: tests/test_offroad.gd, _fresh_start())
+	var tt_old: String = V65_SIGS["technical-trial"]
+	var g_old: Dictionary = {format = Replay.GHOST_FORMAT, physics = pv, track = "technical-trial", sig = tt_old, laps = 3, car = "racer",
 		time = 250.0, steps = 15000, every = 2, date = "x", n = 1, data = ""}
 	write.call(JSON.stringify({version = 4,
-		records = {"hairpin-valley": {racer = rec.call(250.0, hv_old)}, "rookie-oval": {racer = rec.call(float(mro.gold), ro.signature())}},
-		scores = {"hairpin-valley": {racer = {score = 41000, date = "x", rules = ScoreState.SCORE_RULES, physics = pv, sig = hv_old}}},
-		ghosts = {"hairpin-valley": {racer = g_old}},
-		career = {money = 5000, points = 300, cars = ["racer"], paid = {"hairpin-valley": {racer = ["bronze", "silver", "gold", "ai-rookie"]},
+		records = {"technical-trial": {racer = rec.call(250.0, tt_old)}, "rookie-oval": {racer = rec.call(float(mro.gold), ro.signature())}},
+		scores = {"technical-trial": {racer = {score = 41000, date = "x", rules = ScoreState.SCORE_RULES, physics = pv, sig = tt_old}}},
+		ghosts = {"technical-trial": {racer = g_old}},
+		career = {money = 5000, points = 300, cars = ["racer"], paid = {"technical-trial": {racer = ["bronze", "silver", "gold", "ai-rookie"]},
 			"rookie-oval": {racer = ["bronze", "silver", "gold"]}}}}))
 	SaveData.use_file(path)
-	var arch_ok: bool = SaveData.get_record("hairpin-valley", "racer").is_empty() and SaveData.get_best_score("hairpin-valley", "racer").is_empty() and \
-		SaveData.load_ghost("hairpin-valley", "racer") == null and SaveData.get_archived("records", "hairpin-valley", "racer").has(hv_old) and \
-		SaveData.get_archived("scores", "hairpin-valley", "racer").has(hv_old) and SaveData.get_archived("ghosts", "hairpin-valley", "racer").has(hv_old) and \
+	var arch_ok: bool = SaveData.get_record("technical-trial", "racer").is_empty() and SaveData.get_best_score("technical-trial", "racer").is_empty() and \
+		SaveData.load_ghost("technical-trial", "racer") == null and SaveData.get_archived("records", "technical-trial", "racer").has(tt_old) and \
+		SaveData.get_archived("scores", "technical-trial", "racer").has(tt_old) and SaveData.get_archived("ghosts", "technical-trial", "racer").has(tt_old) and \
 		not SaveData.get_record("rookie-oval", "racer").is_empty()
 	var kept: bool = SaveData.get_money() == 5000 and SaveData.get_points() == 300 and SaveData.take_welcome().is_empty() and \
-		SaveData.paid_rewards("hairpin-valley", "racer") == PackedStringArray(["bronze", "silver", "gold", "ai-rookie"])
-	# a slower run (255 s against the archived 250 s) on the new Hairpin Valley is a new best there; a gold and a Rookie win pay nothing, author and an Amateur win pay
-	var mnew: Dictionary = Medals.medal_times(hv, "racer")
-	var best_new: bool = SaveData.submit_record("hairpin-valley", "racer", 255.0, PackedFloat64Array([85.0, 170.0, 255.0]))
-	var again: Dictionary = Economy.claim("hairpin-valley", "racer", "gold", "rookie")
-	var more: Dictionary = Economy.claim("hairpin-valley", "racer", "author", "amateur")
-	var want_more: int = int(Economy.reward("hairpin-valley", "author").money) + int(Economy.reward("hairpin-valley", "ai-amateur").money)
+		SaveData.paid_rewards("technical-trial", "racer") == PackedStringArray(["bronze", "silver", "gold", "ai-rookie"])
+	# a slower run (255 s against the archived 250 s) on the new Technical Trial is a new best there; a gold and a Rookie win pay nothing, author and an Amateur win pay
+	var mnew: Dictionary = Medals.medal_times(by_id("technical-trial"), "racer")
+	var best_new: bool = SaveData.submit_record("technical-trial", "racer", 255.0, PackedFloat64Array([85.0, 170.0, 255.0]))
+	var again: Dictionary = Economy.claim("technical-trial", "racer", "gold", "rookie")
+	var more: Dictionary = Economy.claim("technical-trial", "racer", "author", "amateur")
+	var want_more: int = int(Economy.reward("technical-trial", "author").money) + int(Economy.reward("technical-trial", "ai-amateur").money)
 	SaveData.use_file(path) # read back from the file
 	var disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	t.check(arch_ok and kept and best_new and int(again.money) == 0 and (again.repeat as PackedStringArray).size() == 4 and int(more.money) == want_more and \
 		SaveData.get_money() == 5000 + want_more and not mnew.is_empty() and disk is Dictionary and JsMath.same(disk.get("version"), SaveData.VERSION) and \
-		(((disk.get("archive", {}) as Dictionary).get("records", {}) as Dictionary).get("hairpin-valley", {}) as Dictionary).has("racer"),
-		"a version 4 save from v6.5: its record, score and ghost on the old Hairpin Valley (%s) move to the archive, Rookie Oval's stay; nothing is paid or taken on loading; the rewards paid there stay paid: a gold and a Rookie win on the new version (%s) pay $0, author and an Amateur win $%s" % [
-			hv_old, hv.signature(), UiFormat.points(want_more)])
+		(((disk.get("archive", {}) as Dictionary).get("records", {}) as Dictionary).get("technical-trial", {}) as Dictionary).has("racer"),
+		"a version 4 save from v6.5: its record, score and ghost on the old Technical Trial (%s) move to the archive, Rookie Oval's stay; nothing is paid or taken on loading; the rewards paid there stay paid: a gold and a Rookie win on the new version (%s) pay $0, author and an Amateur win $%s" % [
+			tt_old, by_id("technical-trial").signature(), UiFormat.points(want_more)])
 
 	# v6.7.0, the terminal: the "tracks unlocked" flag and the career reset (save version 4 kept)
 	write.call(JSON.stringify({version = 4, records = {"rookie-oval": {racer = rec.call(float(mro.gold), ro.signature())}},
@@ -3106,8 +3079,6 @@ func _upgrades() -> void:
 					if not JsMath.same(var_to_str(d[key]), var_to_str(sd[key])):
 						changed.append(key)
 				var expect: Array = want_keys[pid].duplicate()
-				if pid == "loose" and st.dirt_grip * (1.0 + g) >= 1.0 and st.dirt_grip >= 1.0:
-					expect.erase("dirtGrip")
 				var right: bool = changed == expect
 				match pid:
 					"engine", "supercharger":
@@ -3119,7 +3090,8 @@ func _upgrades() -> void:
 					"nitro":
 						right = right and up.nitro_time == st.nitro_time * (1.0 + g) and up.nitro_refill == 1.0 + g
 					"loose":
-						right = right and up.mu == st.mu and up.dirt_grip == minf(1.0, st.dirt_grip * (1.0 + g)) and up.snow_grip == minf(1.0, st.snow_grip * (1.0 + g)) and \
+						right = right and up.mu == st.mu and up.dirt_grip == st.dirt_grip + (1.0 - st.dirt_grip) * g and up.snow_grip == st.snow_grip + (1.0 - st.snow_grip) * g and \
+							up.dirt_grip > st.dirt_grip and up.dirt_grip < 1.0 and up.snow_grip < up.dirt_grip and \
 							up.surface_grip[1] == up.dirt_grip and up.surface_grip[2] == up.snow_grip
 					"weight":
 						right = right and up.mass == st.mass * (1.0 - g) and up.inertia == st.inertia * (1.0 - g) and up.mu == st.mu and \
@@ -3155,7 +3127,7 @@ func _upgrades() -> void:
 		var b: CarSpec = Upgrades.spec(id, PackedInt32Array([0, 0, 0, 6, 0]))
 		both_ok = both_ok and absf(a.mu * a.dirt_grip - b.mu * b.dirt_grip) < 1e-12 and absf(a.mu * a.snow_grip - b.mu * b.snow_grip) < 1e-12 and \
 			b.mu * b.dirt_grip <= st.mu + 1e-12
-	t.check(bad.is_empty() and both_ok, "every part, every level 1-10, every car: only its own numbers change (engine: the torque curve x 1 + 5 %% a step; tyres: the asphalt grip x 1 + 4 %%, the grip on dirt and snow kept; nitro: the tank and the refill x 1 + 10 %%; loose grip: the dirt and snow shares x 1 + 5 %%, never above the asphalt grip; weight: the mass and the yaw inertia x 1 - 3 %%, level 10 -19.5 %%; the supercharger: the torque x 1 + 6 %%; the aero tune: the drag x 1 - 6 %%, the top gear x its cube root; the brakes: the brake force x 1 + 8 %%; the suspension: the nose dive x 1 - 6 %%, landings 10 %% softer a level; the wing: downforce worth 5 %% of the weight at 180 km/h, the drag x 1 + 2 %% a level; the nitro tune: the nitro push x 1 + 12 %%); the AI's speed scale never, the brakes and the mass with no other part; tyres 10 + loose grip 6 on dirt = loose grip 6 alone%s" % [
+	t.check(bad.is_empty() and both_ok, "every part, every level 1-10, every car: only its own numbers change (engine: the torque curve x 1 + 5 %% a step; tyres: the asphalt grip x 1 + 4 %%, the grip on dirt and snow kept; nitro: the tank and the refill x 1 + 10 %%; loose grip: 10 %% a step of what dirt and snow take of the grip comes back, never above the asphalt grip; weight: the mass and the yaw inertia x 1 - 3 %%, level 10 -19.5 %%; the supercharger: the torque x 1 + 6 %%; the aero tune: the drag x 1 - 6 %%, the top gear x its cube root; the brakes: the brake force x 1 + 8 %%; the suspension: the nose dive x 1 - 6 %%, landings 10 %% softer a level; the wing: downforce worth 5 %% of the weight at 180 km/h, the drag x 1 + 2 %% a level; the nitro tune: the nitro push x 1 + 12 %%); the AI's speed scale never, the brakes and the mass with no other part; tyres 10 + loose grip 6 on dirt = loose grip 6 alone%s" % [
 		"" if bad.is_empty() else "; WRONG: " + ", ".join(bad)])
 
 	# what the levels do, measured (Upgrades.MEASURED, from tools/upgrades.gd; car_stats' tolerance):
@@ -3246,12 +3218,12 @@ func _upgrades() -> void:
 			RaceState.format_time((a_run.race as RaceState).finish_time), refill])
 
 	# an upgraded car is faster on a lap and no less stable: everything at level 3 against stock and
-	# level 10 against level 3, the medal autopilot at one setting on Rookie Oval (asphalt) and Ramp
+	# level 10 against level 3, the medal autopilot at one setting on Rookie Oval (asphalt) and v8.1's Ramp
 	# Rally (dirt); the stability tests (jumps, holding a lane, braking in a curve) with everything at 10
 	var laps: PackedStringArray = []
 	ok = true
 	for tid: String in ["rookie-oval", "ramp-rally"]:
-		var tr: BuiltTrack = walled(by_id(tid)) # (v6.27: Ramp Rally with its barriers: the car's pace, not the cones)
+		var tr: BuiltTrack = by_id(tid) if tid == "rookie-oval" else v81(tid) # (with its walls: the car's pace, not what leaving the road costs)
 		for id: String in ["racer", "thunder", "dune"]:
 			var r0: Dictionary = Autopilot.drive_race(tr, 20.0, 0.75, id, true)
 			var r3: Dictionary = Autopilot.drive_race(tr, 20.0, 0.75, id, true, Upgrades.spec(id, all3))
@@ -3260,7 +3232,7 @@ func _upgrades() -> void:
 			laps.append("%s %s %s -> %s -> %s" % [tr.name, id, RaceState.format_time(float(r0.time)), RaceState.format_time(float(r3.time)), RaceState.format_time(float(r10.time))])
 	t.check(ok, "everything at level 3 is faster than stock and everything at level 10 faster again (the medal autopilot, 20 m/s², nitro; stock -> 3 -> 10): %s" % ", ".join(laps))
 	var top_all := Upgrades.clean([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]) # (v6.34-6.38: the supercharger, the aero tune, the brakes, the suspension and the wing at 5 too)
-	_jumps(ids, all10)
+	_jumps(ids, all10, PackedStringArray(["drifter"])) # (without the suspension, see below)
 	# every part at its top: (v6.35-6.36) without the suspension the Drifter, built to slide, could spin after
 	# a crooked landing with the steer key held through the flight (6 of 52 landings) and the Dune once on Dune
 	# Sea, braking hard on the sand; (v6.37) with the suspension at 5 no car spins
@@ -3913,9 +3885,9 @@ func _tyres() -> void:
 			var s: CarSpec = Tyres.fit(st, i)
 			ok = ok and is_equal_approx(s.mu, st.mu * float(d.asphalt)) and s.surface_grip.size() == st.surface_grip.size() and s.surface_grip[0] == 1.0 and \
 				s.dirt_grip == st.dirt_grip and s.torque_nm == st.torque_nm and s.mass == st.mass and s.downforce == st.downforce and s.brake_force == st.brake_force
-			for k in range(1, s.surface_grip.size()): # every loose surface (gravel too, where a share passes 1)
-				ok = ok and is_equal_approx(s.mu * s.surface_grip[k], st.mu * st.surface_grip[k] * float(d.loose))
-	t.check(ok, "four compounds: Soft +5 % grip on asphalt, Hard -3 % everywhere, Rally +10 % on dirt and snow and -8 % on asphalt, Medium the stock car itself; nothing else changes")
+			for k in range(1, s.surface_grip.size()): # every loose surface (v8.2: the gain stops at the asphalt's grip)
+				ok = ok and is_equal_approx(s.mu * s.surface_grip[k], maxf(minf(s.mu, st.mu * st.surface_grip[k] * float(d.loose)), st.mu * st.surface_grip[k] * minf(1.0, float(d.loose))))
+	t.check(ok, "four compounds: Soft +5 % grip on asphalt, Hard -3 % everywhere, Rally +10 % on dirt and snow (at most the asphalt's grip) and -8 % on asphalt, Medium the stock car itself; nothing else changes")
 	# wear: by distance, from `from` km on, never below `floor`; Soft worn down to Medium's grip by about 30 km
 	ok = Tyres.wear(0, 0.0) == 1.0 and Tyres.wear(0, 10.0) == 1.0 and is_equal_approx(Tyres.wear(0, 30.0), 0.95) and Tyres.wear(0, 500.0) == 0.88 and \
 		Tyres.wear(1, 60.0) == 1.0 and is_equal_approx(Tyres.wear(1, 90.0), 0.97) and Tyres.wear(1, 500.0) == 0.94 and Tyres.wear(2, 1000.0) == 1.0 and \

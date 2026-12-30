@@ -5,8 +5,9 @@ extends RefCounted
 ## ------------------------------------------------------------------
 ## A compound scales the car's grip on asphalt (CarSpec.mu) by `asphalt` and on loose ground (every
 ## surface but asphalt) by `loose`: the spec's surface_grip shares (of the asphalt grip) are set to the
-## stock car's × loose / asphalt after the spec is made (so a share may pass 1, which Surfaces.car_grips
-## caps for gravel: Rally tyres grip harder on loose ground than on asphalt), and wears with the distance driven on it: from `from` km its grip falls by
+## stock car's × loose / asphalt after the spec is made, at most 1 (v8.2: Rally tyres grip as well on loose ground
+## as on asphalt, not better; a car that grips there better than that already, the Dune, keeps what it has), and
+## wears with the distance driven on it: from `from` km its grip falls by
 ## `rate` of its new grip a km, down to `floor`. Medium is the stock tyre (the stock spec itself) and
 ## only wears in races longer than any time trial or normal race (the endurance races), as Rally
 ## does; Soft grips most and wears soonest; Hard grips less and never wears. Over a whole race (the
@@ -30,7 +31,7 @@ const DEFS: Array[Dictionary] = [
 	{id = "hard", name = "Hard", asphalt = 0.97, loose = 0.97, from = 0.0, rate = 0.0, floor = 1.0,
 		what = "3 % less grip, never wears (for races over about 150 km)"},
 	{id = "rally", name = "Rally", asphalt = 0.92, loose = 1.1, from = 60.0, rate = 0.001, floor = 0.94,
-		what = "10 % more grip on dirt and snow, 8 % less on asphalt, wears like Medium"},
+		what = "up to 10 % more grip on dirt and snow, 8 % less on asphalt, wears like Medium"},
 ]
 
 
@@ -62,7 +63,7 @@ static func fit(spec: CarSpec, i: int) -> CarSpec:
 	var g: PackedFloat64Array = spec.surface_grip.duplicate()
 	for k in g.size():
 		if k > 0: # (0 is asphalt)
-			g[k] *= l
+			g[k] = maxf(minf(g[k] * l, 1.0), g[k] * minf(l, 1.0 / a))
 	out.surface_grip = g
 	return out
 

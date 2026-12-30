@@ -50,7 +50,7 @@ const EVENTS := {
 }
 const DEFAULT := {"f": 0.04, "back": 18.0, "side": 7.0, "h": 5.0, "fov": 48.0}
 const CARS := {
-	"meadow": "racer", "alpine": "drifter", "desert": "dune", "dusk": "vortex", "canyon": "thunder", "night": "vortex",
+	"meadow": "racer", "alpine": "drifter", "pass": "drifter", "desert": "dune", "dusk": "vortex", "canyon": "thunder", "night": "vortex",
 	"seaside": "kestrel", "autumn": "quadra", "arctic": "quadra", "highland": "drifter", "pinewood": "quadra",
 	"dunes": "dune", "frozen": "quadra", "jungle": "dune", "riviera": "racer", "parkland": "apex", "styria": "apex",
 	"sarthe": "sarthe",

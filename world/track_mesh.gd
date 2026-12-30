@@ -93,6 +93,10 @@ var cone_rest: Array[Transform3D] = []
 var _flying: Array[Dictionary] = []
 var _cone_loc := Collision.Loc.new()
 var _cone_down := PackedByteArray()
+## (v8.2) called with every car near the ground each step, touch(): func(pos: Vector3, vel: Vector3) (things that give way)
+var touchers: Array[Callable] = []
+## (v8.2) called by reset_cones(): func() (what had given way stands again)
+var resetters: Array[Callable] = []
 ## checkpoint gate light materials, by checkpoint index
 var cp_materials: Array[StandardMaterial3D] = []
 ## instanced scenery thinned by the quality level: {node: MultiMeshInstance3D, full: int, kind: "scenery" | "tuft"}
@@ -877,6 +881,13 @@ func _build_cones() -> void:
 	add_child(cone_mmi)
 
 
+## (v8.2) A car is at `pos` (its middle, on the ground) moving at `vel` (m/s): the bushes, signs and fences of the land
+## that give way listen here (add a Callable to `touchers`). Never changes the simulation.
+func touch(pos: Vector3, vel: Vector3) -> void:
+	for f in touchers:
+		f.call(pos, vel)
+
+
 ## (v6.27) Throw cone k aside: it flies off the way the car (vx, vz m/s) pushed it, tumbling, and
 ## comes to rest on its side. A cone that is down already stays where it is.
 func knock_cone(k: int, vx: float, vz: float) -> void:
@@ -896,6 +907,8 @@ func knock_cone(k: int, vx: float, vz: float) -> void:
 
 ## Every cone standing again (a restart).
 func reset_cones() -> void:
+	for f in resetters:
+		f.call()
 	_flying.clear()
 	_cone_down.fill(0)
 	if cone_mmi == null:

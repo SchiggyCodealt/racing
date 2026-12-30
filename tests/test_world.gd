@@ -1,12 +1,11 @@
 extends RefCounted
 ## test_world.gd: headless checks of the 3D world (world/): noise and random ports,
-## themes and quality levels, car models, chase camera, track meshes, fleet; the road
-## surfaces (v6.3): dirt and snow roads, no paint on them, dusty / snowy barriers, dust and
-## snow spray (pooled, scaled by quality), surface-coloured tyre marks; (v6.10) the barriers'
-## grime shader, the AI opponent's dust, no camera rumble on loose ground but mud and snow on
+## themes and quality levels, car models, chase camera, track meshes, fleet; (v8.2) the tracks with land of their
+## own (world/wild/): road, verge, barriers, signs, cones, checkpoints, all layers and quality levels; the road
+## surfaces: dust and snow spray (pooled, scaled by quality), surface-coloured tyre marks; (v6.10)
+## the AI opponent's dust, no camera rumble on loose ground but mud and snow on
 ## the screen (world/screen_grime.gd: builds, fades, quality, setting, the middle kept clear);
-## the themes of v6.4: the arctic sky's northern lights, the autumn woods, the highland's snow
-## beside snowy road (and the trees that know it); (v6.12.0) the cars' sound (audio/): every car's
+## the themes of v6.4: the arctic sky's northern lights; (v6.12.0) the cars' sound (audio/): every car's
 ## engine character, the pitch following the rpm (and the gear changes), the levels, the limiter,
 ## crackle, turbo and nitro, the script time, and a car's events (wall hits, landings, nitro, the
 ## turbo's blow-off) and ground loops from the sim's state; (v7.4.0) the pieces all eleven upgrade parts
@@ -23,7 +22,10 @@ const CarBuild = preload("res://world/car_build.gd")
 const CarParts = preload("res://world/car_parts.gd")
 const CarReal = preload("res://world/car_real.gd")
 const Views = preload("res://world/car_views.gd")
-const TrackScenery = preload("res://world/track_scenery.gd")
+const RealTrack = preload("res://world/real/real_track.gd")
+const RoadLook = preload("res://world/wild/road_look.gd")
+const Trackside = preload("res://world/wild/trackside.gd")
+const Barriers = preload("res://world/wild/road_barriers.gd")
 
 
 func run(t) -> bool:
@@ -33,6 +35,8 @@ func run(t) -> bool:
 	_camera(t)
 	_views(t)
 	_tracks(t)
+	_wild_roads(t)
+	_wild_layers(t)
 	_surfaces(t)
 	# (the sound before the fleet and the threaded build: the audio thread lets go of a freed
 	# player's playback a moment later, and quitting right after a free counts it as leaked)
@@ -796,8 +800,7 @@ func _views(t) -> void:
 
 func _tracks(t) -> void:
 	t.section("track meshes")
-	var near_road := {}
-	for id: String in ["rookie-oval", "night-highway", "lighthouse-bay", "seaside-stunts", "forest-rally", "northern-lights", "summit-rush"]:
+	for id: String in ["rookie-oval", "night-highway", "lighthouse-bay", "seaside-stunts"]:
 		var tr := Tracks.build(id)
 		var t0 := Time.get_ticks_msec()
 		var node := TrackMesh.build(tr)
@@ -819,12 +822,7 @@ func _tracks(t) -> void:
 		node.set_checkpoint_state(0, "passed") # (no gate to colour any more: does nothing)
 		t.check(gates == (1 if tr.closed else 2) and node.cp_materials.size() == tr.cp_samples.size() and not node.cp_materials.any(func(m: Variant) -> bool: return m != null),
 			"%s: lit gates only at the start and finish (v6.27: no checkpoint gates; the checkpoints still count)" % id)
-		# (v6.27) no barriers on a track with loose surfaces: the run-off and the cones instead
-		var has_bar := node.find_child("barriers-*", false, false) != null
-		var has_run := node.find_child("runoff", false, false) != null
-		var cone_n: int = node.cones.count() if node.cones != null else 0
-		t.check(has_bar != tr.open_edges and has_run == tr.open_edges and (cone_n > 300) == tr.open_edges and (node.cone_mmi != null) == tr.open_edges,
-			"%s: %s" % [id, ("no barriers: the run-off and %d cones" % cone_n) if tr.open_edges else "barriers, no cones"])
+		t.check(node.find_child("barriers-*", false, false) != null and node.cone_mmi == null, "%s: barriers, no cones" % id)
 		# scenery stays off the road and out of the sea
 		var bad := 0
 		var full := 0
@@ -837,12 +835,8 @@ func _tracks(t) -> void:
 				var o := Vector3(buf[k * 16 + 3], buf[k * 16 + 7], buf[k * 16 + 11])
 				if terrain.edge_dist(o.x, o.z) < 12.0 or (terrain.has_water and terrain.sea_at(o.x, o.z) > 0.2):
 					bad += 1
-				if terrain.edge_dist(o.x, o.z) < 50.0:
-					near_road[id] = int(near_road.get(id, 0)) + 1
 			full += mmi.multimesh.instance_count
 		t.check(full > 500 and bad == 0, "%s: %d scenery instances, none on the road or in the sea" % [id, full])
-		if id == "summit-rush":
-			_road_snow(t, tr, node)
 		node.apply_quality(Themes.QUALITY["low"])
 		var shown := 0
 		var tufts_hidden := true
@@ -859,127 +853,212 @@ func _tracks(t) -> void:
 		if id == "lighthouse-bay":
 			t.check(node.find_child("lighthouse", false, false) != null and node.find_child("sea", false, false) != null, "seaside: sea and lighthouse")
 		node.free()
-	# v6.4: the autumn theme's woods (theme "woods") grow close to Forest Rally's road
-	t.check(int(near_road.get("forest-rally", 0)) > 2 * int(near_road.get("rookie-oval", 0)),
-		"autumn woods: %d trees and rocks within 50 m of Forest Rally's road (the meadow of Rookie Oval: %d)" % [near_road.get("forest-rally", 0), near_road.get("rookie-oval", 0)])
 
 
-## v6.4, theme ground.roadSnow (Summit Rush's highland): the land beside the snowy road is white,
-## the land beside its asphalt start is not, and the trees know it (species onSnow: snowy pines
-## only on the snow, larches and green pines only off it).
-func _road_snow(t, tr: BuiltTrack, node: Node3D) -> void:
-	var terrain = node.terrain
-	var snow := Surfaces.index_of("snow")
-	var i_snow := -1
-	for k in range(30, tr.count - 30):
-		if tr.surface[k - 30] == snow and tr.surface[k] == snow and tr.surface[k + 30] == snow:
-			i_snow = k
-			break
-	var side := func(i: int, off: float) -> float:
-		return terrain.snow_at(tr.px[i] + tr.nx[i] * (tr.hw[i] + off), tr.pz[i] + tr.nz[i] * (tr.hw[i] + off))
-	var on_snow := minf(side.call(i_snow, 20.0), side.call(i_snow, -20.0))
-	var at_start := maxf(side.call(tr.start_idx, 20.0), side.call(tr.start_idx, -20.0))
-	var wrong := 0
-	var counted := {}
-	for d: Dictionary in node.detail_nodes:
-		var mmi: MultiMeshInstance3D = d["node"]
-		var sp := String(mmi.name).get_slice("-", 0)
-		if d["kind"] != "scenery" or not d.has("buffer") or not TrackScenery.SPECIES.get(sp, {}).has("onSnow"):
+## (v8.2) The roads through land of their own, world/wild/road*.gd and trackside.gd, on every one of the tracks that have it.
+func _wild_roads(t) -> void:
+	t.section("the off-road tracks: road and trackside (v8.2)")
+	RealTrack.only = PackedStringArray(["road", "trackside"])
+	var worst_ms := 0
+	var worst_draws := 0
+	var worst_tris := 0
+	var ids := PackedStringArray()
+	var no_nodes := PackedStringArray()
+	var off_edge := 0.0        # m the road's mesh is off the road the cars drive on
+	var gap := 0.0             # m the verge ends above or below the land
+	var hole := 0.0            # m from a barrier's line to its nearest piece
+	var hole_at := ""
+	var in_road := PackedStringArray()
+	var cones_off := 0
+	var states_ok := true
+	var give_ok := true
+	var given := 0
+	var quality_ok := true
+	for id: String in Tracks.ids():
+		var tr := Tracks.build(id)
+		var site := Site.of(tr)
+		if site == null or site.kind != "wild":
 			continue
-		var want: bool = TrackScenery.SPECIES[sp]["onSnow"]
-		var buf: PackedFloat32Array = d["buffer"]
-		for k in mmi.multimesh.instance_count:
-			if (terrain.snow_at(buf[k * 16 + 3], buf[k * 16 + 11]) > 0.5) != want:
-				wrong += 1
-			counted[sp] = int(counted.get(sp, 0)) + 1
-	t.check(i_snow >= 0 and on_snow > 0.9 and at_start == 0.0 and wrong == 0 and counted.size() == 3,
-		"Summit Rush: snow on the land beside its snowy road (%.2f), none beside the asphalt start; %s, none on the wrong ground" % [on_snow, counted])
+		ids.append(id)
+		var t0 := Time.get_ticks_msec()
+		var node := TrackMesh.build(tr)
+		worst_ms = maxi(worst_ms, Time.get_ticks_msec() - t0)
+		var k := RoadLook.of(site, node.ctx)
+		var road: Node3D = node.get_node_or_null(^"road")
+		var side: Node3D = node.get_node_or_null(^"trackside")
+		# its nodes
+		var want: Array[String] = ["road-surface-0", "road-verge-0", "start-arch", "things"]
+		if not tr.closed:
+			want.append("finish-arch")
+		for q in tr.cp_samples.size():
+			want.append("checkpoint-light-%d-l" % q)
+			want.append("checkpoint-light-%d-r" % q)
+		if not tr.fences.is_empty():
+			want.append("barriers-*-0")
+		for w in want:
+			if road == null or side == null or road.find_child(w, false, false) == null:
+				no_nodes.append(id + "/" + w)
+		if road == null or side == null:
+			node.free()
+			continue
+		# what one view may draw: the road within 700 m ahead, and all its pieces
+		var draws := 0
+		var tris := 0
+		for l: Node3D in [road, side]:
+			for n in l.get_children():
+				var m: Mesh = n.multimesh.mesh if n is MultiMeshInstance3D else (n.mesh if n is MeshInstance3D else null)
+				if m == null:
+					continue
+				draws += m.get_surface_count()
+				var many: int = n.multimesh.instance_count if n is MultiMeshInstance3D else 1
+				for q in m.get_surface_count():
+					tris += m.surface_get_array_index_len(q) / 3 * many
+		worst_draws = maxi(worst_draws, draws)
+		worst_tris = maxi(worst_tris, tris)
+		# the road lies where the cars drive, and its verge ends on the land
+		var arr: Array = (road.get_node(^"road-surface-0") as MeshInstance3D).mesh.surface_get_arrays(0)
+		var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		for v in range(0, pos.size(), 37):
+			var i := v / 5
+			off_edge = maxf(off_edge, pos[v].distance_to(node.ctx.P(i, uv[v].x)))
+		for i in range(0, tr.count, 7):
+			for s: float in [1.0, -1.0]:
+				var far := RoadLook.out(RoadLook.COLS.size() - 1, k.ext_l[i] if s > 0.0 else k.ext_r[i])
+				var p := k.edge(i, s, far - 0.001)
+				gap = maxf(gap, absf(p.y - site.height(p.x, p.z)))
+		# the barriers: a piece at every metre of their lines, on the ground
+		var ends := {}   # cell -> [[from, to], ...]
+		for n in road.get_children():
+			var nm := String(n.name)
+			if not nm.begins_with("barriers-") or nm.contains("reflector") or nm.contains("wood_post"):
+				continue
+			var half := 1.0 if not (nm.contains("bale") or nm.contains("tyre")) else 0.55
+			var buf: PackedFloat32Array = n.multimesh.buffer
+			for q in buf.size() / 16:
+				var o := q * 16
+				var c := Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
+				var x := Vector3(buf[o], buf[o + 4], buf[o + 8]) * half
+				for cx in [-1, 0, 1]:
+					for cz in [-1, 0, 1]:
+						(ends.get_or_add(Vector2i(floori(c.x / 4.0) + cx, floori(c.z / 4.0) + cz), []) as Array).append([c - x, c + x])
+		for f: Dictionary in tr.fences:
+			var line := Barriers.Line.new(k, f)
+			var at := 0
+			for m in range(1, floori(line.length()) - 1):
+				var u := line.at(m, at)
+				at = u[1]
+				var p: Vector3 = u[0]
+				var best := INF
+				for e: Array in ends.get(Vector2i(floori(p.x / 4.0), floori(p.z / 4.0)), []):
+					best = minf(best, Geometry3D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p))
+				if best > hole:
+					hole = best
+					hole_at = "%s, sample %d" % [id, line.idx[at]]
+		# nothing beside the road stands on it
+		var things: Node3D = road.get_node(^"things")
+		for q in things.count():
+			var p: Vector3 = things._p[q]
+			if things._r[q] > 0.0 and float(site.near(p.x, p.z, 25.0).d) < 0.35:
+				in_road.append("%s (%.0f, %.0f)" % [id, p.x, p.z])
+		# the cones: the game's own, at the edge, and thrown and put back by it
+		if node.cones.count() > 0:
+			for q in node.cones.count():
+				if absf(node.cone_rest[q].origin.y - k.edge(node.cones.sample[q], node.cones.side[q], Cones.EDGE).y) > 0.02:
+					cones_off += 1
+			node.knock_cone(0, 10.0, 5.0)
+			var fell: bool = node._cone_down[0] == 1 and node._flying.size() == 1
+			node.reset_cones()
+			give_ok = give_ok and fell and node._cone_down[0] == 0 and node._flying.is_empty()
+		# signs and posts: down when a car comes along the edge, standing after a restart
+		for i in tr.count:
+			for s: float in [1.0, -1.0]:
+				var lat := s * (tr.hw[i] + 1.6)
+				node.touch(Vector3(tr.px[i] + tr.nx[i] * lat, tr.py[i], tr.pz[i] + tr.nz[i] * lat), Vector3(tr.tx[i], 0.0, tr.tz[i]) * 25.0)
+		var down: int = things._down.count(1)
+		given += down
+		node.reset_cones()
+		give_ok = give_ok and down > 20 and things._down.count(1) == 0
+		# the checkpoints' lights
+		for q in tr.cp_samples.size():
+			var seen := {}
+			for st: String in ["next", "passed", "idle"]:
+				node.set_checkpoint_state(q, st)
+				seen[node.cp_materials[q].albedo_color] = true
+				states_ok = states_ok and node.cp_materials[q].albedo_color.is_equal_approx(Themes.col(TrackMesh.GATE_STATE[st]["color"]))
+			var light := road.get_node(NodePath("checkpoint-light-%d-l" % q)) as MeshInstance3D
+			states_ok = states_ok and seen.size() == 3 and light.material_override == node.cp_materials[q]
+		# quality: low sees less far, high as before
+		var ranges := func() -> float:
+			var sum := 0.0
+			for n in side.get_children():
+				if n is MultiMeshInstance3D and n.visible:
+					sum += n.visibility_range_end
+			return sum
+		node.apply_quality(Themes.QUALITY["high"])
+		var high: float = ranges.call()
+		node.apply_quality(Themes.QUALITY["low"])
+		var low: float = ranges.call()
+		node.apply_quality(Themes.QUALITY["high"])
+		quality_ok = quality_ok and low < high * 0.75 and is_equal_approx(ranges.call(), high)
+		node.free()
+	RealTrack.only = PackedStringArray()
+	t.check(ids.size() == 11 and no_nodes.is_empty(), "%d tracks with a land of their own: surface, verge, arches, checkpoint lights, barriers %s" % [ids.size(), "" if no_nodes.is_empty() else str(no_nodes)])
+	t.check(worst_ms < 3000, "road and trackside build in %d ms at most" % worst_ms)
+	t.check(worst_draws < 420 and worst_tris < 1500000, "a whole track of them: %d draw calls and %d triangles at most, before anything is hidden" % [worst_draws, worst_tris])
+	t.check(off_edge < 0.01 and gap < 0.06, "the road lies where the cars drive (%.3f m off), its verge ends on the land (%.3f m)" % [off_edge, gap])
+	t.check(hole < 0.45, "barriers without a gap: every metre of their lines has a piece within %.2f m (%s)" % [hole, hole_at])
+	t.check(in_road.is_empty(), "no sign, post or tent stands on a road %s" % ["" if in_road.is_empty() else str(in_road)])
+	t.check(cones_off == 0 and give_ok, "cones stand on the ground as it is drawn; cones and %d signs and posts give way and stand again after a restart" % given)
+	t.check(states_ok, "every checkpoint's lights show next, passed and idle in their own colours")
+	t.check(quality_ok, "low quality hides the small things sooner, high brings them back")
+
+
+## (v8.2) A whole world of each kind of land: every layer is there, with its nodes, and knows the quality levels.
+func _wild_layers(t) -> void:
+	t.section("the off-road tracks: all layers (v8.2)")
+	var need := {"land": ["near", "far"], "road": ["road-surface-0"], "trackside": ["small-*", "far-*"], "village": ["give", "moves", "smoke"], "plants": ["view", "push"]}
+	for id: String in ["mountain-pass", "dune-sea", "monsoon-trail"]:
+		var tr := Tracks.build(id)
+		var t0 := Time.get_ticks_msec()
+		var node := TrackMesh.build(tr)
+		var ms := Time.get_ticks_msec() - t0
+		var gone := PackedStringArray()
+		for l: String in need:
+			var root := node.get_node_or_null(NodePath(l))
+			for n: String in need[l]:
+				if root == null or root.find_child(n, false, false) == null:
+					gone.append(l + "/" + n)
+		t.check(gone.is_empty() and ms < 8000, "%s: %s, all in %d ms %s" % [id, ", ".join(need.keys()), ms, "" if gone.is_empty() else "missing: " + str(gone)])
+		var plants: Dictionary = node.stats.get("plants", {})
+		var many := 0
+		for w: String in plants:
+			many += plants[w]
+		t.check(many > 1000, "%s: %d plants and stones" % [id, many])
+		for q: String in ["low", "medium", "ultra", "high"]:
+			node.apply_quality(Themes.QUALITY[q])
+		t.check(node.touchers.size() >= 3 and node.resetters.size() >= 2, "%s: bushes, fences and signs listen to the cars, and stand again" % id)
+		node.free()
 
 
 func _surfaces(t) -> void:
 	t.section("road surfaces: dirt and snow")
-	# the road: the plain asphalt material on asphalt tracks; on Ramp Rally the surface shader
-	# with the dirt's weight in the vertex colours; no lines or curbs on the dirt
-	var plain := TrackMesh.build(Tracks.build("rookie-oval"))
-	var pm: Material = (plain.find_child("road", false, false) as MeshInstance3D).mesh.surface_get_material(0)
+	# the road's look on Ramp Rally: all dirt where the physics has dirt, none on the asphalt, blended only near the borders
 	var rr := Tracks.build("ramp-rally")
-	var node := TrackMesh.build(rr)
-	var road := node.find_child("road", false, false) as MeshInstance3D
-	var sm: Material = road.mesh.surface_get_material(0)
-	var cols: PackedColorArray = road.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-	var dirt := Surfaces.index_of("dirt")
-	var on_dirt := 0
-	var off_dirt := 0
-	var n_dirt := 0
-	var n_plain := 0
-	for k in cols.size() / 7: # (a row of 7 vertices across the road a sample)
-		var i := node.ctx.wrap(k)
-		var g: float = cols[k * 7 + 3].g # (the centre column; stored as sRGB)
-		var w := rr.surf_w[i * rr.surf_n + dirt]
-		if w == 1.0:
-			n_dirt += 1
-			on_dirt += 1 if g > 0.99 else 0
-		elif w == 0.0:
-			n_plain += 1
-			off_dirt += 1 if g == 0.0 else 0
-	var asphalt := TrackMesh.build(Tracks.build_asphalt("ramp-rally"))
-	var lines_v: int = (node.find_child("lines", false, false) as MeshInstance3D).mesh.surface_get_array_len(0)
-	var lines_a: int = (asphalt.find_child("lines", false, false) as MeshInstance3D).mesh.surface_get_array_len(0)
-	var curbs: MeshInstance3D = node.find_child("curbs", false, false)
-	var curbs_a: MeshInstance3D = asphalt.find_child("curbs", false, false)
-	var curb_v: int = curbs.mesh.surface_get_array_len(0) if curbs != null else 0
-	var curb_a: int = curbs_a.mesh.surface_get_array_len(0) if curbs_a != null else 0
-	t.check(pm is StandardMaterial3D and sm is ShaderMaterial and (sm as ShaderMaterial).shader.resource_path.ends_with("road_surface.gdshader") and \
-		on_dirt == n_dirt and off_dirt == n_plain,
-		"the road: asphalt tracks keep the plain material; on Ramp Rally the surface shader, the dirt's weight in every vertex colour (%d samples all dirt, %d all asphalt)" % [n_dirt, n_plain])
-	t.check(lines_v < lines_a * 0.75 and curb_v < curb_a, "no paint on the dirt: %d line vertices (all asphalt: %d), %d curb vertices (%d)" % [lines_v, lines_a, curb_v, curb_a])
-	plain.free()
-	asphalt.free()
-	node.free()
-	# barriers (v6.10): the grime shader on a track with dirt or snow, with the colours of the
-	# all-asphalt track and what the road beside them throws at them in the alpha: 0 snow along
-	# Hairpin Valley's snow, 1 dirt along Ramp Rally's dirt, 0.5 elsewhere
 	var hv := Tracks.build("hairpin-valley")
-	# (v6.27: those tracks have no barriers now; with def edges "walls" they keep them)
-	var bars := {}
-	for tid: String in ["hairpin-valley", "ramp-rally"]:
-		var dw: Dictionary = Tracks.def(tid).duplicate(true)
-		dw.edges = "walls"
-		var tn := TrackMesh.build(Tracks.build_def(dw))
-		var tp := TrackMesh.build(Tracks.build_asphalt(tid))
-		var same_rgb := true
-		var grime_mat := true
-		var hist := Vector3i.ZERO # snow, nothing, dirt
-		var plain_mat := true
-		for n: Node in tn.get_children():
-			if not String(n.name).begins_with("barriers-"):
+	for tr: BuiltTrack in [rr, hv]:
+		var k := RoadLook.of(Site.of(tr), TrackCtx.analyse(tr, Themes.get_theme(tr.theme)))
+		var right := 0
+		var wrong := 0
+		for i in tr.count:
+			if tr.surface[tr.wrap(i - 12)] != tr.surface[i] or tr.surface[tr.wrap(i + 12)] != tr.surface[i]:
 				continue
-			var mi := n as MeshInstance3D
-			var other := tp.find_child(n.name, false, false) as MeshInstance3D
-			var bm: Material = mi.mesh.surface_get_material(0)
-			grime_mat = grime_mat and bm is ShaderMaterial and (bm as ShaderMaterial).shader.resource_path.ends_with("barrier_grime.gdshader")
-			plain_mat = plain_mat and other.mesh.surface_get_material(0) is StandardMaterial3D
-			var bc: PackedColorArray = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-			var bp: PackedColorArray = other.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-			same_rgb = same_rgb and bc.size() == bp.size()
-			for k in mini(bc.size(), bp.size()):
-				var dc := Vector3(bc[k].r - bp[k].r, bc[k].g - bp[k].g, bc[k].b - bp[k].b)
-				same_rgb = same_rgb and dc.length() < 0.01
-				if bc[k].a < 0.02:
-					hist.x += 1
-				elif absf(bc[k].a - 0.5) < 0.01:
-					hist.y += 1
-				elif bc[k].a > 0.98:
-					hist.z += 1
-		bars[tid] = {same = same_rgb, mat = grime_mat and plain_mat, hist = hist}
-		tn.free()
-		tp.free()
-	var bh: Dictionary = bars["hairpin-valley"]
-	var br: Dictionary = bars["ramp-rally"]
-	t.check(bh.mat and br.mat and bh.same and br.same and bh.hist.x > 500 and bh.hist.y > 500 and bh.hist.z == 0 and \
-		br.hist.z > 500 and br.hist.y > 500 and br.hist.x == 0,
-		"barriers: the grime shader (plain material on the all-asphalt tracks), the same colours, snowy along the snow (%d vertices), dirty along the dirt (%d), clean elsewhere (%d / %d)" % [
-			bh.hist.x, br.hist.z, bh.hist.y, br.hist.y])
+			var loose := k.w1[i] + k.w2[i]
+			if absf(loose - (0.0 if tr.surface[i] == Surfaces.ASPHALT else 1.0)) < 0.01:
+				right += 1
+			else:
+				wrong += 1
+		t.check(wrong == 0 and right > 500 and [k.surface(0), k.surface(1)].has("dirt" if tr == rr else "snow"), "%s: the road shows what the tyres feel (%d samples, %d wrong)" % [tr.id, right, wrong])
 
 	# the tyres on loose ground: dust on dirt, snow spray on snow, made only when needed, pooled;
 	# tyre marks of the surface's colour (faint ones without a slide); fewer puffs at low quality
@@ -1172,7 +1251,15 @@ var _built: Node3D = null
 func _threaded(t) -> void:
 	t.section("threaded track build")
 	var tr := Tracks.build("ramp-rally")
+	# (as game/app.gd does it: the shaders with an #include are loaded before, and the renderer gets its answers meanwhile)
+	var held := _shaders("res://world")
 	var task := WorkerThreadPool.add_task(func() -> void: _built = World.build_track_node(tr))
+	var t0 := Time.get_ticks_msec()
+	while not WorkerThreadPool.is_task_completed(task) and Time.get_ticks_msec() - t0 < 60000:
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	if not t.check(held.size() > 10 and WorkerThreadPool.is_task_completed(task), "the build in a worker thread comes to its end"):
+		return
 	WorkerThreadPool.wait_for_task_completion(task)
 	var world := World.new()
 	var node: Node3D = world.show_track(tr, _built)
@@ -1180,6 +1267,16 @@ func _threaded(t) -> void:
 		"World.build_track_node in a worker thread, then show_track(track, node) (%d ms)" % world.render_stats()["build_ms"])
 	world.free()
 	_built = null
+
+
+static func _shaders(dir: String) -> Array[Shader]:
+	var out: Array[Shader] = []
+	for f: String in ResourceLoader.list_directory(dir):
+		if f.ends_with("/"):
+			out.append_array(_shaders(dir.path_join(f.trim_suffix("/"))))
+		elif f.get_extension() == "gdshader":
+			out.append(load(dir.path_join(f)))
+	return out
 
 
 

@@ -26,9 +26,9 @@ extends SceneTree
 ##
 ## The race is the one the player drives in Drive, with each car: all the laps of a
 ## circuit, a sprint start to finish, standing start at GO with a full tank, 60 Hz:
-## car.step, the cones it knocks over (v6.27, 0.5 s each on the clock), race.update, then the style
+## car.step, race.update (v8.2: a second off the road costs a second), then the style
 ## score whose banked points refill the tank.
-## Author time: the best finish (on the clock, cones included) of the medal autopilot (Autopilot.medal) over
+## Author time: the best finish (on the clock, the seconds for being off the road included) of the medal autopilot (Autopilot.medal) over
 ## Autopilot.GRID_A_LAT × GRID_LOOK_K (the first in grid order on a tie, lookK outer),
 ## to the millisecond the HUD shows; gold / silver / bronze = author × Medals.FACTORS,
 ## rounded up to a whole second. A run that is stuck for 3 s or takes over 15 min
@@ -36,7 +36,7 @@ extends SceneTree
 
 const METHOD: String = "author: fastest finish of the look-ahead autopilot in tools/medals.gd over aLat " + \
 	"14/16/18/20/22/24/26/28/32/40 m/s² × lookK 0.35/0.55/0.75/1/1.3 (braking 11 m/s², aim at most 80 m ahead), " + \
-	"nitro at full throttle with |steer| < 0.25, refilled by the style score; wall touches allowed, cones cost 0.5 s; " + \
+	"nitro at full throttle with |steer| < 0.25, refilled by the style score; wall touches allowed, a second off the road costs 1 s; " + \
 	"gold/silver/bronze = author × %s, rounded up to a whole second"
 
 
@@ -135,7 +135,8 @@ func _initialize() -> void:
 		code = maxi(code, _compare_js(tracks, js_path))
 	var text: String = medals_json(tracks)
 	if update and not missing:
-		var merged: Variant = merge_into(FileAccess.get_file_as_string(out_path), tracks)
+		# (into a copy given with --out: what the repository's file has comes along)
+		var merged: Variant = merge_into(FileAccess.get_file_as_string(out_path if FileAccess.file_exists(out_path) else "res://data/medals.json"), tracks)
 		if merged is String:
 			var f := FileAccess.open(out_path, FileAccess.WRITE)
 			f.store_string(merged)
@@ -196,7 +197,7 @@ static func car_medals(track: BuiltTrack, car_id: String) -> Dictionary:
 			if not r.finished:
 				continue
 			finished += 1
-			if best.is_empty() or r.time < best.time: # (v6.27: the clock with the cone penalties)
+			if best.is_empty() or r.time < best.time: # (v6.27: the clock with the penalties)
 				best = r
 				best.a_lat = a_lat
 				best.look_k = look_k
@@ -206,7 +207,7 @@ static func car_medals(track: BuiltTrack, car_id: String) -> Dictionary:
 	var entry: Dictionary = Medals.medal_set(author)
 	entry.run = {aLat = best.a_lat, lookK = best.look_k, steps = best.steps, wallSteps = best.wall}
 	if track.open_edges:
-		entry.run.cones = best.cones
+		entry.run.off = JsMath.round(best.off * 1000.0) / 1000.0
 	return {runs = runs, finished = finished, entry = entry, best = best}
 
 

@@ -1,0 +1,29 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://cu10vhrct5uls"
+path.bptc="res://.godot/imported/leaves_albedo.png-8a5f41effa9e38edfe6ba1da48d116d0.bptc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/real/models/plants/wild/leaves_albedo.png"
+dest_files=["res://.godot/imported/leaves_albedo.png-8a5f41effa9e38edfe6ba1da48d116d0.bptc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=6
+slices/vertical=6

@@ -1,0 +1,169 @@
+## road_kit.gd (v8.2): what stands beside the off-road tracks' roads, as pieces: assets/real/models/wild_road.glb (made by
+## tools/real/wild_road/kit.py) and, by the same names, Monaco's (world/real/kit.gd): their materials for this place, batches of them.
+## ------------------------------------------------------------------
+## A piece stands in the frame x along the road, y up, z away from it, metres; signs face +z.
+##   var kit := RoadKit.of(look)             one set of materials a place: its dust, rust and snow (look: RoadLook)
+##   var b := RoadKit.Batch.new(kit, 150.0)  many pieces: one MultiMesh a piece and patch of ground
+##   var h := b.add("rail_a", xform, tint, snow 0..1, battered 0..1)
+##   b.sign("sign_low", xform, SIGNS.left)   a piece with a cell of the sign sheet
+##   b.flag(xform, row)                      a feather flag with one of Monaco's prints
+##   b.build(root, "barriers")               -> MultiMeshInstance3Ds named <prefix>-<piece>-<n>;  b.at(h) -> [MultiMesh, index]
+extends RefCounted
+
+const Self = preload("res://world/wild/road_kit.gd")
+const Kit = preload("res://world/real/kit.gd")
+const RoadLook = preload("res://world/wild/road_look.gd")
+const FILE := "res://assets/real/models/wild_road.glb"
+const TEX := "res://assets/real/tex/"
+## the cells of wr_signs (8 x 8): column, row; right, left = the way the road goes
+const SIGNS := {
+	"chevron_right": Vector2(0, 0), "chevron_left": Vector2(1, 0), "arrow_right": Vector2(2, 0), "arrow_left": Vector2(3, 0),
+	"right": Vector2(4, 0), "left": Vector2(5, 0), "hairpin_right": Vector2(6, 0), "hairpin_left": Vector2(7, 0),
+	"easy_right": Vector2(0, 1), "easy_left": Vector2(1, 1), "caution": Vector2(2, 1), "crest": Vector2(3, 1),
+	"slippery": Vector2(4, 1), "rocks": Vector2(5, 1), "deer": Vector2(6, 1), "bends": Vector2(7, 1),
+	"300": Vector2(0, 2), "200": Vector2(1, 2), "100": Vector2(2, 2), "50": Vector2(3, 2), "km": Vector2(4, 2),
+	"start": Vector2(0, 3), "finish": Vector2(2, 3), "stop": Vector2(4, 3), "time": Vector2(5, 3), "flag": Vector2(6, 3), "snow": Vector2(7, 3),
+	"tape": Vector2(0, 4), "tape_yellow": Vector2(0, 4.5), "net": Vector2(0, 5), "spectators": Vector2(2, 5), "danger": Vector2(4, 5), "ice": Vector2(6, 5), "info": Vector2(7, 5),
+}
+## how far away small things are still drawn (m); the rest always
+const FAR := {"reflector": 130.0, "delineator": 190.0, "snow_pole": 260.0, "stake": 170.0, "tape": 230.0, "net": 230.0, "firepoint": 170.0, "bolt": 60.0,
+	"flag": 420.0, "cp_stand": 480.0, "sign_low": 380.0, "sign_tri": 420.0, "sign": 460.0, "chevron": 380.0, "sign_wide": 320.0, "tent": 520.0, "banner_frame": 300.0, "banner": 460.0,
+	"bag": 160.0, "strap": 200.0, "blower": 220.0, "clock": 320.0, "wood_post": 420.0, "cone": 220.0, "pebble_a": 110.0, "pebble_b": 110.0, "pebble_c": 110.0, "pebble_d": 90.0, "sleeper": 200.0, "bale": 320.0, "tyre_stack": 320.0}
+const NO_SHADOW := ["reflector", "tape", "net", "pebble_a", "pebble_b", "pebble_c", "pebble_d", "banner", "block_paint"]
+
+static var _kit: Self = null
+static var _lock := Mutex.new()
+
+var look: RoadLook
+var _mats := {}
+var _meshes := {}
+
+
+static func of(p_look: RoadLook) -> Self:
+	_lock.lock()
+	if _kit == null or _kit.look != p_look:
+		_kit = Self.new()
+		_kit.look = p_look
+		_kit._load()
+	var k := _kit
+	_lock.unlock()
+	return k
+
+
+func _load() -> void:
+	var root: Node = (load(FILE) as PackedScene).instantiate()
+	for n in root.get_children():
+		if n is MeshInstance3D:
+			_dress(String(n.name), n.mesh)
+	root.free()
+
+
+## The mesh in this place's materials (a copy: the next place has others).
+func _dress(name: String, src: Mesh) -> Mesh:
+	var m: Mesh = src.duplicate()
+	for i in m.get_surface_count():
+		var old := src.surface_get_material(i)
+		var what := old.resource_name if old != null and old.resource_name != "" else "kit"
+		if old is ShaderMaterial and old.shader != null:  # (Monaco's: by its shader)
+			what = String(old.shader.resource_path).get_file().get_basename().trim_prefix("kit_")
+		m.surface_set_material(i, mat(what) if ["kit", "thin", "own", "own_thin", "sign", "cloth", "flag"].has(what) else old)
+	_meshes[name] = m
+	return m
+
+
+## A piece's mesh: ours, or Monaco's in this place's dust.
+func mesh(piece: String) -> Mesh:
+	if _meshes.has(piece):
+		return _meshes[piece]
+	var m := Kit.mesh(piece)
+	return _dress(piece, m) if m != null else null
+
+
+func mat(which: String) -> ShaderMaterial:
+	if _mats.has(which):
+		return _mats[which]
+	var m := ShaderMaterial.new()
+	var place := look.place
+	var dust := look.dust()
+	match which:
+		"flag":
+			m.shader = load("res://world/wild/shaders/road_flag.gdshader")
+			m.set_shader_parameter("banner_tex", load(TEX + "tr_banners/albedo.jpg"))
+		"sign", "cloth":
+			m.shader = load("res://world/wild/shaders/road_sign.gdshader")
+			m.set_shader_parameter("sign_tex", load(TEX + "wr_signs/map.webp"))
+		_:
+			m.shader = load("res://world/wild/shaders/road_kit%s.gdshader" % ("_thin" if which.ends_with("thin") else ""))
+			var own := which.begins_with("own")
+			m.set_shader_parameter("albedo_tex", load(TEX + ("wr_trim" if own else "tr_trackside") + "/albedo.jpg"))
+			m.set_shader_parameter("normal_tex", load(TEX + ("wr_trim" if own else "tr_trackside") + "/normal.jpg"))
+			if own:
+				m.set_shader_parameter("plain", true)
+			else:
+				m.set_shader_parameter("arm_tex", load(TEX + "tr_trackside/arm.jpg"))
+			m.set_shader_parameter("rust", float(place.get("rust", 0.12)))
+			m.set_shader_parameter("dirty", float(place.get("dirty", 0.8)))
+	m.set_shader_parameter("macro_tex", load(TEX + "tr_road_macro/map.png"))
+	m.set_shader_parameter("dust", dust)
+	_mats[which] = m
+	return m
+
+
+class Batch:
+	var kit: Self
+	var cell := 150.0
+	var data := {}   # piece -> {patch Vector2i -> PackedFloat32Array (16 floats an instance)}
+	var made := {}   # piece -> {patch -> MultiMesh}
+
+	func _init(p_kit: Self, p_cell := 150.0) -> void:
+		kit = p_kit
+		cell = p_cell
+
+	## -> what at() finds it by once it is built
+	func add(piece: String, x: Transform3D, tint := Color.WHITE, snow := 0.0, battered := 0.4) -> Array:
+		var by: Dictionary = data.get_or_add(piece, {})
+		var key := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
+		var b := x.basis
+		var row := PackedFloat32Array([b.x.x, b.y.x, b.z.x, x.origin.x, b.x.y, b.y.y, b.z.y, x.origin.y, b.x.z, b.y.z, b.z.z, x.origin.z,
+			tint.r, tint.g, tint.b, clampf(battered, 0.01, 0.98) + roundf(clampf(snow, 0.0, 1.0) * 8.0)])
+		var buf: PackedFloat32Array = by.get(key, PackedFloat32Array())
+		buf.append_array(row)
+		by[key] = buf
+		return [piece, key, buf.size() / 16 - 1]
+
+	## A piece with a sign: `at` a cell of SIGNS, wind: m that it moves.
+	func sign(piece: String, x: Transform3D, at: Vector2, snow := 0.0, wind := 0.0, battered := 0.3) -> Array:
+		return add(piece, x, Color(at.x, at.y, wind), snow, battered)
+
+	## A feather flag with print `row` (0..7) of tr_banners.
+	func flag(x: Transform3D, row: int) -> Array:
+		return add("flag", x, Color(0.0, row, 0.0), 0.0, 0.2)
+
+	func at(h: Array) -> Array:
+		return [made[h[0]][h[1]], h[2]]
+
+	func build(root: Node3D, prefix: String) -> void:
+		for piece: String in data:
+			var m := kit.mesh(piece)
+			if m == null:
+				continue
+			made[piece] = {}
+			var n := 0
+			for key: Vector2i in data[piece]:
+				var buf: PackedFloat32Array = data[piece][key]
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_custom_data = true
+				mm.mesh = m
+				mm.instance_count = buf.size() / 16
+				mm.buffer = buf
+				made[piece][key] = mm
+				var mi := MultiMeshInstance3D.new()
+				mi.name = "%s-%s-%d" % [prefix, piece, n]
+				mi.multimesh = mm
+				if FAR.has(piece):
+					mi.visibility_range_end = FAR[piece] + cell * 0.5
+				if NO_SHADOW.has(piece):
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(mi)
+				n += 1

@@ -21,7 +21,7 @@ extends UiPage
 ##   record          {prev (s or null)} when the time is your new best;  best {car, time}: your best when not
 ##   next            {medal, time}: the next medal over your best;  all_medals: you have every one
 ##   unlocked        {name}: the track this race opened
-##   cones           {count, penalty (s)};  sector_records: the sectors ([0..2]) driven faster than ever here
+##   penalty         the seconds of the time that being off the road added (v8.2);  sector_records: the sectors ([0..2]) driven faster than ever here
 ##   ghost_note      something about the ghost of your best run, when it isn't simply saved
 ##   payout          Economy.claim's, with money_total, points_total, medal, level, won, field
 ##   score           {total, new_best, prev (-1 none), rows [{label, note, points}], nitro_earned, nitro_lost,
@@ -68,10 +68,12 @@ class Big extends Control:
 	const SIZE := 130
 	const CY := 66.0         # the headline's middle
 	const UNDER_CY := 154.0
+	const HEAD_PEN := 48     # the penalty beside a time that is the headline
 	var head := ""
 	var aside := ""
 	var trophy := ""
 	var time := ""
+	var pen := ""           # what being off the road added to it (red)
 	var medal := ""
 	var off := false         # that medal isn't won: a ring
 	var words := ""
@@ -82,7 +84,7 @@ class Big extends Control:
 
 	## The headline's size: smaller for one that needs more than the room.
 	func head_size() -> int:
-		var room := size.x - (SIZE * 0.95 if trophy != "" else 0.0) - (UiStyle.text_width(aside, "display", 26) + 20.0 if aside != "" else 0.0)
+		var room := size.x - (SIZE * 0.95 if trophy != "" else 0.0) - (UiStyle.text_width(aside, "display", 26) + 20.0 if aside != "" else 0.0) - (UiStyle.text_width(pen, "display_bold", HEAD_PEN) + 24.0 if pen != "" and time == "" else 0.0)
 		return W.fit_size("display_bold", head.to_upper(), SIZE, room, 60)
 
 	func _draw() -> void:
@@ -92,11 +94,16 @@ class Big extends Control:
 			W.trophy(self, 0.45 * SIZE, CY - 0.37 * SIZE, 0.74 * SIZE, UiStyle.MEDAL_COLORS.get(trophy, UiStyle.ACCENT))
 			x += 0.95 * SIZE
 		x += W.mid(self, UiStyle.font("display_bold", fs), fs, x, CY, head.to_upper(), UiStyle.TEXT)
+		if pen != "" and time == "":
+			W.mid(self, UiStyle.font("display_bold", HEAD_PEN, 0.0, true), HEAD_PEN, x + 20.0, CY + 0.35 * fs - 0.35 * HEAD_PEN, pen, UiStyle.BAD)
 		if aside != "": # (on the headline's own line)
 			W.mid(self, UiStyle.font("display", 26), 26, x + 18.0, CY + 0.35 * fs - 0.35 * 26.0, aside, UiStyle.TEXT_2)
 		x = 0.0
 		if time != "":
-			x += W.mid(self, UiStyle.font("display_bold", 44, 0.0, true), 44, x, UNDER_CY, time, UiStyle.TEXT) + 26.0
+			x += W.mid(self, UiStyle.font("display_bold", 44, 0.0, true), 44, x, UNDER_CY, time, UiStyle.TEXT)
+			if pen != "":
+				x += 12.0 + W.mid(self, UiStyle.font("display_bold", 30, 0.0, true), 30, x + 12.0, UNDER_CY + 4.0, pen, UiStyle.BAD)
+			x += 26.0
 		if medal != "":
 			UiStyle.draw_medal(self, Vector2(x + 15.0, UNDER_CY), 30.0, medal, off)
 			x += 45.0
@@ -205,7 +212,7 @@ func show_state(s: Dictionary, fresh: bool = true) -> void:
 
 func _show_big() -> void:
 	var b := headline(state)
-	for k: String in ["head", "aside", "trophy", "time", "medal", "off", "words", "tag"]:
+	for k: String in ["head", "aside", "trophy", "time", "pen", "medal", "off", "words", "tag"]:
 		big.set(k, b.get(k, false if k == "off" else ""))
 	big.queue_redraw()
 
@@ -328,7 +335,7 @@ func prompts() -> Array:
 
 # ================================================================= the words
 
-## What is written big: {head, aside, trophy, time, medal, off, words, tag}.
+## What is written big: {head, aside, trophy, time, pen, medal, off, words, tag}.
 static func headline(s: Dictionary) -> Dictionary:
 	var t := UiFormat.time(s.get("time"))
 	if s.has("cup_final"):
@@ -350,6 +357,8 @@ static func headline(s: Dictionary) -> Dictionary:
 		out.medal = got if got != "" else "bronze"
 		out.off = got == ""
 		out.words = "No medal" if got == "" else UiStyle.MEDAL_NAMES[got] + " medal"
+	if float(s.get("penalty", 0.0)) > 0.0: # (v8.2: the red seconds beside the time)
+		out.pen = UiFormat.penalty(float(s.penalty))
 	if s.has("record"):
 		out.tag = "New best"
 	return out
@@ -412,8 +421,8 @@ static func sentences(s: Dictionary) -> Array:
 		say.call("You have every medal here.")
 	if s.has("unlocked"):
 		say.call("%s is now open." % s.unlocked.name, true)
-	if s.has("cones") and int(s.cones.count) > 0:
-		say.call("%d cone%s knocked over: +%s s, in the time." % [int(s.cones.count), "" if int(s.cones.count) == 1 else "s", str(snappedf(float(s.cones.penalty), 0.1)).trim_suffix(".0")])
+	if float(s.get("penalty", 0.0)) > 0.0:
+		say.call("%s s of it for being off the road." % UiFormat.penalty(float(s.penalty)).trim_prefix("+"))
 	var recs: Array = Array(s.get("sector_records", []))
 	if not recs.is_empty():
 		say.call("Sector record%s:\u00a0%s." % ["" if recs.size() == 1 else "s", ",\u00a0".join(PackedStringArray(recs.map(func(k: int) -> String: return Sectors.name(k))))])
@@ -610,9 +619,17 @@ static func result_rows(f: Dictionary) -> Array:
 			v = "+%d lap%s" % [down, "" if down == 1 else "s"]
 		elif int(r.get("place", 0)) > 1 and is_finite(gap):
 			v = "+%.3f" % gap
-		rows.append({"tag": str(int(r.get("place", 0))), "bar": W.bar_color(r.get("color", Color.WHITE)), "text": String(r.get("name", "")), "aside": String(r.get("car", "")),
-			"value": v, "on": bool(r.get("me", false)), "me": true, "dim": not is_finite(t)})
+		var row := {"tag": str(int(r.get("place", 0))), "bar": W.bar_color(r.get("color", Color.WHITE)), "text": String(r.get("name", "")), "aside": String(r.get("car", "")),
+			"value": v, "on": bool(r.get("me", false)), "me": true, "dim": not is_finite(t)}
+		if float(r.get("pen", 0.0)) > 0.0: # (v8.2: seconds of its time for being off the road)
+			row.chip = penalty_chip(float(r.pen))
+		rows.append(row)
 	return rows
+
+
+## Seconds of a time that being off the road added, as a red block in a table's row.
+static func penalty_chip(v: float) -> Dictionary:
+	return {"text": UiFormat.penalty(v), "back": UiStyle.BAD, "ink": UiStyle.BG_0}
 
 
 ## A cup's table at its end, with the place in every race.
@@ -637,9 +654,9 @@ static func standings_rows(c: Dictionary) -> Array:
 
 ## Everything written on the page (the shown table only), for tests.
 func texts() -> PackedStringArray:
-	var out := PackedStringArray([stamp.number, stamp.text, big.head, big.aside, big.time, big.words, big.tag, text_l.get_parsed_text()])
+	var out := PackedStringArray([stamp.number, stamp.text, big.head, big.aside, ("%s %s" % [big.time, big.pen]).strip_edges(), big.words, big.tag, text_l.get_parsed_text()])
 	for r: Dictionary in table.rows:
-		out.append(" ".join(PackedStringArray([String(r.get("tag", "")), String(r.get("text", "")), String(r.get("aside", "")), " ".join(PackedStringArray(r.get("cols", []))), String(r.get("value", ""))])).strip_edges())
+		out.append(" ".join(PackedStringArray([String(r.get("tag", "")), String(r.get("text", "")), ("%s %s" % [r.get("aside", ""), (r.get("chip", {}) as Dictionary).get("text", "")]).strip_edges(), " ".join(PackedStringArray(r.get("cols", []))), String(r.get("value", ""))])).strip_edges())
 	out.append(foot_l.text)
 	for b: UiSlab in buttons.values():
 		out.append(b.text)

@@ -175,6 +175,10 @@ static func medal_rows(track: String, car: String) -> Array:
 	var cname := String(UiData.car_info(car).name)
 	var out: Array = [{"head": true, "text": "With the %s" % cname},
 		{"text": "Your best", "value": UiFormat.time(best) if best != null else "—", "dim": best == null, "me": true}]
+	var pen := float(r.get("pen", 0.0)) if r != null else 0.0
+	if pen > 0.0: # (v8.2)
+		out[1].chip = {"text": UiFormat.penalty(pen), "back": UiStyle.BAD, "ink": UiStyle.BG_0}
+		out[1].tip = "%.1f s of it for being off the road" % pen
 	if medals.is_empty():
 		return out
 	for k in UiStyle.MEDAL_ORDER.size():

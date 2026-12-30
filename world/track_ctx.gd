@@ -160,7 +160,7 @@ func _plan_grandstand() -> void:
 	var anchor := 0 if closed else mini(count - 1, t.start_idx + 12)
 	var L := 40.0
 	var D := 13.0
-	var gap := 5.0 if not t.open_edges else TrackBuilder.RUNOFF + 2.0 # (v6.27: beyond the run-off)
+	var gap := 5.0 if not t.open_edges else 12.0 # (v6.27: some way off the road)
 	for s: float in [-1.0, 1.0]:
 		var off := s * (t.hw[anchor] + BARRIER_W + gap + D / 2.0)
 		var cx := t.px[anchor] + t.nx[anchor] * off

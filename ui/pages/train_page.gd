@@ -7,7 +7,7 @@ extends UiPage
 ## - Right: the settings, in four parts (Tab, X on the pad, goes to the next). Basics: what it starts with, what a
 ##   wall does and the driving style. Advanced: how many cars, the laps, how much changes from round to round,
 ##   the size of the brain, and (v7.6.0) the finer breeding numbers, stopping by itself, cooling and variety.
-##   Scoring (v7.6.0): what a car earns and what walls and cones cost, exactly. Rules (v7.6.0): when a car is
+##   Scoring (v7.6.0): what a car earns and what walls and (v8.2) being off the road cost, exactly. Rules (v7.6.0): when a car is
 ##   taken out of a round. Under them BACK TO USUAL puts every setting back. The numbers are sliders
 ##   (ui/kit/num_slider.gd) with a mark at the usual value; the panel scrolls where they don't all fit.
 ## - Bottom: every track, several can be ticked: each car drives them all, one after the other.
@@ -21,15 +21,15 @@ const LEFT_W := 640.0
 const STRIP_H := 206.0
 const USUAL := {"walls": "ride", "population": 80, "laps": 1, "mutation": 0.1, "hidden": [12],
 	# (v7.6.0) the trainer's own names from here on
-	"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 500.0, "score_speed": 50.0, "cone_cost": 0.5, "wall_second": 4.0, "wall_hit": 0.2,
+	"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 500.0, "score_speed": 50.0, "off_cost": 1.0, "wall_second": 4.0, "wall_hit": 0.2,
 	"stall_time": 3.0, "backwards": 20.0, "min_pace": 8.0, "gate_slack": 10.0, "time_slack": 20.0, "finish_cutoff": 1.25,
 	"mutation_size": 0.5, "elite_share": 0.05, "fresh_share": 0.03, "crossover": 0.7, "stop_after": 0.0, "stop_stale": 0.0,
 	"cooling": false, "variety": false}
 ## (v7.6.0) The driving styles: the scoring each sets (Trainer.STYLES).
 const STYLES := {
-	"safe": {"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 400.0, "score_speed": 50.0, "cone_cost": 1.0, "wall_second": 8.0, "wall_hit": 0.4},
-	"balanced": {"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 500.0, "score_speed": 50.0, "cone_cost": 0.5, "wall_second": 4.0, "wall_hit": 0.2},
-	"fast": {"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 700.0, "score_speed": 50.0, "cone_cost": 0.25, "wall_second": 2.0, "wall_hit": 0.1},
+	"safe": {"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 400.0, "score_speed": 50.0, "off_cost": 2.0, "wall_second": 8.0, "wall_hit": 0.4},
+	"balanced": {"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 500.0, "score_speed": 50.0, "off_cost": 1.0, "wall_second": 4.0, "wall_hit": 0.2},
+	"fast": {"score_distance": 1000.0, "score_gates": 200.0, "score_finish": 700.0, "score_speed": 50.0, "off_cost": 0.5, "wall_second": 2.0, "wall_hit": 0.1},
 }
 ## (v7.6.0) Every slider: key -> [part, caption, least, most, step (Trainer.RANGES), how its value reads, what it does].
 const SLIDERS := {
@@ -45,7 +45,7 @@ const SLIDERS := {
 	"score_speed": ["scoring", "Speed, not finished", 0.0, 200.0, 5.0, "pts", "A small bonus for the average speed of a car that doesn't finish."],
 	"wall_second": ["scoring", "Each second on a wall", 0.0, 20.0, 0.5, "s", "Seconds off the finishing time for each second against a wall."],
 	"wall_hit": ["scoring", "Each m/s a wall takes", 0.0, 1.0, 0.05, "s2", "Seconds off for each m/s of speed a wall takes: a hard hit costs more than a brush."],
-	"cone_cost": ["scoring", "Out over the cones", 0.0, 3.0, 0.05, "s2", "Seconds on the clock each time a car goes out over the cones."],
+	"off_cost": ["scoring", "Each second off the road", 0.0, 5.0, 0.1, "s", "Seconds on the clock for each second off the road, where there is open land beside it. In a race it is one."],
 	"stall_time": ["rules", "Stuck for", 1.0, 10.0, 0.5, "s", "A car that gets no further for this long is out."],
 	"backwards": ["rules", "Wrong way for", 5.0, 100.0, 5.0, "m", "A car this far behind its furthest point is out."],
 	"min_pace": ["rules", "Slowest pace", 2.0, 30.0, 1.0, "kmh", "A car slower than this from checkpoint to checkpoint is out."],
@@ -182,7 +182,7 @@ func _init() -> void:
 		if STYLES.has(v):
 			picks.merge(STYLES[v], true)
 			refresh())
-	scoring.add_child(_say("What a car earns in a round, and what walls and cones cost it. The white mark is the usual value."))
+	scoring.add_child(_say("What a car earns in a round, and what walls and leaving the road cost it. The white mark is the usual value."))
 	rules_box.add_child(_say("When a car is taken out of a round, so the next round can start."))
 	for k: String in SLIDERS:
 		var d: Array = SLIDERS[k]
@@ -473,7 +473,7 @@ func refresh() -> void:
 		{"id": true, "text": "Beginners", "sub": "from scratch"}]
 	from_c.value = fresh
 	walls_c.value = picks.walls
-	walls_c.note = "or a cone, where there are no walls" if strip.ticked.any(func(i: int) -> bool: return String(UiData.track_info(i).get("surfaces", "Asphalt")) != "Asphalt") else ""
+	walls_c.note = "or a tree, or has to be put back on the road" if strip.ticked.any(func(i: int) -> bool: return String(UiData.track_info(i).get("surfaces", "Asphalt")) != "Asphalt") else ""
 	crowd_c.value = picks.population
 	var circuit := strip.ticked.any(func(i: int) -> bool: return bool(UiData.track_info(i).closed))
 	laps_c.disabled = not circuit
@@ -481,7 +481,7 @@ func refresh() -> void:
 	laps_c.value = picks.laps
 	change_c.value = picks.mutation
 	style_c.value = style_of(picks)
-	style_c.note = "" if picks.walls == "ride" else "walls are out: cones still count"
+	style_c.note = "" if picks.walls == "ride" else "walls are out: leaving the road still counts"
 	for k: String in sliders:
 		var sl: UiNumSlider = sliders[k]
 		sl.value = float(picks[k])

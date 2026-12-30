@@ -84,7 +84,7 @@ const DEFAULT_TRAINING: Dictionary = {
 	score_gates = 200.0, # ... for all its checkpoints
 	score_finish = 500.0, # ... for finishing at the reference time (up to 1.5 times as many when quicker); walls cost from it
 	score_speed = 50.0, # ... for an unfinished run's average speed at 50 m/s
-	cone_cost = 0.5, # s on the clock for each time out over the cone line (Cones.PENALTY)
+	off_cost = 1.0, # (v8.2) s on the clock for each second off the road (RaceState.OFF_RATE)
 	stall_time = 3.0, # the six rules that take a car out of the run (RULES)
 	backwards = 20.0,
 	min_pace = 8.0,
@@ -103,14 +103,14 @@ const DEFAULT_TRAINING: Dictionary = {
 
 ## (v7.6.0) The scoring settings and the rules a saved score depends on: a network file's score only counts as
 ## the best so far when they are the same (with the tracks, the laps and the wall rule).
-const SCORING: PackedStringArray = ["score_distance", "score_gates", "score_finish", "score_speed", "cone_cost", "wall_second", "wall_hit"]
+const SCORING: PackedStringArray = ["score_distance", "score_gates", "score_finish", "score_speed", "off_cost", "wall_second", "wall_hit"]
 const RULE_KEYS: PackedStringArray = ["stall_time", "backwards", "min_pace", "gate_slack", "time_slack", "finish_cutoff"]
 ## (v7.6.0) What can change while it trains (from the next round on): Population's settings and the trainer's own.
 const EVOLUTION: PackedStringArray = ["mutation_rate", "mutation_size", "elite_share", "fresh_share", "crossover", "cooling", "stop_after", "stop_stale"]
 ## (v7.6.0) Each setting's range on the page: [least, most, step].
 const RANGES: Dictionary = {
 	score_distance = [0.0, 2000.0, 50.0], score_gates = [0.0, 1000.0, 25.0], score_finish = [0.0, 1500.0, 25.0], score_speed = [0.0, 200.0, 5.0],
-	cone_cost = [0.0, 3.0, 0.05], wall_second = [0.0, 20.0, 0.5], wall_hit = [0.0, 1.0, 0.05],
+	off_cost = [0.0, 5.0, 0.1], wall_second = [0.0, 20.0, 0.5], wall_hit = [0.0, 1.0, 0.05],
 	stall_time = [1.0, 10.0, 0.5], backwards = [5.0, 100.0, 5.0], min_pace = [2.0, 30.0, 1.0], gate_slack = [2.0, 40.0, 1.0],
 	time_slack = [5.0, 120.0, 5.0], finish_cutoff = [1.05, 3.0, 0.05],
 	mutation_rate = [0.01, 0.5, 0.01], mutation_size = [0.05, 2.0, 0.05], elite_share = [0.01, 0.3, 0.01], fresh_share = [0.0, 0.2, 0.01],
@@ -118,9 +118,9 @@ const RANGES: Dictionary = {
 }
 ## (v7.6.0) The page's driving styles: the scoring each sets (Balanced: the usual one).
 const STYLES: Dictionary = {
-	safe = {score_distance = 1000.0, score_gates = 200.0, score_finish = 400.0, score_speed = 50.0, cone_cost = 1.0, wall_second = 8.0, wall_hit = 0.4},
-	balanced = {score_distance = 1000.0, score_gates = 200.0, score_finish = 500.0, score_speed = 50.0, cone_cost = 0.5, wall_second = 4.0, wall_hit = 0.2},
-	fast = {score_distance = 1000.0, score_gates = 200.0, score_finish = 700.0, score_speed = 50.0, cone_cost = 0.25, wall_second = 2.0, wall_hit = 0.1},
+	safe = {score_distance = 1000.0, score_gates = 200.0, score_finish = 400.0, score_speed = 50.0, off_cost = 2.0, wall_second = 8.0, wall_hit = 0.4},
+	balanced = {score_distance = 1000.0, score_gates = 200.0, score_finish = 500.0, score_speed = 50.0, off_cost = 1.0, wall_second = 4.0, wall_hit = 0.2},
+	fast = {score_distance = 1000.0, score_gates = 200.0, score_finish = 700.0, score_speed = 50.0, off_cost = 0.5, wall_second = 2.0, wall_hit = 0.1},
 }
 ## (v7.6.0) Variety: how far aside a car may start (m), how far turned (rad), how far off its distance sensors
 ## may be (a share); the noise's k for the start's two numbers. The same in native/src/fleet_sim.cpp.
@@ -131,7 +131,7 @@ const COOL_DOWN: float = 0.85
 const COOL_UP: float = 1.3
 const COOL_WAIT: int = 5
 ## (v7.6.0) The native library this script needs (FleetSim.version()); an older one is not used.
-const NATIVE_VERSION: String = "trackrush-native 9"
+const NATIVE_VERSION: String = "trackrush-native 10"
 
 ## Training wall rules (see the header): value -> label in the training form's Walls menu.
 const WALL_RULES: Dictionary = {ride = "Ride them (car keeps going)", crash = "Crash out (car is out)"}
@@ -163,15 +163,10 @@ const NETWORK_FORMAT: String = "trackmania-lite-network"
 const NETWORK_FILE_VERSION: int = 2
 
 ## Why a car left the run (FleetSim reports these codes; 0 = still driving).
-const REASONS: PackedStringArray = ["", "finished", "wall", "backwards", "stalled", "too slow", "cut off", "time"]
+const REASONS: PackedStringArray = ["", "finished", "wall", "backwards", "stalled", "too slow", "cut off", "time", "off the road"]
 
 
 ## One car of the run in progress.
-## (v6.27) Where the cones stand on a track without barriers, out from the road's edge (m) to their far
-## side: a car whose capsule reaches past it is out over the cone line (training's stand-in for cones).
-const OFF_LINE: float = Cones.EDGE + Cones.RADIUS
-
-
 class Agent:
 	var index: int = 0
 	var net: NeuralNetwork
@@ -192,8 +187,6 @@ class Agent:
 	var touched_wall: bool = false
 	## (v7.5.0) the speed walls took off the car so far (m/s, the sum of car.wall_impact)
 	var wall_speed: float = 0.0
-	## (v6.27) on a track without barriers: the car is out over the cone line (see OFF_LINE)
-	var off: bool = false
 	## (v6.15) the nitro tank's refills from clean gates (Sensors.NitroRefill)
 	var refills := Sensors.NitroRefill.new()
 	## (v7.6.0) steps driven this run: the sensor noise's clock (variety)
@@ -309,7 +302,8 @@ func _init(opts: Dictionary) -> void:
 		sizes.append(Sensors.OUTPUT_COUNT)
 	# A saved fitness only counts as "best ever" when it was scored with the same car, on the same
 	# tracks, laps and wall rule (v7.5.0: with walls that cost the same; a "ride" file from before that was
-	# scored with free walls, and a careful driver could never beat it). A network trained with another car starts a new history (the
+	# scored with free walls, and a careful driver could never beat it; v8.2: nor one from a track with open
+	# land before being off the road counted by the second). A network trained with another car starts a new history (the
 	# chart, the generation count) for this car; with the same car it carries on.
 	var same_car: bool = network_car(meta) == cfg.car_id
 	var same_task: bool = false
@@ -323,7 +317,8 @@ func _init(opts: Dictionary) -> void:
 		var settings: Variant = meta.get("settings")
 		var laps: Variant = settings.get("laps", 1) if settings is Dictionary else 1
 		same_task = same_car and ",".join(on) == ",".join(ids) and JsMath.same(laps, cfg.laps) and saved_wall_rule(meta) == cfg.walls \
-			and saved_wall_cost(meta) == {wall_second = cfg.wall_second, wall_hit = cfg.wall_hit} and saved_task(meta) == task()
+			and saved_wall_cost(meta) == {wall_second = cfg.wall_second, wall_hit = cfg.wall_hit} and saved_task(meta) == task() \
+			and ((settings is Dictionary and settings.has("offCost")) or not tracks.any(func(t: BuiltTrack) -> bool: return t.open_edges))
 	var seed_fitness: Variant = null
 	if same_task and _is_num(meta.get("fitness")):
 		seed_fitness = float(meta.fitness)
@@ -413,7 +408,7 @@ func car_steps() -> int:
 ## car's own top speed, part of its spec).
 func rules_data() -> Dictionary:
 	var d: Dictionary = rules.duplicate()
-	for k: String in ["score_distance", "score_gates", "score_finish", "score_speed", "cone_cost"]:
+	for k: String in ["score_distance", "score_gates", "score_finish", "score_speed", "off_cost"]:
 		d[k] = cfg[k]
 	d.variety = cfg.variety
 	d.variety_seed = variety_seed()
@@ -458,7 +453,7 @@ static func track_data(t: BuiltTrack, laps: int, s: CarSpec) -> Dictionary:
 	for gt in gates:
 		gate_prog.append(float(gt.prog))
 		gate_kind.append(0 if gt.kind == "cp" else (1 if gt.kind == "lap" else 2))
-	return {
+	var d: Dictionary = {
 		id = t.id, closed = t.closed, N = t.N, count = t.count, seg_count = t.seg_count, seg_len = t.seg_len,
 		length = t.length, start_idx = t.start_idx, finish_idx = t.finish_idx,
 		px = t.px, py = t.py, pz = t.pz, tx = t.tx, tz = t.tz, nx = t.nx, nz = t.nz, hw = t.hw, bank = t.bank,
@@ -474,6 +469,21 @@ static func track_data(t: BuiltTrack, laps: int, s: CarSpec) -> Dictionary:
 		head_theta = h.theta, head_total = h.total, head_n = h.n, head_len = h.len, head_sparse = h.sparse,
 		speed_plan = Sensors.speed_plan(t, s),
 	}
+	if t.open_edges:
+		# (v8.2) the barriers beside it and the land (its heights shared, not copied: one array for all the cars)
+		d.fenced = t.fenced
+		d.fence_near = t.fence_near
+		var f: Collision.WallGrid = t.fence_grid
+		if f != null:
+			d.merge({fence_cell = f.cell, fence_min_x = f.min_x, fence_min_z = f.min_z, fence_cols = f.cols, fence_rows = f.rows,
+				fence_seg_d = f.seg_d, fence_inward = f.inward, fence_cell_start = f.cell_start, fence_cell_segs = f.cell_segs,
+				fence_seg_cell = f.seg_cell})
+		var l: Land = t.land
+		if l != null:
+			d.merge({land_x0 = l.x0, land_z0 = l.z0, land_step = l.step, land_nx = l.nx, land_nz = l.nz, land_h = l.h,
+				land_round = l.round_, land_box = l.box, land_gx0 = l.gx0, land_gz0 = l.gz0, land_gnx = l.gnx, land_gnz = l.gnz,
+				land_start = l.start, land_items = l.items})
+	return d
 
 
 ## Fill the lazily cached per-track data now (gates for the training laps, physics
@@ -570,6 +580,7 @@ func new_agent(g: Population.Genome, i: int) -> Agent:
 	a.car = car
 	a.prev = {x = car.x, y = car.y, z = car.z, yaw = car.yaw}
 	a.race = RaceState.new(track, cfg.laps)
+	a.race.off_rate = cfg.off_cost
 	a.start_prog = car.prog
 	a.max_prog = car.prog
 	a.inputs.resize(Sensors.INPUT_COUNT)
@@ -642,14 +653,12 @@ func step(dt: float) -> void:
 		Sensors.drive_network(a.net, a.inputs, _mirrored, _ctrl)
 		Sensors.govern(_ctrl, car, speed_caps[track_pos])
 		car.step(t, _ctrl, dt)
-		if t.open_edges:
-			# (v6.27) training has no cones: each time the car goes out over the cone line it pays one
-			# cone's penalty (Cones.PENALTY s on its clock), so the AI learns to stay on the road
-			var off_now: bool = absf(car.lat) - car._hw > OFF_LINE - car.spec.radius
-			if off_now and not a.off:
-				a.race.penalize(cfg.cone_cost) # (v7.6.0: the player's cone cost, Cones.PENALTY as usual)
-			a.off = off_now
-		var events: Array[Dictionary] = a.race.update(car, dt)
+		if car.put_back: # (v8.2: no streak across the picture)
+			p.x = car.x
+			p.y = car.y
+			p.z = car.z
+			p.yaw = car.yaw
+		var events: Array[Dictionary] = a.race.update(car, dt) # (v8.2: with the clock's cost of being off the road)
 		if cfg.nitro:
 			a.refills.update(car, a.race, t.closed) # (v6.15: the nitro tank refills from clean gates)
 		if not events.is_empty():
@@ -675,6 +684,8 @@ func step(dt: float) -> void:
 				first_finish = a.race.finish_time
 		elif car.hit_wall and crash:
 			reason = "wall"
+		elif car.put_back and (crash or (a.max_prog - car.prog) * seg_len > rules.backwards):
+			reason = "off the road" # (v8.2) it left the open land beside the road (Car.put_back)
 		elif (a.max_prog - car.prog) * seg_len > rules.backwards:
 			reason = "backwards"
 		elif now - a.last_improve > rules.stall_time:

@@ -16,8 +16,9 @@ extends RefCounted
 ##   nitro   a bigger tank (nitro_time, +10 % a level: the push is the same, it lasts longer) and a
 ##           faster refill (nitro_refill, +10 % a level: the style score's points refill more of the
 ##           tank)
-##   loose   the grip on dirt and snow (the car's dirt_grip and snow_grip shares, +5 % a level, but
-##           never above its asphalt grip: the Dune, which keeps 97 % on dirt, gains 3 % there)
+##   loose   the grip on dirt and snow: each level takes 10 % off what the car loses there against its
+##           asphalt grip (level 10: 65 %), so it never grips better than on asphalt (v8.2; +5 % of the
+##           share a level before: dirt keeps 85 % now, which would have reached the asphalt's at level 4)
 ##   weight  (v6.21) a lighter car: the mass and the yaw inertia, -3 % a level (level 10 -19.5 %).
 ##           Nothing else is touched, and the physics does the rest: the same engine, brakes, nitro
 ##           and wings move less car, so it pulls harder above the speed where the tyres stop
@@ -136,8 +137,9 @@ const PARTS: Array[Dictionary] = [
 		what = "more grip on asphalt: faster corners", effect = "+%d %% asphalt grip"},
 	{id = "nitro", name = "Nitro", short = "N", step = 0.1, cost = 0.6, alias = ["tank", "boost"],
 		what = "a bigger nitro tank that refills faster", effect = "+%d %% tank and refill"},
-	{id = "loose", name = "Loose grip", short = "L", step = 0.05, cost = 0.75, alias = ["grip", "dirt", "snow", "rally"],
-		what = "more grip on dirt and snow (never above the car's asphalt grip)", effect = "+%d %% dirt and snow grip"},
+	{id = "loose", name = "Loose grip", short = "L", step = 0.1, cost = 0.75, alias = ["grip", "dirt", "snow", "rally"],
+		what = "more grip on dirt and snow, up to nearly the car's grip on asphalt", effect = "-%d %% grip lost on dirt and snow",
+		brief = "-%d %% grip lost"},
 	{id = "weight", name = "Weight", short = "W", step = 0.03, cost = 1.1, alias = ["lighter", "light", "mass", "diet", "wheight"],
 		what = "a lighter car: it pulls harder at speed, stops shorter and gets more from the nitro", effect = "-%d %% weight"},
 	{id = "supercharger", name = "Supercharger", chip = "Super", short = "S", step = 0.06, cost = 1.25, max = 5, needs = ["engine", 5], trial = true, extra = true,
@@ -408,11 +410,11 @@ static func changes(car_id: String, levels: PackedInt32Array) -> Dictionary:
 	if t > 0.0:
 		out.mu = s.mu * (1.0 + t)
 	if t > 0.0 or l > 0.0:
-		# the shares of the (upgraded) asphalt grip: the loose part raises them, never above 1
+		# the shares of the (upgraded) asphalt grip: the loose part closes a part of their gap to 1
 		# (as much grip as on asphalt), and the tyres' factor comes off again, so the grip on
-		# dirt and snow is mu × share × (1 + l) whatever the tyres
-		out.dirtGrip = minf(1.0, s.dirt_grip * (1.0 + l)) / (1.0 + t)
-		out.snowGrip = minf(1.0, s.snow_grip * (1.0 + l)) / (1.0 + t)
+		# dirt and snow is mu × the raised share whatever the tyres
+		out.dirtGrip = (s.dirt_grip + (1.0 - s.dirt_grip) * l) / (1.0 + t)
+		out.snowGrip = (s.snow_grip + (1.0 - s.snow_grip) * l) / (1.0 + t)
 	if n > 0.0:
 		out.nitroTime = s.nitro_time * (1.0 + n)
 		out.nitroRefill = s.nitro_refill * (1.0 + n)

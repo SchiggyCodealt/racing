@@ -9,6 +9,8 @@
 ##            view costs anything. The levels dissolve into each other (each person by its own distance), so nobody pops.
 ## The people look at the car and cheer when it comes by: `focus` is a point in front of the camera, `rush` its speed.
 ## Goes on while the race is paused; knows nothing of the simulation.
+## (v8.2) The wild tracks have their own kit (assets/real/models/wild/people/, LifeCrowd.new(its folder)): the same looks and more, for
+## cold, sand and rain; there people stand on slopes, walk about and step out of a car's way (cars()).
 extends Node3D
 
 const DIR := "res://assets/real/models/life/"
@@ -18,6 +20,8 @@ const FLAG_SHADER = preload("res://world/real/life_flag.gdshader")
 const CELL := 7.0
 const AREA := 90.0
 const FADE := 1.4
+const WALK := 17        # the clip of those who walk, and how far (life_people.gdshaderinc)
+const WAY := 12.0
 ## near, mid: how far (m) the two meshes reach; share: how many of the people are there; shadow: do they cast one
 const LEVELS := {
 	"ultra": {"near": 16.0, "mid": 38.0, "share": 1.0, "shadow": true},
@@ -25,10 +29,12 @@ const LEVELS := {
 	"medium": {"near": 8.0, "mid": 22.0, "share": 0.8, "shadow": true},
 	"low": {"near": 0.0, "mid": 12.0, "share": 0.65, "shadow": false},
 }
-static var _kit := {}
+static var _kits := {}
 ## Pictures and tests: everybody cheers as if a car came by at this speed (0..1).
 static var always := -1.0
 
+var dir := DIR
+var reach := 0.0                   # m: beyond this nobody is drawn (0: everybody)
 var mats := {}
 var rows := PackedFloat32Array()   # 16 numbers a person, as MultiMesh.buffer has them
 var who := PackedByteArray()       # the look
@@ -46,10 +52,14 @@ var _trail := Vector3.INF
 var _rush := 0.0
 
 
-static func kit() -> Dictionary:
-	if _kit.is_empty():
-		_kit = JSON.parse_string(FileAccess.get_file_as_string(DIR + "kit.json"))
-	return _kit
+func _init(p_dir := DIR) -> void:
+	dir = p_dir
+
+
+static func kit(p_dir := DIR) -> Dictionary:
+	if not _kits.has(p_dir):
+		_kits[p_dir] = JSON.parse_string(FileAccess.get_file_as_string(p_dir + "kit.json"))
+	return _kits[p_dir]
 
 
 ## A person: at = where (its origin on the ground, or on the seat; -z the way it looks), look = its number in kit.looks,
@@ -81,14 +91,16 @@ func pole(at: Vector3, tall: float, wide: float, design: int) -> void:
 ## Everybody is there: makes the pictures' MultiMeshes and the empty ones of the two meshes.
 func done() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var k := kit()
+	var k := kit(dir)
 	var seconds := PackedFloat32Array()
 	for s: float in k.seconds:
 		seconds.append(s)
+	seconds.resize(24)
 	for lod: String in ["near", "mid", "far"]:
 		var m := ShaderMaterial.new()
 		m.shader = FAR_SHADER if lod == "far" else SHADER
-		m.set_shader_parameter("bones", load(DIR + "bones.res"))
+		m.set_shader_parameter("bones", load(dir + "bones.res"))
+		m.set_shader_parameter("clips", (k.clips as Array).size())
 		m.set_shader_parameter("colours", load(DIR + "colours.png"))
 		m.set_shader_parameter("seconds", seconds)
 		m.set_shader_parameter("fade", FADE)
@@ -96,20 +108,29 @@ func done() -> void:
 			var p := PackedVector4Array()
 			for q: Array in k.far.poses:
 				p.append(Vector4(q[1], q[2], q[3], 0.0))
+			var many := p.size()
+			p.resize(4)
 			m.set_shader_parameter("poses", p)
+			m.set_shader_parameter("first", 4 - many)
 			m.set_shader_parameter("looks", float((k.looks as Array).size()))
-			m.set_shader_parameter("far_parts", load(DIR + "far_parts.png"))
-			m.set_shader_parameter("far_shape", load(DIR + "far_shape.png"))
-			m.set_shader_parameter("cells", Vector2(float(k.far.across), ceilf(p.size() * (k.looks as Array).size() * 8.0 / float(k.far.across))))
+			m.set_shader_parameter("far_parts", load(dir + "far_parts.png"))
+			m.set_shader_parameter("far_shape", load(dir + "far_shape.png"))
+			m.set_shader_parameter("cells", Vector2(float(k.far.across), ceilf(many * (k.looks as Array).size() * 8.0 / float(k.far.across))))
 		else:
 			m.set_shader_parameter("faces", load(DIR + "faces.png"))
 			m.set_shader_parameter("folds", load(DIR + "folds.png"))
 		mats[lod] = m
+	var used := {}
+	for w in who:
+		used[w] = true
 	for lod: String in ["near", "mid"]:
 		for i in (k.looks as Array).size():
+			if dir != DIR and not used.has(i):
+				(_live[lod] as Array).append(null)
+				continue
 			var mi := MultiMeshInstance3D.new()
 			mi.name = "%s_%s" % [lod, k.looks[i]]
-			mi.multimesh = _multi(load("%s%s_%d.res" % [DIR, k.looks[i], 0 if lod == "near" else 1]))
+			mi.multimesh = _multi(load("%s%s_%d.res" % [DIR if i < int(k.get("own", 1000)) else dir, k.looks[i], 0 if lod == "near" else 1]))
 			mi.material_override = mats[lod]
 			mi.visible = false
 			add_child(mi)
@@ -124,7 +145,8 @@ func _flags() -> void:
 		return
 	var m := ShaderMaterial.new()
 	m.shader = FLAG_SHADER
-	m.set_shader_parameter("bones", load(DIR + "bones.res"))
+	m.set_shader_parameter("bones", load(dir + "bones.res"))
+	m.set_shader_parameter("clips", (kit(dir).clips as Array).size())
 	m.set_shader_parameter("seconds", (mats.far as ShaderMaterial).get_shader_parameter("seconds"))
 	m.set_shader_parameter("designs", load(DIR + "flags.png"))
 	mats.flags = m
@@ -168,6 +190,17 @@ static func _flag_mesh() -> ArrayMesh:
 	return m
 
 
+## (v8.2) The cars near by, at most 6: where [x, y, z, speed], and which way [x, z, 0, 0].
+func cars(where: PackedVector4Array, way: PackedVector4Array) -> void:
+	var n := where.size()
+	where.resize(6)
+	way.resize(6)
+	for m: ShaderMaterial in mats.values():
+		m.set_shader_parameter("near_cars", n)
+		m.set_shader_parameter("cars", where)
+		m.set_shader_parameter("ways", way)
+
+
 ## The level of detail and how many come (LEVELS).
 func set_level(level: String) -> void:
 	_level = LEVELS.get(level, LEVELS.high)
@@ -176,9 +209,11 @@ func set_level(level: String) -> void:
 	mats.mid.set_shader_parameter("to", _level.mid)
 	mats.far.set_shader_parameter("from", _level.mid)
 	for mi: MultiMeshInstance3D in _live.near:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi != null:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi: MultiMeshInstance3D in _live.mid:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _level.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi != null:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _level.shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if has_node("flags"):
 		(get_node("flags") as Node3D).visible = level != "low"
 	if _share != float(_level.share):
@@ -205,6 +240,10 @@ func _sort() -> void:
 		var cell: Array = _cells[c]
 		cell[0] = (cell[0] as Vector3).min(p)
 		cell[1] = (cell[1] as Vector3).max(p)
+		if (int(r[14]) & 31) == WALK:   # (it goes to and fro along its -z)
+			var e := p - Vector3(r[2], r[6], r[10]) * WAY
+			cell[0] = (cell[0] as Vector3).min(e)
+			cell[1] = (cell[1] as Vector3).max(e)
 		var by: Dictionary = cell[2]
 		if not by.has(who[i]):
 			by[who[i]] = PackedFloat32Array()
@@ -225,6 +264,9 @@ func _sort() -> void:
 		mi.name = "far_%d_%d" % [a.x, a.y]
 		mi.multimesh = _multi(card)
 		_fill(mi.multimesh, far[a])
+		if reach > 0.0:
+			mi.multimesh.custom_aabb = mi.multimesh.custom_aabb.grow(WAY)
+			mi.visibility_range_end = reach + AREA * 0.5
 		mi.material_override = mats.far
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
@@ -303,6 +345,8 @@ func _put(lod: String, cells: Array) -> void:
 			by[look].append_array(cell[2][look])
 	for look in (_live[lod] as Array).size():
 		var mi: MultiMeshInstance3D = _live[lod][look]
+		if mi == null:
+			continue
 		mi.visible = by.has(look)
 		if not by.has(look):
 			continue

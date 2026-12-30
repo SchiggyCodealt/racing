@@ -18,3 +18,5 @@ native/src/*.os
 native/src/*.obj
 native/.sconsign*.dblite
 __pycache__/
+.land/
+__pycache__/

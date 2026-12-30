@@ -11,6 +11,12 @@ extends RefCounted
 ## them: each takes the car's share on dirt or packed snow times its `scale` (gravel a little
 ## more than dirt, sand and mud less; ice well under packed snow), so the cars keep their order
 ## and the "loose grip" upgrade works on all of them.
+## v8.2: all loose ground grips clearly better: dirt keeps 85 % of the asphalt grip (70 % before), gravel 87,
+## sand 75, mud 72, packed snow 70, ice 53 % for the Racer; the cars lost half of their gap to asphalt on dirt
+## and a third of it on snow, the three on racing tyres (Vortex, Apex, Sarthe) a third and a quarter (sim/cars.gd):
+## the order stays, and on the loose stages the Dune and the Quadra stay the quickest. No car grips better on any of them than on asphalt. The
+## brakes need less help there now (`brake` 1.05, ice 1.08; 1.12-1.34 before): with the better grip the Racer stops
+## about as short on dirt as on asphalt, and no car stops clearly shorter on any loose ground.
 ##
 ## Physics fields (sim/car.gd reads them per axle, blended where two surfaces meet):
 ##   grip       share of the asphalt grip kept on it, for a car without its own `car_grip`
@@ -79,13 +85,13 @@ const DEFS: Array[Dictionary] = [
 	},
 	{
 		id = "dirt", name = "Dirt",
-		grip = 0.7, car_grip = "dirt_grip", roll = 3.0, stiffness = 0.75, esc = 0.6, brake = 1.24, abs = 0.9, wall = 0.55,
+		grip = 0.85, car_grip = "dirt_grip", roll = 3.0, stiffness = 0.75, esc = 0.6, brake = 1.05, abs = 0.9, wall = 0.55,
 		road = "#8a6a48", rough = 0.95, bumps = 0.9, dust = "dust", marks = "#4a3524", grime = 1.0, lines = false,
 		tex = "loose", look = "earth", style = [1.0, 1.0, 0.0, 0.0], slot = 1,
 	},
 	{
 		id = "snow", name = "Packed snow",
-		grip = 0.5, car_grip = "snow_grip", roll = 2.2, stiffness = 0.8, esc = 0.6, brake = 1.28, abs = 0.9, wall = 0.45,
+		grip = 0.7, car_grip = "snow_grip", roll = 2.2, stiffness = 0.8, esc = 0.6, brake = 1.05, abs = 0.9, wall = 0.45,
 		road = "#ccd6e1", rough = 0.6, bumps = 0.25, dust = "snow", marks = "#8d9cae", grime = 0.85, lines = false,
 		spray = "#7d95b6", tex = "loose", look = "snow", style = [0.0, 0.0, 0.0, 0.0], slot = 2,
 	},
@@ -95,14 +101,14 @@ const DEFS: Array[Dictionary] = [
 	{
 		# a hard-packed gravel road: grey crushed stone, loose stones beside the wheel tracks
 		id = "gravel", name = "Gravel",
-		grip = 0.74, car_grip = "dirt_grip", scale = 1.06, roll = 2.4, stiffness = 0.8, esc = 0.65, brake = 1.2, abs = 0.9, wall = 0.6,
+		grip = 0.87, car_grip = "dirt_grip", scale = 1.02, roll = 2.4, stiffness = 0.8, esc = 0.65, brake = 1.05, abs = 0.9, wall = 0.6,
 		road = "#9b958a", rough = 0.93, bumps = 1.0, dust = "dust", marks = "#5d574c", grime = 0.45, lines = false,
 		spray = "#c3bdb0", tex = "gravel", look = "earth", style = [0.35, 0.75, 0.55, 0.0], slot = 1,
 	},
 	{
 		# soft desert sand: it drags hard, lets go early and slides wide
 		id = "sand", name = "Sand",
-		grip = 0.58, car_grip = "dirt_grip", scale = 0.84, roll = 4.4, stiffness = 0.68, esc = 0.5, brake = 1.34, abs = 0.9, wall = 0.75,
+		grip = 0.75, car_grip = "dirt_grip", scale = 0.88, roll = 4.4, stiffness = 0.68, esc = 0.5, brake = 1.05, abs = 0.9, wall = 0.75,
 		road = "#d8b87a", rough = 0.97, bumps = 0.6, dust = "dust", marks = "#a98650", grime = 0.25, lines = false,
 		spray = "#e6d2a2", tex = "sand", look = "earth", style = [0.0, 1.35, 0.25, 0.0], slot = 2,
 	},
@@ -110,14 +116,14 @@ const DEFS: Array[Dictionary] = [
 		# a frozen lake: bare ice, far less grip than packed snow, and it hardly drags; the snow banks
 		# along it grab a car harder than a barrier on tarmac does (wall: leaning on them never pays)
 		id = "ice", name = "Ice",
-		grip = 0.4, car_grip = "snow_grip", scale = 0.78, roll = 1.2, stiffness = 0.78, esc = 0.55, brake = 1.12, abs = 0.88, wall = 2.0, plan = 0.72,
+		grip = 0.53, car_grip = "snow_grip", scale = 0.76, roll = 1.2, stiffness = 0.78, esc = 0.55, brake = 1.08, abs = 0.88, wall = 2.0, plan = 0.72,
 		road = "#a9cbe0", rough = 0.14, bumps = 0.35, dust = "snow", marks = "#eef4f9", grime = 0.3, lines = false,
 		spray = "#d5e3f0", tex = "ice", look = "ice", style = [0.0, 0.0, 0.0, 0.0], slot = 1,
 	},
 	{
 		# deep wet mud: heavy going, long slides, and it ends up all over the car and the screen
 		id = "mud", name = "Mud",
-		grip = 0.55, car_grip = "dirt_grip", scale = 0.8, roll = 4.0, stiffness = 0.7, esc = 0.5, brake = 1.2, abs = 0.9, wall = 0.75,
+		grip = 0.72, car_grip = "dirt_grip", scale = 0.85, roll = 4.0, stiffness = 0.7, esc = 0.5, brake = 1.05, abs = 0.9, wall = 0.75,
 		road = "#553d29", rough = 0.62, bumps = 1.0, dust = "dust", throw = "clumps", marks = "#2c1e13", grime = 1.0, lines = false,
 		spray = "#4d3724", tex = "mud", look = "earth", style = [2.3, 1.6, 0.2, 0.75], slot = 2,
 	},

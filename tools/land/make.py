@@ -1,0 +1,59 @@
+"""make.py (v8.2): makes data/sites/<id>/ for the tracks with land of their own (docs/3d-offroad.md).
+
+  /opt/bpyenv/bin/python tools/land/make.py [track ...] [--from terrain|road|places|plants|solids|look|far|rocks]
+
+Steps, each reading what the ones before wrote: the roads as built (dump.gd, by Godot), terrain.py (ground, cover, spots),
+road_look.py (the racing line, for the ruts; the snow line), places.py (buildings), plants.py (trees, stones), and here the solids of
+both -> solids.json (sim/land.gd); then what the land's look needs: look.py (maps for the ground's shader), far.py (the land to the
+horizon), rocks.py (rock faces on the steep parts).
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import far  # noqa: E402
+import lib  # noqa: E402
+import look  # noqa: E402
+import places  # noqa: E402
+import plants  # noqa: E402
+import road_look  # noqa: E402
+import rocks  # noqa: E402
+import terrain  # noqa: E402
+
+GODOT = os.environ.get("GODOT", "/opt/godot/Godot_v4.7.2-stable_linux.x86_64")
+
+
+def solids(tid):
+    out = dict(round=[], box=[])
+    for part in ("places", "plants"):
+        p = lib.read(lib.work(tid, part + ".json"))
+        out["round"] += p["round"]
+        out["box"] += p["box"]
+    out["sig"] = hashlib.md5(json.dumps(out).encode()).hexdigest()[:6]
+    lib.write(lib.site(tid, "solids.json"), out)
+    return "%d round, %d boxes" % (len(out["round"]), len(out["box"]))
+
+
+STEPS = [("terrain", terrain.build), ("road", road_look.build), ("places", places.build), ("plants", plants.build), ("solids", solids),
+         ("look", look.build), ("far", far.build), ("rocks", rocks.build)]
+
+
+def main():
+    args = sys.argv[1:]
+    first = args.pop(args.index("--from") + 1) if "--from" in args else "terrain"
+    ids = [a for a in args if not a.startswith("--")] or lib.WILD
+    subprocess.run([GODOT, "--headless", "--path", lib.ROOT, "--script", "res://tools/land/dump.gd", "--", "track=" + ",".join(ids)],
+                   check=True, stdout=subprocess.DEVNULL)
+    names = [s[0] for s in STEPS]
+    for tid in ids:
+        for name, fn in STEPS[names.index(first):]:
+            t = time.time()
+            print("%-16s %-8s %s (%.1f s)" % (tid, name, fn(tid), time.time() - t), flush=True)
+
+
+if __name__ == "__main__":
+    main()

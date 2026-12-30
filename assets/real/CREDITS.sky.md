@@ -1,7 +1,24 @@
 # Sky and light of the realistic tracks
 
-| File | From | Author | Licence | Changed |
-|---|---|---|---|---|
-| `sky/riviera.hdr` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), Poly Haven | Greg Zaal and Jarod Guest | CC0 | upper half only, the sun taken out, brightness set to 1 on level ground, 4096 x 1024 (`tools/real/sky/make_sky.py`) |
+All from [Poly Haven](https://polyhaven.com) ("Pure Sky" editions), CC0. Changed by `tools/real/sky/make_sky.py`: the upper half only,
+the sun taken out, brightness set to 1 on level ground; the eleven of v8.2 also with the sun's height moved a little, rows closer at the horizon, smaller.
 
-Everything else (the haze, rain, snow, tunnel light) is made in the game's own shaders and code.
+| File | From | Author | Size |
+|---|---|---|---|
+| `sky/riviera.hdr` | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal and Jarod Guest | 4096 x 1024 |
+| `sky/alpine.hdr` (hairpin-valley) | [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) | Greg Zaal and Jarod Guest | 3072 x 640 |
+| `sky/pass.hdr` (mountain-pass) | [Kloppenheim 03](https://polyhaven.com/a/kloppenheim_03_puresky) | Greg Zaal and Jarod Guest | 3072 x 640 |
+| `sky/desert.hdr` (ramp-rally) | [Scythian Tombs](https://polyhaven.com/a/scythian_tombs_puresky) | Jarod Guest and Sergej Majboroda | 3072 x 640 |
+| `sky/canyon.hdr` (canyon-run) | [Evening Road 01](https://polyhaven.com/a/evening_road_01_puresky) | Jarod Guest and Sergej Majboroda | 3072 x 640 |
+| `sky/autumn.hdr` (forest-rally) | [Kloofendal 28d Misty](https://polyhaven.com/a/kloofendal_28d_misty_puresky) | Greg Zaal and Jenelle van Heerden | 1024 x 256 |
+| `sky/arctic.hdr` (northern-lights) | [Qwantani Moonrise](https://polyhaven.com/a/qwantani_moonrise_puresky) | Greg Zaal and Jarod Guest | 1536 x 384 |
+| `sky/highland.hdr` (summit-rush) | [Farm Field](https://polyhaven.com/a/farm_field_puresky) | Dimitrios Savva and Jarod Guest | 3072 x 640 |
+| `sky/pinewood.hdr` (pine-ridge) | [Sunflowers](https://polyhaven.com/a/sunflowers_puresky) | Jarod Guest and Sergej Majboroda | 3072 x 640 |
+| `sky/dunes.hdr` (dune-sea) | [Hilly Terrain 01](https://polyhaven.com/a/hilly_terrain_01_puresky) | Jarod Guest and Sergej Majboroda | 2560 x 512 |
+| `sky/frozen.hdr` (frozen-lake) | [Snow Field](https://polyhaven.com/a/snow_field_puresky) | Jarod Guest and Sergej Majboroda | 2048 x 512 |
+| `sky/jungle.hdr` (monsoon-trail) | [Overcast Soil](https://polyhaven.com/a/overcast_soil_puresky) | Jarod Guest and Sergej Majboroda | 2560 x 512 |
+
+Made by `tools/real/sky/make_air.py` from noise, no pictures: `sky/air_noise.png` (mist, cloud shadows, blowing sand, aurora) and
+`sky/puffs.png` (dust, computed as small clouds with the light that passes through them from three sides).
+
+Everything else (the haze, mist, rain, snow, leaves, stars, moon and northern lights, tunnel light) is made in the game's own shaders and code.

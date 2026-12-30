@@ -78,7 +78,7 @@ func add_pops(events: Array) -> void:
 		var kind := str(ev.get("kind", ""))
 		var pts := int(ev.get("points", 0))
 		pops.append({"text": str(ev.get("text", "")), "aside": "combo lost" if bool(ev.get("combo_lost", false)) else "", "points": pts,
-			"mult": int(ev.get("mult", 1)), "bad": pts < 0 or kind in ["wall", "respawn", "cone"], "t": POP_TIME})
+			"mult": int(ev.get("mult", 1)), "bad": pts < 0 or kind in ["wall", "respawn", "off", "back"], "t": POP_TIME})
 		while pops.size() > POP_MAX:
 			pops.pop_front()
 	queue_redraw()
@@ -115,7 +115,7 @@ func _draw() -> void:
 	if _open > 0.0 and not _live_was.is_empty():
 		var wall := String(_live_was.get("kind", "")) == "wall"
 		var pts := float(_live_was.get("points", 0.0))
-		var r := {"text": String(LIVE_NAMES.get(_live_was.get("kind", ""), "")), "me": true, "tone": UiStyle.BAD if wall else UiStyle.GOOD,
+		var r := {"text": "Crash" if bool(_live_was.get("solid", false)) else String(LIVE_NAMES.get(_live_was.get("kind", ""), "")), "me": true, "tone": UiStyle.BAD if wall else UiStyle.GOOD,
 			"value": (UiFormat.points(pts) if pts < 0.0 else "") if wall else "+" + UiFormat.points(pts)}
 		if not wall:
 			r.aside = "%.1f s" % float(_live_was.get("time", 0.0))

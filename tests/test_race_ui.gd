@@ -192,8 +192,25 @@ func _clock(t) -> void:
 	s.note = "Ghost off (G)"
 	hud.update(s, 0.016)
 	t.check(hud.clock.lines[2] == "Ghost off (G)", "a note under it")
+	# (v8.2) the seconds for being off the road, red beside the time
+	t.check(hud.clock.lines[3] == "", "nothing beside the time while you keep to the road")
+	s.merge({"penalty": 3.4167, "off": true}, true)
+	hud.update(s, 0.016)
+	var live: bool = hud.clock.lines[3] == "+3.4" and bool(hud.clock.get("_pen_live"))
+	s.penalty = 3.4834
+	hud.update(s, 0.016)
+	var up2 := hud.clock.lines[3]
+	s.off = false
+	hud.update(s, 0.016)
+	t.check(live and up2 == "+3.5" and hud.clock.lines[3] == "+3.5" and not bool(hud.clock.get("_pen_live")) and UiFormat.penalty(0.01) == "+0.1" and UiFormat.penalty(0.0) == "",
+		"off the road: +3.4 beside the time, counting (then +3.5); it stays when you are back on the road")
+	hud.blink()
+	var black: bool = (hud.get("_black") as ColorRect).visible and (hud.get("_black") as ColorRect).color.a == 1.0
+	for k in 40:
+		hud.update(s, 0.016)
+	t.check(black and not (hud.get("_black") as ColorRect).visible, "put back on the road: black, gone after %.2f s" % RaceHud.BLINK)
 	hud.new_race()
-	t.check(hud.clock.lines[1] == "" and hud.clock.lines[2] == "", "a new race forgets them")
+	t.check(hud.clock.lines[1] == "" and hud.clock.lines[2] == "" and hud.clock.lines[3] == "", "a new race forgets them")
 	(hh[0] as Control).free()
 
 
@@ -250,6 +267,12 @@ func _tower(t) -> void:
 	t.check(TimingTower.gap_text(0.004) == "+0.00" and TimingTower.gap_text(9.994) == "+9.99" and TimingTower.gap_text(12.34) == "+12.3" and
 		tower.lines == PackedStringArray(["1 BRA Leader", "2 VAN +2.56", "3 YOU +3.41", "4 PAR +1 lap", "5 REY +2 laps", "6 ACH OUT"]),
 		"gaps to the leader: +0.00, +9.99, +12.3 from ten seconds; under the flag of a long race the laps short: %s" % _join(tower.lines))
+	var pen := Fx.hud_grid()
+	pen.field.rows[1].pen = 2.35
+	pen.field.rows[2].pen = 12.0
+	hud.update(pen, 0.016)
+	t.check(tower.lines[1] == "2 VAN +2.56 (+2.4)" and tower.lines[2] == "3 YOU +3.41 (+12.0)" and tower.lines[0] == "1 BRA Leader", "(v8.2) the seconds for being off the road stand before the gap: %s" % _join(tower.lines))
+	hud.update(s, 0.016)
 	# you pass VAN: the rows swap by sliding, a green arrow on yours and a red one on VAN's
 	var rows: Array = (s.field.rows as Array).duplicate(true)
 	var mine: Dictionary = rows[2]
@@ -481,10 +504,13 @@ func _words(t) -> void:
 	b = ResultsPage.headline(s)
 	t.check(b.head == "2nd" and b.aside == "of 6 · Pro grid" and b.time == "2:31.450" and b.words == "Author medal" and _say(s).ends_with("You have every medal here."), "a grid race: 2ND of 6 · Pro grid, the time and its medal")
 	s = Fx.results_cup_race()
-	t.check(_say(s).begins_with("Race 2 of 4 in the Dirt and Snow Cup: +8 points.") and bool(ResultsPage.sentences(s)[0].strong) and _say(s).contains("26 cones knocked over: +13 s, in the time.") and _say(s).contains("Its ghost could not be saved."),
-		"a race of a cup says its points first; cones, and a ghost that wasn't saved")
-	s.cones = {"count": 1, "penalty": 0.5}
-	t.check(_say(s).contains("1 cone knocked over: +0.5 s, in the time."), "one cone")
+	t.check(_say(s).begins_with("Race 2 of 4 in the Dirt and Snow Cup: +8 points.") and bool(ResultsPage.sentences(s)[0].strong) and _say(s).contains("13.0 s of it for being off the road.") and ResultsPage.headline(s).pen == "+13.0" and _say(s).contains("Its ghost could not be saved."),
+		"a race of a cup says its points first; the seconds off the road, and a ghost that wasn't saved")
+	var rows := _table(s, "result")
+	t.check(rows[2].chip.text == "+13.0" and rows[2].chip.back == UiStyle.BAD and rows[4].chip.text == "+0.7" and not rows[1].has("chip") and not rows[3].has("chip"),
+		"(v8.2) the result's rows show them too, in red")
+	s.penalty = 0.0
+	t.check(not _say(s).contains("off the road") and not ResultsPage.headline(s).has("pen"), "none: nothing said")
 	s = Fx.results_endurance()
 	b = ResultsPage.headline(s)
 	t.check(b.head == "9th" and b.words == "20 laps" and not b.has("medal"), "an endurance race: the place and the laps")

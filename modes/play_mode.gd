@@ -95,6 +95,8 @@ const RESPAWN_AHEAD := 6 # samples a respawned car is moved past its checkpoint 
 const MUSIC_DB := -3.0 # (v6.12) the race music's level against the menu's
 const FINISH_DUCK_DB := -8.0 # the music under the results and in the pause
 const RESULTS_AT := 1.0 # (v7.1) s after the finish: the results
+const BESIDE := 3.0 # m inside the road's edge from which on the things beside it hear of a car (v8.2)
+const CONE_DB := -13.0 # dB, a cone knocked over: softer than a wall
 const STINGER_AT := 0.9 # s after the finish sound: the medal or best-time stinger
 
 ## The app shows the race HUD for this mode.
@@ -184,9 +186,9 @@ var sector_top := PackedFloat64Array()
 var sector_cells: Array = []
 var sector_hold := -1.0
 var sectors_saved := true
-## (v6.27) the cones along a track without barriers (sim/cones.gd; null on a track with walls), one set
-## for every car of the race: a knocked cone stays down until a restart and costs the car that knocked
-## it Cones.PENALTY s (RaceState.penalize); the world (world/track_mesh.gd) throws it aside
+## (v6.27) the cones at the sharp corners of a track with open edges (sim/cones.gd; null on the others), one
+## set for every car of the race: a knocked cone stays down until a restart and costs nothing (v8.2); the
+## world (world/track_mesh.gd) throws it aside
 var cones: Cones = null
 ## Physics steps and wall-clock time spent in them (the e2e runs measure the script cost).
 var steps_run := 0
@@ -620,7 +622,10 @@ func _race_step(dt: float) -> void:
 	else:
 		c = _drive(dt)
 	car.step(track, c, dt)
-	_cone_hits(car, race, driver == "human")
+	_beside(car)
+	if car.put_back:
+		_was_put_back()
+	_cone_hits(car, true)
 	if phase == "race":
 		var events := race.update(car, dt)
 		if score != null:
@@ -640,7 +645,11 @@ func _race_step(dt: float) -> void:
 		var grace: RaceState = ghost.race
 		var gc: Car.Controls = roll_out(gcar, track, _coast) if grace.finished else ghost.ai.call("drive", track, gcar, grace)
 		gcar.step(track, gc, dt)
-		_cone_hits(gcar, grace, false, ghost.cones)
+		_beside(gcar)
+		if gcar.put_back:
+			_store_pose(_prev.ghost, gcar)
+			ghost_model.reset_effects()
+		_cone_hits(gcar, false, ghost.cones)
 		grace.update(gcar, dt)
 		my_marks.note(car.prog, race_step * STEP)
 		ai_marks.note(gcar.prog, race_step * STEP)
@@ -650,38 +659,54 @@ func _race_step(dt: float) -> void:
 			_store_pose(_prev.ghost, gcar)
 
 
-## (v6.27) The cones car `c` knocked over in its last step: each costs its race Cones.PENALTY s (none
-## once it has finished) and the world throws it aside (unless it is down already). `mine`: the player's
-## car, which gets the style score's event (a popup "Cone +0.5 s") and a knock. `own`: the car's own
-## cones instead of the race's (the AI ghost's).
-func _cone_hits(c: Car, r: RaceState, mine: bool, own: Cones = null) -> void:
+## (v8.2) After a step of car `c`: near the edge of a road with open land beside it, or out on it, what gives
+## way there (bushes, signs, fences: TrackMesh.touchers) hears where the car is.
+func _beside(c: Car) -> void:
+	if not track.open_edges or absf(c.lat) < c._hw - BESIDE or c.y - c.ground_y > 1.0:
+		return
+	var tn: Object = app.world.track_node
+	if tn != null:
+		tn.call("touch", Vector3(c.x, c.y, c.z), Vector3(c.vx, c.vy, c.vz))
+
+
+## (v8.2) The main car went past the open land or behind a barrier and stands on the road again (Car.put_back):
+## a cut for the camera, a short fade from black, the respawn's sound.
+func _was_put_back() -> void:
+	_store_pose(_prev.car, car)
+	model.reset_effects()
+	camera.snap(car, track)
+	if grime != null:
+		grime.clear()
+	if car_audio != null:
+		car_audio.reset()
+	app.audio.play("respawn")
+	if phase != "race":
+		return
+	app.ui.hud.blink()
+	if score == null: # (else the style score's popup says it)
+		note = {"t": NOTE_TIME, "text": "Put back on the road"}
+
+
+## (v6.27) The cones car `c` knocked over in its last step: the world throws them aside (unless they are down
+## already), with a soft knock when it is the main car's (`mine`; v8.2: that is all, they cost nothing). `own`:
+## the car's own cones instead of the race's (the AI ghost's).
+func _cone_hits(c: Car, mine: bool, own: Cones = null) -> void:
 	var pool: Cones = own if own != null else cones
 	if pool == null:
 		return
 	var ks := pool.hit(c)
 	if ks.is_empty():
 		return
-	var was_on := not r.finished
 	var tn: Object = app.world.track_node
-	for k in ks:
-		r.penalize(Cones.PENALTY)
-		if tn != null:
+	if tn != null:
+		for k in ks:
 			tn.call("knock_cone", k, c.vx, c.vz)
-	if mine and was_on:
-		_cone_score(ks.size())
+	if mine:
+		_cone_sound()
 
 
-## (v6.27) The player knocked `count` cones over: the style score's event (the run is no longer clean;
-## its popup says "Cone +0.5 s") and a knock.
-func _cone_score(count: int) -> void:
-	if score != null:
-		_add_score_events(score.cones(count, count * Cones.PENALTY))
-	app.audio.play("hit_light", {"db": -6.0})
-
-
-## "0.5", "1", "1.5": a penalty in seconds, short.
-static func _secs(v: float) -> String:
-	return str(snappedf(v, 0.1)).trim_suffix(".0")
+func _cone_sound() -> void:
+	app.audio.play("hit_light", {"db": CONE_DB})
 
 
 ## The main car's controls for this step: the player's input (watch_mode.gd: the AI).
@@ -729,7 +754,7 @@ func _on_finish() -> void:
 		s.score = _score_state(false)
 		_tops_payout(s.payout, _save_sectors())
 	elif driver == "human":
-		var is_record := SaveData.submit_record(track.id, car_def.id, t, race.splits, levels)
+		var is_record := SaveData.submit_record(track.id, car_def.id, t, race.splits, levels, race.penalty)
 		var prev: Variant = record.get("time")
 		s.medal = _medal_line(t, prev)
 		if is_record:
@@ -760,8 +785,8 @@ func _on_finish() -> void:
 		s.medal = _medal_line(t, null)
 		if not record.is_empty():
 			s.best = {"car": car_def.name, "time": record.time}
-	if cones != null: # (v6.27: how many the run knocked over and the time they added, which is in the time)
-		s.cones = {"count": race.penalties, "penalty": race.penalty}
+	if race.penalty > 0.0: # (v8.2: what being off the road added; it is in the time)
+		s.penalty = race.penalty
 	s.buttons = result_buttons(s)
 	finish_state = s
 	app.ui.race.open_results(s, _results_wait())
@@ -1171,6 +1196,8 @@ func _render_hud(dt: float) -> void:
 		say = note.text
 	var s := {
 		"time": race.finish_time if race.finished else race.time,
+		"penalty": race.penalty, # (v8.2: what being off the road has added, and whether it is adding now)
+		"off": race.off > RaceState.OFF_FREE and not race.finished,
 		"lap": race.lap(),
 		"laps": race.laps,
 		"sprint": not track.closed,

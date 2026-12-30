@@ -94,6 +94,7 @@ var max_frame := 0.1
 var _build_task := -1
 var _build_for: BuiltTrack = null
 var _build_node: Node3D = null
+var _shaders: Array[Resource] = [] # (v8.2) see _hold_shaders()
 var _want_track: BuiltTrack = null
 var _dialog: FileDialog = null
 var _dialog_open := false
@@ -110,6 +111,7 @@ func _ready() -> void:
 	if World.Themes.QUALITY.has(str(options.get("gfx", ""))):
 		forced_quality = str(options.gfx)
 
+	_hold_shaders("res://world")
 	input = GameInput.new()
 	input.name = "GameInput"
 	add_child(input)
@@ -751,6 +753,18 @@ func _poll_build() -> void:
 		_finish_build_task()
 		if _want_track != null and world.track != _want_track and mode == menu_mode:
 			show_track_async(_want_track)
+
+
+## (v8.2) Loads the shaders under `dir` and keeps them. A worker thread's load() of a shader that includes another
+## file (#include) comes back only after the main loop has gone round: a race started while its track was being built,
+## which waits in _finish_build_task, froze the game. (All of them: some 10 ms; the driver compiles them when they are
+## drawn, as before.)
+func _hold_shaders(dir: String) -> void:
+	for f: String in ResourceLoader.list_directory(dir):
+		if f.ends_with("/"):
+			_hold_shaders(dir.path_join(f.trim_suffix("/")))
+		elif f.get_extension() == "gdshader":
+			_shaders.append(load(dir.path_join(f)))
 
 
 ## Wait for the build task (if any) and show its track when it is still the one wanted.

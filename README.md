@@ -132,7 +132,8 @@ spoils the clean-driving combo; knocked cones fly off and stay down until a rest
 were trained again without walls to lean on, and the medal times measured again. The checkpoint gates are gone (only
 the start and finish gates stand; the checkpoints still count, and their split times read "SPLIT 1", "SPLIT 2") and
 so is the CP counter; the **minimap** moved to the **top left**, under the lap plate, and the field race's **timing
-tower** to the **top right**, above your place, best time and medal (see [Cones and run-off](#cones-and-run-off)).
+tower** to the **top right**, above your place, best time and medal (version 8.2.0 replaced
+the run-off and the cones by open land, see [Off the road](#off-the-road)).
 
 Version 6.28.0 adds three **real grand-prix circuits** as tracks 20 to 22, traced from the real ones at their real
 lengths: **Monaco** (3.35 km, between walls through a pastel harbour town, up to the Casino and round the tightest
@@ -404,7 +405,7 @@ On the right are how the race stands and every key for driving, so you don't hav
 
 A second after the finish the results come up (Enter or Esc brings them at once). Big is what counts: your **time**, your
 **place** in a grid race, **You win** or **You lose** in a duel. Under it are the medal, **New best** when it is one, and in
-a sentence or two what comes next: how far the next medal is, the track you have just opened, the cones you knocked over,
+a sentence or two what comes next: how far the next medal is, the track you have just opened, what being off the road cost,
 new sector records. The tables on the right have the rest; **Tab** (**RB** on a gamepad) goes from one to the next:
 
 - **Earned**: what each medal, win, place and top-10 time and the score paid, and what you have now.
@@ -444,32 +445,29 @@ There are nine cars. Each handles differently and has its own best times, ghosts
   points easily; on dirt and snow it keeps a little more grip than the Racer.
 - **Dune** (green): an open buggy on big tyres. Soft and forgiving: strong grip in slow corners, traction on all
   four wheels, gentle slides that are easy to catch and soft landings, but the lowest top speed, so it is the slowest
-  car on tarmac. On dirt it keeps far more grip than any other car (97 % of it; 72 % on snow, where only the Quadra
-  keeps more), which makes it the quickest car on Forest Rally, Hairpin Valley, Canyon Run and the mud stage (Monsoon
-  Trail), and second to the Quadra on the sand stage (Dune Sea). It is the easiest car to drive cleanly.
+  car on tarmac. On dirt it keeps more grip than any other car (99 % of it; 82 % on snow, where only the Quadra
+  keeps more), which makes it the quickest car on Forest Rally and the mud stage (Monsoon Trail), and second to the Quadra
+  on the ice stage (Frozen Lake). It is the easiest car to drive cleanly.
 - **Vortex** (orange): a mid-engine hypercar. The most power, the highest top speed of the first eight cars and strong grip at
   speed, but light and twitchy at the limit, and its nitro tank lasts only 3 s. In the medal autopilot's hands it is
   third, behind the Sarthe and the Apex, on most tracks with little or no loose road, second to the Sarthe on Banked
-  Speedway and the quickest on Mountain Pass (by 0.1 s); on dirt and snow it keeps little of its grip. In your hands it rewards precise driving.
+  Speedway ; on dirt and snow it keeps little of its grip. In your hands it rewards precise driving.
 - **Apex** (white and red, version 6.22.0): an open-wheel formula car with front and rear wings, the dearest
   car until the Sarthe ($40,000). At 780 kg it is the lightest, with the most grip (2.05 g in a slow corner), the shortest braking
   (20.7 m from 100 km/h) and the sharpest steering, and its wings press it onto the road harder the faster it goes
   (2.42 g on a 120 m circle, where the next best car holds 1.75 g). Off the line its rear tyres are already at their
   limit, so its nitro is for the straights: from 150 km/h three seconds of it add 20 km/h.
   Its top speed is middling (the wings drag), so the Vortex still beats it on Banked Speedway. It has rear-wheel
-  drive and slick tyres: on dirt and snow it keeps the least grip of all (45 % and 34 %) and needs 7 s to reach
-  100 km/h on dirt. In the medal autopilot's hands it is the quickest car on Technical Trial, Coastal GP and Lighthouse
-  Bay (by 1 to 6 %), second to the Sarthe on the other all-asphalt tracks but Banked Speedway, and the slowest on Forest
-  Rally, Summit Rush, Pine Ridge and Dune Sea, 21 to 24 % behind.
+  drive and slick tyres: on dirt and snow it keeps the least grip of all (63 % and 51 %). In the medal autopilot's hands it is the quickest car on Technical Trial, Coastal GP and Lighthouse
+  Bay (by 1 to 6 %), second to the Sarthe on the other all-asphalt tracks but Banked Speedway, and well behind the
+  Quadra and the Dune where the ground is loose.
 - **Quadra** (white and yellow, version 6.24.0): a boxy 1980s rally coupe in the style of the Group B cars: slab
   sides, box wheel arches, a big wing on the boot lid and four rally lamps on the air dam. All four wheels are
   driven, half the drive to each axle, by a five-cylinder turbo with short gears, so it claws out of slow corners on
-  any ground and only the Kestrel launches harder. It keeps 84 % of its grip on dirt and 82 % on snow, the most of
+  any ground and only the Kestrel launches harder. It keeps 92 % of its grip on dirt and 88 % on snow, the most of
   any car there, stops the shortest on snow and lands jumps softly. It is draggy and its top speed is low
   (244.9 km/h), and with all-wheel drive it pulls itself straight, so drifts are short. In the medal autopilot's hands
-  it is the quickest car on Ramp Rally, Northern Lights, Summit Rush, Pine Ridge, Dune Sea and Frozen Lake (by 2 to
-  7 %) and second to the Dune on Forest Rally (since version 6.27.0, without the barriers to lean on, the Dune is
-  quicker on Hairpin Valley and Monsoon Trail too); on the all-asphalt tracks it is about level with the Racer on the
+  it is the quickest car on most tracks with loose ground, second to the Dune on Forest Rally; on the all-asphalt tracks it is about level with the Racer on the
   twisty ones and seventh or eighth of the nine overall. It costs $26,000.
 - **Sarthe** (black and lime, version 6.29.0): a closed-cockpit Le Mans prototype, named after the French region
   where the 24-hour race is run; its own design, with no badges of a real make. Long, low and wide, with tall front
@@ -478,10 +476,10 @@ There are nine cars. Each handles differently and has its own best times, ghosts
   reaches 200 km/h quicker than any other car (5.82 s) and its boost lasts 6 s, as long as the Thunder's. Its wings
   press it down harder the faster it goes (2.34 g on the 120 m circle, second only to the Apex), and it stops almost
   as short (23.7 m from 100 km/h). It is long, so it is slow to turn into hairpins, and on its slick tyres it keeps
-  half its grip on dirt and 38 % on snow. In the medal autopilot's hands it is the quickest car on eight tracks
+  two thirds of its grip on dirt and 54 % on snow. In the medal autopilot's hands it is the quickest car on eight tracks
   (Rookie Oval, Banked Speedway, Grand Marathon, Night Highway, Seaside Stunts and the three grand-prix circuits) by
-  1 to 2.7 %, second to the Apex on the other three all-asphalt tracks and to the Dune on Canyon Run, and sixth to
-  ninth on the tracks with the most loose road (last on Northern Lights, 31 % behind the Quadra). It costs $50,000,
+  1 to 2.7 %, second to the Apex on the other three all-asphalt tracks, and in the middle or behind on the tracks
+  with the most loose road. It costs $50,000,
   the dearest car.
 
 | Car | Mass | 0-100 km/h | 0-200 km/h (with nitro) | Top speed (with nitro) | Nitro tank | 100-0 km/h | Cornering grip, 30 m / 120 m circle | Drift held |
@@ -949,7 +947,7 @@ Levels 1-3 each add the part's full step (as in versions 6.11-6.15, exactly); le
 | **Engine** | +5 % power: about 4-8 % quicker to 200 km/h and 1-2 % more top speed per level; level 10 +32.5 % | 0-200 km/h 9.78 → 8.33 → 7.22 s, top speed 277.7 → 289.5 → 297.2 km/h |
 | **Tyres** | +4 % grip on asphalt: about 3-5 % more cornering grip per level, slightly shorter stops (the grip on dirt and snow is the loose grip part's); level 10 +26 % | 1.68 / 1.58 g → 1.89 / 1.73 g → 2.13 / 1.83 g on the 30 m / 120 m circles |
 | **Nitro** | +10 % on the tank's length and +10 % refill from points per level; level 10 +65 % | 5.0 → 6.5 → 8.25 s of nitro, 145 → 223 → 326 m covered on one tank |
-| **Loose grip** | +5 % grip on dirt and snow per level, never above the car's grip on asphalt; level 10 +32.5 % | about +15 % and +33 % on dirt and snow (1.15 → 1.32 → 1.52 g on dirt); the Dune, which already keeps 97 % of its grip on dirt, gains 2 % there at any level and 15 % / 33 % on snow |
+| **Loose grip** | (8.2.0) takes back 10 % per level of the grip the car loses on dirt and snow, never above its grip on asphalt; level 10 65 % | 1.40 → 1.49 → 1.58 g on dirt, 1.15 → 1.30 → 1.49 g on snow; the more a car loses there the more it gains (the Apex 1.17 → 1.40 → 1.74 g on dirt); the Dune, which already keeps 99 % on dirt, gains on snow only |
 | **Weight** (6.21.0) | -3 % weight per level (the yaw inertia with it, so the car turns in as before); level 10 -19.5 %. Nothing else is changed: the same engine, brakes, nitro and wings move less car | 1,250 → 1,137 → 1,006 kg; alone: 0-200 km/h 9.78 → 8.93 → 7.98 s, 100-0 km/h in 30.7 → 28.9 → 26.9 m, the nitro's 0-200 km/h 7.57 → 6.80 → 6.00 s; cornering grip and top speed stay within 1 % |
 
 The numbers are measured with the game's own physics (`tools/upgrades.gd`, see [Tests and tools](#tests-and-tools)).
@@ -1359,7 +1357,8 @@ gearing, tyres, downforce, brakes and steering. In plain words, the physics (`si
   throttle settles at about 90 km/h. Walls don't bounce you back across the road, and the car lines up
   with the wall as it slides. Pinned nose-first against a wall, full throttle with the wheels turned away
   slides it off within about 2 s; at part throttle a steep nose-in needs reversing (or Enter). Hits throw
-  sparks and give the camera a short shake. Every car has the same size for collisions and the same walls.
+  sparks and give the camera a short shake. Every car has the same size for collisions and the same walls. On the
+  tracks with loose ground trees, rocks and houses beside the road stop a car in the same way (version 8.2.0).
 
 The physics runs at a fixed 60 steps per second everywhere (the screen draws the cars in between steps), so
 it doesn't depend on the frame rate, and an AI trained at Max speed drives exactly the same when you watch it.
@@ -1371,7 +1370,7 @@ the three tracks of version 6.4.0 are mostly dirt or snow. The four rally stages
 surfaces, **gravel**, **sand**, **ice** and **mud** (see [The rally surfaces](#the-rally-surfaces-version-6230)
 below).
 You see them coming: a brown gravel road or a white one of packed snow, no painted lines or kerbs, and (since
-version 6.27.0) cones and a run-off alongside instead of muddy or snow-crusted barriers. You also feel them:
+version 8.2.0) open land you can drive on beside it instead of barriers. You also feel them:
 
 | The Dune jumping on Ramp Rally's dirt | The Racer sliding on Hairpin Valley's packed snow |
 | --- | --- |
@@ -1380,28 +1379,30 @@ version 6.27.0) cones and a run-off alongside instead of muddy or snow-crusted b
 | Surface | Grip | Rolling resistance | Slides | Where |
 | --- | --- | --- | --- | --- |
 | Asphalt | all of it | normal | as before | every track |
-| Dirt | 45-97 % of the car's tarmac grip, depending on the car | 3 × asphalt | start sooner and are easier to hold | Forest Rally (88 % of a lap), Ramp Rally (47 %), Summit Rush (30 %), Canyon Run (14 %), Mountain Pass (11 %) |
-| Packed snow | 34-72 % | 2.2 × asphalt | as on dirt, on even less grip | Northern Lights (79 %), Frozen Lake (31 %), Hairpin Valley (27 %), Summit Rush (21 %), Mountain Pass (19 %) |
-| Gravel (6.23.0) | 48-100 % | 2.4 × asphalt | as on dirt, with a little more grip | Pine Ridge (85 %), Dune Sea (19 %), Monsoon Trail (18 %) |
-| Sand (6.23.0) | 38-81 % | 4.4 × asphalt | long and slow: the sand drags the car down | Dune Sea (68 %) |
-| Ice (6.23.0) | 27-56 % | 1.2 × asphalt | start at once and go on and on | Frozen Lake (54 %) |
-| Mud (6.23.0) | 36-78 % | 4 × asphalt | as on sand, on a narrower road | Monsoon Trail (67 %) |
+| Dirt | 63-99 % of the car's tarmac grip, depending on the car | 3 × asphalt | start sooner and are easier to hold | Forest Rally (88 % of a lap), Ramp Rally (47 %), Summit Rush (30 %), Canyon Run (14 %), Mountain Pass (11 %) |
+| Packed snow | 50-88 % | 2.2 × asphalt | as on dirt, on even less grip | Northern Lights (79 %), Frozen Lake (31 %), Hairpin Valley (27 %), Summit Rush (21 %), Mountain Pass (19 %) |
+| Gravel (6.23.0) | 64-100 % | 2.4 × asphalt | as on dirt, with a little more grip | Pine Ridge (85 %), Dune Sea (19 %), Monsoon Trail (18 %) |
+| Sand (6.23.0) | 55-87 % | 4.4 × asphalt | long and slow: the sand drags the car down | Dune Sea (68 %) |
+| Ice (6.23.0) | 38-67 % | 1.2 × asphalt | start at once and go on and on | Frozen Lake (54 %) |
+| Mud (6.23.0) | 54-84 % | 4 × asphalt | as on sand, on a narrower road | Monsoon Trail (67 %) |
 
-Since version 6.10.0 the brakes do more on loose ground (dirt × 1.24, snow × 1.28) with a gentler anti-lock limit, and
-the barriers along it are slidier (wall friction × 0.55 on dirt, × 0.45 on snow).
+Version 8.2.0 made **all loose ground clearly less slippery**: the Racer keeps 85 % of its grip on dirt (70 % before), 87 on
+gravel, 75 on sand, 72 on mud, 70 on packed snow (55) and 53 on ice (43). The three cars on racing tyres (Vortex, Apex,
+Sarthe) gained a little less, so the Dune and the Quadra stay the quickest where the ground is loose, and nothing grips
+better than asphalt. The barriers along loose ground are slidier (wall friction × 0.55 on dirt, × 0.45 on snow).
 
 #### The rally surfaces (version 6.23.0)
 
 | Surface | What you see | Grip kept (Racer / Dune / Apex) | Brakes | Barriers |
 | --- | --- | --- | --- | --- |
-| **Gravel** | grey crushed stone with loose stones of many shades, pale dust behind the car | 74 / 100 / 48 % | × 1.2 | slidier (friction × 0.6) |
-| **Sand** | pale, soft sand with deep wheel ruts, a sand-coloured plume behind the car | 59 / 81 / 38 % | × 1.34 | a little slidier (× 0.75) |
-| **Ice** | clear blue ice with white cracks, dark deep patches and snow blown over it, shiny in the light; the lanes scuffed dull | 43 / 56 / 27 % | × 1.12 | snow banks that grab the car (× 2) |
-| **Mud** | dark, wet earth with ruts and puddles; clumps fly up and the car and the screen get dirty | 56 / 78 / 36 % | × 1.2 | a little slidier (× 0.75) |
+| **Gravel** | grey crushed stone with loose stones of many shades, pale dust behind the car | 87 / 100 / 64 % | × 1.05 | slidier (friction × 0.6) |
+| **Sand** | pale, soft sand with deep wheel ruts, a sand-coloured plume behind the car | 75 / 87 / 55 % | × 1.05 | a little slidier (× 0.75) |
+| **Ice** | clear blue ice with white cracks, dark deep patches and snow blown over it, shiny in the light; the lanes scuffed dull | 53 / 62 / 38 % | × 1.08 | snow banks that grab the car (× 2) |
+| **Mud** | dark, wet earth with ruts and puddles; clumps fly up and the car and the screen get dirty | 72 / 84 / 54 % | × 1.05 | a little slidier (× 0.75) |
 
-- A car has **no grip number of its own** for them: gravel, sand and mud take the car's share on dirt (× 1.06, × 0.84
-  and × 0.8), ice its share on packed snow (× 0.78). So the cars keep their order, the **Dune** is the car for all
-  four (the quickest on every stage), and the **loose grip** upgrade works on all of them.
+- A car has **no grip number of its own** for them: gravel, sand and mud take the car's share on dirt (× 1.02, × 0.88
+  and × 0.85), ice its share on packed snow (× 0.76). So the cars keep their order, the **Dune** and the **Quadra** are the
+  cars for them, and the **loose grip** upgrade works on all of them.
 - **Sand and mud drag**: rolling resistance is 4.4 × and 4 × that of asphalt, so every car is slower to speed up, has
   a lower top speed and slows down by itself when you lift. **Ice hardly drags at all** (1.2 ×): only the brakes and
   the little grip there is slow the car, so brake early and steer with the throttle.
@@ -1425,16 +1426,14 @@ How the physics handles it (`sim/surfaces.gd` holds the table, `sim/car.gd` uses
 - The front and rear tyres each feel the road under them, and the change from one surface to the next is **blended
   over about 10 m**: the grip never jumps, and on the way onto dirt the front tyres lose grip a moment before the rear.
 - **Brakes on loose ground (version 6.10.0).** Braking used to lock up and run wide there: in a curve most cars spun
-  when braking hard on snow. Now the brakes press harder (× 1.24 on dirt, × 1.28 on snow) while an anti-lock limit
+  when braking hard on snow. Now the brakes press harder (× 1.05 since version 8.2.0) while an anti-lock limit
   keeps the tyres just short of locking (90 % of their grip instead of 97 %), and a braked front tyre keeps more of
-  its cornering grip (a friction ellipse instead of a circle). Every car stops 12-14 % shorter from 100 km/h on dirt
-  and 15 % shorter on snow, and braking flat out in a 120 m curve from 0.45 g leaves at most 2.5° of sideslip. The
-  cars keep their order: the Dune stops shortest on snow and, with the Kestrel, on dirt; the Thunder and Vortex
-  longest. On dirt the Racer, Kestrel, Drifter and Dune now stop about as short as on asphalt (the dirt's rolling drag
-  helps the brakes); snow is still longer for every car but the Dune.
+  its cornering grip (a friction ellipse instead of a circle), so braking flat out in a 120 m curve from 0.45 g leaves
+  at most 2° of sideslip. Most cars stop about as short on dirt as on asphalt (the dirt's rolling drag helps the
+  brakes), none clearly shorter; snow is longer for all but the Quadra and the Dune.
 - **Walls along loose ground (version 6.10.0)** are slidier: the friction of a wall hit and of rubbing along it is ×
   0.55 on dirt and × 0.45 on snow (the speed going into the wall still goes). Scraping a wall at 108 km/h for 2 s, the
-  Racer loses 11.3 m/s on asphalt, 7.1 on dirt and 5.4 on snow. Walls still cost time: the medal autopilot's lap beats
+  Racer loses 11.3 m/s on asphalt, 8.6 on dirt and 6.2 on snow. Walls still cost time: the medal autopilot's lap beats
   never braking (riding the walls) on every dirt and snow track with the Racer (see Known limits in `HANDOFF.md` for
   the Vortex and Thunder on Northern Lights).
 
@@ -1442,15 +1441,15 @@ What that does to each car (measured with `tools/car_stats.gd --surface=dirt` an
 
 | Car | Grip kept on dirt / snow | 100-0 km/h: asphalt / dirt / snow | Cornering grip on a 30 m circle: asphalt / dirt / snow | Top speed: dirt / snow (asphalt) | Drift held on dirt / snow |
 | --- | --- | --- | --- | --- | --- |
-| Racer | 70 % / 55 % | 30.7 / 29.8 / 36.6 m (6.9.0: 34.0 / 43.0) | 1.68 / 1.15 / 0.91 g | 266.7 / 271.1 km/h (277.7) | 1.08 / 1.47 s |
-| Kestrel | 72 % / 58 % | 27.7 / 27.3 / 32.8 m (31.2 / 38.5) | 1.78 / 1.26 / 1.02 g | 225.9 / 227.6 km/h (230.2) | 0.93 / 1.13 s |
-| Thunder | 62 % / 48 % | 33.8 / 37.7 / 47.1 m (43.0 / 55.2) | 1.47 / 0.90 / 0.68 g | 294.0 / 301.3 km/h (312.7) | 2.42 / 0.90 s |
-| Drifter | 74 % / 60 % | 33.1 / 30.0 / 34.5 m (34.8 / 40.5) | 1.59 / 1.15 / 0.93 g | 256.7 / 259.7 km/h (264.3) | 2.95 / 4.00 s |
-| Dune | 97 % / 72 % | 31.7 / 27.4 / 28.7 m (31.2 / 33.8) | 1.71 / 1.63 / 1.21 g | 217.6 / 219.5 km/h (222.4) | 0.58 / 0.63 s |
-| Vortex | 55 % / 42 % | 28.8 / 37.2 / 47.1 m (42.4 / 55.2) | 1.68 / 0.89 / 0.67 g | 315.8 / 320.3 km/h (321.4) | 3.10 / 3.35 s |
-| Apex (6.22.0) | 45 % / 34 % | 20.7 / 37.9 / 48.3 m | 2.05 / 0.79 / 0.58 g | 268.5 / 274.7 km/h (283.9) | none (the test driver can't hold one) |
-| Quadra (6.24.0) | 84 % / 82 % | 31.2 / 27.6 / 27.3 m | 1.62 / 1.33 / 1.30 g | 238.1 / 240.8 km/h (244.9) | 0.92 / 0.93 s |
-| Sarthe (6.29.0) | 50 % / 38 % | 23.7 / 37.8 / 48.1 m | 1.86 / 0.86 / 0.65 g | 309.2 / 319.5 km/h (335.9) | 0.73 s / none |
+| Racer | 85 % / 70 % | 30.7 / 30.6 / 35.1 m | 1.68 / 1.40 / 1.15 g | 266.7 / 271.1 km/h (277.7) | 0.90 / 1.12 s |
+| Kestrel | 86 % / 72 % | 27.7 / 27.8 / 32.2 m | 1.78 / 1.51 / 1.27 g | 225.9 / 227.6 km/h (230.2) | 0.83 / 0.93 s |
+| Thunder | 81 % / 66 % | 33.8 / 34.4 / 42.3 m | 1.47 / 1.17 / 0.94 g | 294.0 / 301.3 km/h (312.7) | 1.52 / 2.40 s |
+| Drifter | 87 % / 74 % | 33.1 / 32.8 / 34.6 m | 1.59 / 1.35 / 1.15 g | 256.7 / 259.7 km/h (264.3) | 1.92 / 3.03 s |
+| Dune | 99 % / 82 % | 31.7 / 30.6 / 32.2 m | 1.71 / 1.66 / 1.37 g | 217.6 / 219.5 km/h (222.4) | 0.57 / 0.55 s |
+| Vortex | 70 % / 56 % | 28.8 / 34.7 / 42.9 m | 1.68 / 1.14 / 0.92 g | 315.8 / 320.3 km/h (321.4) | 2.00 / 2.98 s |
+| Apex (6.22.0) | 63 % / 51 % | 20.7 / 32.3 / 40.2 m | 2.05 / 1.17 / 0.91 g | 268.5 / 274.7 km/h (283.9) | 1.10 s / none |
+| Quadra (6.24.0) | 92 % / 88 % | 31.2 / 30.5 / 31.0 m | 1.62 / 1.46 / 1.38 g | 238.1 / 240.8 km/h (244.9) | 0.72 / 0.90 s |
+| Sarthe (6.29.0) | 67 % / 54 % | 23.7 / 33.5 / 42.0 m | 1.86 / 1.16 / 0.92 g | 309.2 / 319.5 km/h (335.9) | 1.57 / 0.72 s |
 
 Why these tracks:
 
@@ -1529,36 +1528,30 @@ little easier or harder to beat now), and so do tracks opened and rewards paid. 
 (Mostly faster: braking later and sliding along walls saves time. The Dune, which already braked best on loose
 ground, gains little, and its fastest autopilot run came out up to 2 s slower on four tracks.)
 
-### Cones and run-off
+### Off the road
 
-Since version 6.27.0 the eleven tracks with loose ground (every track with dirt, snow, gravel, sand, ice or mud:
-Hairpin Valley, Ramp Rally, Mountain Pass, Canyon Run, Forest Rally, Northern Lights, Summit Rush and the four rally
-stages) have **no barriers**. Instead:
+Since version 8.2.0 the eleven tracks with loose ground (every track with dirt, snow, gravel, sand, ice or mud: Hairpin
+Valley, Ramp Rally, Mountain Pass, Canyon Run, Forest Rally, Northern Lights, Summit Rush and the four rally stages) lie in
+**open land** you can drive on, on both sides of the road:
 
-- **Cones** stand 0.45 m beyond both edges of the road, every 12 m on the straights and closer in the bends (down to
-  5 m in a tight one): 400 to 930 on a track. Touch one and it flies off the way you hit it, tumbles and stays down
-  for the rest of the race; a restart stands them all up again. **Each cone adds 0.5 s** to your race time, which the
-  time on the screen and every split include, and it spoils the clean-driving combo like a wall contact, but costs no
-  points. A line at the top right says what it cost ("Cone +0.5 s", "3 cones +1.5 s") and the results count them ("4 cones
-  knocked over: +2 s, in the time."). Every car in the race knocks the same cones, the AI's too.
-- Beyond them is a **run-off** of the track's loose ground (snow, dirt, gravel, sand or mud), up to **10 m** wide where
-  no other road is near: from the road's edge it slopes down to the level of the land around in 1.5 to 6 m, then
-  stays flat. It works like a gravel trap: half of that surface's grip and a drag of about 0.4 g (a car coasting
-  from 108 km/h is down to 68 km/h in 2 s; on the road it would still do 95), so cutting across it or running wide
-  costs more time than it saves, even before the cones. Below 29 km/h the drag eases off, so you can always drive
-  back out, even on ice. At its far end the car is held back softly (no wall hit, no sparks); the camera follows you
-  out.
-- At the very ends of a sprint's road, behind the start and past the finish, the old walls still stop the car. A
-  track definition can keep all its barriers with `"edges": "walls"`. The lamp posts, banners and arrow boards that
-  stood on the barriers are gone with them; the grandstand moved back beyond the run-off.
-- The AI opponents on these tracks were **trained again** without the walls (`tools/opponents.gd --train --retrain`):
-  in training a car that goes out over the cone line pays one cone's penalty, so the networks learn to stay on the
-  road, and their races (with real cones) set the levels. The medal times were measured again with the cones.
-- Your records, ghosts, medals and trained networks on these tracks stay: the tracks are the same roads.
-
-| Cones instead of barriers | Off the road |
-| --- | --- |
-| ![The start of Pine Ridge with the Racer on the asphalt: orange cones stand along both edges where the barriers used to be, a grey run-off beside the road and the grandstand set back beyond it; at the bottom the card with the track, the race, the car and the keys](docs/screenshots/cones.png) | ![The Racer out on the grey run-off of Pine Ridge, right of the gravel road and its cones, one of them flying, with "Cone +0.5 s" three times in red under the score](docs/screenshots/runoff.png) |
+- **You can go up to 60 m out**, less where another part of the road is near (15 m at the least). The ground is the land's
+  own: uphill slows the car, downhill speeds it up, a cross slope pulls it down, and it can take off over a crest. Out
+  there it has 80 % of the grip of the loose ground beside it and rolls a little harder (about 0.17 g), so a trip outside
+  costs time but does not stop the car.
+- **Go further, or drive behind a barrier, and you are put back**: on the road where you left it, heading along it, at
+  29 km/h, after a short cut to black.
+- **Every second off the road costs a second**, while the whole car is beyond the road's edge and on the ground. The first
+  0.3 s of each trip are free, and nothing counts in the air. The seconds run up in red beside the race time ("+3.4") and
+  stay there; the time, every split and the results have them in it, and so have the standings of a race with others.
+  It also spoils the clean-driving combo, but costs no points. The same rule holds for the AI cars, the ghosts and the medal times.
+- **Trees, rocks and houses are solid.** Hit one and the car stops as at a wall ("Crash").
+- **Barriers** stand along the longer asphalt stretches (60 m and more). Their ends bend away from the road and lead a
+  car that comes along the edge back onto it.
+- **Cones** (a few, on the inside) only mark sharp corners. Knock them over as you like: they fly off, stay down until a
+  restart and cost nothing.
+- A **missed checkpoint stays missed**: cutting across the country is no way round a part of the track.
+- These tracks are new roads: your records, ghosts, top 10s and medals of the old ones are gone and the medals pay again.
+  Your money, cars, upgrades and open tracks stay.
 
 ### Tracks
 
@@ -1703,9 +1696,9 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
      place of an AI the car has, the game asks.
    - **A car that hits a wall**: **Drives on** goes on racing, but loses points for every touch, more the harder it hits
      and the longer it scrapes along, so the AI learns to brake. **Is out** takes the car out of the round the moment it
-     touches a wall, or a cone where there are no walls.
-   - **Driving style** (version 7.6.0): **Safe** makes walls and cones cost twice as much and the bonus for a quick finish
-     smaller, **Balanced** is the usual scoring, **Fast** makes walls and cones cost half and the finish bonus bigger. Move
+     touches a wall or a tree, or has to be put back on the road.
+   - **Driving style** (version 7.6.0): **Safe** makes walls and being off the road cost twice as much and the bonus for a
+     quick finish smaller, **Balanced** is the usual scoring, **Fast** makes them cost half and the finish bonus bigger. Move
      any number on **Scoring** and it is **Your own**.
    - **Advanced** (**Tab**, X on the gamepad; Tab goes on through all four parts) has the rest. **Cars at once**: 20 to 400,
      normally 80; more find the way in fewer rounds, but each round takes longer. **Laps of a circuit**: 1 is quickest; an AI
@@ -1722,7 +1715,7 @@ corners reworked in 6.6.0; the browser version has no dirt or snow, and not trac
    - **Scoring** (version 7.6.0): the points for getting far (1000 for the whole distance), for the checkpoints (200), for
      finishing quickly (500 at 180 km/h on average, up to half as much again when quicker) and for the speed of a car that
      doesn't finish (50); what each second against a wall (4 s) and each m/s of speed a wall takes (0.2 s) cost, and the
-     seconds for going out over the cones (0.5 s).
+     seconds for each second off the road (1 s).
    - **Rules** (version 7.6.0): when a car is out of the round: stuck for 3 s, 20 m the wrong way, slower than 29 km/h
      from checkpoint to checkpoint with 10 s extra for each and 20 s for the race, or still driving when the winner's time
      has gone by 1.25 times (and 5 s).
@@ -1768,8 +1761,8 @@ What the page shows while it learns:
 
 - **Generation**: the round being driven. The line under it says what happened last: a new best, saved at once, or which
   round the best one is from. After 25 rounds without a new best it says what may help.
-- **This round**: how many cars still drive, have finished or are out, and why; and how many touched a wall or knocked over a
-  cone.
+- **This round**: how many cars still drive, have finished or are out, and why; and how many hit something or
+  left the road.
 - **Best so far**: the score and the best time on each track.
 - **The car you look at**: its speed, and its brain at work. On the left what it senses, on the right what it does; blue
   connections are positive weights, red ones negative, thicker means stronger, and the cells light up as they fire. The rays
@@ -2093,8 +2086,8 @@ on Linux): a script error at start-up leaves Godot waiting instead of exiting.
 
 | Command | What it does |
 | --- | --- |
-| `godot --headless --path . --script res://tests/run_tests.gd` | The test suite, about 6 minutes: `sim` (tracks, physics, road surfaces, race, points, ghosts, medals, save file, money and points, unlocking tracks, the faster bronze, car upgrades, the cups: points, standings, grids, payouts; the numbers are compared with the browser version's on the browser's versions of the tracks: all asphalt, and the five reworked in 6.6.0 as they were before), `ui`, `menu` (every page of the menu with keys, mouse and gamepad, and that nothing overlaps in six window shapes), `race_ui` (the same for the race display, the pause menu and the results of every kind of race), `world` (3D building, no window; the engine sounds and a car's sounds from the physics), `game` (the game shell, input, modes, the car shop, races against the AI opponents, the terminal's commands, locked tracks, upgrades, sound: buses, volumes, the background mute and the sounds of a race and the shop, grid races, endurance races, championships) and `ai` (network, sensors, FleetSim against the GDScript simulation with every car, stock and upgraded, training with every car, the page while an AI trains, the AI opponents' levels, whole AI field races). Add `-- sim ai` to run only some. It also runs on GitHub Actions for every push (`.github/workflows/test.yml`). |
-| `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1280x720 --script res://tests/e2e/game_e2e.gd -- scenario=races save=/tmp/e2e.json gfx=low` | End-to-end tests of the real game in a window (Linux with a virtual display; on Windows leave out `xvfb-run ...`). Scenarios: `races`, `modes` (a duel, Watch the AI, restart and respawn, the ghost, the pause menu with keys, mouse and gamepad), `training` (an AI's training with the mouse, the keys and the gamepad: its settings, the speeds, the cameras, another car, watch it, race it and back, beginners in its place), `cars` (an AI network per car: train one, watch it, race it), `menu` (every page of the menu by keys, mouse and gamepad), `garage` (buying levels and picking looks, then a race that shows them), `views` (the cameras: behind the car, on the bonnet, in the cockpit), `cones`, `settings1` then `settings2` (same save file), `shots` (the README screenshots), `economy` (money, points, races against the AI opponents, buying a car), `surfaces` (dirt and snow: the track page's surface line, dust, snow spray, tyre-mark colours, mud and snow on the screen and gone again on asphalt; give `gfx=high`, for its screenshots and its snow-spray check, which `gfx=low` thins out to a coin flip; since 6.23.0 also the four rally stages with the Racer: gravel, sand, ice and mud, `stages=only` runs only them and `stages=0` leaves them out), `terminal` (the terminal: open it with `` ` `` and from Settings, type commands, add money, buy cars with it, close it; `` ` `` in a race does nothing), `unlock` (a new career: a shut track offers only Watch the AI, training works there, a bronze on Rookie Oval opens Hairpin Valley), `upgrades` (a new career: buying every level of every part of the Racer in the garage, a faster race with the same autopilot, the upgraded run's ghost), `audio` (sound and music: the menu music, the settings' sliders and the background mute, two races with the engine's pitch measured against the revs, the cues heard when they play, gravel and snow, a wall hit, the AI car's sound; it records the sound and logs every frame; run it with `--write-movie out.avi` (Movie Maker) so the sound is mixed in step with the frames, and with `--audio-driver Dummy` on a machine without a sound card), `field` (a grid race: the grid, the race, the podium), `endurance` (version 6.33.0: the race page's laps, a 10-lap race of ten cars fast-forwarded, the pause, the chequered flag, the results and the podium; `laps=20` for another length), `cup` (a championship: the Cups page, its races driven by the autopilot, the standings between them, the trophy moment and the trophies; `cup=rally` picks another cup, `races=1` drives only the first race), `perf`. Always give `save=` so your own save file is left alone. See the top of `tests/e2e/game_e2e.gd`. |
+| `godot --headless --path . --script res://tests/run_tests.gd` | The test suite, about 6 minutes: `sim` (tracks, physics, road surfaces, race, points, ghosts, medals, save file, money and points, unlocking tracks, the faster bronze, car upgrades, the cups: points, standings, grids, payouts; the numbers are compared with the browser version's on the browser's versions of the tracks: all asphalt, and the five reworked in 6.6.0 as they were before), `ui`, `menu` (every page of the menu with keys, mouse and gamepad, and that nothing overlaps in six window shapes), `race_ui` (the same for the race display, the pause menu and the results of every kind of race), `world` (3D building, no window; the engine sounds and a car's sounds from the physics), `game` (the game shell, input, modes, the car shop, races against the AI opponents, the terminal's commands, locked tracks, upgrades, sound: buses, volumes, the background mute and the sounds of a race and the shop, grid races, endurance races, championships), `offroad` (open land off the road: slopes, jumps, being put back, trees and rocks, barriers and their ends, the penalty's seconds, replays, the native library against the GDScript simulation out there) and `ai` (network, sensors, FleetSim against the GDScript simulation with every car, stock and upgraded, training with every car, the page while an AI trains, the AI opponents' levels, whole AI field races). Add `-- sim ai` to run only some. It also runs on GitHub Actions for every push (`.github/workflows/test.yml`). |
+| `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1280x720 --script res://tests/e2e/game_e2e.gd -- scenario=races save=/tmp/e2e.json gfx=low` | End-to-end tests of the real game in a window (Linux with a virtual display; on Windows leave out `xvfb-run ...`). Scenarios: `races`, `modes` (a duel, Watch the AI, restart and respawn, the ghost, the pause menu with keys, mouse and gamepad), `training` (an AI's training with the mouse, the keys and the gamepad: its settings, the speeds, the cameras, another car, watch it, race it and back, beginners in its place), `cars` (an AI network per car: train one, watch it, race it), `menu` (every page of the menu by keys, mouse and gamepad), `garage` (buying levels and picking looks, then a race that shows them), `views` (the cameras: behind the car, on the bonnet, in the cockpit), `offroad` (open land: off the road and the red penalty beside the clock, 60 m out and put back, trees, the ends of the barriers; `tracks=pine-ridge,dune-sea` picks the tracks), `settings1` then `settings2` (same save file), `shots` (the README screenshots), `economy` (money, points, races against the AI opponents, buying a car), `surfaces` (dirt and snow: the track page's surface line, dust, snow spray, tyre-mark colours, mud and snow on the screen and gone again on asphalt; give `gfx=high`, for its screenshots and its snow-spray check, which `gfx=low` thins out to a coin flip; since 6.23.0 also the four rally stages with the Racer: gravel, sand, ice and mud, `stages=only` runs only them and `stages=0` leaves them out), `terminal` (the terminal: open it with `` ` `` and from Settings, type commands, add money, buy cars with it, close it; `` ` `` in a race does nothing), `unlock` (a new career: a shut track offers only Watch the AI, training works there, a bronze on Rookie Oval opens Hairpin Valley), `upgrades` (a new career: buying every level of every part of the Racer in the garage, a faster race with the same autopilot, the upgraded run's ghost), `audio` (sound and music: the menu music, the settings' sliders and the background mute, two races with the engine's pitch measured against the revs, the cues heard when they play, gravel and snow, a wall hit, the AI car's sound; it records the sound and logs every frame; run it with `--write-movie out.avi` (Movie Maker) so the sound is mixed in step with the frames, and with `--audio-driver Dummy` on a machine without a sound card), `field` (a grid race: the grid, the race, the podium), `endurance` (version 6.33.0: the race page's laps, a 10-lap race of ten cars fast-forwarded, the pause, the chequered flag, the results and the podium; `laps=20` for another length), `cup` (a championship: the Cups page, its races driven by the autopilot, the standings between them, the trophy moment and the trophies; `cup=rally` picks another cup, `races=1` drives only the first race), `perf`. Always give `save=` so your own save file is left alone. See the top of `tests/e2e/game_e2e.gd`. |
 | `godot --headless --path . --script res://tools/headless_train.gd -- ...` | Trains the AI without the game window (see above) |
 | `godot --headless --path . --script res://tools/gen_tracks.gd` | Regenerates `data/tracks.json` from the track designs in the same file and checks the design rules (`-- --check` only compares) |
 | `godot --headless --path . --script res://tools/medals.gd` | Works out the medal times of every track and car and writes `data/medals.json`: about 45 minutes on 3 cores for eight cars (one car on all 22 tracks: 11 minutes on 4 threads; `-- --check` only compares, `-- --jobs=N` threads, `-- --update --tracks=a,b` sweeps only those tracks and keeps the others' times: 17 minutes for four tracks; `-- --factors` works gold, silver and bronze out again from the author times already in the file after a factor in `sim/medals.gd` changes, in a second, as version 6.9.0 did for bronze; `-- --js=<file>` compares with the browser version's times, author, gold and silver only since 6.9.0) |

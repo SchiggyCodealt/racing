@@ -205,6 +205,10 @@ func _race_step(dt: float) -> void:
 	var c: Car.Controls = roll_out(car, track, _coast) if phase == "finished" else _drive(dt)
 	var events := field.step(dt, c)
 	_field_cones()
+	for r in field.racers:
+		_beside(r.car)
+	if car.put_back:
+		_was_put_back()
 	if phase == "race":
 		if score != null:
 			_add_score_events(score.update(car, race, dt))
@@ -216,24 +220,25 @@ func _race_step(dt: float) -> void:
 	_bumps()
 	# an AI car put back on the road this step is drawn there at once
 	for k in lineup.size():
-		if field.racers[k].respawn_step == field.steps:
+		if field.racers[k].respawn_step == field.steps or field.racers[k].car.put_back:
 			_store_pose(_ai_prev[k], field.racers[k].car)
+			ai_models[k].reset_effects()
 
 
-## (v6.27) The cones the field knocked over this step: thrown aside, and the player's get the note.
+## (v6.27) The cones the field knocked over this step: thrown aside, the player's with a soft knock.
 func _field_cones() -> void:
 	if field.knocked.is_empty():
 		return
 	var tn: Object = app.world.track_node
-	var mine := 0
+	var mine := false
 	for kv: Vector2i in field.knocked:
 		var c: Car = field.racers[kv.y].car
 		if tn != null:
 			tn.call("knock_cone", kv.x, c.vx, c.vz)
 		if kv.y == field.player_index:
-			mine += 1
-	if mine > 0 and phase == "race":
-		_cone_score(mine)
+			mine = true
+	if mine:
+		_cone_sound()
 
 
 ## The contacts of this step, heard where they happened.

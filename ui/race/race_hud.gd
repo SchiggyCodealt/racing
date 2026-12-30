@@ -16,7 +16,7 @@ extends Control
 ##   show_start(info)        the start card: {number, text, keys}; hide_start()
 ##   set_minimap(track)      once per race
 ##   update(state, dt)       every frame; state:
-##       time, lap, laps, sprint, to_go (m, a sprint), finished, speed (m/s), gear, rpm, spec {idle_rpm,
+##       time, penalty (s of it for being off the road), off (it is counting now), lap, laps, sprint, to_go (m, a sprint), finished, speed (m/s), gear, rpm, spec {idle_rpm,
 ##       redline, upshift_rpm}, nitro (0..1 or null: none), nitro_off (nobody has nitro in this race),
 ##       boosting, score {total, mult, live} or null (no score), best (s or null), medal {medal, time, all?}
 ##       or null, long (an endurance race: {last, best} laps in s or null), tyres {name, grip} or null,
@@ -24,11 +24,13 @@ extends Control
 ##       note (text), minimap (RaceMinimap.show_state) or none
 ##   countdown(text)         "3" ... "GO!", "" off
 ##   split(label, time, delta), score_pops(events)
+##   blink()                 the picture is cut (the car is put back on the road): from black, a short fade
 ##   new_race()              the race starts (again): the last one's points, places and splits are forgotten
 ##   show_watch(on, title) / watch_net(net)
 ##   cover(on)               a page is open over it: fade out (off: back)
 
 const COUNT_SIZE := 170
+const BLINK := 0.45       # s, the fade after a cut (blink())
 
 var tower: TimingTower
 var clock: RaceClock
@@ -42,6 +44,8 @@ var covered := false
 var _watch_title: Label
 var _countdown: Label
 var _count_anim := 0.0
+var _black: ColorRect
+var _blink := 0.0
 var _minimap_on := false
 var _watch_on := false
 # the score as it was, for its flash and a lost combo
@@ -59,6 +63,12 @@ func _init() -> void:
 	theme = UiStyle.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	_black = ColorRect.new()
+	_black.color = UiStyle.BG_0
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_black.visible = false
+	add_child(_black) # (behind the blocks)
 	const X := UiStyle.HUD_X
 	const Y := UiStyle.HUD_Y
 	tower = TimingTower.new()
@@ -130,6 +140,11 @@ func update(s: Dictionary, dt: float) -> void:
 	var finished := bool(s.get("finished", false))
 	var time := float(s.get("time", 0.0))
 	clock.show_time(time)
+	clock.show_penalty(float(s.get("penalty", 0.0)), bool(s.get("off", false)))
+	if _blink > 0.0:
+		_blink = maxf(0.0, _blink - dt)
+		_black.visible = _blink > 0.0
+		_black.color.a = smoothstep(0.0, 1.0, _blink / BLINK)
 	# the lap, or how far a sprint still goes
 	if finished:
 		tower.show_lap("FINISHED", "")
@@ -248,8 +263,17 @@ func score_pops(events: Array) -> void:
 	goals.add_pops(events)
 
 
+## The car stands somewhere else at once: black, then a short fade back (BLINK s).
+func blink() -> void:
+	_blink = BLINK
+	_black.color.a = 1.0
+	_black.visible = true
+
+
 ## A race starts (again): the last one's points, places and splits are forgotten.
 func new_race() -> void:
+	_blink = 0.0
+	_black.visible = false
 	goals.clear_score()
 	_scored = false
 	_lost = false

@@ -14,6 +14,7 @@ uniform sampler2D far_shape : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 poses[4];        // width, height, foot of the pictures
 uniform vec2 cells = vec2(32.0, 20.0);
 uniform float looks = 20.0;
+uniform int first = 0;        // (v8.2) the first of the four poses the pictures have (2: nobody sits)
 
 varying flat float v_fade;
 varying flat vec2 v_cell;
@@ -40,8 +41,11 @@ void vertex() {
 		int look = id.w >> 5;
 		float who = own(at);
 		float e = c0 == c1 ? 0.0 : stirred(at, who);
-		bool up = e > 0.5 && (c1 == 4 || c1 == 5 || c1 == 13);
-		int pose = (c0 < 8 ? 0 : 2) + (up ? 1 : 0);
+		float busy = 0.0;
+		vec3 gone = near_cars > 0 ? aside(at, who, busy) : vec3(0.0);
+		bool up = (e > 0.5 && (c1 == 4 || c1 == 5 || c1 == 13)) || busy > 0.3;
+		bool sits = c0 < 8 && first > 0;
+		int pose = (c0 < 8 && !sits ? 0 : 2) + (up ? 1 : 0) - first;
 		vec3 face = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - at;
 		face.y = 0.0;
 		face = normalize(face + vec3(0.0001, 0.0, 0.0));
@@ -51,8 +55,22 @@ void vertex() {
 		float hop = up ? 0.03 * abs(sin(TIME * 7.0 + who * 40.0)) : 0.0;
 		float sway = 0.012 * sin(TIME * (0.7 + who) + who * 90.0) * UV.y;
 		vec3 w = right * (VERTEX.x * q.x + sway) * s + vec3(0.0, (VERTEX.y * q.y + q.z + hop) * s, 0.0);
-		vec3 l = transpose(mat3(MODEL_MATRIX)) * face;
-		VERTEX = transpose(mat3(MODEL_MATRIX)) * w / (s * s);
+		mat3 m = upright(mat3(MODEL_MATRIX));
+		vec3 l = transpose(m) * face;
+		if (sits) { w.y = w.y * 0.76 - 0.45 * s; }
+		if (c0 == WALK) {
+			vec2 q2 = walked(float(id.w & 31) / 32.0);
+			w.y += -MODEL_MATRIX[2].y / s * q2.x * s;
+			w -= m[2] * q2.x;
+			if (q2.y > 1.57 && q2.y < 4.71) { l = -l; }
+		} else if (near_cars > 0) {
+			// (it goes with the ground)
+			vec3 q3 = transpose(m) * gone / (s * s);
+			w += gone + vec3(0.0, MODEL_MATRIX[0].y * q3.x + MODEL_MATRIX[2].y * q3.z + 0.22 * busy, 0.0);
+		}
+		VERTEX = transpose(m) * w / (s * s);
+		// (what the axes' lean would add)
+		VERTEX.y -= (MODEL_MATRIX[0].y * VERTEX.x + MODEL_MATRIX[2].y * VERTEX.z) / s;
 		// the side: 0 from the front (-z), a quarter turn on from its left (-x)
 		float side = floor(atan(-l.x, -l.z) / TAU * 8.0 + 8.5);
 		float n = (float(pose) * looks + float(look)) * 8.0 + mod(side, 8.0);

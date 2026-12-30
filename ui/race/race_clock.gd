@@ -1,6 +1,7 @@
 class_name RaceClock
 extends Control
-## race_clock.gd (v7.1.0): the race time at the top centre of the race display, and one row right under it:
+## race_clock.gd (v7.1.0): the race time at the top centre of the race display, (v8.2) right beside it, red, the
+## seconds that being off the road has added to it, and one row under it:
 ## - for SPLIT_TIME s after a checkpoint the split: how far you are ahead of your best run (green) or behind
 ##   it (red); the time itself when there is no best run yet (and no gaps to show); at the end of a lap the lap's time with it; at
 ##   the finish without a best run only FINISH (the time is right above it);
@@ -9,11 +10,12 @@ extends Control
 ## Under that a note when there is one (the ghost on or off, a top-10 lap, the AI stuck). Drawn by hand.
 ##
 ##   clock.show_time(s)
+##   clock.show_penalty(s, live)          0: none; live: it is counting now (a red line under it)
 ##   clock.split(label, time, delta)      delta null: no best run
 ##   clock.show_gaps([{up, name, gap}])   one or two; [] none
 ##   clock.show_note(text)                "" none
 ##   clock.advance(dt)
-##   clock.lines                          what it shows, for tests: [time, the row under it, the note]
+##   clock.lines                          what it shows, for tests: [time, the row under it, the note, the penalty]
 
 const W := preload("res://ui/widgets.gd")
 const SPLIT_TIME := 2.2
@@ -22,8 +24,11 @@ const LEAST_W := 212.0
 const ROW := 34.0          # the row under it
 const NOTE_H := 30.0
 const FADE := 0.2
+const PEN_SIZE := 32       # the penalty's figures
 
 var _time := "0:00.000"
+var _pen := ""                # "+3.4"
+var _pen_live := false
 var _split: Dictionary = {}   # {label, time, delta}
 var _split_t := 0.0
 var _gaps: Array = []
@@ -33,7 +38,7 @@ var _note_was := ""           # what fades out
 
 var lines: PackedStringArray:
 	get:
-		return PackedStringArray([_time, _row_text(), _note])
+		return PackedStringArray([_time, _row_text(), _note, _pen])
 
 
 func _init() -> void:
@@ -48,6 +53,8 @@ func clear() -> void:
 	_note = ""
 	_note_was = ""
 	_note_a = 0.0
+	_pen = ""
+	_pen_live = false
 	queue_redraw()
 
 
@@ -55,6 +62,16 @@ func show_time(t: float) -> void:
 	var s := UiFormat.time(t)
 	if s != _time:
 		_time = s
+		queue_redraw()
+
+
+## The seconds added for being off the road; `live`: they are running up now.
+func show_penalty(v: float, live: bool) -> void:
+	var s := UiFormat.penalty(v)
+	live = live and s != ""
+	if s != _pen or live != _pen_live:
+		_pen = s
+		_pen_live = live
 		queue_redraw()
 
 
@@ -119,6 +136,15 @@ func _draw() -> void:
 	var w := maxf(LEAST_W, roundf(f.get_string_size(_time, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x) + 44.0)
 	draw_rect(Rect2(cx - w * 0.5, 0, w, TALL), UiStyle.PANEL)
 	W.mid(self, f, 46, cx, TALL * 0.5, _time, UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	if _pen != "":
+		var pf := UiStyle.font("display_bold", PEN_SIZE, 0.0, true)
+		var pw := maxf(76.0, roundf(pf.get_string_size(_pen, HORIZONTAL_ALIGNMENT_LEFT, -1, PEN_SIZE).x) + 24.0)
+		var px := cx + w * 0.5
+		draw_rect(Rect2(px, 0, pw, TALL), UiStyle.PANEL)
+		draw_rect(Rect2(px, 10, 1, TALL - 20.0), UiStyle.LINE)
+		if _pen_live:
+			draw_rect(Rect2(px, TALL - 4.0, pw, 4), UiStyle.BAD)
+		W.mid(self, pf, PEN_SIZE, px + pw * 0.5, TALL * 0.5, _pen, UiStyle.BAD, HORIZONTAL_ALIGNMENT_CENTER)
 	if _split_t > 0.0:
 		_draw_split(cx, w)
 	else:

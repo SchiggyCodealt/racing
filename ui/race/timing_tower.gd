@@ -10,9 +10,11 @@ extends Control
 ## lost a place shows a green or red arrow for a moment. Without a grid only the lap shows, over the whole
 ## width. Drawn by hand; it never takes input.
 ##
+## (v8.2) The seconds a driver got for being off the road stand in a small red block before the gap.
+##
 ##   tower.show_lap(what, value, of)   "LAP", "2", "/3" · "TO GO", "2.4", " KM" · "FINISHED", "", ""
 ##   tower.show_board(board)           FieldRace.board(me) ({pos, rows: [{i, code, color, gap (s behind the
-##                                     leader), down (laps), me, finished, dnf}]} in race order); {} none
+##                                     leader), down (laps), me, finished, dnf, pen}]} in race order); {} none
 ##   tower.advance(dt)                 the sliding and the arrows (the race display calls it every frame)
 ##   tower.head, tower.lines           what it shows as text, for tests: "LAP 2/3"; "1 BRA Leader", "2 YOU +0.85" ...
 
@@ -79,8 +81,8 @@ func show_board(board: Dictionary) -> void:
 		elif down > 0:
 			txt = "+%d lap%s" % [down, "" if down == 1 else "s"]
 		rows.append({"i": i, "code": str(d.get("code", "")), "color": d.get("color", Color.WHITE), "gap_text": txt, "me": bool(d.get("me", false)),
-			"finished": bool(d.get("finished", false)), "dnf": bool(d.get("dnf", false))})
-		lines.append("%d %s %s" % [k + 1, str(d.get("code", "")), txt])
+			"finished": bool(d.get("finished", false)), "dnf": bool(d.get("dnf", false)), "pen": UiFormat.penalty(float(d.get("pen", 0.0)))})
+		lines.append(("%d %s %s %s" % [k + 1, str(d.get("code", "")), txt, ("(%s)" % rows[k].pen) if rows[k].pen != "" else ""]).strip_edges())
 		seen[i] = true
 		if _place.has(i) and int(_place[i]) != k:
 			_arrow[i] = {"dir": 1 if k < int(_place[i]) else -1, "t": ARROW_TIME}
@@ -198,4 +200,10 @@ func _draw_row(k: int) -> void:
 	if bool(r.finished) and not dim:
 		W.chequer(self, Vector2(right - 5.0, cy), 10.0)
 		right -= 16.0
-	W.mid(self, UiStyle.font("display_bold", UiStyle.T_ROW, 0.0, true), UiStyle.T_ROW, right, cy, String(r.gap_text), ink, HORIZONTAL_ALIGNMENT_RIGHT)
+	right -= W.mid(self, UiStyle.font("display_bold", UiStyle.T_ROW, 0.0, true), UiStyle.T_ROW, right, cy, String(r.gap_text), ink, HORIZONTAL_ALIGNMENT_RIGHT) + 5.0
+	if String(r.pen) != "":
+		var pf := UiStyle.font("display_bold", UiStyle.T_TINY, 0.0, true)
+		var pw := pf.get_string_size(String(r.pen), HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.T_TINY).x + 8.0
+		if right - pw >= x: # (else there is an arrow, or no room: the results have it)
+			draw_rect(Rect2(right - pw, cy - 9.0, pw, 18), UiStyle.BAD)
+			W.mid(self, pf, UiStyle.T_TINY, right - pw * 0.5, cy, String(r.pen), UiStyle.BG_0, HORIZONTAL_ALIGNMENT_CENTER)

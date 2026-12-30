@@ -39,6 +39,17 @@ extends RefCounted
 ##   sim/surfaces.gd), surface("asphalt") goes back; the road starts as asphalt.
 ##   finish() gives the stretches as [id, from, to] in control-point indices with
 ##   a fraction (the track definition's "surfaces"); they never move a point.
+## A road on a map (v8.2, the tracks with land of their own): road([[x, z, height, r, {...}], ...])
+##   drives through points of the landscape instead of by lengths and angles: every point is
+##   the middle of a corner of radius r at that height (r 0: a point on a straight), straights
+##   and spirals join them. After a point come its options: bank (default by the radius), into / out
+##   (length of the spirals into and out of the corner: a corner that tightens or opens),
+##   then = [[m after the corner (or, below 0, before the next one), command, ...], ...] for
+##   what happens on the straight behind it: ["y", height], ["surface", id], ["width", m, over],
+##   ["jump", {h, drop, ...}] (a kicker, starting there), ["cp"].
+##   loop(points, m, opts) is a circuit through such points, starting m before the first one;
+##   opts.then (of the turtle: new({then = ...})) is what happens on the first straight.
+##   ease(m) rounds the height profile over m metres each way (none of the older tracks has it).
 ## Output: finish({closed, cpSpacing, startAt, runOff}) -> {points,
 ##   checkpoints, surfaces, length, closure, kickers, cpDistances, state} plus
 ##   profile_at(s) on the turtle for the designed height. points are
@@ -67,7 +78,11 @@ var kickers: Array[Dictionary] = [] # {s0, s1, foot, lip, landEnd, h, grade, lan
 var w_keys: Array[Dictionary] = [] # {s0, s1, w0, w1}
 var cps: PackedFloat64Array = PackedFloat64Array()
 var surf_keys: Array[Dictionary] = [] # {s, kind}: the road is `kind` from s on
+var broken: bool = false # (v8.2) a road() that does not fit: finish() gives nothing
+var first_then: Array = [] # (v8.2) what happens on the first straight of a road()
+var ease_m: float = 0.0 # (v8.2) the height profile is averaged over this many metres each way
 var _height_closed: int = -1 # cached height function: -1 none, 0 open, 1 closed
+var _eased: PackedFloat64Array = PackedFloat64Array() # (v8.2) the eased profile, one value a metre
 var _base: _PchipKeys = null
 
 
@@ -76,6 +91,7 @@ func _init(opts: Dictionary = {}) -> void:
 		x = float(opts.get("x", 0.0)), z = float(opts.get("z", 0.0)), yaw = float(opts.get("yaw", 0.0)),
 		s = 0.0, y = float(opts.get("y", 0.0)), width = float(opts.get("width", 14.0)),
 	}
+	first_then = opts.get("then", [])
 	start = st.duplicate()
 	P_s.append(0.0); P_x.append(st.x); P_z.append(st.z); P_yaw.append(st.yaw); P_k.append(0.0); P_b.append(0.0)
 	h_keys.append({s = 0.0, h = float(st.y), flat = false})
@@ -142,6 +158,14 @@ func _turn(dir: float, deg: float, r: float, o: Variant) -> Turtle:
 	var lt: float = float(d.lt) if d.has("lt") else _clamp(0.8 * r, 8.0, 50.0)
 	lt = minf(lt, r * rad)
 	var bank: float = float(d.get("bank", 0.0))
+	if d.has("into") or d.has("out"): # (v8.2) spirals of different lengths
+		var a: float = float(d.get("into", lt))
+		var b: float = float(d.get("out", lt))
+		var f: float = minf(1.0, 2.0 * r * rad / (a + b))
+		_add_seg(a * f, 0.0, k, 0.0, bank)
+		_add_seg(r * rad - (a + b) * f / 2.0, k, k, bank, bank)
+		_add_seg(b * f, k, 0.0, bank, 0.0)
+		return _after(d)
 	_add_seg(lt, 0.0, k, 0.0, bank)
 	_add_seg(r * rad - lt, k, k, bank, bank)
 	_add_seg(lt, k, 0.0, bank, 0.0)
@@ -296,12 +320,207 @@ func surface(kind: String) -> Turtle:
 	return self
 
 
+## (v8.2) Rounds the heights over m metres each way (see _ease).
+func ease(m: float) -> Turtle:
+	ease_m = m
+	_height_closed = -1
+	return self
+
+
+## (v8.2) A circuit through `way` (see road()), starting `before` m ahead of its first point.
+static func loop(way: Array, before: float, opts: Dictionary = {}) -> Turtle:
+	var pi_: Array = _corners(way, null)
+	var a: Vector2 = pi_[pi_.size() - 1]
+	var b: Vector2 = pi_[0]
+	var at: Vector2 = b + (a - b).normalized() * before
+	var o: Dictionary = opts.duplicate()
+	o.x = at.x
+	o.z = at.y
+	return Turtle.new(o).road(way, true)
+
+
+## (v8.2) The road through points of the map (see the header). close: it ends where the turtle started.
+func road(way: Array, close: bool = false) -> Turtle:
+	var from := Vector2(float(st.x), float(st.z))
+	var pi_: Array = _corners(way, null if close else from)
+	var n: int = way.size()
+	var next := func(k: int) -> Vector2: return pi_[k + 1] if k + 1 < n else (from if close else pi_[k])
+	var h0: Vector2 = (pi_[0] - from).normalized()
+	if P_s.size() == 1: # nothing driven yet: the turtle looks at the first point
+		st.yaw = atan2(h0.x, h0.y)
+		start.yaw = st.yaw
+		P_yaw[0] = st.yaw
+	var left: float = from.distance_to(pi_[0]) # of the straight before the next corner's point
+	var then: Array = first_then
+	for k in n:
+		var w: Array = way[k]
+		var o: Dictionary = (w[4] as Dictionary).duplicate() if w.size() > 4 else {}
+		var r: float = float(w[3])
+		var a: Vector2 = (pi_[k] - (pi_[k - 1] if k > 0 else from)).normalized()
+		var b: Vector2 = (next.call(k) - pi_[k]).normalized()
+		var turn: float = atan2(a.y * b.x - a.x * b.y, a.dot(b)) # + = left (the heading's angle grows)
+		var straight: bool = r <= 0.0 or (k == n - 1 and not close)
+		if straight and absf(turn) > 0.002 and not (k == n - 1 and not close):
+			push_error("turtle: point %d of the road is no corner, but the road turns %.1f° there" % [k, turn / DEG])
+		var t := Vector2.ZERO if straight else _tangents(absf(turn), r, o)
+		var run: float = left - t.x
+		if run < -0.01:
+			push_error("turtle: no room for the corner at point %d (%s, %s): %.1f m too short" % [k, w[0], w[1], -run])
+			run = 0.0
+		_straight(run, then)
+		then = o.get("then", [])
+		if straight:
+			_key(float(w[2]))
+		else:
+			if not o.has("bank"):
+				o.bank = 5.0 if r < 30.0 else clampf(480.0 / r, 2.0, 9.0)
+			var s0: float = st.s
+			var keys: int = h_keys.size()
+			o.erase("y")
+			_turn(signf(turn), absf(turn) / DEG, r, o)
+			h_keys.insert(keys, {s = (s0 + float(st.s)) / 2.0, h = float(w[2]), flat = false})
+			st.y = float(w[2])
+		left = pi_[k].distance_to(next.call(k)) - t.y
+	if close:
+		_straight(left, then)
+		_key(float(start.y))
+		st.yaw = start.yaw + 2.0 * PI * roundf((float(st.yaw) - float(start.yaw)) / (2.0 * PI))
+	return self
+
+
+## A straight of `len` metres of a road() with what happens on it.
+func _straight(len: float, then: Array) -> void:
+	var s0: float = st.s
+	var list: Array = then.map(func(e: Array) -> Array: return [float(e[0]) if float(e[0]) >= 0.0 else len + float(e[0])] + e.slice(1))
+	list.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for e: Array in list:
+		var go: float = s0 + float(e[0]) - float(st.s)
+		if String(e[1]) == "surface" or String(e[1]) == "width": # (also on a jump's landing straight)
+			var at: float = s0 + float(e[0])
+			if String(e[1]) == "surface":
+				surf_keys.append({s = at, kind = String(e[2])})
+			else:
+				w_keys.append({s0 = at, s1 = at + (float(e[3]) if e.size() > 3 else 40.0), w0 = float(st.width), w1 = float(e[2])})
+				st.width = float(e[2])
+			continue
+		if go < -0.01 or float(e[0]) > len + 0.01:
+			push_error("turtle: '%s' at %.0f m of a straight of %.0f m does not fit" % [e[1], e[0], len])
+			continue
+		_add_seg(go, 0.0, 0.0, 0.0, 0.0)
+		match String(e[1]):
+			"y": _key(float(e[2]))
+			"cp": cp()
+			"jump":
+				var o: Dictionary = e[2]
+				if o.has("y"):
+					_key(float(o.y))
+				kicker(o)
+	var rest: float = s0 + len - float(st.s)
+	if rest < -0.01:
+		push_error("turtle: a jump needs %.0f m more of its straight" % -rest)
+		broken = true
+	_add_seg(rest, 0.0, 0.0, 0.0, 0.0)
+
+
+## Where the straights of a road() meet: the corners' points moved outwards until the middle of every
+## corner lies on its map point. from: the turtle's place (null: a circuit).
+static func _corners(way: Array, from: Variant) -> Array:
+	var n: int = way.size()
+	var out: Array = []
+	for w: Array in way:
+		out.append(Vector2(float(w[0]), float(w[1])))
+	for _pass in 60:
+		var was: Array = out.duplicate()
+		for k in n:
+			if float(way[k][3]) <= 0.0 or (from != null and k == n - 1):
+				continue
+			var a: Vector2 = (was[k] - (was[k - 1] if k > 0 else (from if from != null else was[n - 1]))).normalized()
+			var b: Vector2 = (was[(k + 1) % n] - was[k]).normalized()
+			var turn: float = absf(a.angle_to(b))
+			if turn < 1e-4:
+				continue
+			var r: float = way[k][3]
+			var t: Vector2 = _tangents(turn, r, way[k][4] if way[k].size() > 4 else {})
+			# the middle of the corner: about on the bisector, r (1 / cos(half) - 1) and the spirals' shift inside
+			var shift: float = pow((t.x + t.y) / 2.0 - r * tan(turn / 2.0), 2.0) / (6.0 * r)
+			var off: float = minf((r + shift) / maxf(cos(turn / 2.0), 0.01) - r, 20.0 * r) # (a corner of almost 180° cannot be found)
+			var to := Vector2(float(way[k][0]), float(way[k][1])) + (a - b).normalized() * off
+			out[k] = (was[k] as Vector2).lerp(to, 0.6)
+	return out
+
+
+## How far before and behind the meeting point of its straights a corner begins and ends (m):
+## `turn` radians, radius r, the options of _turn.
+static func _tangents(turn: float, r: float, o: Dictionary) -> Vector2:
+	var lt: float = minf(float(o.lt) if o.has("lt") else _clamp(0.8 * r, 8.0, 50.0), r * turn)
+	var a: float = float(o.get("into", lt))
+	var b: float = float(o.get("out", lt))
+	var f: float = minf(1.0, 2.0 * r * turn / (a + b))
+	a *= f
+	b *= f
+	var yaw: float = 0.0
+	var x: float = 0.0
+	var y: float = 0.0
+	for seg: Array in [[a, 0.0, 1.0 / r], [r * turn - (a + b) / 2.0, 1.0 / r, 1.0 / r], [b, 1.0 / r, 0.0]]:
+		if float(seg[0]) <= 1e-6:
+			continue
+		var steps: int = maxi(1, int(ceil(float(seg[0]) / DS)))
+		var ds: float = float(seg[0]) / steps
+		for i in steps:
+			var k: float = float(seg[1]) + (float(seg[2]) - float(seg[1])) * (i + 0.5) / steps
+			x += cos(yaw + k * ds / 2.0) * ds
+			y += sin(yaw + k * ds / 2.0) * ds
+			yaw += k * ds
+	var out: float = y / sin(turn)
+	return Vector2(x - out * cos(turn), out)
+
+
+## The height profile with ease_m: averaged twice over up to ease_m metres each way, less near jumps
+## and the ends of the road, whose own heights stay.
+func _ease(closed: bool) -> void:
+	var n: int = int(ceil(float(st.s)))
+	_eased = PackedFloat64Array()
+	_eased.resize(n + 1)
+	var reach := PackedFloat64Array()
+	reach.resize(n + 1)
+	for i in n + 1:
+		var s: float = minf(i, st.s)
+		_eased[i] = _base.eval(s)
+		reach[i] = ease_m if closed else minf(ease_m, minf(s, float(st.s) - s))
+		for k in kickers:
+			for lap: float in ([-1.0, 0.0, 1.0] if closed else [0.0]):
+				var d: float = maxf(float(k.s0) + lap * float(st.s) - s, s - float(k.s1) - lap * float(st.s))
+				reach[i] = minf(reach[i], maxf(d, 0.0))
+	for _pass in 2:
+		var sum := PackedFloat64Array([0.0])
+		for i in n:
+			sum.append(sum[i] + (_eased[i] + _eased[i + 1]) / 2.0)
+		var area := func(p: float) -> float: # the integral of the profile from 0 to p
+			var lap: float = 0.0
+			if closed:
+				lap = floorf(p / n)
+				p -= lap * n
+			var i: int = mini(int(p), n - 1)
+			var f: float = p - i
+			return lap * sum[n] + sum[i] + f * _eased[i] + f * f / 2.0 * (_eased[i + 1] - _eased[i])
+		var out := _eased.duplicate()
+		for i in n + 1:
+			if reach[i] > 0.01:
+				out[i] = (area.call(i + reach[i]) - area.call(i - reach[i])) / (2.0 * reach[i])
+		_eased = out
+
+
 ## Height of the designed profile at distance s (closed: as a circuit).
 func profile_at(s: float, closed: bool) -> float:
 	_prepare_height(closed)
 	for k in kickers:
 		if s >= float(k.s0) and s <= float(k.s1):
 			return _kicker_fn(k, s)
+	if ease_m > 0.0:
+		if closed:
+			s = fposmod(s, float(st.s))
+		var i: int = clampi(int(s), 0, _eased.size() - 2)
+		return _eased[i] + (_eased[i + 1] - _eased[i]) * minf(s - i, 1.0)
 	return _base.eval(s)
 
 
@@ -314,9 +533,13 @@ func _prepare_height(closed: bool) -> void:
 		keys.pop_back()
 	_base = _PchipKeys.new(keys, closed, st.s)
 	_height_closed = c
+	if ease_m > 0.0:
+		_ease(closed)
 
 
 func finish(opts: Dictionary = {}) -> Dictionary:
+	if broken:
+		return {}
 	var closed: bool = opts.get("closed", true)
 	var cp_spacing: float = float(opts.get("cpSpacing", 400.0))
 	var start_at: float = float(opts.get("startAt", 6.0))

@@ -23,6 +23,11 @@ static func delta(d: float) -> String:
 	return "%s%.3f" % ["+" if d >= 0.0 else "-", absf(d)]
 
 
+## (v8.2) The seconds that being off the road added to a time: "+3.4" ("" for none).
+static func penalty(v: float) -> String:
+	return "" if v <= 0.0 else "+%.1f" % maxf(0.1, v)
+
+
 ## 12345 -> "12,345" (whole points; a real minus sign for negatives).
 static func points(n: float) -> String:
 	var v := int(roundf(n))

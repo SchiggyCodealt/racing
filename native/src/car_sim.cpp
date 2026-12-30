@@ -30,9 +30,25 @@ constexpr double OFF_SLOPE = 1.5;
 constexpr double OFF_SLOPE_K = 1.5;
 constexpr double OFF_SLOPE_MAX = 6.0;
 constexpr double VERGE_BLEND = 1.0;
-constexpr double VERGE_ROLL = 30.0;
+constexpr double VERGE_ROLL = 13.0;
 constexpr double VERGE_V = 8.0;
-constexpr double VERGE_GRIP = 0.5;
+constexpr double VERGE_GRIP = 0.8;
+// (v8.2) open land: car.gd CLIFF ... FENCE_AWAY, Land.CLEAR and CELL, TrackBuilder.FENCE_FLARE
+constexpr double CLIFF = 0.9;
+constexpr double CLIFF_STEP = 0.6;
+constexpr double LAND_REACH = 6.0;
+constexpr double LAND_LIFT = 6.0;
+constexpr double LAND_LOSS = 0.02;
+constexpr double LAND_CRASH = 0.4;
+constexpr double BACK_V = 8.0;
+constexpr double BACK_LAT = 0.4;
+constexpr double FENCE_BEHIND = 2.0;
+constexpr double FENCE_OVER = 12.0;
+constexpr double CUT_MAX = 25.0;
+constexpr double FENCE_AWAY = 1.2;
+constexpr double LAND_CLEAR = 10.0;
+constexpr double LAND_CELL = 16.0;
+constexpr double FENCE_FLARE = 5.0;
 
 // GDScript utility functions with their exact semantics.
 inline double minf(double a, double b) { return a < b ? a : b; }
@@ -107,6 +123,42 @@ double Spec::engine_torque(double rpm) const {
 // ===========================================================================
 // collision.gd
 // ===========================================================================
+
+// Land.height: the ground, bilinear.
+double Land::height(double x, double z) const {
+	double fx = (x - x0) / step;
+	double fz = (z - z0) / step;
+	fx = fx < 0.0 ? 0.0 : (fx > nx - 1.001 ? nx - 1.001 : fx);
+	fz = fz < 0.0 ? 0.0 : (fz > nz - 1.001 ? nz - 1.001 : fz);
+	int i = (int)fx;
+	int k = (int)fz;
+	fx -= i;
+	fz -= k;
+	int64_t a = (int64_t)k * nx + i;
+	double h0 = (double)h[a] + ((double)h[a + 1] - (double)h[a]) * fx;
+	double h1 = (double)h[a + nx] + ((double)h[a + nx + 1] - (double)h[a + nx]) * fx;
+	return h0 + (h1 - h0) * fz;
+}
+
+// Land.slope_at: the same with the ground's gradient.
+double Land::slope_at(double x, double z, double &gx, double &gz) const {
+	double fx = (x - x0) / step;
+	double fz = (z - z0) / step;
+	fx = fx < 0.0 ? 0.0 : (fx > nx - 1.001 ? nx - 1.001 : fx);
+	fz = fz < 0.0 ? 0.0 : (fz > nz - 1.001 ? nz - 1.001 : fz);
+	int i = (int)fx;
+	int k = (int)fz;
+	fx -= i;
+	fz -= k;
+	int64_t a = (int64_t)k * nx + i;
+	double d0 = (double)h[a + 1] - (double)h[a];
+	double d1 = (double)h[a + nx + 1] - (double)h[a + nx];
+	double h0 = (double)h[a] + d0 * fx;
+	double h1 = (double)h[a + nx] + d1 * fx;
+	gx = (d0 + (d1 - d0) * fz) / step;
+	gz = (h1 - h0) / step;
+	return h0 + (h1 - h0) * fz;
+}
 
 // Collision.locate: nearest straight segment in a window around the hint, then the
 // smooth projection (locate_near).
@@ -283,12 +335,21 @@ Loc &locate_near(const Track &track, double x, double z, int i, Loc &out) {
 	// Positive bank (left-hand turn) raises the right edge (negative lat).
 	out.ground_y = cy - lat * std::tan(bank);
 	if (track.open_edges) {
+		out.off = 0.0;
 		double e = (lat > 0.0 ? lat : -lat) - out.hw;
 		if (e > 0.0) {
-			const double *sy = track.side_y.data();
-			double gy = sy[i] + (sy[j] - sy[i]) * tc;
 			double edge = cy - (lat > 0.0 ? out.hw : -out.hw) * std::tan(bank);
-			double u = off_slope(edge - gy, e);
+			double gy;
+			double u;
+			if (track.has_land) {
+				gy = track.land.height(x, z);
+				u = off_slope(std::fabs(edge - gy), e);
+			} else {
+				const double *sy = track.side_y.data();
+				gy = sy[i] + (sy[j] - sy[i]) * tc;
+				u = off_slope(edge - gy, e);
+			}
+			out.off = u;
 			out.ground_y = edge + (gy - edge) * u;
 			out.bank = bank * (1.0 - u);
 		}
@@ -298,14 +359,15 @@ Loc &locate_near(const Track &track, double x, double z, int i, Loc &out) {
 
 // Collision.raycast: grid DDA traversal; distance to the first wall, or max_dist.
 double raycast(const Track &track, double ox, double oz, double dx, double dz, double max_dist) {
-	const double cell = track.cell;
-	const double min_x = track.min_x;
-	const double min_z = track.min_z;
-	const int cols = track.cols;
-	const int rows = track.rows;
-	const double *seg_d = track.seg_d.data();
-	const int32_t *cell_start = track.cell_start.data();
-	const int32_t *cell_segs = track.cell_segs.data();
+	const WallGrid &grid = track.grid;
+	const double cell = grid.cell;
+	const double min_x = grid.min_x;
+	const double min_z = grid.min_z;
+	const int cols = grid.cols;
+	const int rows = grid.rows;
+	const double *seg_d = grid.seg_d.data();
+	const int32_t *cell_start = grid.cell_start.data();
+	const int32_t *cell_segs = grid.cell_segs.data();
 	int cx = (int)std::floor((ox - min_x) / cell);
 	int cz = (int)std::floor((oz - min_z) / cell);
 	int step_x = dx > 0.0 ? 1 : -1;
@@ -355,18 +417,18 @@ double raycast(const Track &track, double ox, double oz, double dx, double dz, d
 
 // Collision.collide_capsule: deepest contact between a capsule (core P0-P1, radius R)
 // and the one-sided walls in the grid cells it overlaps.
-bool collide_capsule(const Track &track, double p0x, double p0z, double p1x, double p1z, double R, Contact &out,
+bool collide_capsule(const WallGrid &grid, double p0x, double p0z, double p1x, double p1z, double R, Contact &out,
 		double max_behind) {
-	const double cell = track.cell;
-	const double min_x = track.min_x;
-	const double min_z = track.min_z;
-	const int cols = track.cols;
-	const int rows = track.rows;
-	const double *seg_d = track.seg_d.data();
-	const int32_t *cell_start = track.cell_start.data();
-	const int32_t *cell_segs = track.cell_segs.data();
-	const int32_t *seg_cell = track.seg_cell.data();
-	const double *inward = track.inward.data();
+	const double cell = grid.cell;
+	const double min_x = grid.min_x;
+	const double min_z = grid.min_z;
+	const int cols = grid.cols;
+	const int rows = grid.rows;
+	const double *seg_d = grid.seg_d.data();
+	const int32_t *cell_start = grid.cell_start.data();
+	const int32_t *cell_segs = grid.cell_segs.data();
+	const int32_t *seg_cell = grid.seg_cell.data();
+	const double *inward = grid.inward.data();
 	double x0 = minf(p0x, p1x) - R;
 	double x1 = maxf(p0x, p1x) + R;
 	double z0 = minf(p0z, p1z) - R;
@@ -521,14 +583,226 @@ bool collide_capsule(const Track &track, double p0x, double p0z, double p1x, dou
 	return found;
 }
 
+// Collision.collide_solids (v8.2): deepest contact with a solid thing on the land, deeper than out.depth.
+static bool collide_solids(const Land &land, double p0x, double p0z, double p1x, double p1z, double R, double above, Contact &out) {
+	if (land.gnx == 0) {
+		return false;
+	}
+	int c0 = (int)std::floor((minf(p0x, p1x) - R) / LAND_CELL) - land.gx0;
+	int c1 = (int)std::floor((maxf(p0x, p1x) + R) / LAND_CELL) - land.gx0;
+	int r0 = (int)std::floor((minf(p0z, p1z) - R) / LAND_CELL) - land.gz0;
+	int r1 = (int)std::floor((maxf(p0z, p1z) + R) / LAND_CELL) - land.gz0;
+	c0 = c0 < 0 ? 0 : c0;
+	r0 = r0 < 0 ? 0 : r0;
+	c1 = c1 > land.gnx - 1 ? land.gnx - 1 : c1;
+	r1 = r1 > land.gnz - 1 ? land.gnz - 1 : r1;
+	double ux = p1x - p0x;
+	double uz = p1z - p0z;
+	double uu = ux * ux + uz * uz;
+	if (uu == 0.0) {
+		uu = 1e-9;
+	}
+	bool found = false;
+	for (int r = r0; r <= r1; r++) {
+		for (int c = c0; c <= c1; c++) {
+			int ci = r * land.gnx + c;
+			for (int k = land.start[ci]; k < land.start[ci + 1]; k++) {
+				int item = land.items[k];
+				if (item >= 0) {
+					const double *s = &land.round[item * 4];
+					double sx = s[0];
+					double sz = s[1];
+					double reach = R + s[2];
+					double t = ((sx - p0x) * ux + (sz - p0z) * uz) / uu;
+					t = t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
+					double dx = p0x + ux * t - sx;
+					double dz = p0z + uz * t - sz;
+					double d2 = dx * dx + dz * dz;
+					if (d2 >= reach * reach) {
+						continue;
+					}
+					double d = std::sqrt(d2);
+					if (reach - d <= out.depth) {
+						continue;
+					}
+					if (above != INFINITY && above > land.height(sx, sz) + s[3]) {
+						continue;
+					}
+					if (d > 1e-6) {
+						dx /= d;
+						dz /= d;
+					} else { // the core lies on the middle: out along the car
+						d = std::sqrt(uu);
+						dx = -ux / d;
+						dz = -uz / d;
+						d = 0.0;
+					}
+					found = true;
+					out.depth = reach - d;
+					out.nx = dx;
+					out.nz = dz;
+					out.px = p0x + ux * t - dx * R;
+					out.pz = p0z + uz * t - dz * R;
+					out.seg = item;
+				} else {
+					const double *s = &land.box[(-1 - item) * 7];
+					double bx = s[0];
+					double bz = s[1];
+					double hl = s[2];
+					double hw = s[3];
+					double sn = s[4];
+					double cs = s[5];
+					// the core in the box's frame: a along its length (sin, cos), b across it (cos, -sin)
+					double a0 = (p0x - bx) * sn + (p0z - bz) * cs;
+					double b0 = (p0x - bx) * cs - (p0z - bz) * sn;
+					double a1 = (p1x - bx) * sn + (p1z - bz) * cs;
+					double b1 = (p1x - bx) * cs - (p1z - bz) * sn;
+					if ((a0 > hl + R && a1 > hl + R) || (a0 < -hl - R && a1 < -hl - R) || (b0 > hw + R && b1 > hw + R) || (b0 < -hw - R && b1 < -hw - R)) {
+						continue;
+					}
+					double depth = 0.0;
+					double na = 0.0;
+					double nb = 0.0;
+					double qa = 0.0;
+					double qb = 0.0;
+					// the core's ends against the box
+					for (int e = 0; e < 2; e++) {
+						double a = e == 0 ? a0 : a1;
+						double b = e == 0 ? b0 : b1;
+						double ca = a < -hl ? -hl : (a > hl ? hl : a);
+						double cb = b < -hw ? -hw : (b > hw ? hw : b);
+						double da = a - ca;
+						double db = b - cb;
+						if (da == 0.0 && db == 0.0) { // inside: out through the nearest side
+							double oa = hl - std::fabs(a);
+							double ob = hw - std::fabs(b);
+							double dd = R + (oa < ob ? oa : ob);
+							if (dd > depth) {
+								depth = dd;
+								na = oa < ob ? (a > 0.0 ? 1.0 : -1.0) : 0.0;
+								nb = oa < ob ? 0.0 : (b > 0.0 ? 1.0 : -1.0);
+								qa = a;
+								qb = b;
+							}
+							continue;
+						}
+						double l = std::sqrt(da * da + db * db);
+						if (R - l > depth) {
+							depth = R - l;
+							na = da / l;
+							nb = db / l;
+							qa = a;
+							qb = b;
+						}
+					}
+					// the box's corners against the core
+					double ua = a1 - a0;
+					double ub = b1 - b0;
+					for (int e = 0; e < 4; e++) {
+						double ka = e < 2 ? hl : -hl;
+						double kb = (e & 1) == 0 ? hw : -hw;
+						double t = ((ka - a0) * ua + (kb - b0) * ub) / uu;
+						if (t <= 0.0 || t >= 1.0) {
+							continue; // (an end is nearer: done above)
+						}
+						double da = a0 + ua * t - ka;
+						double db = b0 + ub * t - kb;
+						double l = std::sqrt(da * da + db * db);
+						if (l < 1e-6 || R - l <= depth) {
+							continue;
+						}
+						if (da * ka < 0.0 && db * kb < 0.0) {
+							// the core has gone past the corner into the box: back out
+							da = -da;
+							db = -db;
+							depth = R + l;
+						} else {
+							depth = R - l;
+						}
+						na = da / l;
+						nb = db / l;
+						qa = a0 + ua * t;
+						qb = b0 + ub * t;
+					}
+					if (depth <= out.depth) {
+						continue;
+					}
+					if (above != INFINITY && above > land.height(bx, bz) + s[6]) {
+						continue;
+					}
+					found = true;
+					out.depth = depth;
+					out.nx = na * sn + nb * cs;
+					out.nz = na * cs - nb * sn;
+					out.px = bx + qa * sn + qb * cs - out.nx * R;
+					out.pz = bz + qa * cs - qb * sn - out.nz * R;
+					out.seg = item;
+				}
+			}
+		}
+	}
+	return found;
+}
+
 // ===========================================================================
 // car.gd
 // ===========================================================================
 
 namespace {
 
-// Car._road_attitude: pitch/roll of the road surface under the car (into att_pitch / att_roll).
-void road_attitude(CarState &c, const Track &track, const Loc &loc) {
+// Car._land_grad (v8.2): the land's share under the car; its gradient into c.land_at, the shoulder's slope into c.land_edge.
+double land_grad(CarState &c, const Track &track, int i, double t, double at_lat, double half) {
+	double e = (at_lat > 0.0 ? at_lat : -at_lat) - half;
+	if (e <= 0.0) {
+		return 0.0;
+	}
+	int j = track.closed ? (i + 1) % track.N : mini(i + 1, track.count - 1);
+	double cy = track.py[i] + (track.py[j] - track.py[i]) * t;
+	double bk = track.bank[i] + (track.bank[j] - track.bank[i]) * t;
+	double edge = cy - (at_lat > 0.0 ? half : -half) * std::tan(bk);
+	double rise = track.land.slope_at(c.x, c.z, c.land_at.gx, c.land_at.gz) - edge;
+	double u = off_slope(std::fabs(rise), e);
+	c.land_edge = 0.0;
+	if (u < 1.0) {
+		double w = minf(OFF_SLOPE + OFF_SLOPE_K * std::fabs(rise), OFF_SLOPE_MAX);
+		c.land_edge = rise * 6.0 * (e / w) * (1.0 - e / w) / w;
+	}
+	return u;
+}
+
+// Car._height_near (v8.2): the ground (dx, dz) m from the car, which is beside the road at loc.
+double height_near(const CarState &c, const Track &track, const Loc &loc, double dx, double dz) {
+	double at = loc.lat + dx * loc.nx + dz * loc.nz;
+	double e = (at > 0.0 ? at : -at) - loc.hw;
+	if (e >= OFF_SLOPE_MAX) {
+		return track.land.height(c.x + dx, c.z + dz);
+	}
+	int i = loc.idx;
+	int j = track.closed ? (i + 1) % track.N : mini(i + 1, track.count - 1);
+	double slope_t = track.phys_slope[i] + (track.phys_slope[j] - track.phys_slope[i]) * loc.t;
+	double road = track.py[i] + (track.py[j] - track.py[i]) * loc.t + slope_t * (dz * loc.nx - dx * loc.nz);
+	double tb = std::tan(track.bank[i] + (track.bank[j] - track.bank[i]) * loc.t);
+	if (e <= 0.0) {
+		return road - at * tb;
+	}
+	double edge = road - (at > 0.0 ? loc.hw : -loc.hw) * tb;
+	double gy = track.land.height(c.x + dx, c.z + dz);
+	return edge + (gy - edge) * off_slope(std::fabs(edge - gy), e);
+}
+
+// Car._land_press (v8.2): the push of the land's curvature on the car (m/s2).
+double land_press(const CarState &c, const Track &track, double x0, double z0) {
+	double v2 = c.vx * c.vx + c.vz * c.vz;
+	if (v2 < 1.0) {
+		return 0.0;
+	}
+	double k = LAND_REACH / std::sqrt(v2);
+	const Land &land = track.land;
+	return (land.height(x0 + c.vx * k, z0 + c.vz * k) - 2.0 * land.height(x0, z0) + land.height(x0 - c.vx * k, z0 - c.vz * k)) / (LAND_REACH * LAND_REACH) * v2;
+}
+
+// Car._road_grad: the gradient of the road's (or the land's) height under the car (into grad_x, grad_z).
+void road_grad(CarState &c, const Track &track, const Loc &loc) {
 	int i = loc.idx;
 	int j = track.closed ? (i + 1) % track.N : mini(i + 1, track.count - 1);
 	const double *ps = track.phys_slope.data();
@@ -538,8 +812,25 @@ void road_attitude(CarState &c, const Track &track, const Loc &loc) {
 	double nz = loc.nz;
 	double tx = -nz;
 	double tz = nx;
-	double gx = slope_t * tx - tb * nx; // height gradient
-	double gz = slope_t * tz - tb * nz;
+	c.grad_x = slope_t * tx - tb * nx;
+	c.grad_z = slope_t * tz - tb * nz;
+	if (track.has_land && track.open_edges && loc.off > 0.0) {
+		double off = land_grad(c, track, i, loc.t, loc.lat, loc.hw);
+		c.grad_x += (c.land_at.gx - slope_t * tx) * off;
+		c.grad_z += (c.land_at.gz - slope_t * tz) * off;
+	}
+}
+
+// Car._road_attitude: pitch/roll of the road surface under the car (into att_pitch / att_roll).
+void road_attitude(CarState &c, const Track &track, const Loc &loc) {
+	road_grad(c, track, loc);
+	double gx = c.grad_x;
+	double gz = c.grad_z;
+	if (track.has_land && track.open_edges && loc.off > 0.0) { // half the shoulder's own slope (it is narrower than the car)
+		double s = c.land_edge * (loc.lat > 0.0 ? 0.5 : -0.5);
+		gx += s * loc.nx;
+		gz += s * loc.nz;
+	}
 	double fx = std::sin(c.yaw);
 	double fz = std::cos(c.yaw);
 	c.att_pitch = std::atan(gx * fx + gz * fz); // uphill ahead -> nose up
@@ -664,6 +955,14 @@ void surface_env(CarState &c, const Spec &P, const Track &track) {
 	double tz = nx;
 	double gx = slope_t * tx - tb * nx;
 	double gz = slope_t * tz - tb * nz;
+	double off = 0.0;
+	if (track.has_land && track.open_edges) {
+		off = land_grad(c, track, i, t, c.lat, c.hw);
+		if (off > 0.0) { // (v8.2) the land's gradient takes over across the shoulder
+			gx += (c.land_at.gx - slope_t * tx) * off;
+			gz += (c.land_at.gz - slope_t * tz) * off;
+		}
+	}
 	double g2 = gx * gx + gz * gz;
 	double inv_s = 1.0 / std::sqrt(1.0 + g2); // cos of the surface tilt
 	c.env_gx = -G * gx * inv_s;
@@ -688,7 +987,11 @@ void surface_env(CarState &c, const Spec &P, const Track &track) {
 	const double *pk = track.phys_kv.data();
 	double kv_t = pk[i] + (pk[j] - pk[i]) * t;
 	double vt = c.vx * tx + c.vz * tz;
-	double gn = G * inv_s + into * sin_s + kv_t * vt * vt;
+	double press = kv_t * vt * vt;
+	if (off > 0.0) {
+		press += (land_press(c, track, c.x, c.z) - press) * off;
+	}
+	double gn = G * inv_s + into * sin_s + press;
 	c.env_gn = gn < 0.0 ? 0.0 : (gn > 2.2 * G ? 2.2 * G : gn);
 }
 
@@ -1190,6 +1493,108 @@ void impulse(CarState &c, const Spec &P, double dx, double dz, double nx, double
 	}
 }
 
+// Car._fence_contact (v8.2): a barrier's contact, for a car on the road's side of it.
+bool fence_contact(const CarState &c, const Track &track, double p0x, double p0z, double p1x, double p1z, double R, Contact &ct) {
+	const WallGrid &grid = track.fence_grid;
+	if (!collide_capsule(grid, p0x, p0z, p1x, p1z, R, ct, 0.5)) {
+		return false;
+	}
+	int o = ct.seg * 4;
+	double mx = grid.inward[ct.seg * 2];
+	double mz = grid.inward[ct.seg * 2 + 1];
+	double mid = (c.x - grid.seg_d[o]) * mx + (c.z - grid.seg_d[o + 1]) * mz;
+	return mid > 0.0 && c.vx * mx + c.vz * mz < FENCE_AWAY;
+}
+
+// Car._open_walls (v8.2): the same on a track with open edges: barriers, a sprint's ends, the solid things
+// and too steep slopes of the land.
+void open_walls(CarState &c, const Spec &P, const Track &track, const Loc &loc, bool near_end, double h) {
+	double e = std::fabs(loc.lat) - loc.hw;
+	double reach = P.half_length + 1.5;
+	bool fences = near_end || (e > -reach && e < FENCE_FLARE + reach && (track.fence_near[loc.idx] & (loc.lat > 0.0 ? 1 : 2)) != 0);
+	if (!track.has_fences || (!c.grounded && c.y - loc.ground_y > P.wall_height)) {
+		fences = false;
+	}
+	bool solids = track.has_land && e > LAND_CLEAR - 2.0 * reach;
+	if (!fences && !solids) {
+		return;
+	}
+	double R = P.radius;
+	double core = P.core;
+	double above = c.grounded ? INFINITY : c.y;
+	Contact &ct = c.contact;
+	bool touched = false;
+	for (int iter = 0; iter < 4; iter++) {
+		double fx = std::sin(c.yaw);
+		double fz = std::cos(c.yaw);
+		double p0x = c.x - fx * core;
+		double p0z = c.z - fz * core;
+		double p1x = c.x + fx * core;
+		double p1z = c.z + fz * core;
+		bool hit = fences && fence_contact(c, track, p0x, p0z, p1x, p1z, R + SKIN, ct);
+		if (!hit) {
+			ct.depth = 0.0;
+		}
+		if (solids && collide_solids(track.land, p0x, p0z, p1x, p1z, R + SKIN, above, ct)) {
+			hit = true;
+		}
+		if (!hit) {
+			if (iter == 0 && fences && c.wall_t < P.wall_latch_steps && fence_contact(c, track, p0x, p0z, p1x, p1z, R + P.wall_latch, ct)) {
+				c.hit_wall = true;
+				touched = true;
+				wall_contact(c, ct.px, ct.pz, ct.nx, ct.nz);
+				stop_rotation(c, P, ct.px - c.x, ct.pz - c.z, ct.nx, ct.nz);
+			}
+			break;
+		}
+		touched = true;
+		c.hit_wall = true;
+		c.wall_t = -1;
+		double nx = ct.nx;
+		double nz = ct.nz;
+		double depth = ct.depth - SKIN;
+		ct.px += nx * SKIN;
+		ct.pz += nz * SKIN;
+		if (depth <= 1e-5) {
+			wall_contact(c, ct.px, ct.pz, nx, nz);
+			if (c.vx * nx + c.vz * nz < 0.0) {
+				impulse(c, P, ct.px - c.x, ct.pz - c.z, nx, nz, h);
+			}
+			break;
+		}
+		c.x += nx * depth;
+		c.z += nz * depth;
+		double dx = ct.px + nx * depth - c.x;
+		double dz = ct.pz + nz * depth - c.z;
+		wall_contact(c, c.x + dx, c.z + dz, nx, nz);
+		impulse(c, P, dx, dz, nx, nz, h);
+	}
+	// a slope too steep to climb, half a car's length ahead
+	double v2 = c.vx * c.vx + c.vz * c.vz;
+	if (solids && v2 > 0.25) {
+		double k = P.half_length / std::sqrt(v2);
+		double qx = c.x + c.vx * k;
+		double qz = c.z + c.vz * k;
+		double rise = track.land.slope_at(qx, qz, c.land_at.gx, c.land_at.gz) - c.y;
+		double g2 = c.land_at.gx * c.land_at.gx + c.land_at.gz * c.land_at.gz;
+		if (g2 > CLIFF * CLIFF && rise > CLIFF_STEP && c.vx * c.land_at.gx + c.vz * c.land_at.gz > 0.0) {
+			double gl = std::sqrt(g2);
+			double nx = -c.land_at.gx / gl;
+			double nz = -c.land_at.gz / gl;
+			touched = true;
+			c.hit_wall = true;
+			c.wall_t = -1;
+			wall_contact(c, qx, qz, nx, nz);
+			impulse(c, P, qx - c.x, qz - c.z, nx, nz, h);
+		}
+	}
+	if (!touched) {
+		return;
+	}
+	rub(c, P, h);
+	locate_near(track, c.x, c.z, c.idx, c.loc);
+}
+
 // Car._walls: wall collisions for one sub-step. Returns true with the located position in
 // c.loc, or false when the safety net moved the car (the GDScript returns null then).
 bool walls(CarState &c, const Spec &P, const Track &track, double h) {
@@ -1204,22 +1609,9 @@ bool walls(CarState &c, const Spec &P, const Track &track, double h) {
 	c.nz = loc.nz;
 	c.hw = loc.hw;
 	bool near_end = !track.closed && (loc.idx < 4 || loc.idx > track.seg_count - 5);
-	if (track.open_edges && !near_end) {
-		// (v6.27) no barriers: only the far end of the run-off holds the car, softly
-		double sgn0 = loc.lat > 0.0 ? 1.0 : -1.0;
-		double over = std::fabs(loc.lat) - loc.hw - runoff_at(track, loc.idx, loc.t, sgn0);
-		if (over <= 0.0) {
-			return true;
-		}
-		double nudge = over < 0.5 ? over : 0.5;
-		c.x -= loc.nx * nudge * sgn0;
-		c.z -= loc.nz * nudge * sgn0;
-		double vn0 = (c.vx * loc.nx + c.vz * loc.nz) * sgn0;
-		if (vn0 > 0.0) {
-			c.vx -= loc.nx * vn0 * sgn0;
-			c.vz -= loc.nz * vn0 * sgn0;
-		}
-		return false;
+	if (track.open_edges) {
+		open_walls(c, P, track, loc, near_end, h);
+		return true;
 	}
 	double reach = P.half_length + 1.5;
 	if (!near_end && std::fabs(loc.lat) < loc.hw - reach) {
@@ -1256,9 +1648,9 @@ bool walls(CarState &c, const Spec &P, const Track &track, double h) {
 		double p1x = c.x + fx * core;
 		double p1z = c.z + fz * core;
 		// a thin skin keeps the contact (and hit_wall) steady while scraping along a wall
-		if (!collide_capsule(track, p0x, p0z, p1x, p1z, R + SKIN, ct)) {
+		if (!collide_capsule(track.grid, p0x, p0z, p1x, p1z, R + SKIN, ct)) {
 			// contact hysteresis: a car that touched in the last few steps still counts as scraping
-			if (iter == 0 && c.wall_t < P.wall_latch_steps && collide_capsule(track, p0x, p0z, p1x, p1z, R + P.wall_latch, ct)) {
+			if (iter == 0 && c.wall_t < P.wall_latch_steps && collide_capsule(track.grid, p0x, p0z, p1x, p1z, R + P.wall_latch, ct)) {
 				c.hit_wall = true;
 				touched = true;
 				wall_contact(c, ct.px, ct.pz, ct.nx, ct.nz);
@@ -1352,11 +1744,86 @@ double road_height_at(const Track &track, double p, double lat_at) {
 	return py - lat_at * std::tan(bk);
 }
 
+// Car._vertical_land (v8.2): the same on the land beside the road.
+void vertical_land(CarState &c, const Spec &P, const Track &track, const Loc &loc, double dt, double g_eff) {
+	double g_y = loc.ground_y;
+	double v2 = c.vx * c.vx + c.vz * c.vz;
+	if (c.grounded) {
+		double v_ground = (g_y - c.y) / dt;
+		c.ground += dt;
+		c.air_time = 0.0;
+		if (c.ground > 0.05 && v2 > 25.0) {
+			double v = std::sqrt(v2);
+			double k = LAND_REACH / v;
+			double back = height_near(c, track, loc, -c.vx * k, -c.vz * k);
+			if ((height_near(c, track, loc, c.vx * k, c.vz * k) - 2.0 * g_y + back) / (LAND_REACH * LAND_REACH) * v2 < -g_eff) {
+				double v0 = minf((g_y - back) / LAND_REACH * v, LAND_LIFT);
+				double max_sep = 0.0;
+				double flight = 0.0;
+				for (int n = 1; n < 37; n++) {
+					double T = n * dt;
+					double sep = g_y + v0 * T - 0.5 * g_eff * T * T - height_near(c, track, loc, c.vx * T, c.vz * T);
+					if (sep < 0.0) {
+						break;
+					}
+					flight = T;
+					if (sep > max_sep) {
+						max_sep = sep;
+					}
+				}
+				if (max_sep > P.lift_separation && flight >= P.min_flight) {
+					c.grounded = false;
+					c.air_rs = 0.0;
+					c.vy = v0;
+					c.y = g_y;
+					c.ground_y = g_y;
+					return;
+				}
+			}
+		}
+		double hit = v_ground - c.vy;
+		if (hit > P.hard_landing) {
+			double loss = minf(LAND_CRASH, LAND_LOSS * (hit - P.hard_landing));
+			c.vx *= 1.0 - loss;
+			c.vz *= 1.0 - loss;
+			c.pitch_v -= minf(0.6, 0.03 * hit);
+		}
+		c.y = g_y;
+		c.vy = v_ground;
+	} else {
+		c.air_time += dt;
+		c.y += c.vy * dt - 0.5 * g_eff * dt * dt;
+		c.vy -= g_eff * dt;
+		if (c.air_time < 0.1 && c.y < g_y && c.y > g_y - 0.02) {
+			c.y = g_y;
+		} else if (c.y < g_y) {
+			road_grad(c, track, loc);
+			double v_road = c.grad_x * c.vx + c.grad_z * c.vz;
+			double impact = v_road - c.vy;
+			if (impact > P.hard_landing) {
+				double loss = minf(LAND_CRASH, LAND_LOSS * (impact - P.hard_landing));
+				c.vx *= 1.0 - loss;
+				c.vz *= 1.0 - loss;
+			}
+			c.pitch_v -= minf(0.6, 0.03 * impact);
+			c.y = g_y;
+			c.vy = v_road;
+			c.grounded = true;
+			c.ground = 0.0;
+		}
+	}
+	c.ground_y = g_y;
+}
+
 // Car._vertical: glued to the road, real jumps only, damped landings.
 void vertical(CarState &c, const Spec &P, const Track &track, const Loc &loc, double dt) {
 	double g_y = loc.ground_y;
 	double spd2 = c.vx * c.vx + c.vz * c.vz;
 	double g_eff = P.gravity + (P.downforce * spd2) / P.mass;
+	if (track.has_land && track.open_edges && loc.off > 0.0) {
+		vertical_land(c, P, track, loc, dt, g_eff);
+		return;
+	}
 	if (c.grounded) {
 		double v_ground = (g_y - c.y) / dt; // vertical speed of the road under the car
 		c.ground += dt;
@@ -1458,28 +1925,10 @@ void attitude(CarState &c, const Track &track, const Loc &loc, double dt) {
 
 } // namespace
 
-// Car._init + Car.place(track, sample_idx) without a snapshot: a car standing on the
-// sample, facing along the track, with a full nitro tank.
-void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx, double shift, double turn) {
-	car = CarState();
-	CarState &c = car;
-	c.rpm = P.idle_rpm;
-	c.env_gn = G;
-	int i = maxi(0, mini(track.count - 1, sample_idx));
-	c.x = track.px[i];
-	c.z = track.pz[i];
-	c.yaw = std::atan2(track.tx[i], track.tz[i]);
-	if (shift != 0.0 || turn != 0.0) {
-		// (v7.6.0) Trainer.new_agent with variety: to the left by `shift`, turned by `turn`
-		c.x = c.x + std::cos(c.yaw) * shift;
-		c.z = c.z - std::sin(c.yaw) * shift;
-		c.yaw = c.yaw + turn;
-	}
-	c.vx = 0.0;
-	c.vz = 0.0;
+// Car.place: the car (x, z, yaw, vx, vz, idx, laps set by the caller, as from a state) on the road there. Keeps
+// the nitro tank.
+static void place(CarState &c, const Spec &P, const Track &track) {
 	c.vy = 0.0;
-	c.idx = mini(i, track.seg_count - 1);
-	c.laps = 0;
 	Loc &loc = locate(track, c.x, c.z, c.idx, c.loc);
 	c.idx = loc.idx;
 	c.y = loc.ground_y;
@@ -1493,8 +1942,43 @@ void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx, 
 	c.hw = loc.hw;
 	c.grounded = true;
 	c.air_time = 0.0;
+	c.drifting = false;
+	c.hit_wall = false;
+	c.steer = 0.0;
+	c.throttle = 0.0;
+	c.yaw_rate = 0.0;
+	c.steer_angle = 0.0;
+	c.braking = false;
+	c.slip = 0.0;
+	c.wall_impact = 0.0;
+	c.wall_scrape = 0.0;
+	c.wall_x = 0.0;
+	c.wall_y = 0.0;
+	c.wall_z = 0.0;
+	c.wall_nx = 0.0;
+	c.wall_nz = 0.0;
+	c.sc = 0.0;
+	c.ax = 0.0;
+	c.ay = 0.0;
+	c.fyr = 0.0;
+	c.shift = 0.0;
 	c.ground = 1.0;
+	c.slip_f = 0.0;
+	c.slip_r = 0.0;
+	c.tc_cut = 0.0;
+	c.hb = 0.0;
+	c.esc_off = 0.0;
+	c.air_rs = 0.0;
 	c.wall_t = 1000000;
+	c.wall_now = false;
+	c.rub_t = 0.0;
+	c.off_road = false;
+	c.put_back = false;
+	c.back_p = c.prog;
+	c.back_lat = c.lat;
+	c.cut = 0.0;
+	c.boost = 0.0;
+	c.boosting = false;
 	double fx = std::sin(c.yaw);
 	double fz = std::cos(c.yaw);
 	c.speed = js_hypot2(c.vx, c.vz);
@@ -1517,6 +2001,108 @@ void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx, 
 	c.roll_v = 0.0;
 }
 
+// Car._init + Car.place(track, sample_idx) without a snapshot: a car standing on the
+// sample, facing along the track, with a full nitro tank.
+void car_init(CarState &car, const Spec &P, const Track &track, int sample_idx, double shift, double turn) {
+	car = CarState();
+	CarState &c = car;
+	c.rpm = P.idle_rpm;
+	c.env_gn = G;
+	int i = maxi(0, mini(track.count - 1, sample_idx));
+	c.x = track.px[i];
+	c.z = track.pz[i];
+	c.yaw = std::atan2(track.tx[i], track.tz[i]);
+	if (shift != 0.0 || turn != 0.0) {
+		// (v7.6.0) Trainer.new_agent with variety: to the left by `shift`, turned by `turn`
+		c.x = c.x + std::cos(c.yaw) * shift;
+		c.z = c.z - std::sin(c.yaw) * shift;
+		c.yaw = c.yaw + turn;
+	}
+	c.vx = 0.0;
+	c.vz = 0.0;
+	c.idx = mini(i, track.seg_count - 1);
+	c.laps = 0;
+	place(c, P, track);
+}
+
+void car_place(CarState &c, const Spec &P, const Track &track, double x, double z, double yaw, double vx, double vz, int idx) {
+	c.x = x;
+	c.z = z;
+	c.yaw = yaw;
+	c.vx = vx;
+	c.vz = vz;
+	c.idx = idx;
+	c.laps = 0;
+	place(c, P, track);
+}
+
+// Car._put_back (v8.2): back on the road where the car left it, rolling along it.
+static void put_back(CarState &c, const Spec &P, const Track &track) {
+	double p = c.back_p;
+	int lap = 0;
+	if (track.closed) {
+		lap = (int)std::floor(p / track.N);
+		p -= lap * track.N;
+	}
+	int i = maxi(0, mini(track.seg_count - 1, (int)p));
+	double t = clampd(p - i, 0.0, 1.0);
+	int j = track.closed ? (i + 1) % track.N : i + 1;
+	double nx = track.nx[i] + (track.nx[j] - track.nx[i]) * t;
+	double nz = track.nz[i] + (track.nz[j] - track.nz[i]) * t;
+	double l = std::sqrt(nx * nx + nz * nz);
+	nx /= l;
+	nz /= l;
+	double most = (track.hw[i] + (track.hw[j] - track.hw[i]) * t) * BACK_LAT;
+	double at = clampd(c.back_lat, -most, most);
+	c.x = track.px[i] + (track.px[j] - track.px[i]) * t + nx * at;
+	c.z = track.pz[i] + (track.pz[j] - track.pz[i]) * t + nz * at;
+	c.yaw = std::atan2(-nz, nx);
+	c.vx = -nz * BACK_V;
+	c.vz = nx * BACK_V;
+	c.idx = i;
+	c.laps = lap;
+	place(c, P, track);
+	c.put_back = true;
+	c.put_backs += 1;
+}
+
+// Car._beside_the_road (v8.2): after a step on a track with open edges: off the road, last on it, to be put back?
+static bool beside_the_road(CarState &c, const Spec &P, const Track &track, const Loc &loc, double prev_prog, double dt) {
+	double al = c.lat > 0.0 ? c.lat : -c.lat;
+	double e = al - c.hw;
+	c.off_road = false;
+	if (e <= 0.0 && loc.t_raw >= 0.0 && loc.t_raw <= 1.0) {
+		c.cut = 0.0;
+		if (c.grounded) {
+			c.back_p = c.prog;
+			c.back_lat = c.lat;
+		}
+		return false;
+	}
+	double fx = std::sin(c.yaw);
+	double fz = std::cos(c.yaw);
+	if (c.grounded) {
+		// the outline's reach across the road, from the car's middle
+		double across = std::fabs(fx * c.nx + fz * c.nz) * P.half_length + std::fabs(fz * c.nx - fx * c.nz) * P.radius;
+		c.off_road = e > across;
+	}
+	c.cut += (c.prog - prev_prog) * track.seg_len - std::sqrt(c.vx * c.vx + c.vz * c.vz) * dt;
+	if (c.cut < 0.0) {
+		c.cut = 0.0;
+	}
+	double side = c.lat > 0.0 ? 1.0 : -1.0;
+	double lim = runoff_at(track, c.idx, c.t, side);
+	if ((track.fenced[c.idx] & (c.lat > 0.0 ? 1 : 2)) != 0) {
+		lim = minf(lim, c.grounded ? FENCE_BEHIND : FENCE_OVER);
+	}
+	double past_end = !track.closed ? maxf(-loc.t_raw, loc.t_raw - 1.0) : 0.0;
+	if (e <= lim && c.cut <= CUT_MAX && past_end * track.seg_len <= FENCE_BEHIND) {
+		return false;
+	}
+	put_back(c, P, track);
+	return true;
+}
+
 // Car.step: advance one fixed physics step.
 void car_step(CarState &c, const Spec &P, const Track &track, const Controls &ctrl, double dt) {
 	double steer_in = clampd(std::isnan(ctrl.steer) ? 0.0 : ctrl.steer, -1.0, 1.0);
@@ -1536,7 +2122,9 @@ void car_step(CarState &c, const Spec &P, const Track &track, const Controls &ct
 	c.hit_wall = false;
 	c.wall_impact = 0.0;
 	c.wall_now = false;
+	c.put_back = false;
 	int prev_idx = c.idx;
+	double prev_prog = c.prog;
 
 	// --- 1. steering command (rate limited) ---
 	double d = steer_in - c.sc;
@@ -1607,6 +2195,9 @@ void car_step(CarState &c, const Spec &P, const Track &track, const Controls &ct
 	c.nx = loc.nx;
 	c.nz = loc.nz;
 	c.hw = loc.hw;
+	if (track.open_edges && beside_the_road(c, P, track, loc, prev_prog, dt)) {
+		return;
+	}
 	double fx = std::sin(c.yaw);
 	double fz = std::cos(c.yaw);
 	c.forward_speed = c.vx * fx + c.vz * fz;

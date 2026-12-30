@@ -27,7 +27,7 @@ varying flat float v_fade;
 varying flat int v_part;
 varying flat vec3 v_col;
 varying flat vec3 v_col2;
-varying flat vec3 v_kind;     // pattern of the top, which face, how much of it is in the shade of the neighbours
+varying flat vec3 v_kind;     // pattern of the top (v8.2: 2 jacket, 3 oilskin, 4 robe), which face, how much of it is in the shade of the neighbours
 varying vec3 v_rest;
 varying float v_open;
 
@@ -45,7 +45,10 @@ void vertex() {
 	int look = id.w >> 5;
 	float who = own(at);
 	float phase = fract(float(id.w & 31) / 32.0 + who * 0.37);
-	float e = c0 == c1 ? 0.0 : stirred(at, who);
+	float busy = 0.0;
+	vec3 gone = near_cars > 0 ? aside(at, who, busy) : vec3(0.0);
+	if (busy > 0.05 && c0 >= 8) { c1 = 13; }
+	float e = c0 == c1 ? 0.0 : max(stirred(at, who), smoothstep(0.05, 0.4, busy));
 	bool films = c0 == FILM_SIT || c0 == FILM_STAND || (e > 0.5 && (c1 == FILM_SIT || c1 == FILM_STAND));
 	if (v_fade == 0.0 || (v_part == PHONE && !films)) {
 		VERTEX = vec3(0.0);
@@ -61,18 +64,32 @@ void vertex() {
 		if (b.x == 4 || b.x == 3 || b.y == 4) {
 			float hw = (b.x == 4 ? float(b.z) : b.y == 4 ? 255.0 - float(b.z) : 0.0) / 255.0;
 			hw = max(hw, b.x == 3 ? 0.35 : 0.0);
-			vec3 to_car = transpose(mat3(MODEL_MATRIX)) * (focus - at);
+			vec3 to_car = transpose(upright(mat3(MODEL_MATRIX))) * (focus - at);
 			float turn = atan(-to_car.x, -to_car.z);
 			float keen = (1.0 - smoothstep(60.0, 160.0, length(to_car))) * (1.0 - smoothstep(1.9, 2.6, abs(turn))) * step(0.16, hash(who * 7.0));
 			turn = clamp(turn, -1.15, 1.15) * keen + 0.3 * sin(TIME * (0.25 + 0.3 * who) + who * 50.0) * (1.0 - 0.7 * keen);
 			turn *= hw * (films ? 0.15 : 1.0);
 			mat4 g = posed(look, c0, c1, e, phase, 3);
-			vec3 neck = (vec4(texelFetch(bones, ivec2(57, look * CLIPS * FRAMES), 0).xyz, 1.0) * g).xyz;
+			vec3 neck = (vec4(texelFetch(bones, ivec2(57, look * clips * FRAMES), 0).xyz, 1.0) * g).xyz;
 			float s = sin(turn);
 			float c = cos(turn);
 			p -= neck;
 			p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) + neck;
 			n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
+		}
+		if (c0 == WALK) {
+			vec2 w = walked(float(id.w & 31) / 32.0);
+			float s = sin(w.y);
+			float c = cos(w.y);
+			p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s - w.x);
+			n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
+		}
+		// (feet on the slope, the body upright)
+		vec3 lean = vec3(MODEL_MATRIX[0].y, MODEL_MATRIX[1].y, MODEL_MATRIX[2].y);
+		p.y -= (lean.x * p.x + lean.z * (c0 == WALK ? 0.0 : p.z)) / lean.y * smoothstep(0.05, 0.5, p.y);
+		if (near_cars > 0) {
+			p += transpose(upright(mat3(MODEL_MATRIX))) * gone / (lean.y * lean.y);
+			p.y += 0.22 * busy;
 		}
 		VERTEX = p;
 		NORMAL = normalize(n);
@@ -90,13 +107,13 @@ void vertex() {
 	else if (v_part == HAT) { k = ivec2(hat, 2); }
 	else if (v_part == HAIR) { k = ivec2(hair, 3); }
 	else if (v_part == SKIN || v_part == FACE) { k = ivec2(skin, 4); }
-	else if (v_part == SHOES) { k = ivec2(int(r * 7.99), 5); }
+	else if (v_part == SHOES) { k = ivec2(look < 20 ? int(r * 7.99) : 2 + int(r * 3.99), 5); }
 	v_col = texelFetch(colours, k, 0).rgb;
 	if (v_part == PROP || v_part == PHONE) { v_col = vec3(0.012); }
-	if (v_part == STRAP) { v_col = look == 19 ? vec3(0.62, 0.50, 0.07) : vec3(0.72, 0.74, 0.70); }
+	if (v_part == STRAP) { v_col = look == 19 ? vec3(0.62, 0.50, 0.07) : look == 23 ? vec3(0.30, 0.22, 0.14) : vec3(0.72, 0.74, 0.70); }
 	v_col2 = texelFetch(colours, ivec2(int(r * 47.9), 0), 0).rgb;
 	// 0..0.55 plain, then bands, a print on the chest, checks
-	v_kind.x = look >= 16 ? 0.0 : r;
+	v_kind.x = look < 16 ? r : look < 20 ? 0.0 : look < 30 || look > 40 ? 2.0 + r : look < 35 ? 4.0 + r : look < 39 ? 3.0 : 0.0;
 	bool glasses = id.z >= 1024;
 	bool fem = COLOR.g > 0.8;
 	float q = hash(who * 31.0 + 5.0);
@@ -129,6 +146,23 @@ void fragment() {
 				float m = smoothstep(0.085, 0.075, q.x) * smoothstep(0.055, 0.045, q.y) * step(v_rest.z, 0.0);
 				float w = 0.55 + 0.45 * sign(sin(v_rest.y * 95.0) + 0.6 * sin(v_rest.x * 130.0 + k * 90.0));
 				col = mix(col, v_col2, m * mix(0.6, w, show));
+			} else if (k >= 4.0) {
+				// a robe, some with fine stripes
+				float s = abs(fract((v_rest.x + 0.35 * v_rest.z) * 22.0) - 0.5);
+				col *= k > 4.6 ? 1.0 - 0.35 * show * smoothstep(0.32, 0.42, s) : 1.0;
+			} else if (k >= 3.0) {
+				rough = 0.26;
+				spec = 0.55;
+			} else if (k >= 2.0) {
+				// a jacket: quilted, some with a yoke of another colour, a zip
+				float s = abs(fract(v_rest.y * 12.5) - 0.5);
+				float seam = smoothstep(0.40, 0.49, s) * (1.0 - smoothstep(0.01, 0.03, px));
+				if (k > 2.55) { col = mix(col, v_col2, smoothstep(1.27 - px, 1.27 + px, v_rest.y - 0.25 * abs(v_rest.x))); }
+				col *= 1.0 - 0.45 * seam;
+				n = normalize(n + up * (fract(v_rest.y * 12.5) - 0.5) * 0.9 * (1.0 - smoothstep(0.02, 0.05, px)));
+				col *= 1.0 - 0.6 * smoothstep(0.012, 0.006, abs(v_rest.x)) * step(v_rest.z, 0.0) * show;
+				rough = 0.62;
+				spec = 0.4;
 			} else if (k >= 0.92) {
 				vec2 s = abs(fract(vec2(v_rest.x + v_rest.z, v_rest.y) * 11.0) - 0.5);
 				float m = step(0.33, s.x) * 0.5 + step(0.33, s.y) * 0.5;

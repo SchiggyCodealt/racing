@@ -481,8 +481,14 @@ class NitroRefill:
 		lap = true
 		gate = 0
 
+	## This step spoils a clean section: a wall contact, (v8.2) a trip off the road that costs time, or being
+	## put back on it.
+	static func spoils(car: Car, race: RaceState) -> bool:
+		return car.hit_wall or car.put_back or race.off > RaceState.OFF_FREE
+
 	func update(car: Car, race: RaceState, closed: bool) -> void:
-		if car.hit_wall:
+		var spoilt: bool = spoils(car, race)
+		if spoilt:
 			combo = 0
 			section = false
 			lap = false
@@ -491,20 +497,20 @@ class NitroRefill:
 			gate += 1
 			if kind == "finish":
 				continue
-			on_gate(car, kind == "lap" and closed)
+			on_gate(car, kind == "lap" and closed, spoilt)
 
 	## One gate (a checkpoint, or with `lap_gate` a lap line of a circuit) taken this step.
-	func on_gate(car: Car, lap_gate: bool) -> void:
+	func on_gate(car: Car, lap_gate: bool, spoilt: bool = false) -> void:
 		var S: Dictionary = ScoreState.SCORE
 		if section:
 			var mult: int = mini(int(S.comboMax), combo + 1)
 			combo += 1
 			car.add_nitro(float(int(S.cpPoints) * mult) / float(S.pointsPerTank) * car.spec.nitro_refill)
-		section = not car.hit_wall
+		section = not (spoilt or car.hit_wall)
 		if lap_gate:
 			if lap:
 				car.add_nitro(float(S.cleanLap) / float(S.pointsPerTank) * car.spec.nitro_refill)
-			lap = not car.hit_wall
+			lap = not (spoilt or car.hit_wall)
 
 
 ## The speed governor of a slowed-down AI opponent (v6.5: the levels below Elite, see

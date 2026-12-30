@@ -5,7 +5,7 @@ extends SceneTree
 ##       --script res://tests/visual/real_shots.gd -- track=monaco spots=start,casino out=/tmp/shots
 ##
 ## Options (key=value): track (monaco); spots (names from SPOTS, or all; or @S+LAT+UP+YAW: S m from the
-## line, LAT m left, UP m high, YAW degrees off the road's direction); layers=land,road,city (only these
+## line, LAT m left, UP m high, YAW degrees off the road's direction; or ~S: behind the car there); layers=land,road,city (only these
 ## layers of world/real/); quality=high|...; car=racer|none; size of the window: --resolution;
 ## view=chase|bonnet|cockpit steer=rad brake=1 speed=m/s (the car's own cameras); free=x,y,z,lookx,looky,lookz; frames=5; out=folder. Prints each picture's draw calls and triangles.
 
@@ -64,6 +64,8 @@ func _initialize() -> void:
 			var p := Vector3(track.px[j] + track.nx[j] * q[1], track.py[j] + q[2], track.pz[j] + track.nz[j] * q[1])
 			var w := track.heading(j) + deg_to_rad(q[3] if q.size() > 3 else 0.0)
 			spot = [p.x, p.y, p.z, p.x + sin(w) * 50.0, p.y, p.z + cos(w) * 50.0]
+		if nm.begins_with("~"): # ~S: the chase camera S m from the line
+			spot = [float(nm.substr(1)), "chase"]
 		if spot.is_empty():
 			push_error("no spot " + nm)
 			continue
@@ -87,7 +89,7 @@ func _initialize() -> void:
 				cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(spot[0], spot[1], spot[2])).looking_at(Vector3(spot[3], spot[4], spot[5]))
 			await process_frame
 		await RenderingServer.frame_post_draw
-		var file := "%s/%s.png" % [out, nm.replace("@", "at").replace("+", "_")]
+		var file := "%s/%s.png" % [out, nm.replace("@", "at").replace("~", "chase").replace("+", "_")]
 		get_root().get_texture().get_image().save_png(file)
 		var r := world.render_stats()
 		print("%s: %d calls, %d triangles (seen %d / %d, shadows %d / %d)" % [file, r.calls, r.primitives, r.visible_calls, r.visible_primitives, r.shadow_calls, r.shadow_primitives])

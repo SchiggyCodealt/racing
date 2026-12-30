@@ -58,7 +58,7 @@ const MUSIC := {"menu": "menu.ogg", "overdrive": "overdrive.ogg", "neon": "neon.
 const RACE_MUSIC := {
 	"meadow": "overdrive", "seaside": "overdrive", "highland": "overdrive",
 	"night": "neon", "dusk": "neon", "arctic": "neon",
-	"desert": "dust", "canyon": "dust", "alpine": "dust", "autumn": "dust",
+	"desert": "dust", "canyon": "dust", "alpine": "dust", "pass": "dust", "autumn": "dust",
 	"pinewood": "overdrive", "dunes": "dust", "frozen": "neon", "jungle": "dust",
 	"riviera": "neon", "parkland": "overdrive", "styria": "dust", "sarthe": "overdrive",
 }

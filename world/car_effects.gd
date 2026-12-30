@@ -13,6 +13,10 @@ class_name CarEffects
 ## camera-facing disc or streak. The nodes are top_level, so they stay in
 ## world space under the car that owns them.
 ##
+## (v8.2) What the wheels throw up on loose ground is Spray (dust, sand, snow, water: lit clouds that hang and drift with the
+## wind) and Clods (stones, earth, mud, lumps of snow). Those two are not simulated at all: each is written into the MultiMesh once,
+## when it leaves the wheel, and its shader (loose.gdshader, clods.gdshader) flies it from its age. LOOSE says what each surface throws.
+##
 ## Pose.read(state, prev, alpha) takes a car snapshot (the sim's car object
 ## or a Dictionary with the same fields, snake_case; camelCase is accepted
 ## too) and the previous physics step's, and makes the interpolated state the
@@ -24,6 +28,11 @@ const SKID_SHADER = preload("res://world/shaders/skid.gdshader")
 const SPARK_SHADER = preload("res://world/shaders/spark.gdshader")
 const JET_SHADER = preload("res://world/shaders/jet.gdshader")
 const GLOW_SHADER = preload("res://world/shaders/glow.gdshader")
+const LOOSE_SHADER = preload("res://world/shaders/loose.gdshader")
+const LOOSE_LOW_SHADER = preload("res://world/shaders/loose_low.gdshader")
+const CLODS_SHADER = preload("res://world/shaders/clods.gdshader")
+const SKID_LOOSE_SHADER = preload("res://world/shaders/skid_loose.gdshader")
+const PUFFS = preload("res://assets/real/sky/puffs.png")
 
 ## Share of the full spark, nitro-glow, dust and snow-spray emission (graphics quality: 1 high,
 ## 0.65 medium, 0.3 low).
@@ -321,11 +330,12 @@ static func quad(kind: String) -> ArrayMesh:
 
 
 ## A world-space MultiMesh node with `count` instances of quad `kind` drawn with `shader`.
-static func pool_node(kind: String, count: int, mat: Material, node_name: String) -> MultiMeshInstance3D:
+static func pool_node(kind: String, count: int, mat: Material, node_name: String, colours := false, mesh: Mesh = null) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = colours
 	mm.use_custom_data = true
-	mm.mesh = quad(kind)
+	mm.mesh = mesh if mesh != null else quad(kind)
 	mm.instance_count = count
 	mm.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
@@ -447,6 +457,9 @@ class SkidMarks:
 	## the surface weights (tint) of the newest piece
 	var newest_tint := Vector2.ZERO
 	const HW := 0.13
+	const HW_LOOSE := 0.21 # (with the ridges beside the trough)
+	var _loose := false
+	var _run := [0.0, 0.0] # m along each wheel's track
 
 	func _init(n := 240) -> void:
 		max = n
@@ -455,7 +468,7 @@ class SkidMarks:
 		for slot in [1, 2]:
 			if slot < Surfaces.count():
 				mat.set_shader_parameter("color_%d" % slot, Color.html(Surfaces.def(slot).marks))
-		node = CarEffects.pool_node("corners", max, mat, "SkidMarks")
+		node = CarEffects.pool_node("corners", max, mat, "SkidMarks", true)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_mat = mat
 
@@ -466,6 +479,19 @@ class SkidMarks:
 		for k in 2:
 			if slots[k] >= 0:
 				_mat.set_shader_parameter("color_%d" % (k + 1), Color.html(Surfaces.def(slots[k]).marks))
+
+	## (v8.2) On a track with land of its own: tracks pressed into the ground, lit (skid_loose.gdshader), in the place's colours
+	## ({surface: 0xRRGGBB}, themes.gd real.loose).
+	func set_place(colours: Dictionary, slots: PackedInt32Array) -> void:
+		_loose = true
+		_mat.shader = CarEffects.SKID_LOOSE_SHADER
+		for k in 2:
+			if slots[k] >= 0:
+				var sid := Surfaces.id(slots[k])
+				var c := Color.hex((int(colours.get(sid, 0x808080)) << 8) | 0xff)
+				# (pressed and damp: darker than the dust; in snow blue-grey, on ice scraped white)
+				c = c.darkened(0.34) if sid != "snow" and sid != "ice" else (Color(0.70, 0.76, 0.84) if sid == "snow" else Color(0.86, 0.91, 0.95))
+				_mat.set_shader_parameter("color_%d" % (k + 1), c)
 
 	## A strip piece for wheel w from its last point to p; side vector (sx, sz). tint: the
 	## weights of surfaces 1 and 2 under the wheel; spacing: the shortest piece (m).
@@ -481,11 +507,15 @@ class SkidMarks:
 				next = (next + 1) % max
 				used = mini(max, used + 1)
 				var ls: Vector2 = l[1]
-				var a := lp + Vector3(ls.x, 0, ls.y) * HW
-				var b := lp - Vector3(ls.x, 0, ls.y) * HW
-				var c := p - Vector3(sx, 0, sz) * HW
-				var d := p + Vector3(sx, 0, sz) * HW
+				var hw := lerpf(HW, HW_LOOSE, minf(1.0, tint.x + tint.y)) if _loose else HW
+				var a := lp + Vector3(ls.x, 0, ls.y) * hw
+				var b := lp - Vector3(ls.x, 0, ls.y) * hw
+				var c := p - Vector3(sx, 0, sz) * hw
+				var d := p + Vector3(sx, 0, sz) * hw
 				var mm := node.multimesh
+				var run := fmod(_run[w], 512.0)
+				_run[w] = run + sqrt(d2)
+				mm.set_instance_color(k, Color(run, run + sqrt(d2), hw))
 				mm.set_instance_transform(k, Transform3D(Basis(a, b, c), d))
 				mm.set_instance_custom_data(k, Color(l[2], alpha, tint.x, tint.y))
 				newest_tint = tint
@@ -505,101 +535,184 @@ class SkidMarks:
 
 
 # =============================================================================
-# Dust and snow spray (v6.3)
+# Dust, sand, snow and water spray; stones and clods (v6.3, anew in v8.2)
 # =============================================================================
 
-## What the tyres throw up on loose ground: "dust" (dirt: big soft brown puffs that hang in the
-## air and drift up) or "snow" (small white clumps thrown back and up that fall again). A fixed
-## pool of lit soft discs (the tyre smoke's shader, coloured), one draw call; a full pool reuses
-## the oldest. The caller scales the emission by spark_share (graphics quality).
+## What a wheel throws up on each surface. dust: how much of it hangs in the air (rate and density), life [s], size [m at birth, at the
+## end], fall: how it sinks (m/s2; < 0 rises), up: how high it is thrown (m/s), take: the share of the car's speed it starts with, drag (1/s);
+## lumps: stones or clods, lump [m, smallest, largest], wet 0..1, bounce. "land": beside an asphalt road; "water": wet asphalt.
+const LOOSE := {
+	"dirt": {"dust": 1.0, "dense": 0.52, "life": [1.6, 3.8], "size": [0.75, 4.4], "fall": 0.10, "up": 1.1, "take": 0.34, "drag": 1.7, "lumps": 0.5, "lump": [0.02, 0.07], "wet": 0.0, "bounce": 0.35},
+	"gravel": {"dust": 0.9, "dense": 0.40, "life": [1.3, 3.2], "size": [0.70, 4.0], "fall": 0.15, "up": 1.0, "take": 0.34, "drag": 1.8, "lumps": 1.0, "lump": [0.015, 0.05], "wet": 0.0, "bounce": 0.5},
+	"sand": {"dust": 1.0, "dense": 0.52, "life": [1.1, 2.8], "size": [0.75, 3.6], "fall": 0.9, "up": 1.9, "take": 0.42, "drag": 1.4, "lumps": 0.0, "lump": [0.01, 0.02], "wet": 0.0, "bounce": 0.0},
+	"snow": {"dust": 1.0, "dense": 0.66, "life": [0.9, 2.5], "size": [0.70, 3.6], "fall": 0.7, "up": 1.7, "take": 0.45, "drag": 1.5, "lumps": 0.55, "lump": [0.025, 0.10], "wet": 0.1, "bounce": 0.15},
+	"ice": {"dust": 0.8, "dense": 0.40, "life": [0.6, 1.5], "size": [0.45, 2.3], "fall": 1.2, "up": 1.3, "take": 0.5, "drag": 1.5, "lumps": 0.2, "lump": [0.01, 0.03], "wet": 0.6, "bounce": 0.6},
+	"mud": {"dust": 0.6, "dense": 0.42, "life": [0.35, 0.8], "size": [0.35, 1.5], "fall": 6.0, "up": 2.6, "take": 0.55, "drag": 0.9, "lumps": 1.7, "lump": [0.02, 0.085], "wet": 1.0, "bounce": 0.0},
+	"land": {"dust": 0.35, "dense": 0.30, "life": [0.9, 2.0], "size": [0.4, 2.4], "fall": 0.3, "up": 1.0, "take": 0.35, "drag": 1.8, "lumps": 0.7, "lump": [0.02, 0.06], "wet": 0.2, "bounce": 0.2},
+	"water": {"dust": 1.0, "dense": 0.22, "life": [0.5, 1.3], "size": [0.6, 3.2], "fall": 0.8, "up": 1.3, "take": 0.5, "drag": 1.5, "lumps": 0.0, "lump": [0.01, 0.02], "wet": 1.0, "bounce": 0.0},
+}
+
+
+## The clouds behind the wheels: "dust" (dirt, gravel, sand: hangs in the air and drifts off with the wind) or "snow" (what falls
+## again: snow, ice, mud, water). A fixed pool, one draw call; a full pool reuses the oldest. Nothing to do per frame but its
+## clock. The caller scales the emission by spark_share (graphics quality).
 class Spray:
 	var max := 96
 	var kind := "dust"
 	var node: MultiMeshInstance3D
-	var buf := PackedFloat32Array()
-	var p := PackedVector3Array()
-	var v := PackedVector3Array()
-	var life := PackedFloat32Array()
-	var full := PackedFloat32Array()
-	var s0 := PackedFloat32Array()
-	var al := PackedFloat32Array()
-	var fl := PackedFloat32Array()
 	var next := 0
-	var alive := 0
+	## how many are in the air now
+	var alive: int:
+		get:
+			var n := 0
+			for e in _ends:
+				if e > _now:
+					n += 1
+			return n
+	var _ends := PackedFloat32Array()
+	var _now := 1.0
+	var _last := 0.0
+	var _mat: ShaderMaterial
+	var _color := Color(0.8, 0.8, 0.8)
 
 	func _init(p_kind: String, color: Color, n := 96) -> void:
 		max = n
 		kind = p_kind
-		var mat := CarEffects.shader_mat(CarEffects.SMOKE_SHADER)
-		mat.set_shader_parameter("color", color)
-		_mat = mat
-		node = CarEffects.pool_node("disc", max, mat, "Dust" if kind == "dust" else "SnowSpray")
+		_color = color
+		_mat = CarEffects.shader_mat(CarEffects.LOOSE_SHADER if CarEffects.spark_share > 0.5 else CarEffects.LOOSE_LOW_SHADER)
+		_mat.set_shader_parameter("puffs", CarEffects.PUFFS)
+		_mat.set_shader_parameter("now", _now)
+		node = CarEffects.pool_node("disc", max, _mat, "Dust" if kind == "dust" else "SnowSpray", true)
 		node.multimesh.visible_instance_count = max
-		buf.resize(max * CarEffects.FLOATS)
-		for a in [p, v]:
-			a.resize(max)
-		for a in [life, full, s0, al, fl]:
-			a.resize(max)
-		full.fill(1.0)
-
-	var _mat: ShaderMaterial
+		_ends.resize(max)
+		clear()
 
 	func set_color(color: Color) -> void:
-		_mat.set_shader_parameter("color", color)
+		_color = color
 
-	## One puff at a wheel (x, y, z) of a car moving at (vx, vz); strength 0..1 (speed, slide).
-	func emit(x: float, y: float, z: float, vx: float, vz: float, strength: float) -> void:
+	## One puff at a wheel (x, y, z) of a car moving at (vx, vz); strength 0..1 (speed, slide). look: an entry of LOOSE, color:
+	## of the ground there; out: sideways, away from the car (m/s); late: s ago that it left the wheel, floor_y: the ground.
+	func emit(x: float, y: float, z: float, vx: float, vz: float, strength: float, look := {}, color := Color(-1, 0, 0), out := Vector2.ZERO, late := 0.0) -> void:
+		var d: Dictionary = look if not look.is_empty() else CarEffects.LOOSE["dirt" if kind == "dust" else "snow"]
+		var c := color if color.r >= 0.0 else _color
 		var k := next
 		next = (next + 1) % max
-		alive = maxi(alive, 1) # (update() counts them)
-		fl[k] = y + 0.05
-		if kind == "snow":
-			life[k] = 0.45 + randf() * 0.45
-			p[k] = Vector3(x + (randf() - 0.5) * 0.4, y + 0.15, z + (randf() - 0.5) * 0.4)
-			v[k] = Vector3(vx * 0.55 + (randf() - 0.5) * 3.0, 1.2 + randf() * 2.6 * (0.5 + strength), vz * 0.55 + (randf() - 0.5) * 3.0)
-			s0[k] = 0.55 + randf() * 0.45 # (v6.4: bigger and denser clumps, to show on a snow road)
-			al[k] = 0.6 + 0.35 * strength
-		else:
-			life[k] = 1.4 + randf() * 1.3
-			p[k] = Vector3(x + (randf() - 0.5) * 0.6, y + 0.35, z + (randf() - 0.5) * 0.6)
-			v[k] = Vector3(vx * 0.45 + (randf() - 0.5) * 2.4, 0.9 + randf() * 1.6, vz * 0.45 + (randf() - 0.5) * 2.4)
-			s0[k] = 1.1 + randf() * 0.8
-			al[k] = 0.2 + 0.35 * strength
-		full[k] = life[k]
+		var li: Array = d["life"]
+		var si: Array = d["size"]
+		var life := lerpf(li[0], li[1], randf()) * (0.65 + 0.35 * strength)
+		var take: float = d["take"] * (0.7 + 0.6 * randf())
+		var up: float = d["up"] * (0.35 + randf()) * (0.55 + 0.75 * strength)
+		var go := Vector3(vx * take + out.x + (randf() - 0.5) * 1.6, up, vz * take + out.y + (randf() - 0.5) * 1.6)
+		var born := _now - late
+		var v := 0.90 + randf() * 0.18
+		var mm := node.multimesh
+		mm.set_instance_transform(k, Transform3D(Basis(go, Vector3(born, life, float(si[0]) * (0.7 + 0.6 * randf())),
+			Vector3(float(si[1]) * (0.55 + 0.45 * strength) * (0.75 + 0.5 * randf()), d["fall"], randf())), Vector3(x + (randf() - 0.5) * 0.3, y + 0.12, z + (randf() - 0.5) * 0.3)))
+		var l := c.srgb_to_linear()
+		mm.set_instance_color(k, Color(l.r * v, l.g * v, l.b * v, float(d["dense"]) * (0.45 + 0.75 * strength)))
+		mm.set_instance_custom_data(k, Color(y, d["drag"], 0.0, 0.0))
+		_ends[k] = born + life
+		_last = maxf(_last, _ends[k])
+		node.visible = true
 
 	func update(dt: float) -> void:
-		if alive == 0 and not node.visible:
+		if not node.visible:
 			return
-		alive = 0
-		var snow := kind == "snow"
-		var drag := exp(-dt * (1.2 if snow else 1.8))
-		var dragy := exp(-dt * (0.3 if snow else 1.0))
-		var grav := (9.0 if snow else 0.0) * dt
-		var grow := 2.0 if snow else 4.5
-		for k in max:
-			if life[k] > 0.0:
-				life[k] -= dt
-				var w := v[k]
-				w = Vector3(w.x * drag, w.y * dragy - grav, w.z * drag)
-				var q := p[k] + w * dt
-				if q.y < fl[k]:
-					q.y = fl[k]
-					w = Vector3(w.x * 0.5, 0.0, w.z * 0.5)
-				v[k] = w
-				p[k] = q
-			var t := 1.0 - life[k] / full[k] if life[k] > 0.0 else 1.0
-			var a := al[k] * (1.0 - t) * minf(1.0, t * 10.0) if life[k] > 0.0 else 0.0
-			# (dust balloons out at once, then drifts: the growth follows sqrt(t))
-			CarEffects.put(buf, k, p[k], Vector3.ZERO, s0[k] + (t * grow if snow else sqrt(t) * grow), a)
-			if life[k] > 0.0:
-				alive += 1
-		node.visible = alive > 0
-		if alive > 0:
-			node.multimesh.buffer = buf
+		_now += dt
+		_mat.set_shader_parameter("now", _now)
+		if _now > _last:
+			node.visible = false
 
 	func clear() -> void:
-		life.fill(0.0)
-		alive = 0
+		_ends.fill(0.0)
+		_last = 0.0
+		for k in max:
+			node.multimesh.set_instance_transform(k, Transform3D(Basis(Vector3.ZERO, Vector3(-10.0, 0.01, 0.0), Vector3.ZERO), Vector3.ZERO))
+		node.visible = false
+
+
+## Stones, clods of earth or mud and lumps of snow: small solid lumps that fly, bounce once and lie there a while. As Spray, one
+## draw call and nothing to do per frame.
+class Clods:
+	var max := 64
+	var node: MultiMeshInstance3D
+	var next := 0
+	var _now := 1.0
+	var _last := 0.0
+	var _mat: ShaderMaterial
+	static var _mesh: ArrayMesh
+
+	func _init(n := 64) -> void:
+		max = n
+		_mat = CarEffects.shader_mat(CarEffects.CLODS_SHADER)
+		node = CarEffects.pool_node("", max, _mat, "Clods", true, _lump())
+		node.multimesh.visible_instance_count = max
+		clear()
+
+	## An uneven lump of 20 flat faces, half a metre across its size.
+	static func _lump() -> ArrayMesh:
+		if _mesh != null:
+			return _mesh
+		var g := (1.0 + sqrt(5.0)) / 2.0
+		var q: Array[Vector3] = [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g), Vector3(0, 1, g),
+			Vector3(0, -1, -g), Vector3(0, 1, -g), Vector3(g, 0, -1), Vector3(g, 0, 1), Vector3(-g, 0, -1), Vector3(-g, 0, 1)]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 3
+		for k in q.size():
+			q[k] = q[k].normalized() * rng.randf_range(0.34, 0.62) * Vector3(1.15, 0.8, 1.0)
+		var f := [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+			3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+		var v := PackedVector3Array()
+		var nn := PackedVector3Array()
+		for t in f.size() / 3:
+			var a := q[f[t * 3]]
+			var b := q[f[t * 3 + 1]]
+			var c := q[f[t * 3 + 2]]
+			var n := (c - a).cross(b - a).normalized()
+			if n.dot(a + b + c) < 0.0:
+				n = -n
+				v.append_array(PackedVector3Array([a, b, c]))
+			else:
+				v.append_array(PackedVector3Array([a, b, c]))
+			# (a little rounded: half the face's own direction, half away from the middle)
+			for p: Vector3 in [a, b, c]:
+				nn.append((n + p.normalized()).normalized())
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = nn
+		_mesh = ArrayMesh.new()
+		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		_mesh.custom_aabb = CarEffects.NO_CULL
+		return _mesh
+
+	## One lump off a wheel at (x, y, z), thrown at `go` (m/s), `size` m, of colour `color`.
+	func emit(p: Vector3, go: Vector3, size: float, color: Color, wet: float, bounce: float, floor_y: float) -> void:
+		var k := next
+		next = (next + 1) % max
+		var life := 1.6 + randf() * 1.4
+		var mm := node.multimesh
+		mm.set_instance_transform(k, Transform3D(Basis(go, Vector3(_now, life, size),
+			Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized() * (6.0 + randf() * 18.0)), p))
+		var l := color.srgb_to_linear()
+		var v := 0.55 + randf() * 0.5
+		mm.set_instance_color(k, Color(l.r * v, l.g * v, l.b * v, wet))
+		mm.set_instance_custom_data(k, Color(floor_y + size * 0.3, bounce, 0.0, 0.0))
+		_last = maxf(_last, _now + life)
+		node.visible = true
+
+	func update(dt: float) -> void:
+		if not node.visible:
+			return
+		_now += dt
+		_mat.set_shader_parameter("now", _now)
+		if _now > _last:
+			node.visible = false
+
+	func clear() -> void:
+		_last = 0.0
+		for k in max:
+			node.multimesh.set_instance_transform(k, Transform3D(Basis(Vector3.ZERO, Vector3(-10.0, 0.01, 0.0), Vector3.ZERO), Vector3.ZERO))
 		node.visible = false
 
 

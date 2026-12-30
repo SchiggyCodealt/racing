@@ -121,6 +121,8 @@ func update(dt: float) -> void:
 		_acc -= STEP
 		PlayMode._store_pose(_prev, car)
 		car.step(track, _drive(), STEP)
+		if car.put_back: # (v8.2)
+			_after_jump(true)
 		race.update(car, STEP)
 		if race.finished or PlayMode.is_stuck(_watch, car, race):
 			_start()

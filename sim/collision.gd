@@ -34,9 +34,10 @@ extends RefCounted
 ## which visits exactly the same segments in the same order.)
 
 ## (v6.27) Open edges (BuiltTrack.open_edges): beside the road the ground slopes from the road
-## edge's height down to the ground level (side_y) over OFF_SLOPE + OFF_SLOPE_K x the drop metres
-## (at most OFF_SLOPE_MAX), smoothly, then stays flat; locate() gives that height (and the bank
-## fading out down the slope) for points beyond the edge.
+## edge's height to the ground beside it over OFF_SLOPE + OFF_SLOPE_K x the drop metres
+## (at most OFF_SLOPE_MAX), smoothly; locate() gives that height (and the bank fading out down
+## the slope) for points beyond the edge. (v8.2) That ground is the land (track.land, sim/land.gd),
+## or flat at side_y on a track without one.
 const OFF_SLOPE: float = 1.5
 const OFF_SLOPE_K: float = 1.5
 const OFF_SLOPE_MAX: float = 6.0
@@ -68,6 +69,11 @@ class Loc:
 	var bank: float = 0.0
 	## road half width at the point
 	var hw: float = 0.0
+	## (v8.2) open edges: the share of the ground beside the road here (0 on the road, across the
+	## shoulder up to 1: open land), and the land's gradient after land_slope()
+	var off: float = 0.0
+	var gx: float = 0.0
+	var gz: float = 0.0
 
 
 ## The deepest wall contact found by collide_capsule().
@@ -250,19 +256,27 @@ static func locate_near(track: BuiltTrack, x: float, z: float, i: int, out: Loc)
 	# Positive bank (left-hand turn) raises the right edge (negative lat).
 	out.ground_y = cy - lat * tan(bank)
 	if track.open_edges:
+		out.off = 0.0
 		var e: float = (lat if lat > 0.0 else -lat) - out.hw
 		if e > 0.0:
-			var sy: PackedFloat32Array = track.side_y
-			var gy: float = sy[i] + (sy[j] - sy[i]) * tc
 			var edge: float = cy - (out.hw if lat > 0.0 else -out.hw) * tan(bank)
-			var u: float = off_slope(edge - gy, e)
+			var gy: float
+			var u: float
+			if track.land != null:
+				gy = track.land.height(x, z)
+				u = off_slope(absf(edge - gy), e)
+			else:
+				var sy: PackedFloat32Array = track.side_y
+				gy = sy[i] + (sy[j] - sy[i]) * tc
+				u = off_slope(edge - gy, e)
+			out.off = u
 			out.ground_y = edge + (gy - edge) * u
 			out.bank = bank * (1.0 - u)
 	return out
 
 
-## (v6.27) How far down the run-off's slope a point `e` m beyond the road edge is (0 at the edge,
-## 1 where the flat ground begins), for a drop of `drop` m from the edge to the ground.
+## (v6.27) How far down the shoulder a point `e` m beyond the road edge is (0 at the edge, 1 where
+## the ground beside the road begins), for a drop of `drop` m from the edge to that ground.
 static func off_slope(drop: float, e: float) -> float:
 	var w: float = OFF_SLOPE + OFF_SLOPE_K * (drop if drop > 0.0 else 0.0)
 	if w > OFF_SLOPE_MAX:
@@ -348,7 +362,39 @@ static func build_wall_grid(track: BuiltTrack) -> WallGrid:
 			segs.append_array([px[i] + nx[i] * hw[i], pz[i] + nz[i] * hw[i], px[i] + nx[i] * hw[i] * -1.0, pz[i] + nz[i] * hw[i] * -1.0])
 			var s: float = 1.0 if i == 0 else -1.0 # inward = along the track at the start, backwards at the end
 			inward.append_array([track.tx[i] * s, track.tz[i] * s])
+	return _bucket(segs, inward)
 
+
+## (v8.2) The walls of a track with open edges: its barriers (track.fences: one-sided, towards the road)
+## and the end caps of a sprint. null when there are none. The road's edges stay in track.grid, for the
+## AI's sensors.
+static func build_fence_grid(track: BuiltTrack) -> WallGrid:
+	var segs: PackedFloat64Array = PackedFloat64Array()
+	var inward: PackedFloat64Array = PackedFloat64Array()
+	for f: Dictionary in track.fences:
+		var pts: PackedFloat32Array = f.pts
+		var side: float = f.side
+		var n: int = pts.size() / 2
+		for k in (n if f.closed else n - 1):
+			var m: int = (k + 1) % n
+			var dx: float = pts[m * 2] - pts[k * 2]
+			var dz: float = pts[m * 2 + 1] - pts[k * 2 + 1]
+			var l: float = JsMath.hypot2(dx, dz)
+			if l < 1e-3:
+				continue
+			segs.append_array([pts[k * 2], pts[k * 2 + 1], pts[m * 2], pts[m * 2 + 1]])
+			inward.append_array([-side * dz / l, side * dx / l])
+	if not track.closed:
+		for i: int in [0, track.count - 1]:
+			var ex: float = track.nx[i] * track.hw[i]
+			var ez: float = track.nz[i] * track.hw[i]
+			segs.append_array([track.px[i] + ex, track.pz[i] + ez, track.px[i] - ex, track.pz[i] - ez])
+			var s: float = 1.0 if i == 0 else -1.0
+			inward.append_array([track.tx[i] * s, track.tz[i] * s])
+	return null if segs.is_empty() else _bucket(segs, inward)
+
+
+static func _bucket(segs: PackedFloat64Array, inward: PackedFloat64Array) -> WallGrid:
 	var g := WallGrid.new()
 	var seg_arr: PackedFloat32Array = PackedFloat32Array()
 	seg_arr.resize(segs.size())
@@ -626,4 +672,148 @@ static func collide_capsule(grid: WallGrid, p0x: float, p0z: float, p1x: float, 
 					out.seg = s
 	if not found:
 		out.depth = 0.0
+	return found
+
+
+## (v8.2) Deepest contact between a capsule (core segment P0-P1, radius R) and the solid things on
+## the land (sim/land.gd: round ones and boxes) that is deeper than `out.depth` (0: any). `above`: the height
+## of the car's base when it flies (it passes over what is lower), INF on the ground (it passes over nothing).
+## Fills `out` and returns true if there is one. A circle pushes the car away from its middle, a box away from its
+## nearest side; `seg` is the item (Land.items).
+static func collide_solids(land: Land, p0x: float, p0z: float, p1x: float, p1z: float, R: float, above: float, out: Contact) -> bool:
+	if land.gnx == 0:
+		return false
+	var c0: int = int(floor((minf(p0x, p1x) - R) / Land.CELL)) - land.gx0
+	var c1: int = int(floor((maxf(p0x, p1x) + R) / Land.CELL)) - land.gx0
+	var r0: int = int(floor((minf(p0z, p1z) - R) / Land.CELL)) - land.gz0
+	var r1: int = int(floor((maxf(p0z, p1z) + R) / Land.CELL)) - land.gz0
+	c0 = 0 if c0 < 0 else c0
+	r0 = 0 if r0 < 0 else r0
+	c1 = land.gnx - 1 if c1 > land.gnx - 1 else c1
+	r1 = land.gnz - 1 if r1 > land.gnz - 1 else r1
+	var ux: float = p1x - p0x
+	var uz: float = p1z - p0z
+	var uu: float = ux * ux + uz * uz
+	if uu == 0.0:
+		uu = 1e-9
+	var found: bool = false
+	for r in range(r0, r1 + 1):
+		for c in range(c0, c1 + 1):
+			var ci: int = r * land.gnx + c
+			for k in range(land.start[ci], land.start[ci + 1]):
+				var item: int = land.items[k]
+				if item >= 0:
+					var o: int = item * 4
+					var sx: float = land.round_[o]
+					var sz: float = land.round_[o + 1]
+					var reach: float = R + land.round_[o + 2]
+					var t: float = ((sx - p0x) * ux + (sz - p0z) * uz) / uu
+					t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
+					var dx: float = p0x + ux * t - sx
+					var dz: float = p0z + uz * t - sz
+					var d2: float = dx * dx + dz * dz
+					if d2 >= reach * reach:
+						continue
+					var d: float = sqrt(d2)
+					if reach - d <= out.depth:
+						continue
+					if above != INF and above > land.height(sx, sz) + land.round_[o + 3]:
+						continue
+					if d > 1e-6:
+						dx /= d
+						dz /= d
+					else: # the core lies on the middle: out along the car
+						d = sqrt(uu)
+						dx = -ux / d
+						dz = -uz / d
+						d = 0.0
+					found = true
+					out.depth = reach - d
+					out.nx = dx
+					out.nz = dz
+					out.px = p0x + ux * t - dx * R
+					out.pz = p0z + uz * t - dz * R
+					out.seg = item
+				else:
+					var o: int = (-1 - item) * 7
+					var bx: float = land.box[o]
+					var bz: float = land.box[o + 1]
+					var hl: float = land.box[o + 2]
+					var hw: float = land.box[o + 3]
+					var sn: float = land.box[o + 4]
+					var cs: float = land.box[o + 5]
+					# the core in the box's frame: a along its length (sin, cos), b across it (cos, -sin)
+					var a0: float = (p0x - bx) * sn + (p0z - bz) * cs
+					var b0: float = (p0x - bx) * cs - (p0z - bz) * sn
+					var a1: float = (p1x - bx) * sn + (p1z - bz) * cs
+					var b1: float = (p1x - bx) * cs - (p1z - bz) * sn
+					if (a0 > hl + R and a1 > hl + R) or (a0 < -hl - R and a1 < -hl - R) or (b0 > hw + R and b1 > hw + R) or (b0 < -hw - R and b1 < -hw - R):
+						continue
+					var depth: float = 0.0
+					var na: float = 0.0
+					var nb: float = 0.0
+					var qa: float = 0.0
+					var qb: float = 0.0
+					# the core's ends against the box
+					for e in 2:
+						var a: float = a0 if e == 0 else a1
+						var b: float = b0 if e == 0 else b1
+						var ca: float = -hl if a < -hl else (hl if a > hl else a)
+						var cb: float = -hw if b < -hw else (hw if b > hw else b)
+						var da: float = a - ca
+						var db: float = b - cb
+						if da == 0.0 and db == 0.0: # inside: out through the nearest side
+							var oa: float = hl - absf(a)
+							var ob: float = hw - absf(b)
+							var dd: float = R + (oa if oa < ob else ob)
+							if dd > depth:
+								depth = dd
+								na = (1.0 if a > 0.0 else -1.0) if oa < ob else 0.0
+								nb = 0.0 if oa < ob else (1.0 if b > 0.0 else -1.0)
+								qa = a
+								qb = b
+							continue
+						var l: float = sqrt(da * da + db * db)
+						if R - l > depth:
+							depth = R - l
+							na = da / l
+							nb = db / l
+							qa = a
+							qb = b
+					# the box's corners against the core
+					var ua: float = a1 - a0
+					var ub: float = b1 - b0
+					for e in 4:
+						var ka: float = hl if e < 2 else -hl
+						var kb: float = hw if (e & 1) == 0 else -hw
+						var t: float = ((ka - a0) * ua + (kb - b0) * ub) / uu
+						if t <= 0.0 or t >= 1.0:
+							continue # (an end is nearer: done above)
+						var da: float = a0 + ua * t - ka
+						var db: float = b0 + ub * t - kb
+						var l: float = sqrt(da * da + db * db)
+						if l < 1e-6 or R - l <= depth:
+							continue
+						if da * ka < 0.0 and db * kb < 0.0:
+							# the core has gone past the corner into the box: back out
+							da = -da
+							db = -db
+							depth = R + l
+						else:
+							depth = R - l
+						na = da / l
+						nb = db / l
+						qa = a0 + ua * t
+						qb = b0 + ub * t
+					if depth <= out.depth:
+						continue
+					if above != INF and above > land.height(bx, bz) + land.box[o + 6]:
+						continue
+					found = true
+					out.depth = depth
+					out.nx = na * sn + nb * cs
+					out.nz = na * cs - nb * sn
+					out.px = bx + qa * sn + qb * cs - out.nx * R
+					out.pz = bz + qa * cs - qb * sn - out.nz * R
+					out.seg = item
 	return found

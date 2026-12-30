@@ -37,9 +37,9 @@ constexpr int OUTPUT_COUNT = 3; // steer, throttle, nitro (v6.15)
 // ScoreState.SCORE (sim/score.gd): the points that refill an AI car's nitro tank (Sensors.NitroRefill)
 constexpr int CP_POINTS = 500, COMBO_MAX = 5;
 constexpr double CLEAN_LAP = 2000.0, POINTS_PER_TANK = 16000.0;
-// (v6.27) Trainer.OFF_LINE (Cones.EDGE + Cones.RADIUS) and Cones.PENALTY
-constexpr double OFF_LINE = 0.45 + 0.25;
-constexpr double CONE_PENALTY = 0.5;
+// (v8.2) RaceState.OFF_RATE and OFF_FREE: the clock's cost of a second off the road, the free start of a trip
+constexpr double OFF_RATE = 1.0;
+constexpr double OFF_FREE = 0.3;
 // (v7.6.0) Trainer.VARIETY: the start shifted up to 1.5 m and turned up to 0.06 rad, the distance sensors
 // off by up to 4 %; the noise's k for the start's two numbers
 constexpr double VARIETY_SHIFT = 1.5, VARIETY_TURN = 0.06, VARIETY_SENSE = 0.04;
@@ -68,7 +68,7 @@ constexpr int MIN_PARALLEL = 400;
 // get_view_states(): numbers per car
 constexpr int VIEW_STRIDE = 37;
 
-const char *REASON_NAMES[8] = { "", "finished", "wall", "backwards", "stalled", "too slow", "cut off", "time" };
+const char *REASON_NAMES[REASONS] = { "", "finished", "wall", "backwards", "stalled", "too slow", "cut off", "time", "off the road" };
 
 inline int posmod(int a, int b) {
 	int v = a % b;
@@ -223,8 +223,29 @@ std::vector<int32_t> ints(const Variant &v) {
 		for (int64_t k = 0; k < a.size(); k++) {
 			out[k] = (int32_t)(int64_t)a[k];
 		}
+	} else if (v.get_type() == Variant::PACKED_BYTE_ARRAY) {
+		PackedByteArray a = v;
+		out.assign(a.ptr(), a.ptr() + a.size());
 	}
 	return out;
+}
+
+// A Collision.WallGrid from Trainer.track_data()'s `prefix`_cell, `prefix`_min_x ...
+void read_grid(const Dictionary &d, const String &prefix, WallGrid &g) {
+	g.cell = (double)d.get(prefix + String("_cell"), 12.0);
+	g.min_x = (double)d.get(prefix + String("_min_x"), 0.0);
+	g.min_z = (double)d.get(prefix + String("_min_z"), 0.0);
+	g.cols = (int)(int64_t)d.get(prefix + String("_cols"), 0);
+	g.rows = (int)(int64_t)d.get(prefix + String("_rows"), 0);
+	g.seg_d = doubles(d.get(prefix + String("_seg_d"), Variant()));
+	g.inward = doubles(d.get(prefix + String("_inward"), Variant()));
+	g.cell_start = ints(d.get(prefix + String("_cell_start"), Variant()));
+	g.cell_segs = ints(d.get(prefix + String("_cell_segs"), Variant()));
+	g.seg_cell = ints(d.get(prefix + String("_seg_cell"), Variant()));
+}
+
+inline bool grid_ok(const WallGrid &g) {
+	return (int)g.cell_start.size() == g.cols * g.rows + 1;
 }
 
 } // namespace
@@ -356,16 +377,35 @@ void FleetSim::set_track(const Dictionary &d) {
 	t.side_y = doubles(d.get("side_y", Variant()));
 	t.runoff = doubles(d.get("runoff", Variant()));
 	t.verge = (int)(int64_t)d.get("verge", 0);
-	t.cell = num(d, "grid_cell", 12.0);
-	t.min_x = num(d, "grid_min_x", 0.0);
-	t.min_z = num(d, "grid_min_z", 0.0);
-	t.cols = (int)(int64_t)d.get("grid_cols", 0);
-	t.rows = (int)(int64_t)d.get("grid_rows", 0);
-	t.seg_d = doubles(d.get("grid_seg_d", Variant()));
-	t.inward = doubles(d.get("grid_inward", Variant()));
-	t.cell_start = ints(d.get("grid_cell_start", Variant()));
-	t.cell_segs = ints(d.get("grid_cell_segs", Variant()));
-	t.seg_cell = ints(d.get("grid_seg_cell", Variant()));
+	read_grid(d, "grid", t.grid);
+	// (v8.2) the land and the barriers of a track with open edges
+	t.fenced = ints(d.get("fenced", Variant()));
+	t.fence_near = ints(d.get("fence_near", Variant()));
+	t.has_fences = d.has("fence_cell");
+	if (t.has_fences) {
+		read_grid(d, "fence", t.fence_grid);
+	}
+	t.has_land = d.has("land_h");
+	Land &l = t.land;
+	l = Land();
+	land_h = PackedFloat32Array();
+	if (t.has_land) {
+		land_h = d["land_h"]; // the GDScript's own array, shared
+		l.h = land_h.ptr();
+		l.x0 = num(d, "land_x0", 0.0);
+		l.z0 = num(d, "land_z0", 0.0);
+		l.step = num(d, "land_step", 4.0);
+		l.nx = (int)(int64_t)d.get("land_nx", 0);
+		l.nz = (int)(int64_t)d.get("land_nz", 0);
+		l.round = doubles(d.get("land_round", Variant()));
+		l.box = doubles(d.get("land_box", Variant()));
+		l.gx0 = (int)(int64_t)d.get("land_gx0", 0);
+		l.gz0 = (int)(int64_t)d.get("land_gz0", 0);
+		l.gnx = (int)(int64_t)d.get("land_gnx", 0);
+		l.gnz = (int)(int64_t)d.get("land_gnz", 0);
+		l.start = ints(d.get("land_start", Variant()));
+		l.items = ints(d.get("land_items", Variant()));
+	}
 	t.gate_prog = doubles(d.get("gate_prog", Variant()));
 	t.gate_kind = ints(d.get("gate_kind", Variant()));
 	t.race_len = num(d, "race_len", 0.0);
@@ -383,7 +423,7 @@ void FleetSim::set_track(const Dictionary &d) {
 	have_track = n >= 2 && t.px.size() == n && t.pz.size() == n && t.py.size() == n && t.nx.size() == n && t.nz.size() == n &&
 			t.hw.size() == n && t.bank.size() == n && t.tx.size() == n && t.tz.size() == n && t.phys_slope.size() == n &&
 			t.phys_kv.size() == n && !t.gate_prog.empty() && t.gate_prog.size() == t.gate_kind.size() &&
-			(int)t.cell_start.size() == t.cols * t.rows + 1 && !t.head_theta.empty() && !t.head_sparse.empty();
+			grid_ok(t.grid) && !t.head_theta.empty() && !t.head_sparse.empty();
 	if (!t.surf_w.empty()) {
 		const size_t S = (size_t)t.surf_n;
 		bool surf_ok = S >= 1 && t.surf_w.size() == n * S && t.surf_roll.size() == S && t.surf_stiff.size() == S &&
@@ -393,8 +433,13 @@ void FleetSim::set_track(const Dictionary &d) {
 			have_track = false;
 		}
 	}
-	if (t.open_edges && (t.side_y.size() != n || t.runoff.size() != 2 * n)) {
+	if (t.open_edges && (t.side_y.size() != n || t.runoff.size() != 2 * n || t.fenced.size() != n || t.fence_near.size() != n ||
+			(t.has_fences && !grid_ok(t.fence_grid)))) {
 		ERR_PRINT("FleetSim.set_track: the open edges' tables do not match");
+		have_track = false;
+	}
+	if (t.has_land && (l.nx < 2 || l.nz < 2 || land_h.size() != (int64_t)l.nx * l.nz || (l.gnx > 0 && (int)l.start.size() != l.gnx * l.gnz + 1))) {
+		ERR_PRINT("FleetSim.set_track: the land's tables do not match");
 		have_track = false;
 	}
 	run_over = true;
@@ -420,7 +465,7 @@ void FleetSim::set_rules(const Dictionary &d) {
 	r.score_gates = num(d, "score_gates", 200.0);
 	r.score_finish = num(d, "score_finish", 500.0);
 	r.score_speed = num(d, "score_speed", 50.0);
-	r.cone_cost = num(d, "cone_cost", CONE_PENALTY);
+	r.off_cost = num(d, "off_cost", OFF_RATE);
 	r.variety = (bool)d.get("variety", false);
 	r.variety_seed = (int64_t)d.get("variety_seed", 0);
 }
@@ -649,6 +694,12 @@ inline void add_nitro(CarState &c, double amount) {
 	c.nitro = n < 0.0 ? 0.0 : (n > 1.0 ? 1.0 : n);
 }
 
+// Sensors.NitroRefill.spoils(): this step spoils a clean section: a wall contact, a trip off the road that costs
+// time, or being put back on it.
+static inline bool spoils(const Agent &a) {
+	return a.car.hit_wall || a.car.put_back || a.off > OFF_FREE;
+}
+
 // Sensors.NitroRefill.on_gate(): a gate taken (lap_gate: a lap line of a circuit) refills the tank
 // when the section since the gate before was clean (a combo like the player's clean checkpoints)
 // and, at a lap line, when the lap was clean.
@@ -659,12 +710,12 @@ void FleetSim::refill_gate(Agent &a, bool lap_gate) const {
 		a.combo += 1;
 		add_nitro(car, (double)(CP_POINTS * mult) / POINTS_PER_TANK * spec.nitro_refill);
 	}
-	a.section = !car.hit_wall;
+	a.section = !spoils(a);
 	if (lap_gate) {
 		if (a.lap) {
 			add_nitro(car, CLEAN_LAP / POINTS_PER_TANK * spec.nitro_refill);
 		}
-		a.lap = !car.hit_wall;
+		a.lap = !spoils(a);
 	}
 }
 
@@ -686,19 +737,29 @@ void FleetSim::step_agent(Agent &a, int k, double dt, double now, double cutoff,
 	a.steps += 1;
 	drive(k, a);
 	car_step(car, spec, track, a.ctrl, dt);
-	if (track.open_edges) {
-		// (v6.27) Trainer.step: out over the cone line costs one cone's penalty (RaceState.penalize)
-		bool off_now = std::fabs(car.lat) - car.hw > OFF_LINE - spec.radius;
-		if (off_now && !a.off && !a.race_finished) {
-			a.race_time += rules.cone_cost;
-		}
-		a.off = off_now;
+	if (car.put_back) { // (v8.2: no streak across the picture)
+		a.prev_x = car.x;
+		a.prev_y = car.y;
+		a.prev_z = car.z;
+		a.prev_yaw = car.yaw;
 	}
 	// RaceState.update(): timer, gates in order, lap and finish times
 	bool events = false;
 	const int gate0 = a.next_gate;
 	if (!a.race_finished) {
 		a.race_time += dt;
+		if (track.open_edges) {
+			// (v8.2) RaceState._off_the_road: a second off the road costs off_cost seconds, its first 0.3 s are free
+			if (car.off_road) {
+				bool paid = a.off > OFF_FREE;
+				a.off += dt;
+				if (a.off > OFF_FREE) {
+					a.race_time += (paid ? dt : a.off - OFF_FREE) * rules.off_cost;
+				}
+			} else if (car.grounded) {
+				a.off = 0.0;
+			}
+		}
 		const int n_gates = (int)track.gate_prog.size();
 		while (a.next_gate < n_gates && car.prog >= track.gate_prog[a.next_gate]) {
 			int kind = track.gate_kind[a.next_gate];
@@ -721,10 +782,10 @@ void FleetSim::step_agent(Agent &a, int k, double dt, double now, double cutoff,
 			st.any_gate = true; // (Trainer.record_time makes the track's entry on any event)
 		}
 	}
-	// Sensors.NitroRefill.update(): a wall contact spoils the combo, the section and the lap; each
+	// Sensors.NitroRefill.update(): a wall contact (v8.2: or a trip off the road that costs time) spoils the combo, the section and the lap; each
 	// checkpoint or lap line taken may refill the tank (the finish refills nothing)
 	if (rules.nitro) {
-		if (car.hit_wall) {
+		if (spoils(a)) {
 			a.combo = 0;
 			a.section = false;
 			a.lap = false;
@@ -760,6 +821,8 @@ void FleetSim::step_agent(Agent &a, int k, double dt, double now, double cutoff,
 		}
 	} else if (car.hit_wall && rules.walls_crash) {
 		reason = 2; // wall
+	} else if (car.put_back && (rules.walls_crash || (a.max_prog - car.prog) * track.seg_len > rules.backwards)) {
+		reason = 8; // off the road (v8.2: it left the open land beside the road)
 	} else if ((a.max_prog - car.prog) * track.seg_len > rules.backwards) {
 		reason = 3; // backwards
 	} else if (now - a.last_improve > rules.stall_time) {
@@ -857,7 +920,7 @@ int FleetSim::step(int max_steps, double dt) {
 		int steps = 0;
 		for (const ThreadStats &st : stats) {
 			steps = std::max(steps, st.steps);
-			for (int r = 0; r < 8; r++) {
+			for (int r = 0; r < REASONS; r++) {
 				deaths[r] += st.deaths[r];
 			}
 			wall_cars += st.wall_cars;
@@ -910,7 +973,7 @@ int FleetSim::get_wall_cars() const {
 
 Dictionary FleetSim::get_deaths() const {
 	Dictionary d;
-	for (int r = 1; r < 8; r++) {
+	for (int r = 1; r < REASONS; r++) {
 		if (deaths[r] > 0) {
 			d[REASON_NAMES[r]] = deaths[r];
 		}
@@ -1031,6 +1094,8 @@ Dictionary FleetSim::get_car_state(int k) const {
 	d["_pitchV"] = c.pitch_v; d["_rollV"] = c.roll_v; d["_t"] = c.t; d["_nx"] = c.nx; d["_nz"] = c.nz; d["_hw"] = c.hw;
 	d["_ground"] = c.ground; d["_slipF"] = c.slip_f; d["_slipR"] = c.slip_r; d["_tcCut"] = c.tc_cut; d["_hb"] = c.hb;
 	d["_escOff"] = c.esc_off; d["_airRs"] = c.air_rs; d["_wallT"] = c.wall_t; d["_wallNow"] = c.wall_now; d["_rubT"] = c.rub_t;
+	d["offRoad"] = c.off_road; d["putBack"] = c.put_back; d["putBacks"] = c.put_backs; d["_backP"] = c.back_p; d["_backLat"] = c.back_lat;
+	d["_cut"] = c.cut;
 	return d;
 }
 
@@ -1055,6 +1120,7 @@ Dictionary FleetSim::get_agent(int k) const {
 	d["race_time"] = a.race_time;
 	d["finish_time"] = a.finish_time;
 	d["race_finished"] = a.race_finished;
+	d["off"] = a.off;
 	d["combo"] = a.combo;
 	d["section"] = a.section;
 	d["lap"] = a.lap;
@@ -1072,10 +1138,11 @@ double FleetSim::debug_heading(double s) const {
 // One car driven by a control tape on the current spec and track (no network, no rules): for
 // tests comparing the physics with sim/car.gd step by step. tape: DRIVE_IN values a step
 // (steer, throttle, handbrake 0/1, nitro); the result: DRIVE_OUT values a step after it
-// (x, y, z, yaw, vx, vz, speed, yaw_rate, prog, slip), or empty without a spec / track.
-PackedFloat64Array FleetSim::debug_drive(int start_idx, const PackedFloat64Array &tape, double dt) const {
+// (x, y, z, yaw, vx, vz, speed, yaw_rate, prog, slip, lat, vy, put_backs, wall_hits), or empty without a spec / track.
+// (v8.2) from: the car's state at the start [x, z, yaw, vx, vz, idx], as Car.place takes it (empty: standing on start_idx).
+PackedFloat64Array FleetSim::debug_drive(int start_idx, const PackedFloat64Array &tape, double dt, const PackedFloat64Array &from) const {
 	PackedFloat64Array out;
-	const int DRIVE_IN = 4, DRIVE_OUT = 10;
+	const int DRIVE_IN = 4, DRIVE_OUT = 14;
 	if (!have_spec || !have_track || (!track.surf_w.empty() && spec.surf_grip.size() < (size_t)track.surf_n)) {
 		ERR_PRINT("FleetSim.debug_drive: set_spec and set_track first");
 		return out;
@@ -1084,6 +1151,9 @@ PackedFloat64Array FleetSim::debug_drive(int start_idx, const PackedFloat64Array
 	out.resize((int64_t)steps * DRIVE_OUT);
 	CarState c;
 	car_init(c, spec, track, start_idx);
+	if (from.size() == 6) {
+		car_place(c, spec, track, from[0], from[1], from[2], from[3], from[4], (int)from[5]);
+	}
 	for (int s = 0; s < steps; s++) {
 		Controls ctrl;
 		ctrl.steer = tape[s * DRIVE_IN];
@@ -1094,12 +1164,13 @@ PackedFloat64Array FleetSim::debug_drive(int start_idx, const PackedFloat64Array
 		double *o = out.ptrw() + (int64_t)s * DRIVE_OUT;
 		o[0] = c.x; o[1] = c.y; o[2] = c.z; o[3] = c.yaw; o[4] = c.vx; o[5] = c.vz;
 		o[6] = c.speed; o[7] = c.yaw_rate; o[8] = c.prog; o[9] = c.slip;
+		o[10] = c.lat; o[11] = c.vy; o[12] = c.put_backs; o[13] = c.wall_hits;
 	}
 	return out;
 }
 
 String FleetSim::version() const {
-	return "trackrush-native 9";
+	return "trackrush-native 10";
 }
 
 void FleetSim::_bind_methods() {
@@ -1135,7 +1206,7 @@ void FleetSim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("version"), &FleetSim::version);
 	ClassDB::bind_method(D_METHOD("debug_sharpest", "l", "r"), &FleetSim::debug_sharpest);
 	ClassDB::bind_method(D_METHOD("debug_heading", "s"), &FleetSim::debug_heading);
-	ClassDB::bind_method(D_METHOD("debug_drive", "start_idx", "tape", "dt"), &FleetSim::debug_drive);
+	ClassDB::bind_method(D_METHOD("debug_drive", "start_idx", "tape", "dt", "from"), &FleetSim::debug_drive, DEFVAL(PackedFloat64Array()));
 }
 
 } // namespace trackrush

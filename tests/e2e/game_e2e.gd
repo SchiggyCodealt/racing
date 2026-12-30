@@ -63,7 +63,12 @@ extends SceneTree
 ##             sand and ice only lightly).
 ##             Shots: surfaces_menu, surfaces_transition, surfaces_dirt, surfaces_snow, surfaces_after,
 ##             surfaces_gravel, surfaces_sand, surfaces_ice, surfaces_mud.
-##   cones     (v6.27) a track without barriers: off the road, the cones, the penalty, the finish.
+##   offroad   (v8.2) off the road on tracks=<a,b,..> (default pine-ridge, dune-sea, hairpin-valley, summit-rush)
+##             with cars=<id> (default racer): the medal autopilot drives, then the car leaves the road at speed and goes
+##             on outwards until it is put back: the red seconds beside the time run up out there and stand
+##             still after it, the camera is with the car, on the first track the results say what it cost; where
+##             there are barriers it comes at a barrier's end from the road.
+##             Shots: offroad_<track>_road, _out, _far, _back, _after, _barrier, offroad_results.
 ##   economy   money, points and the car shop (v6.5.0) from a new career: $0 and only the Racer;
 ##             a duel with the Pro AI on Rookie Oval (the medal autopilot of the author time, starting
 ##             a third of a second late: the AI car leads, then
@@ -186,7 +191,7 @@ func _initialize() -> void:
 	scenario = str(opts.get("scenario", "races"))
 	out_dir = str(opts.get("out", ProjectSettings.globalize_path("user://e2e")))
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	if scenario == "views" and str(opts.get("drawn", "1")) == "0": # (nor the menu: a town's first pictures take minutes in software)
+	if scenario == "offroad" or (scenario == "views" and str(opts.get("drawn", "1")) == "0"): # (nor the menu: a town's first pictures take minutes in software)
 		RenderingServer.render_loop_enabled = false
 	var scene: PackedScene = load("res://main.tscn")
 	app = scene.instantiate()
@@ -238,8 +243,8 @@ func _main() -> void:
 			await field_race()
 		"endurance":
 			await endurance_race()
-		"cones":
-			await cones_run()
+		"offroad":
+			await offroad_run()
 		"cup":
 			await cup_run()
 		"garage":
@@ -1627,85 +1632,161 @@ func perf() -> void:
 
 # ---------------------------------------------------------------- Race the field (v6.13.0)
 
-## (v6.27) A track without barriers (opts.track, default Pine Ridge): the autopilot drives, then the car
-## is steered off across the left edge: cones fly, the HUD notes the penalty, the car comes back from
-## the run-off; then the run is finished: the results say how many cones and what they cost.
-func cones_run() -> void:
-	var tid := str(opts.get("track", "pine-ridge"))
+## (v8.2) Off the road and back, on each of opts.tracks.
+func offroad_run() -> void:
+	var first := true
+	for tid: String in str(opts.get("tracks", "pine-ridge,dune-sea,hairpin-valley,summit-rush")).split(","):
+		await _offroad_on(tid, first)
+		first = false
+
+
+## Steers the race's car to the heading `yaw.call()` at full throttle.
+func _head_for(car: Car, yaw: Callable, throttle: float = 1.0) -> void:
+	app.input.feed = func(_speed: float) -> void:
+		app.input.held.erase("nitro")
+		app.input.pad_steer = clampf(wrapf(float(yaw.call()) - car.yaw, -PI, PI) * 3.0, -1.0, 1.0)
+		app.input.pad_throttle = throttle
+		app.input.pad_brake = 0.0
+
+
+## A picture in a run where nothing else is drawn (open land with its trees takes long here).
+func _picture(name: String) -> void:
+	_drawn(true)
+	await frames(3)
+	await shot(name)
+	_drawn(false)
+
+
+## (The software Vulkan here goes on working on a visible world with the drawing loop off: the world is hidden too.)
+func _drawn(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	app.world.visible = on
+
+
+## Whether a car can leave the road at sample i towards `side` and drive on straight past the limit.
+func _way_out(tr: BuiltTrack, i: int, side: float) -> bool:
+	for k in range(0, 50, 5):
+		var j := tr.wrap(i + k)
+		if tr.runoff[2 * j + (0 if side > 0.0 else 1)] < 35.0 or tr.fenced[j] != 0:
+			return false
+	if absf(wrapf(tr.heading(tr.wrap(i + 30)) - tr.heading(i), -PI, PI)) > 0.25:
+		return false
+	var yaw := tr.heading(i) + side * 0.6
+	var x: float = tr.px[i]
+	var z: float = tr.pz[i]
+	return not Collision.collide_solids(tr.land, x, z, x + sin(yaw) * 130.0, z + cos(yaw) * 130.0, 4.0, INF, Collision.Contact.new())
+
+
+func _offroad_on(tid: String, to_the_end: bool) -> void:
 	var track := Tracks.build(tid)
-	var run: Dictionary = Medals.medal_times(track, "racer").get("run", {"aLat": 24.0, "lookK": 1.0})
-	await pick(tid, "racer")
+	var run: Dictionary = Medals.medal_times(track, "racer").get("run", {"aLat": 18.0, "lookK": 1.3})
+	await pick(tid, str(opts.get("cars", "racer")))
 	await start_race()
 	var m: Node = app.mode
-	if not check(m != app.menu_mode and m.get("cones") != null and track.open_edges, "%s: a track without barriers (%d cones)" % [tid, (m.get("cones") as Cones).count() if m.get("cones") != null else 0]):
+	if not check(m != app.menu_mode and track.open_edges and track.land != null, "%s: a track with open land beside the road" % tid):
 		return
-	var tn: Node = app.world.track_node
-	check(tn.find_child("barriers-*", false, false) == null and tn.find_child("runoff", false, false) != null and tn.get("cone_mmi") != null,
-		"the world: no barriers, the run-off ground and the cones")
-	await wait_until(func() -> bool: return m.get("phase") == "race", 30.0)
-	autopilot(float(run.aLat), float(run.lookK))
+	_drawn(false)
+	await wait_until(func() -> bool: return m.get("phase") == "race", 60.0)
 	var car: Car = m.get("car")
 	var race: RaceState = m.get("race")
-	await wait_until(func() -> bool: return race.time > float(opts.get("at", "9")), 60.0)
-	await shot("cones_road")
-	# off to the left: steer straight at a standing cone on the left edge well ahead (a car crossing
-	# the line at a slant may slip between two cones; when it passes one, the next ahead), and once
-	# one is down, the autopilot's steering plus a pull, until the car is well out on the run-off
-	var p0: Autopilot = _pilot
-	var cones: Cones = m.get("cones")
-	var lr: float = signf(track.tx[car.idx] * track.nz[car.idx] - track.tz[car.idx] * track.nx[car.idx]) # + : the normal is to the left of the tangent
-	var aim := [-1]
-	var pick_cone := func() -> int:
-		for k in cones.count():
-			if cones.side[k] > 0.0 and cones.down[k] == 0 and (cones.sample[k] - car.idx) * track.seg_len > 45.0:
-				return k
-		return -1
-	app.input.feed = func(_speed: float) -> void:
-		var c: Car.Controls = p0.drive(car)
-		var steer: float = c.steer + 0.45
-		if race.penalties == 0:
-			if aim[0] < 0 or cones.sample[aim[0]] < car.idx:
-				aim[0] = pick_cone.call()
-			if aim[0] >= 0:
-				var dx: float = cones.x[aim[0]] - car.x
-				var dz: float = cones.z[aim[0]] - car.z
-				var fx: float = sin(car.yaw)
-				var fz: float = cos(car.yaw)
-				steer = atan2(fx * dz - fz * dx, fx * dx + fz * dz) * lr * 4.0 # + : the cone is to the left
-		app.input.pad_steer = clampf(steer, -1.0, 1.0)
-		app.input.pad_throttle = 0.7
-		app.input.pad_brake = 0.0
-	var out := func() -> bool: return (race.penalties > 0 and absf(car.lat) - car._hw > 1.2) or race.time > 60.0
-	await wait_until(out, 30.0)
-	await frames(8)
-	await shot("cones_knock")
-	var pens := race.penalties
-	var sc: ScoreState = m.get("score")
-	var pops := PackedStringArray()
-	for p: Dictionary in app.ui.hud.goals.pops:
-		pops.append(("%s %s" % [p.text, p.get("aside", "")]).strip_edges())
-	var popped := ", ".join(pops)
-	check(pens > 0 and int(sc.counts.cones) == pens and (popped.contains("+0.5 s") or popped.contains("cones +")),
-		"off the road: %d cone%s down, %s s on the clock, the run no longer clean; the popups say \"%s\"" % [pens, "" if pens == 1 else "s", race.penalty, popped])
-	await frames(30)
-	await shot("cones_runoff")
 	var hud: RaceHud = app.ui.hud
-	var mm := hud.minimap.get_global_rect()
-	check(on_screen([hud.tower, hud.clock, hud.minimap, hud.speedo]) and mm.position.x < 80.0 and mm.position.y > hud.tower.get_global_rect().end.y and mm.end.y > hud.size.y - 80.0,
-		"the race display: every part on the screen, the map at the bottom left (%s)" % mm)
-	# back to the road and on to the finish
 	autopilot(float(run.aLat), float(run.lookK))
-	fast(true)
-	var done := await wait_until(func() -> bool: return m.get("phase") == "finished", 600.0)
-	fast(false)
+	# to a place with a clear way out: room beside the road, no barrier, no tree on the line (yaw) it takes
+	var side := [0.0, 0.0]
+	await wait_until(func() -> bool:
+		if race.time < float(opts.get("at", "7")) or car.speed < 22.0 or not car.grounded or absf(car.lat) > 3.0:
+			return false
+		for s: float in [1.0, -1.0]:
+			if _way_out(track, car.idx, s):
+				side[0] = s
+				side[1] = track.heading(car.idx) + s * 0.6
+				return true
+		return false, 200.0)
+	if not check(side[0] != 0.0, "%s: a clear way out into the land" % tid):
+		return
+	await _picture("offroad_%s_road" % tid)
+	var pen0 := race.penalty
+	var backs0 := car.put_backs
+	check(hud.clock.lines[3] == UiFormat.penalty(pen0), "%s: on the road the clock says \"%s\"" % [tid, hud.clock.lines[3]])
+	var v0 := car.speed
+	_head_for(car, func() -> float: return side[1])
+	var seen := [0.0, false, 0.0] # farthest out, the red seconds shown running, the fastest out there
+	var out := func() -> float: return absf(car.lat) - track.hw[car.idx]
+	await wait_until(func() -> bool:
+		seen[0] = maxf(seen[0], out.call())
+		return race.penalty > pen0 + 0.45 or car.put_backs > backs0, 60.0)
+	seen[1] = hud.clock.lines[3] == UiFormat.penalty(race.penalty) and hud.clock.lines[3] != ""
+	await _picture("offroad_%s_out" % tid)
+	var far := [false]
+	await wait_until(func() -> bool:
+		seen[0] = maxf(seen[0], out.call())
+		seen[2] = maxf(seen[2], car.speed)
+		far[0] = out.call() > 25.0
+		return far[0] or car.put_backs > backs0, 60.0)
+	if far[0]:
+		await _picture("offroad_%s_far" % tid)
+	var pen := race.penalty
+	check(seen[1] and pen > pen0 + 0.4, "%s: off the road at %d km/h: \"%s\" beside the time" % [tid, roundi(v0 * 3.6), hud.clock.lines[3]])
+	# on and on outwards: the limit puts it back
+	await wait_until(func() -> bool:
+		seen[0] = maxf(seen[0], out.call())
+		return car.put_backs > backs0, 60.0)
+	var t0 := race.time
+	await _picture("offroad_%s_back" % tid)
+	var cam: Camera3D = root.get_viewport().get_camera_3d()
+	check(car.put_backs == backs0 + 1 and seen[0] > 30.0 and absf(car.lat) < track.hw[car.idx] and car.speed < 12.0 and cam.global_position.distance_to(Vector3(car.x, car.y, car.z)) < 14.0,
+		"%s: put back on the road from %.0f m beside it (%.1f m from the middle, %d km/h, the camera %.1f m from the car)" % [
+			tid, seen[0], absf(car.lat), roundi(car.speed * 3.6), cam.global_position.distance_to(Vector3(car.x, car.y, car.z))])
+	autopilot(float(run.aLat), float(run.lookK))
+	pen = race.penalty
+	await wait_until(func() -> bool: return race.time > t0 + 6.0 and car.speed > 20.0, 90.0)
+	await _picture("offroad_%s_after" % tid)
+	check(race.penalty == pen and hud.clock.lines[3] == UiFormat.penalty(pen), "%s: on the road again the clock keeps \"%s\"" % [tid, hud.clock.lines[3]])
+	check(on_screen([hud.tower, hud.clock, hud.minimap, hud.speedo]), "the race display: every part on the screen")
+	await _barrier_end(tid, track, car)
+	if to_the_end:
+		autopilot(float(run.aLat), float(run.lookK))
+		fast(true)
+		_drawn(false)
+		var done := await wait_until(func() -> bool: return m.get("phase") == "finished", 600.0)
+		fast(false)
+		_drawn(false)
+		stop_autopilot()
+		var up := await results_up()
+		check(done and up and is_finite(race.finish_time) and results_text().contains(UiFormat.penalty(race.penalty)) and results_text().contains("for being off the road"),
+			"finished %s; the results: %s" % [RaceState.format_time(race.finish_time), results_text().left(400)])
+		await _picture("offroad_results")
 	stop_autopilot()
-	var fs: Dictionary = m.get("finish_state")
-	var up := await results_up()
-	var said: Array = ResultsPage.sentences(fs).map(func(l: Dictionary) -> String: return String(l.text)).filter(func(l: String) -> bool: return l.contains("cone"))
-	check(done and up and said.size() == 1 and said[0].begins_with("%d cone" % race.penalties) and results_text().contains(said[0]) and is_finite(race.finish_time), "finished %s; the results: \"%s\"" % [
-		RaceState.format_time(race.finish_time), "".join(PackedStringArray(said))])
-	await frames(20)
-	await shot("cones_finish")
+	await leave_race()
+	await frames(10)
+
+
+## On to the next barrier with an open end, and along the edge of the road into it: it leads the car in.
+func _barrier_end(tid: String, track: BuiltTrack, car: Car) -> void:
+	var at := [-1, 0.0]
+	for f: Dictionary in track.fences:
+		if not f.closed and int(f.from) - 40 > car.idx and (at[0] < 0 or int(f.from) < at[0]):
+			at = [int(f.from), f.side]
+	if at[0] < 0:
+		return
+	fast(true)
+	_drawn(false)
+	var there := await wait_until(func() -> bool: return car.idx >= at[0] - 28, 300.0)
+	fast(false)
+	_drawn(false)
+	var side: float = at[1]
+	_head_for(car, func() -> float: return track.heading(track.wrap(car.idx + 4)) + side * clampf((track.hw[car.idx] - 0.6 - car.lat * side) * 0.08, -0.2, 0.2), 0.6)
+	var slowest := [INF]
+	var hits := car.wall_hits
+	await wait_until(func() -> bool:
+		slowest[0] = minf(slowest[0], car.speed)
+		return car.idx >= at[0] - 6 or car.idx > at[0] + 30, 20.0)
+	await _picture("offroad_%s_barrier" % tid)
+	await wait_until(func() -> bool:
+		slowest[0] = minf(slowest[0], car.speed)
+		return car.idx > at[0] + 15, 20.0)
+	check(there and slowest[0] > 8.0 and absf(car.lat) < track.hw[car.idx] and absf(car.lat) < 20.0, "%s: along the edge of the road into a barrier's end: it leads the car on (slowest %d km/h, %d steps against it)" % [
+		tid, roundi(slowest[0] * 3.6), car.wall_hits - hits])
 
 
 func field_race() -> void:

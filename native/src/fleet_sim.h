@@ -45,14 +45,18 @@ struct Rules {
 	bool nitro = true; // (v6.15) false: empty tanks, no refills (Trainer cfg.nitro)
 	double speed_cap = INFINITY; // (v7.5.0) the speed the cars are held to (Sensors.govern), m/s
 	// (v7.6.0) the player's scoring (Trainer cfg.score_*): points for the whole distance, for every gate, the
-	// finish bonus at the reference time, the speed tie-breaker; and a cone's cost in seconds (cfg.cone_cost)
+	// finish bonus at the reference time, the speed tie-breaker; and (v8.2) the cost of a second off the road in
+	// seconds (cfg.off_cost)
 	double score_distance = 1000.0, score_gates = 200.0, score_finish = 500.0, score_speed = 50.0;
-	double cone_cost = 0.5;
+	double off_cost = 1.0;
 	// (v7.6.0) variety (Trainer cfg.variety): each car starts a little aside and turned, and its distance
 	// sensors are a little off, from Trainer.noise(variety_seed, car, step, k)
 	bool variety = false;
 	int64_t variety_seed = 0;
 };
+
+// Trainer.REASONS: how many reasons to leave the run there are (0 = still driving).
+constexpr int REASONS = 9;
 
 // One car of the run (Trainer.Agent with its RaceState).
 struct Agent {
@@ -65,7 +69,7 @@ struct Agent {
 	// Trainer.Agent
 	bool alive = true, finished = false, touched_wall = false;
 	double wall_speed = 0.0; // (v7.5.0) the speed walls took off the car so far (m/s)
-	bool off = false; // (v6.27) Trainer.Agent.off: out over the cone line (a track without barriers)
+	double off = 0.0; // (v8.2) RaceState.off: how long the car has been off the road now (s)
 	int reason = 0; // Trainer.REASONS index (0 = still driving)
 	int64_t steps = 0; // (v7.6.0) Trainer.Agent.steps: steps driven this run (the sensor noise's clock)
 	double fitness = 0.0, start_prog = 0.0, max_prog = 0.0, last_improve = 0.0, gate_deadline = 0.0;
@@ -82,7 +86,7 @@ struct Agent {
 // What one thread found while stepping its cars (merged after each chunk).
 struct ThreadStats {
 	int steps = 0;
-	int deaths[8] = {};
+	int deaths[REASONS] = {};
 	int wall_cars = 0;
 	double best_lap = INFINITY, best_finish = INFINITY, first_finish = INFINITY;
 	bool any_gate = false; // a car passed a gate (checkpoint, lap or finish)
@@ -94,6 +98,7 @@ class FleetSim : public godot::RefCounted {
 
 	Spec spec;
 	Track track;
+	godot::PackedFloat32Array land_h; // (v8.2) the land's heights, shared with the GDScript (Track.land.h points into it)
 	Rules rules;
 	std::vector<int> sizes;
 	std::vector<float> params;
@@ -107,7 +112,7 @@ class FleetSim : public godot::RefCounted {
 	double sim_time = 0.0;
 	double first_finish = INFINITY;
 	double race_len = 0.0, ref_time = 0.0, time_limit = 0.0;
-	int deaths[8] = {};
+	int deaths[REASONS] = {};
 	int wall_cars = 0;
 	double best_lap = INFINITY, best_finish = INFINITY;
 	bool any_gate = false; // a car of this run passed a gate (Trainer: the track's best-times entry exists)
@@ -167,7 +172,7 @@ public:
 	double debug_sharpest(int l, int r) const;
 	double debug_heading(double s) const;
 	// one car driven by a control tape (steer, throttle, handbrake, nitro a step), for tests
-	godot::PackedFloat64Array debug_drive(int start_idx, const godot::PackedFloat64Array &tape, double dt) const;
+	godot::PackedFloat64Array debug_drive(int start_idx, const godot::PackedFloat64Array &tape, double dt, const godot::PackedFloat64Array &from) const;
 };
 
 } // namespace trackrush

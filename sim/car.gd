@@ -30,6 +30,11 @@ extends RefCounted
 ##     v6.10: the brakes do more there (the surface's "brake": force and braking grip),
 ##     the ABS keeps part of the front's grip for steering ("abs", a friction ellipse
 ##     while braking), and the walls are slipperier ("wall" × the wall friction and rub).
+##  6c. Open land (v8.2, tracks with open edges, sim/land.gd): beside the road the car drives on
+##     the land: its height and gradient (gravity, normal load, attitude), it takes off over crests
+##     and runs against slopes too steep to climb; trees, rocks and houses stop it like a wall. Past
+##     the land's limit (track.runoff), behind a barrier, past a sprint's ends or by a short cut across
+##     country the car is put back on the road where it left it (_beside_the_road).
 ##  7. Nitro: ctrl.nitro (0..1) burns the tank on the ground in a forward gear,
 ##     not braking, no handbrake; opens the throttle at least that far and adds
 ##     min(nitro_force, nitro_power / speed) of push, fading out below nitro_top.
@@ -68,14 +73,35 @@ const SKIN: float = 0.03
 const WALL_Y: float = 0.45
 const U_MIN: float = 1.5
 ## (v6.27) open edges: the run-off's surface takes over across this many metres around the road
-## edge; out there it drags like a gravel trap: the rolling resistance VERGE_ROLL × the car's
-## roll_resist (about 0.4 g, whatever the surface) from VERGE_V m/s up, in proportion below (never
+## edge; out there it drags: the rolling resistance VERGE_ROLL × the car's roll_resist (v8.2: about
+## 0.17 g, whatever the surface; 0.4 g before) from VERGE_V m/s up, in proportion below (never
 ## under the surface's own, so a car can always crawl back out), and the grip is this share of the
-## run-off surface's
+## run-off surface's (v8.2: 0.8, 0.5 before)
 const VERGE_BLEND: float = 1.0
-const VERGE_ROLL: float = 30.0
+const VERGE_ROLL: float = 13.0
 const VERGE_V: float = 8.0
-const VERGE_GRIP: float = 0.5
+const VERGE_GRIP: float = 0.8
+## (v8.2) on the land beside the road: a slope steeper than this (m per m) stops a car that drives up it
+## like a wall when it rises more than CLIFF_STEP m ahead of the car; the ground's curvature is measured
+## over LAND_REACH m either way (the heights are a grid, flat between its lines); a car leaves a crest
+## going up at most LAND_LIFT m/s
+const CLIFF: float = 0.9
+const CLIFF_STEP: float = 0.6
+const LAND_REACH: float = 6.0
+const LAND_LIFT: float = 6.0
+## (v8.2) running into a rise costs this share of the speed per m/s of hit above the hard landing's (at most LAND_CRASH)
+const LAND_LOSS: float = 0.02
+const LAND_CRASH: float = 0.4
+## (v8.2) put back on the road: at this speed along it (m/s), at most this share of the half width from its
+## middle; behind a barrier counts from FENCE_BEHIND m beyond the road's edge (FENCE_OVER in the air), and a
+## short cut is progress of more than CUT_MAX m over the way driven beside the road
+const BACK_V: float = 8.0
+const BACK_LAT: float = 0.4
+const FENCE_BEHIND: float = 2.0
+const FENCE_OVER: float = 12.0
+const CUT_MAX: float = 25.0
+## (v8.2) a car that moves away from a barrier faster than this (m/s) comes from behind it, or is leaving it
+const FENCE_AWAY: float = 1.2
 
 ## The JS names of the car state, in createCar's order (to_state / from_state).
 const STATE_KEYS: PackedStringArray = [
@@ -88,6 +114,7 @@ const STATE_KEYS: PackedStringArray = [
 	"_sc", "_ax", "_ay", "_fyr", "_shift", "_gear", "_pitchV", "_rollV",
 	"_t", "_nx", "_nz", "_hw", "_ground", "_slipF", "_slipR", "_tcCut", "_hb", "_escOff", "_airRs", "_wallT",
 	"_wallNow", "_rubT",
+	"offRoad", "putBack", "putBacks", "_backP", "_backLat", "_cut",
 ]
 
 
@@ -138,6 +165,8 @@ var ground_y: float = 0.0
 var prog: float = 0.0
 var laps: int = 0
 var hit_wall: bool = false
+## (v8.2) that contact was with something solid on the land (a tree, a house), not with a barrier
+var hit_solid: bool = false
 var wall_hits: int = 0
 var steer: float = 0.0
 var throttle: float = 0.0
@@ -169,6 +198,11 @@ var boosting: bool = false
 var tyre_compound: int = -1
 var tyre_km: float = 0.0
 var tyre_grip: float = 1.0
+## (v8.2) open edges: the whole car is beside the road and on the ground (what the clock's penalty
+## counts, sim/race.gd); it was put back on the road in this step, and how often so far
+var off_road: bool = false
+var put_back: bool = false
+var put_backs: int = 0
 # internal state
 var _sc: float = 0.0
 var _ax: float = 0.0
@@ -192,6 +226,9 @@ var _air_rs: float = 0.0
 var _wall_t: int = 1000000
 var _wall_now: bool = false
 var _rub_t: float = 0.0
+var _back_p: float = 0.0     # (v8.2) where the car last was on the road: progress (unwrapped) and lat
+var _back_lat: float = 0.0
+var _cut: float = 0.0        # (v8.2) progress over the way driven since it left the road (m)
 
 # per-step environment shared by the sub-steps (the JS module's `env`)
 var _env_gx: float = 0.0
@@ -226,8 +263,12 @@ var _mx_off: float = 0.0     # (v6.27) the run-off's share under the car (open e
 # scratch (the JS module's `scratch`, `contact`, `attTmp`), one per car
 var _loc: Collision.Loc = Collision.Loc.new()
 var _contact: Collision.Contact = Collision.Contact.new()
+var _land_at: Collision.Loc = Collision.Loc.new() # Land.slope_at's gradient
+var _land_edge: float = 0.0
 var _att_pitch: float = 0.0
 var _att_roll: float = 0.0
+var _grad_x: float = 0.0
+var _grad_z: float = 0.0
 
 
 ## A car standing on sample `sample_idx` (default: the start) of `track`, with a full
@@ -284,6 +325,7 @@ func place(track: BuiltTrack, sample_idx: int, state: Dictionary = {}) -> void:
 	air_time = 0.0
 	drifting = false
 	hit_wall = false
+	hit_solid = false
 	steer = 0.0
 	throttle = 0.0
 	yaw_rate = 0.0
@@ -312,6 +354,11 @@ func place(track: BuiltTrack, sample_idx: int, state: Dictionary = {}) -> void:
 	_wall_t = 1000000
 	_wall_now = false
 	_rub_t = 0.0
+	off_road = false
+	put_back = false
+	_back_p = prog
+	_back_lat = lat
+	_cut = 0.0
 	boost = 0.0
 	boosting = false
 	var fx: float = sin(yaw)
@@ -358,10 +405,13 @@ func step(track: BuiltTrack, ctrl: Controls, dt: float) -> void:
 	steer = steer_in
 	throttle = thr
 	hit_wall = false
+	hit_solid = false
 	wall_impact = 0.0
 	_wall_now = false
+	put_back = false
 	track_phys(track)
 	var prev_idx: int = idx
+	var prev_prog: float = prog
 
 	# --- 1. steering command (rate limited) -------------------------------
 	var d: float = steer_in - _sc
@@ -423,6 +473,8 @@ func step(track: BuiltTrack, ctrl: Controls, dt: float) -> void:
 	_nx = loc.nx
 	_nz = loc.nz
 	_hw = loc.hw
+	if track.open_edges and _beside_the_road(P, track, loc, prev_prog, dt):
+		return
 	var fx: float = sin(yaw)
 	var fz: float = cos(yaw)
 	forward_speed = vx * fx + vz * fz
@@ -627,6 +679,12 @@ func _surface_env(track: BuiltTrack) -> void:
 	var tz: float = nx
 	var gx: float = slope_t * tx - tb * nx
 	var gz: float = slope_t * tz - tb * nz
+	var off: float = 0.0
+	if track.land != null and track.open_edges:
+		off = _land_grad(track, i, t, lat, _hw)
+		if off > 0.0: # (v8.2) the land's gradient takes over across the shoulder (the bank has faded already)
+			gx += (_land_at.gx - slope_t * tx) * off
+			gz += (_land_at.gz - slope_t * tz) * off
 	var g2: float = gx * gx + gz * gz
 	var inv_s: float = 1.0 / sqrt(1.0 + g2) # cos of the surface tilt
 	# gravity's component in the road surface (≈ horizontal): -g sinθ along the gradient
@@ -650,8 +708,59 @@ func _surface_env(track: BuiltTrack) -> void:
 	var pk: PackedFloat32Array = track.phys_kv
 	var kv_t: float = pk[i] + (pk[j] - pk[i]) * t
 	var vt: float = vx * tx + vz * tz
-	var gn: float = G * inv_s + into * sin_s + kv_t * vt * vt
+	var press: float = kv_t * vt * vt
+	if off > 0.0:
+		press += (_land_press(track, x, z) - press) * off
+	var gn: float = G * inv_s + into * sin_s + press
 	_env_gn = 0.0 if gn < 0.0 else (2.2 * G if gn > 2.2 * G else gn)
+
+
+## (v8.2) The land's share under the car at sample i + t, `at_lat` m beside the middle (0 on the road, 1 beyond the
+## shoulder); its gradient goes into _land_at, the shoulder's own slope outwards into _land_edge.
+func _land_grad(track: BuiltTrack, i: int, t: float, at_lat: float, half: float) -> float:
+	var e: float = (at_lat if at_lat > 0.0 else -at_lat) - half
+	if e <= 0.0:
+		return 0.0
+	var j: int = (i + 1) % track.N if track.closed else mini(i + 1, track.count - 1)
+	var cy: float = track.py[i] + (track.py[j] - track.py[i]) * t
+	var bk: float = track.bank[i] + (track.bank[j] - track.bank[i]) * t
+	var edge: float = cy - (half if at_lat > 0.0 else -half) * tan(bk)
+	var rise: float = track.land.slope_at(x, z, _land_at) - edge
+	var u: float = Collision.off_slope(absf(rise), e)
+	_land_edge = 0.0
+	if u < 1.0:
+		var w: float = minf(Collision.OFF_SLOPE + Collision.OFF_SLOPE_K * absf(rise), Collision.OFF_SLOPE_MAX)
+		_land_edge = rise * 6.0 * (e / w) * (1.0 - e / w) / w
+	return u
+
+
+## (v8.2) The ground (dx, dz) m from the car, which is beside the road at loc: the land, or near the road the road
+## carried on straight as it is at loc, with its shoulder.
+func _height_near(track: BuiltTrack, loc: Collision.Loc, dx: float, dz: float) -> float:
+	var at: float = loc.lat + dx * loc.nx + dz * loc.nz
+	var e: float = (at if at > 0.0 else -at) - loc.hw
+	if e >= Collision.OFF_SLOPE_MAX:
+		return track.land.height(x + dx, z + dz)
+	var i: int = loc.idx
+	var j: int = (i + 1) % track.N if track.closed else mini(i + 1, track.count - 1)
+	var slope_t: float = track.phys_slope[i] + (track.phys_slope[j] - track.phys_slope[i]) * loc.t
+	var road: float = track.py[i] + (track.py[j] - track.py[i]) * loc.t + slope_t * (dz * loc.nx - dx * loc.nz)
+	var tb: float = tan(track.bank[i] + (track.bank[j] - track.bank[i]) * loc.t)
+	if e <= 0.0:
+		return road - at * tb
+	var edge: float = road - (loc.hw if at > 0.0 else -loc.hw) * tb
+	var gy: float = track.land.height(x + dx, z + dz)
+	return edge + (gy - edge) * Collision.off_slope(absf(edge - gy), e)
+
+
+## (v8.2) The push of the land's curvature on a car crossing it at (x0, z0) with its speed (m/s²; > 0 in a dip).
+func _land_press(track: BuiltTrack, x0: float, z0: float) -> float:
+	var v2: float = vx * vx + vz * vz
+	if v2 < 1.0:
+		return 0.0
+	var k: float = LAND_REACH / sqrt(v2)
+	var land: Land = track.land
+	return (land.height(x0 + vx * k, z0 + vz * k) - 2.0 * land.height(x0, z0) + land.height(x0 - vx * k, z0 - vz * k)) / (LAND_REACH * LAND_REACH) * v2
 
 
 # ===========================================================================
@@ -1053,21 +1162,8 @@ func _walls(P: CarSpec, track: BuiltTrack, h: float) -> Collision.Loc:
 	_nz = loc.nz
 	_hw = loc.hw
 	var near_end: bool = not track.closed and (loc.idx < 4 or loc.idx > track.seg_count - 5)
-	if track.open_edges and not near_end:
-		# (v6.27) no barriers: only the far end of the run-off holds the car, softly (as the
-		# safety net below: a bounded nudge back, the speed out through it taken away)
-		var sgn0: float = 1.0 if loc.lat > 0.0 else -1.0
-		var over: float = absf(loc.lat) - loc.hw - track.runoff_at(loc.idx, loc.t, sgn0)
-		if over <= 0.0:
-			return loc
-		var nudge: float = over if over < 0.5 else 0.5
-		x -= loc.nx * nudge * sgn0
-		z -= loc.nz * nudge * sgn0
-		var vn0: float = (vx * loc.nx + vz * loc.nz) * sgn0
-		if vn0 > 0.0:
-			vx -= loc.nx * vn0 * sgn0
-			vz -= loc.nz * vn0 * sgn0
-		return Collision.locate_near(track, x, z, idx, _loc)
+	if track.open_edges:
+		return _open_walls(P, track, loc, near_end, h)
 	var reach: float = P.half_length + 1.5
 	if not near_end and absf(loc.lat) < loc.hw - reach:
 		return loc
@@ -1159,6 +1255,156 @@ func _walls(P: CarSpec, track: BuiltTrack, h: float) -> Collision.Loc:
 		_wall_t = -1
 		return null
 	return l2
+
+
+## (v8.2) The same on a track with open edges: its barriers (from the road's side only: a car behind one
+## is not stopped by it, but put back on the road, _beside_the_road), a sprint's ends, and out on the
+## land the solid things and slopes too steep to climb. A car that flies passes over all of them.
+func _open_walls(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, near_end: bool, h: float) -> Collision.Loc:
+	var e: float = absf(loc.lat) - loc.hw
+	var reach: float = P.half_length + 1.5
+	var fences: bool = near_end or (e > -reach and e < TrackBuilder.FENCE_FLARE + reach and (track.fence_near[loc.idx] & (1 if loc.lat > 0.0 else 2)) != 0)
+	if track.fence_grid == null or (not grounded and y - loc.ground_y > P.wall_height):
+		fences = false
+	var solids: bool = track.land != null and e > Land.CLEAR - 2.0 * reach
+	if not fences and not solids:
+		return loc
+	var R: float = P.radius
+	var core: float = P.core
+	var above: float = INF if grounded else y
+	var c: Collision.Contact = _contact
+	var touched: bool = false
+	for iter in 4:
+		var fx: float = sin(yaw)
+		var fz: float = cos(yaw)
+		var p0x: float = x - fx * core
+		var p0z: float = z - fz * core
+		var p1x: float = x + fx * core
+		var p1z: float = z + fz * core
+		var hit: bool = fences and _fence_contact(track, p0x, p0z, p1x, p1z, R + SKIN, c)
+		if not hit:
+			c.depth = 0.0
+		if solids and Collision.collide_solids(track.land, p0x, p0z, p1x, p1z, R + SKIN, above, c):
+			hit = true
+			hit_solid = true
+		if not hit:
+			if iter == 0 and fences and _wall_t < P.wall_latch_steps and _fence_contact(track, p0x, p0z, p1x, p1z, R + P.wall_latch, c):
+				hit_wall = true
+				touched = true
+				_wall_contact(c.px, c.pz, c.nx, c.nz)
+				_stop_rotation(P, c.px - x, c.pz - z, c.nx, c.nz)
+			break
+		touched = true
+		hit_wall = true
+		_wall_t = -1
+		var nx: float = c.nx
+		var nz: float = c.nz
+		var depth: float = c.depth - SKIN
+		c.px += nx * SKIN
+		c.pz += nz * SKIN
+		if depth <= 1e-5:
+			_wall_contact(c.px, c.pz, nx, nz)
+			if vx * nx + vz * nz < 0.0:
+				_impulse(P, c.px - x, c.pz - z, nx, nz, h)
+			break
+		x += nx * depth
+		z += nz * depth
+		var dx: float = c.px + nx * depth - x
+		var dz: float = c.pz + nz * depth - z
+		_wall_contact(x + dx, z + dz, nx, nz)
+		_impulse(P, dx, dz, nx, nz, h)
+	# a slope too steep to climb, half a car's length ahead
+	var v2: float = vx * vx + vz * vz
+	if solids and v2 > 0.25:
+		var k: float = P.half_length / sqrt(v2)
+		var qx: float = x + vx * k
+		var qz: float = z + vz * k
+		var rise: float = track.land.slope_at(qx, qz, _land_at) - y
+		var g2: float = _land_at.gx * _land_at.gx + _land_at.gz * _land_at.gz
+		if g2 > CLIFF * CLIFF and rise > CLIFF_STEP and vx * _land_at.gx + vz * _land_at.gz > 0.0:
+			var gl: float = sqrt(g2)
+			var nx: float = -_land_at.gx / gl
+			var nz: float = -_land_at.gz / gl
+			touched = true
+			hit_wall = true
+			_wall_t = -1
+			_wall_contact(qx, qz, nx, nz)
+			_impulse(P, qx - x, qz - z, nx, nz, h)
+	if not touched:
+		return loc
+	_rub(P, h)
+	return Collision.locate_near(track, x, z, idx, _loc)
+
+
+## (v8.2) A barrier's contact, for a car on the road's side of it: not one that comes from behind (its
+## middle beyond the wall, or its core across it while it moves towards the road).
+func _fence_contact(track: BuiltTrack, p0x: float, p0z: float, p1x: float, p1z: float, R: float, c: Collision.Contact) -> bool:
+	if not Collision.collide_capsule(track.fence_grid, p0x, p0z, p1x, p1z, R, c, 0.5):
+		return false
+	var o: int = c.seg * 4
+	var mx: float = track.fence_grid.inward[c.seg * 2]
+	var mz: float = track.fence_grid.inward[c.seg * 2 + 1]
+	var mid: float = (x - track.fence_grid.seg_d[o]) * mx + (z - track.fence_grid.seg_d[o + 1]) * mz
+	return mid > 0.0 and vx * mx + vz * mz < FENCE_AWAY
+
+
+## (v8.2) After a step on a track with open edges: is the whole car off the road, where was it last on
+## it, and has it to be put back there? True when it was (the step is over then).
+func _beside_the_road(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, prev_prog: float, dt: float) -> bool:
+	var al: float = lat if lat > 0.0 else -lat
+	var e: float = al - _hw
+	off_road = false
+	if e <= 0.0 and loc.t_raw >= 0.0 and loc.t_raw <= 1.0:
+		_cut = 0.0
+		if grounded:
+			_back_p = prog
+			_back_lat = lat
+		return false
+	var fx: float = sin(yaw)
+	var fz: float = cos(yaw)
+	if grounded:
+		# the outline's reach across the road, from the car's middle
+		var across: float = absf(fx * _nx + fz * _nz) * P.half_length + absf(fz * _nx - fx * _nz) * P.radius
+		off_road = e > across
+	_cut += (prog - prev_prog) * track.seg_len - sqrt(vx * vx + vz * vz) * dt
+	if _cut < 0.0:
+		_cut = 0.0
+	var side: float = 1.0 if lat > 0.0 else -1.0
+	var lim: float = track.runoff_at(idx, _t, side)
+	if (track.fenced[idx] & (1 if lat > 0.0 else 2)) != 0:
+		lim = minf(lim, FENCE_BEHIND if grounded else FENCE_OVER)
+	var past_end: float = maxf(-loc.t_raw, loc.t_raw - 1.0) if not track.closed else 0.0
+	if e <= lim and _cut <= CUT_MAX and past_end * track.seg_len <= FENCE_BEHIND:
+		return false
+	_put_back(track)
+	return true
+
+
+## (v8.2) Back on the road where the car left it, rolling along it. Keeps the nitro, the tyres and the count of
+## wall hits; counts put_backs.
+func _put_back(track: BuiltTrack) -> void:
+	var p: float = _back_p
+	var lap: int = 0
+	if track.closed:
+		lap = int(floorf(p / track.N))
+		p -= lap * track.N
+	var i: int = clampi(int(p), 0, track.seg_count - 1)
+	var t: float = _clamp(p - i, 0.0, 1.0)
+	var j: int = (i + 1) % track.N if track.closed else i + 1
+	var nx: float = track.nx[i] + (track.nx[j] - track.nx[i]) * t
+	var nz: float = track.nz[i] + (track.nz[j] - track.nz[i]) * t
+	var l: float = sqrt(nx * nx + nz * nz)
+	nx /= l
+	nz /= l
+	var most: float = (track.hw[i] + (track.hw[j] - track.hw[i]) * t) * BACK_LAT
+	var at: float = _clamp(_back_lat, -most, most)
+	place(track, i, {
+		x = track.px[i] + (track.px[j] - track.px[i]) * t + nx * at,
+		z = track.pz[i] + (track.pz[j] - track.pz[i]) * t + nz * at,
+		yaw = atan2(-nz, nx), vx = -nz * BACK_V, vz = nx * BACK_V, idx = i, laps = lap,
+	})
+	put_back = true
+	put_backs += 1
 
 
 ## Remember the latest wall contact (point and normal back to the road) for effects.
@@ -1275,6 +1521,9 @@ func _vertical(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, dt: float) -> 
 	var g_y: float = loc.ground_y
 	var spd2: float = vx * vx + vz * vz
 	var g_eff: float = P.gravity + (P.downforce * spd2) / P.mass
+	if track.land != null and track.open_edges and loc.off > 0.0:
+		_vertical_land(P, track, loc, dt, g_eff)
+		return
 	if grounded:
 		var v_ground: float = (g_y - y) / dt # vertical speed of the road under the car
 		_ground += dt
@@ -1342,12 +1591,74 @@ func _vertical(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, dt: float) -> 
 	ground_y = g_y
 
 
+## (v8.2) The same on the land beside the road: glued to it, up over a crest that drops away faster than the
+## car can follow (measured over LAND_REACH m, confirmed by flying the path ahead), down on it with a hit.
+func _vertical_land(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, dt: float, g_eff: float) -> void:
+	var g_y: float = loc.ground_y
+	var v2: float = vx * vx + vz * vz
+	if grounded:
+		var v_ground: float = (g_y - y) / dt
+		_ground += dt
+		air_time = 0.0
+		if _ground > 0.05 and v2 > 25.0:
+			var v: float = sqrt(v2)
+			var k: float = LAND_REACH / v
+			var back: float = _height_near(track, loc, -vx * k, -vz * k)
+			if (_height_near(track, loc, vx * k, vz * k) - 2.0 * g_y + back) / (LAND_REACH * LAND_REACH) * v2 < -g_eff:
+				var v0: float = minf((g_y - back) / LAND_REACH * v, LAND_LIFT)
+				var max_sep: float = 0.0
+				var flight: float = 0.0
+				for n in range(1, 37):
+					var T: float = n * dt
+					var sep: float = g_y + v0 * T - 0.5 * g_eff * T * T - _height_near(track, loc, vx * T, vz * T)
+					if sep < 0.0:
+						break
+					flight = T
+					if sep > max_sep:
+						max_sep = sep
+				if max_sep > P.lift_separation and flight >= P.min_flight:
+					grounded = false
+					_air_rs = 0.0
+					vy = v0
+					y = g_y
+					ground_y = g_y
+					return
+		var hit: float = v_ground - vy
+		if hit > P.hard_landing:
+			var loss: float = minf(LAND_CRASH, LAND_LOSS * (hit - P.hard_landing))
+			vx *= 1.0 - loss
+			vz *= 1.0 - loss
+			_pitch_v -= minf(0.6, 0.03 * hit)
+		y = g_y
+		vy = v_ground
+	else:
+		air_time += dt
+		y += vy * dt - 0.5 * g_eff * dt * dt
+		vy -= g_eff * dt
+		if air_time < 0.1 and y < g_y and y > g_y - 0.02:
+			y = g_y
+		elif y < g_y:
+			_road_grad(track, loc)
+			var v_road: float = _grad_x * vx + _grad_z * vz
+			var impact: float = v_road - vy
+			if impact > P.hard_landing:
+				var loss: float = minf(LAND_CRASH, LAND_LOSS * (impact - P.hard_landing))
+				vx *= 1.0 - loss
+				vz *= 1.0 - loss
+			_pitch_v -= minf(0.6, 0.03 * impact)
+			y = g_y
+			vy = v_road
+			grounded = true
+			_ground = 0.0
+	ground_y = g_y
+
+
 # ===========================================================================
 # Visual body attitude
 # ===========================================================================
 
-## Pitch/roll of the road surface under the car, in the car's frame (into _att_pitch / _att_roll).
-func _road_attitude(track: BuiltTrack, loc: Collision.Loc) -> void:
+## The gradient of the road's (or the land's) height under the car, into _grad_x, _grad_z.
+func _road_grad(track: BuiltTrack, loc: Collision.Loc) -> void:
 	var i: int = loc.idx
 	var j: int = (i + 1) % track.N if track.closed else mini(i + 1, track.count - 1)
 	var ps: PackedFloat32Array = track.phys_slope
@@ -1357,8 +1668,23 @@ func _road_attitude(track: BuiltTrack, loc: Collision.Loc) -> void:
 	var nz: float = loc.nz
 	var tx: float = -nz
 	var tz: float = nx
-	var gx: float = slope_t * tx - tb * nx # height gradient
-	var gz: float = slope_t * tz - tb * nz
+	_grad_x = slope_t * tx - tb * nx
+	_grad_z = slope_t * tz - tb * nz
+	if track.land != null and track.open_edges and loc.off > 0.0:
+		var off: float = _land_grad(track, i, loc.t, loc.lat, loc.hw)
+		_grad_x += (_land_at.gx - slope_t * tx) * off
+		_grad_z += (_land_at.gz - slope_t * tz) * off
+
+
+## Pitch/roll of the road surface under the car, in the car's frame (into _att_pitch / _att_roll).
+func _road_attitude(track: BuiltTrack, loc: Collision.Loc) -> void:
+	_road_grad(track, loc)
+	var gx: float = _grad_x
+	var gz: float = _grad_z
+	if track.land != null and track.open_edges and loc.off > 0.0: # half the shoulder's own slope (it is narrower than the car)
+		var s: float = _land_edge * (0.5 if loc.lat > 0.0 else -0.5)
+		gx += s * loc.nx
+		gz += s * loc.nz
 	var fx: float = sin(yaw)
 	var fz: float = cos(yaw)
 	_att_pitch = atan(gx * fx + gz * fz) # uphill ahead -> nose up

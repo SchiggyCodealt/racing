@@ -8,24 +8,16 @@
 // The radiance cubemap pass (ambient light and reflections) has the same sky without the disc and, below the
 // horizon, the sunlit ground: that bounced light is what keeps shaded walls from going blue.
 //
+// (v8.2) sun_disc also fades with the weather (a sun behind falling snow or blowing sand is a pale spot).
+//
 // The slow drift comes through the global real_air (x = radians turned), not a uniform of the material: a
 // changed uniform would bake the radiance again in that frame.
 shader_type sky;
 
-global uniform vec4 real_air;
+#include "res://world/shaders/sky_real.gdshaderinc"
 
-uniform sampler2D sky_map : filter_linear_mipmap, repeat_enable, hint_default_black;
-uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
-uniform vec3 sun_color : source_color = vec3(1.0);
 uniform float sun_disc = 60.0;     // brightness of the disc
 uniform float sun_glow = 0.25;     // the bright air around it
-uniform float energy = 0.35;       // brightness of a white thing in the shade
-uniform vec3 tint = vec3(1.0);
-uniform vec3 haze_color = vec3(0.8, 0.85, 0.95);  // times energy
-uniform float haze_height = 0.06;  // how far up the haze reaches (sine of the angle)
-uniform float haze_amount = 0.5;
-uniform vec3 ground = vec3(0.3);   // the sunlit ground below, as light
-uniform float neutral = 0.35;      // how much of its blue the sky's light loses (the eye and a camera set to daylight do)
 uniform float overcast = 0.0;      // 0..1: a closed layer of cloud in front of the picture (weather)
 uniform vec3 overcast_color = vec3(1.0);
 
@@ -45,10 +37,7 @@ void sky() {
 	vec3 d = normalize(EYEDIR);
 	float h = max(d.y, 0.0);
 	float sd = max(dot(d, sun_dir), 0.0);
-	// the picture's sun is at u = 0.5; turning right in the picture is turning right in the world
-	float u = 0.5 + (atan(sun_dir.x, sun_dir.z) - atan(d.x, d.z) + real_air.x) / TAU;
-	float v = acos(clamp(h, 0.0, 1.0)) / (0.5 * PI);
-	vec3 col = textureLod(sky_map, vec2(u, clamp(v, 0.002, 0.998)), AT_CUBEMAP_PASS ? 4.0 : 0.0).rgb * tint;
+	vec3 col = textureLod(sky_map, sky_uv(d), AT_CUBEMAP_PASS ? 4.0 : 0.0).rgb * tint;
 	if (overcast > 0.0) {
 		// low cloud: lighter towards the sun and the horizon, soft lumps
 		vec2 p = d.xz / (h + 0.22) * 1.6 + vec2(real_air.x * 9.0, 0.0);
@@ -58,12 +47,13 @@ void sky() {
 	}
 	float hz = haze_amount * exp(-h / max(haze_height, 0.001));
 	vec3 warm = sun_color * (pow(sd, 8.0) * 0.5 + pow(sd, 120.0) * 1.5) * sun_glow;
-	col = mix(col, haze_color * (1.0 + 0.35 * pow(sd, 4.0)), clamp(hz, 0.0, 1.0)) + warm * (1.0 - overcast);
+	vec3 air = haze_col(d) * (1.0 + (haze_own > 0.5 ? 0.15 : 0.35) * pow(sd, 4.0));
+	col = mix(col, air, clamp(hz, 0.0, 1.0)) + warm * (1.0 - overcast);
 	if (AT_CUBEMAP_PASS) {
 		col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), neutral);
 		col = mix(col * energy, ground, smoothstep(0.01, -0.09, d.y));
 	} else {
-		col = mix(col, haze_color * (1.0 + 0.35 * pow(sd, 4.0)), smoothstep(0.0, -0.02, d.y));
+		col = mix(col, air, smoothstep(0.0, -0.02, d.y));
 		col *= energy;
 		// the disc: 0.53 degrees across, a little darker at the rim, and its close glare
 		float a = acos(clamp(sd, 0.0, 1.0));

@@ -11,6 +11,9 @@ FLOOR = 0.43
 CLIPS = {'sit': 7.0, 'sit_lean': 8.0, 'sit_folded': 9.0, 'sit_clap': 1.5, 'sit_cheer': 1.7, 'sit_wave': 1.3, 'sit_film': 6.0, 'sit_flag': 2.2,
          'stand': 8.0, 'stand_folded': 9.0, 'stand_rail': 8.0, 'stand_hips': 8.0, 'stand_clap': 1.5, 'stand_cheer': 1.7, 'stand_film': 6.0, 'stand_flag': 1.8, 'stand_photo': 6.0}
 NAMES = list(CLIPS)
+# (v8.2) more of them, for the people of the wild tracks (tools/real/wild_places/people.py adds them at the end)
+MORE = {'stand_walk': 1.1, 'stand_work': 3.2, 'stand_talk': 5.0}
+STEP = 0.33     # m: half a walker's step; a loop takes them 4 x STEP on
 
 
 def _sit_height(b):
@@ -47,6 +50,21 @@ def _stand(b, sway, lean=0.0, wide=0.13):
     return p
 
 
+def _stride(b, p, u, s):
+    """Walking on the spot: a foot on the ground goes back evenly, the other one swings to the front."""
+    A, ank = STEP * s, b.jb[B['foL'], 1]
+    for S, g, o in (('L', -1, 0.0), ('R', 1, 0.5)):
+        q = (u + o) % 1.0
+        if q < 0.5:
+            z, y = -A + 4 * A * q, 0.0
+        else:
+            w = (q - 0.5) * 2
+            z, y = A - 2 * A * w * w * (3 - 2 * w), 0.11 * np.sin(np.pi * w) * s
+        # (the heel comes up behind, the toes in front)
+        p[S].update(ankle=(g * 0.085 * s, ank + y + 0.05 * s * max(0.0, z / A - 0.35), z), foot=(g * 0.12, -0.55 * max(0.0, z / A) + 0.2 * max(0.0, -z / A - 0.5), -1))
+    p['pelvis'] = (0.012 * np.sin(2 * np.pi * u), b.jb[0, 1] - 0.045 * s + 0.016 * s * np.cos(4 * np.pi * u + np.pi), 0)
+
+
 def clip(b, name):
     out = []
     s = b.h / 1.75
@@ -58,8 +76,12 @@ def clip(b, name):
         sw = np.sin(t)
         s2 = np.sin(2 * t)
         kind = name.split('_')[1] if '_' in name else ''
-        lean = {'lean': 30.0, 'cheer': 4.0, 'clap': 4.0, 'rail': 16.0, 'photo': 7.0}.get(kind, 0.0)
-        p = _sit(b, var, h, lean + sw * 1.5, sw * 1.6) if seated else _stand(b, sw, lean)
+        lean = {'lean': 30.0, 'cheer': 4.0, 'clap': 4.0, 'rail': 16.0, 'photo': 7.0, 'work': 62.0 + 14.0 * np.sin(t), 'walk': 5.0}.get(kind, 0.0)
+        p = _sit(b, var, h, lean + sw * 1.5, sw * 1.6) if seated else _stand(b, 0.0 if kind in ('walk', 'work') else sw, lean)
+        if kind == 'walk':
+            _stride(b, p, t / (2 * np.pi), s)
+        if kind == 'work':
+            p['pelvis'] = (0, b.jb[0, 1] - 0.09 * s, 0.10 * s)
         # where the shoulders are, to place the hands from
         M = solve(b, p)
         sh = {S: M[B['ua' + S]] @ np.append(b.J['ua' + S], 1) for S in 'LR'}
@@ -103,6 +125,19 @@ def clip(b, name):
             for S, g in (('L', -1), ('R', 1)):
                 p[S].update(hand=(g * (0.075 if kind == 'film' else 0.085), eye[1] - (0.075 if kind == 'film' else 0.085) + 0.004 * sw, eye[2] - d * s), pole=(g * 0.75, -1, 0), fingers=(-g * 0.3, 1, 0) if kind == 'photo' else (-g * 0.35, 0.85, -0.25), thumb=(0, 0, 1) if kind == 'photo' else (-g * 0.4, 0.1, 0.9))
             p['head'] = (0 if kind == 'photo' else -3, 0, 0)
+        elif kind == 'walk':
+            for S, g, q in (('L', -1, 0.0), ('R', 1, np.pi)):
+                v = np.cos(t + q)
+                p[S].update(hand=(g * 0.25 * s, b.jb[0, 1] + (-0.10 + 0.05 * abs(v)) * s, (0.02 + 0.20 * v) * s - 0.04), pole=(g * 0.4, 0, 1), fingers=(0, -1, -0.35), thumb=(-g * 0.35, 0, -1))
+        elif kind == 'work':
+            for S, g in (('L', -1), ('R', 1)):
+                v = np.sin(t + (0.5 if g > 0 else 0.0))
+                p[S].update(hand=(g * (0.10 + 0.05 * v), (0.34 - 0.18 * v) * s, -0.50 * s - 0.06 * v), pole=(g * 1.0, 0.2, 0.4), fingers=(-g * 0.2, -1, -0.4), thumb=(-g * 0.5, 0, -1))
+        elif kind == 'talk':
+            v, w = np.sin(t + 0.6), np.sin(2 * t)
+            R.update(hand=(0.17 * s + 0.07 * w, c[1] + (-0.27 + 0.09 * v) * s, c[2] - (0.30 + 0.05 * w) * s), pole=(1, -0.9, 0.25), fingers=(-0.25 + 0.3 * w, 0.35, -1), thumb=(-0.3, 1, 0.1))
+            L.update(hand=(-0.185 * s, b.jb[0, 1] + 0.07 * s, -0.03), pole=(-1.0, 0, 0.45), fingers=(0.45, -0.45, -0.8), thumb=(0.3, 0.2, 1))
+            p['head'] = (-4 + 3 * w, 6 * v, 0)
         elif kind == 'flag':
             a = np.radians(28 * np.sin(t))
             R.update(hand=(sh['R'][0] + 0.05 + 0.16 * np.sin(t), sh['R'][1] + 0.20 * s, sh['R'][2] - 0.26), pole=(1, -1, 0.1), fingers=(-0.35, 0.05, -1), thumb=(np.sin(a), np.cos(a), -0.25))

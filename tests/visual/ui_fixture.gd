@@ -189,9 +189,11 @@ static func results_grid() -> Dictionary:
 ## A race of a cup with everything there is to say about it.
 static func results_cup_race() -> Dictionary:
 	var s := results_grid()
-	s.merge({"text": "Dirt and Snow Cup, race 2 of 4 · Night Highway · Pro grid · Racer", "buttons": buttons(["standings"]), "cones": {"count": 26, "penalty": 13.0}, "sector_records": [0, 1, 2],
+	s.merge({"text": "Dirt and Snow Cup, race 2 of 4 · Night Highway · Pro grid · Racer", "buttons": buttons(["standings"]), "penalty": 13.04, "sector_records": [0, 1, 2],
 		"unlocked": {"name": "Lighthouse Bay"}, "ghost_note": "Its ghost could not be saved."}, true)
 	s.field.cup = {"name": "Dirt and Snow Cup", "race": 2, "of": 4, "points": 8}
+	s.field.rows[1].pen = 13.04
+	s.field.rows[3].pen = 0.72
 	return s
 
 
@@ -226,7 +228,7 @@ static func results_trophy(place: int = 2) -> Dictionary:
 static func results_stress() -> Dictionary:
 	var s := results_won()
 	s.merge({"text": "Night Highway Extended Grand Prix Circuit · Against the Amateur AI · Le Mans Prototype", "time": 754.321, "car": "Le Mans Prototype", "duel": {"won": false, "name": "the Amateur AI", "by": 121.303},
-		"medal": {"got": "", "bronze": 293.0}, "best": {"car": "Le Mans Prototype", "time": 721.999}, "next": {}, "cones": {"count": 126, "penalty": 63.0}, "sector_records": [0, 1, 2],
+		"medal": {"got": "", "bronze": 293.0}, "best": {"car": "Le Mans Prototype", "time": 721.999}, "next": {}, "penalty": 63.0, "sector_records": [0, 1, 2],
 		"ghost_note": "Its ghost could not be saved.", "laps": [251.111, 250.005, 253.205]}, true)
 	s.erase("record")
 	s.score.merge({"total": 1234567, "new_best": false, "prev": 9876543, "nitro_earned": 12.4, "nitro_lost": 10.6}, true)

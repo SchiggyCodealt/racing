@@ -119,7 +119,7 @@ var _cars: Array = []
 var _solid: Array = []
 var _touching: Dictionary = {}
 ## (v6.27) the cones of a track without barriers (sim/cones.gd; null: walls), shared by the field, and
-## those knocked over in the last step: (cone, racer) pairs. Each costs its racer Cones.PENALTY s.
+## those knocked over in the last step: (cone, racer) pairs. (v8.2) They cost nothing.
 var cones: Cones = null
 var knocked: Array[Vector2i] = []
 
@@ -212,14 +212,15 @@ func step(dt: float, player_ctrl: Car.Controls) -> Array[Dictionary]:
 			var c: Car.Controls = r.driver.call("drive", track, r.car, r.race)
 			traffic(r, c)
 			r._now = c
-	# 2. every car (and the cones it knocks over, v6.27)
-	for r in racers:
-		r.car.step(track, r._now, dt)
+	# 2. every car (and the cones it knocks over, v6.27); one put back on the road (v8.2) isn't solid at first
+	for k in racers.size():
+		racers[k].car.step(track, racers[k]._now, dt)
+		if racers[k].car.put_back:
+			respawned(k)
 	knocked = []
 	if cones != null:
 		for k in racers.size():
 			for c in cones.hit(racers[k].car):
-				racers[k].race.penalize(Cones.PENALTY)
 				knocked.append(Vector2i(c, k))
 	# 3. solid cars collide
 	for k in racers.size():
@@ -286,7 +287,8 @@ func all_done() -> bool:
 	return true
 
 
-## The car of racer `i` was put back on the road (the player's respawn): not solid until it is clear.
+## The car of racer `i` was put back on the road (the player's respawn; v8.2: any car that left the open land,
+## Car.put_back): not solid until it is clear.
 func respawned(i: int) -> void:
 	var r := racers[i]
 	r.ghost = CLEAR_TIME
@@ -377,7 +379,7 @@ func traffic(r: Racer, c: Car.Controls) -> void:
 			# alongside: keep a little apart; between walls (v7.5.0) the closer the more, and the less the nearer the wall is
 			var away: float = -1.0 if side > 0.0 else 1.0
 			var push: float = SIDE_STEER
-			if not track.open_edges:
+			if not track.open_edges or (track.fenced[me.idx] & (1 if away > 0.0 else 2)) != 0:
 				push = SIDE_PUSH * minf(1.0, (wide + SIDE_ZONE - absf(side)) / (LANE_GAP + SIDE_ZONE)) * \
 					clampf((room_l if away > 0.0 else room_r) / SIDE_ROOM, 0.0, 1.0)
 			steer += away * push
@@ -447,7 +449,7 @@ func gap(ahead: int, behind: int) -> float:
 
 ## The standings for the race display of racer `me`: {pos, of, rows: [{i, code, name, color, gap (s behind
 ## the leader, 0 for the leader; it only grows down the rows), down (laps behind the leader when it has
-## finished, else 0), me, finished, dnf}] in race order, ahead / behind: {code, gap (s to `me`)} of the
+## finished, else 0), me, finished, dnf, pen (v8.2: s for being off the road)}] in race order, ahead / behind: {code, gap (s to `me`)} of the
 ## cars next to `me` ({} none)}.
 func board(me: int) -> Dictionary:
 	var order := standings()
@@ -458,7 +460,7 @@ func board(me: int) -> Dictionary:
 		var i: int = order[k]
 		var r := racers[i]
 		rows.append({i = i, code = code_of(i), name = name_of(i), color = color_of(i), gap = gap(order[0], i) if k > 0 else 0.0,
-			down = maxi(0, top - r.race.lap_times.size()) if r.race.finished else 0, me = i == me, finished = r.race.finished, dnf = r.dnf})
+			down = maxi(0, top - r.race.lap_times.size()) if r.race.finished else 0, me = i == me, finished = r.race.finished, dnf = r.dnf, pen = r.race.penalty})
 	var out: Dictionary = {pos = at + 1, of = order.size(), rows = rows, ahead = {}, behind = {}}
 	if at > 0:
 		out.ahead = {code = code_of(order[at - 1]), gap = gap(order[at - 1], me)}
@@ -469,7 +471,7 @@ func board(me: int) -> Dictionary:
 
 ## The results' rows in race order: {place, i, id (the driver's, sim/field.gd; the player's
 ## info id), name, code, car (name), color, time (s, INF not finished), gap (s behind the winner; INF:
-## not finished), me, dnf, (v6.33) laps (done), down (laps behind the winner, finished cars; else 0)}.
+## not finished), pen (v8.2: the seconds of it for being off the road), me, dnf, (v6.33) laps (done), down (laps behind the winner, finished cars; else 0)}.
 func results() -> Array[Dictionary]:
 	var order := standings()
 	var out: Array[Dictionary] = []
@@ -481,7 +483,7 @@ func results() -> Array[Dictionary]:
 		var t: float = r.race.finish_time
 		var laps: int = r.race.lap_times.size()
 		out.append({place = k + 1, i = i, id = String(r.info.get("id", "")), name = name_of(i), code = code_of(i), car = String(Cars.get_car(String(r.car.spec.id)).name),
-			color = color_of(i), time = t, gap = t - first if r.race.finished and is_finite(first) else INF, me = r.player, dnf = r.dnf,
+			color = color_of(i), time = t, gap = t - first if r.race.finished and is_finite(first) else INF, pen = r.race.penalty, me = r.player, dnf = r.dnf,
 			laps = laps, down = maxi(0, top - laps) if r.race.finished and is_finite(first) else 0})
 	return out
 

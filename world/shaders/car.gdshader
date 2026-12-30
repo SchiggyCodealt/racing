@@ -26,12 +26,29 @@ uniform int livery = 0;
 uniform vec4 body_box = vec4(-2.3, 2.5, 0.15, 1.1);
 uniform vec3 trim : source_color = vec3(0.95, 0.95, 0.95);
 
+// (v8.2) dirt off loose ground, 0..1, in its colour (linear); world/car_model.gd
+uniform float dirt = 0.0;
+uniform vec3 dirt_color = vec3(0.115, 0.098, 0.082);
+
 varying float v_kind;
 varying vec3 v_rest;
 
 void vertex() {
 	v_kind = UV2.x;
 	v_rest = vec3(UV.x, UV2.y, UV.y);
+}
+
+float hash1(vec3 p) {
+	p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)) * 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash1(i), hash1(i + vec3(1, 0, 0)), f.x), mix(hash1(i + vec3(0, 1, 0)), hash1(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash1(i + vec3(0, 0, 1)), hash1(i + vec3(1, 0, 1)), f.x), mix(hash1(i + vec3(0, 1, 1)), hash1(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
 // The body colour at rest position p with the livery over it (linear colours).
@@ -112,6 +129,18 @@ void fragment() {
 		}
 		alb *= 1.0 - 0.8 * line * seam_strength;
 		coat *= 1.0 - line;
+	}
+	if (dirt > 0.35 && k != 8 && k != 9) {
+		// (as car_real.gdshader's: thick along the bottom and up the tail, a film of dust on top)
+		float more = (dirt - 0.35) / 0.65;
+		float n = vnoise(v_rest * vec3(9.0, 9.0, 5.0)) * 0.6 + vnoise(v_rest * vec3(31.0, 31.0, 13.0)) * 0.4;
+		float low = smoothstep(0.62 + 0.4 * more, 0.12, v_rest.y + (n - 0.5) * 0.35);
+		float tail = smoothstep(-0.9, -2.3, v_rest.z) * smoothstep(1.25, 0.3, v_rest.y) * smoothstep(0.25, 0.7, n);
+		float d = clamp(more * (low * (0.45 + n) + 0.5 * tail + 0.14 * n), 0.0, 0.9);
+		alb = mix(alb, dirt_color, d);
+		rough = mix(rough, 0.9, d);
+		metal *= 1.0 - d;
+		coat *= 1.0 - d;
 	}
 	ALBEDO = alb;
 	ROUGHNESS = rough;

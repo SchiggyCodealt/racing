@@ -466,6 +466,7 @@ func _pad(t) -> void:
 	t.check(tp.at == tp.race_btn and tp.race_btn.focused, "up from the photos: the yellow button, outlined")
 	_keys(menu, ["NavDown"], true)
 	t.check(tp.at == tp.strip and menu.selected_track == 8 and not tp.race_btn.focused, "down again: the photos")
+	_keys(menu, ["NavRight"], true) # (back to an all-asphalt track, whose opponents stay as they are)
 	_keys(menu, ["PadA"], true)
 	var kinds: bool = menu.page() == menu.race_page
 	_keys(menu, ["NavRight"], true)
@@ -601,7 +602,8 @@ func _tracks(t) -> void:
 	menu.select(22)
 	_keys(menu, ["ArrowRight"])
 	t.check(menu.selected_track == 22, "right from the last track stays there")
-	for case: Array in [[2, "Circuit · 3 laps · 2.37 km a lap · Asphalt, dirt"], [7, "Sprint · 4.64 km · Asphalt, dirt, packed snow"], [22, "Circuit · 1 lap · 13.63 km a lap · Asphalt"]]:
+	for case: Array in [[2, "Circuit · 3 laps · %.2f km a lap · Asphalt, dirt" % (Tracks.build("ramp-rally").length / 1000.0)],
+			[7, "Sprint · %.2f km · Asphalt, dirt, packed snow" % (Tracks.build("mountain-pass").race_length() / 1000.0)], [22, "Circuit · 1 lap · 13.63 km a lap · Asphalt"]]:
 		menu.select(case[0])
 		t.check(tp.stamp.text == case[1] and tp.stamp.number == UiFormat.track_number(case[0]), "track %d: %s" % [case[0] + 1, tp.stamp.text])
 	menu.select(15)
@@ -1380,7 +1382,7 @@ func _train(t) -> void:
 	t.check(p.basics.visible and p.part_c.value == "basics" and p.style_c.value == "balanced" and p.usual_btn.disabled == false, "and round to the basics; the usual scoring is Balanced (the crowd and changes aren't the usual ones: BACK TO USUAL can be pressed)")
 	p.style_c.pick(p.style_c.index_of("safe"))
 	f = p.form()
-	t.check(f.wall_second == 8.0 and f.wall_hit == 0.4 and f.score_finish == 400.0 and f.cone_cost == 1.0 and p.sliders.wall_second.value == 8.0, "Safe: walls and cones cost more, a smaller finish bonus")
+	t.check(f.wall_second == 8.0 and f.wall_hit == 0.4 and f.score_finish == 400.0 and f.off_cost == 2.0 and p.sliders.wall_second.value == 8.0, "Safe: walls and leaving the road cost more, a smaller finish bonus")
 	p.sliders.score_gates.set_value(300.0)
 	t.check(p.style_c.value == "own" and p.form().score_gates == 300.0, "a slider moved on Scoring: its own style")
 	p.part_c.pick(p.part_c.index_of("rules"))

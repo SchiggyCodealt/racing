@@ -29,17 +29,18 @@ extends RefCounted
 ##    (no more than replayGap m behind the furthest point reached).
 ##  - Clean lap: cleanLap; clean run: cleanRun at the finish. Penalties never take
 ##    the score below zero.
-##  - (v6.27) A knocked-over cone (cones(), on a track without barriers) spoils like a wall contact
-##    (the combo, the section, the lap, the run, a drift or jump building up) but costs no points:
-##    it costs time (Cones.PENALTY s on the race clock).
+##  - (v8.2, tracks with open land) A trip off the road that costs time (RaceState.penalty) spoils like a
+##    wall contact (the combo, the section, the lap, the run, a drift or jump building up) but costs no
+##    points: it costs time. So does being put back on the road (Car.put_back). Nothing scores while the car
+##    is off the road, and close calls count only where a barrier stands. Cones cost nothing (v6.27-8.1: they did).
 ## Nitro: every point banked refills 1 / pointsPerTank of a tank (car.add_nitro; × the car's
 ## CarSpec.nitro_refill, v6.11's nitro upgrade: 1 for a stock car);
 ## respawns and the points banked at the finish refill nothing.
 ## SCORE_RULES tags stored best scores: bump it when the rules or numbers change.
 ##
 ## Events: {kind, points, text} plus kind "cp": mult; "drift" / "air": time;
-## "wall": impact; combo_lost on wall, respawn and cone events. Kinds: cp, drift, air,
-## close, lap, run (points > 0); wall, respawn (points <= 0); driftLost, airLost, cone (0).
+## "wall": impact; combo_lost on wall, respawn, off and back events. Kinds: cp, drift, air,
+## close, lap, run (points > 0); wall, respawn (points <= 0); driftLost, airLost, off (off the road), back (put back) (0).
 
 const SCORE_RULES: int = 1
 const DEG: float = PI / 180.0
@@ -106,6 +107,7 @@ class WallContact:
 	var t: float = 0.0
 	var impact: float = 0.0
 	var off: float = 0.0
+	var solid: bool = false # (v8.2) a tree or a house, not a barrier
 
 
 var track: BuiltTrack
@@ -156,7 +158,7 @@ func reset() -> void:
 		points[k] = 0.0
 	counts = {
 		gates = 0, clean_gates = 0, best_mult = 1, laps = 0, clean_laps = 0, drifts = 0, best_drift = 0.0,
-		airs = 0, best_air = 0.0, close_calls = 0, wall_hits = 0, respawns = 0, cones = 0,
+		airs = 0, best_air = 0.0, close_calls = 0, wall_hits = 0, respawns = 0, off = 0, backs = 0,
 	}
 	nitro = 0.0
 	nitro_earned = 0.0
@@ -188,7 +190,7 @@ func multiplier() -> int:
 func live() -> Dictionary:
 	if wall != null:
 		var p: float = -minf(total, _wall_penalty())
-		return {kind = "wall", points = 0.0 if p == 0.0 else p, time = wall.t}
+		return {kind = "wall", points = 0.0 if p == 0.0 else p, time = wall.t, solid = wall.solid}
 	if landing != null:
 		return {kind = "air", points = landing.points, time = landing.t}
 	if flight != null and not flight.lost and flight.t >= SCORE.airMin:
@@ -209,7 +211,17 @@ func update(car: Car, race: RaceState, dt: float) -> Array[Dictionary]:
 	# new road: not more than replayGap m behind the furthest point of this run
 	if car.prog > reach:
 		reach = car.prog
-	var fresh: bool = car.prog >= reach - P.replayGap / track.seg_len
+	var fresh: bool = car.prog >= reach - P.replayGap / track.seg_len and race.off <= 0.0
+
+	# --- off the road (v8.2): from the moment a trip costs time; put back on it
+	if race.penalties > counts.off:
+		counts.off = race.penalties
+		_emit({kind = "off", points = 0, text = "Off the road", combo_lost = _spoil()})
+	if car.put_back:
+		counts.backs += 1
+		var lost: bool = _spoil()
+		flight = null
+		_emit({kind = "back", points = 0, text = "Put back on the road", combo_lost = lost})
 
 	# --- walls: a contact spoils the section, the lap, the run and anything building up
 	if car.hit_wall:
@@ -222,6 +234,7 @@ func update(car: Car, race: RaceState, dt: float) -> Array[Dictionary]:
 			wall_combo_lost = true
 		wall.t += dt
 		wall.off = 0.0
+		wall.solid = wall.solid or car.hit_solid
 		wall.impact += car.wall_impact
 	elif wall != null:
 		wall.off += dt
@@ -302,21 +315,6 @@ func respawn() -> Array[Dictionary]:
 	var combo_lost: bool = _spoil()
 	flight = null # the car is back on the road
 	_penalty("respawns", SCORE.respawnPoints, {kind = "respawn", text = "Respawn", combo_lost = combo_lost})
-	var out: Array[Dictionary] = _out
-	_out = []
-	return out
-
-
-## (v6.27) The car knocked `n` cones over, costing `secs` s: the run is no longer clean (see the
-## header). Returns the event ("Cone +0.5 s", "3 cones +1.5 s" · combo lost).
-func cones(n: int, secs: float) -> Array[Dictionary]:
-	if finished or n <= 0:
-		return []
-	_out = []
-	counts.cones += n
-	var combo_lost: bool = _spoil()
-	var s := str(snappedf(secs, 0.1)).trim_suffix(".0")
-	_emit({kind = "cone", points = 0, text = ("Cone +%s s" % s) if n == 1 else ("%d cones +%s s" % [n, s]), combo_lost = combo_lost})
 	var out: Array[Dictionary] = _out
 	_out = []
 	return out
@@ -438,8 +436,9 @@ func _wall_penalty() -> float:
 func _end_wall() -> void:
 	var pts: float = _wall_penalty()
 	var impact: float = wall.impact
+	var text: String = "Crash" if wall.solid else "Wall"
 	wall = null
-	_penalty("walls", pts, {kind = "wall", text = "Wall", impact = impact, combo_lost = wall_combo_lost})
+	_penalty("walls", pts, {kind = "wall", text = text, impact = impact, combo_lost = wall_combo_lost})
 
 
 func _drift_step(car: Car, slip: float, dt: float) -> void:
@@ -470,9 +469,12 @@ func _bank_air() -> void:
 	_bank("air", l.points, {kind = "air", text = _air_text(l.t), time = l.t})
 
 
-## Gap (m) between the car's capsule and the nearer wall (walls run at ±hw from the centre line).
+## Gap (m) between the car's capsule and the nearer wall (walls run at ±hw from the centre line; INF where the
+## road is open on the car's side).
 func _clearance(car: Car) -> float:
 	var i: int = car.idx
+	if track.open_edges and (track.fenced[i] & (1 if car.lat > 0.0 else 2)) == 0:
+		return INF
 	var S: CarSpec = car.spec
 	var fn: float = sin(car.yaw) * track.nx[i] + cos(car.yaw) * track.nz[i] # heading across the road
 	var r: float = absf(car.lat) + absf(fn) * (S.half_length - S.radius) + S.radius
