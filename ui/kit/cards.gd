@@ -64,6 +64,17 @@ class Card extends BaseButton:
 		if what in [NOTIFICATION_MOUSE_ENTER, NOTIFICATION_MOUSE_EXIT]:
 			queue_redraw()
 
+	func _lay_text() -> void:
+		_para.clear()
+		_para.width = size.x - 32.0
+		_para.line_spacing = 2.0
+		_para.add_string(text, UiStyle.font("text", 16), 16)
+
+	## (v8.2) How far the text runs past its room: the line at the bottom (`foot`) or the card's edge (0 or less: it fits).
+	func text_over() -> float:
+		_lay_text()
+		return roundf(size.y * share) + 58.0 + _para.get_size().y - (size.y - (33.0 if foot != "" else 4.0))
+
 	func _draw() -> void:
 		var hot := is_hovered() and mouse_filter != Control.MOUSE_FILTER_IGNORE
 		var ph := roundf(size.y * share)
@@ -85,10 +96,7 @@ class Card extends BaseButton:
 		var ts: int = W.fit_size("display_bold", title.to_upper(), UiStyle.T_MAIN, size.x - 32.0, 18, 0.03)
 		W.mid(self, UiStyle.font("display_bold", ts, 0.03), ts, 16, y + 25.0, title.to_upper(),
 			UiStyle.ACCENT_INK if picked else (UiStyle.TEXT_3 if locked else UiStyle.TEXT))
-		_para.clear()
-		_para.width = size.x - 32.0
-		_para.line_spacing = 2.0
-		_para.add_string(text, UiStyle.font("text", 16), 16)
+		_lay_text()
 		_para.draw(get_canvas_item(), Vector2(16, y + 58.0), UiStyle.TEXT_3 if locked else UiStyle.TEXT_2)
 		if foot != "":
 			W.mid(self, UiStyle.font("display", UiStyle.T_BODY, 0.01, true), UiStyle.T_BODY, 16, size.y - 22.0, foot, UiStyle.TEXT_3 if foot_dim or locked else UiStyle.GOOD,

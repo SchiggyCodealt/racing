@@ -5,9 +5,16 @@ neuroevolution and can watch learn in real time. Pick one of 9 cars, chase the m
 23 tracks, fire the nitro, score points for clean driving, race the ghost of your own best run,
 and play with a keyboard or a gamepad.
 
-**Version 8.1.0 has the new cars**: all nine with a realistic body, a cockpit with working instruments and new upgrade pieces, seen from
-behind, from the bonnet or from the driver's seat (**V**); and Monaco as it really is (its road, hills, houses, Casino, tunnel, harbour, crowds). The
-other 22 tracks still look as before and are next (see [HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on) and [docs/3d-redesign.md](docs/3d-redesign.md)).
+**Version 8.2.0 has eleven new tracks**: every track with dirt, snow, gravel, sand, ice or mud lies in real land now, with hills, woods,
+villages, people, animals, its own light and weather, on a road laid out anew. You can leave the road there (see [Off the road](#off-the-road)).
+Version 8.1.0 brought the new cars, all nine with a realistic body, a cockpit with working instruments and new upgrade pieces, seen from
+behind, from the bonnet or from the driver's seat (**V**), and Monaco as it really is (its road, hills, houses, Casino, tunnel, harbour, crowds). The
+other 11 tracks still look as before and are next (see [HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on), [docs/3d-redesign.md](docs/3d-redesign.md) and
+[docs/3d-offroad.md](docs/3d-offroad.md)).
+
+| Hairpin Valley | Canyon Run |
+| --- | --- |
+| ![Hairpin Valley: a car in a snowy bend high above the valley, larches and a cable car below, jagged peaks behind](docs/screenshots/hairpin-valley.jpg) | ![Canyon Run: a car on the red earth road below banded cliffs in the evening sun](docs/screenshots/canyon-run.jpg) |
 
 ![All nine cars: Racer, Kestrel, Thunder, Drifter, Dune, Vortex, Apex, Quadra, Sarthe](docs/screenshots/cars.jpg)
 
@@ -30,8 +37,7 @@ money and career points, and money buys cars: you start with the Racer and buy t
 (see [Money, points and cars](#money-points-and-cars)).
 Version 6.6.0 makes the tightest corners of five of the old tracks more forgiving: the hairpins and switchbacks of
 Hairpin Valley, Technical Trial, Grand Marathon, Mountain Pass and Canyon Run are rounder (22-25 m instead of 13-19 m)
-and their road 2-3 m wider; they are still hairpins, and the tracks keep their shape and their dirt and snow (see
-[The reworked corners](#the-reworked-corners-version-660)).
+and their road 2-3 m wider; they are still hairpins, and the tracks keep their shape and their dirt and snow.
 Version 6.7.0 adds a terminal: in Settings (or with the `` ` `` key on the menu) you type commands such as `money 5000`,
 `points 200`, `car vortex` or `unlock all` to add money and points, get cars and open everything (see
 [The terminal](#the-terminal)).
@@ -635,44 +641,44 @@ it. The results show the medal the run earned and how far you are from the next.
 Gold, silver and bronze are 6 %, 20 % and 30 % slower than the author time, rounded up to a whole second (for
 example the Racer's Rookie Oval medals are 2:01.867, 2:10, 2:27 and 2:39). Author times:
 
+<!-- times -->
+
 | Track | Racer | Kestrel | Thunder | Drifter | Dune | Vortex | Apex | Quadra | Sarthe |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rookie Oval | 2:01.867 | 2:05.550 | 2:01.867 | 2:04.367 | 2:09.683 | 1:52.250 | 1:40.967 | 2:04.367 | 1:39.250 |
-| Hairpin Valley | 4:10.050 | 3:50.200 | 4:56.700 | 4:01.650 | 3:48.300 | 4:11.517 | 4:13.083 | 4:18.933 | 4:07.567 |
-| Ramp Rally | 3:03.800 | 3:04.050 | 3:15.700 | 3:08.717 | 3:00.333 | 3:15.700 | 3:14.283 | 2:56.583 | 3:04.917 |
+| Hairpin Valley | 3:52.450 | 3:48.517 | 4:08.950 | 3:55.967 | 3:50.133 | 4:03.233 | 3:51.717 | 3:45.733 | 3:54.933 |
+| Ramp Rally | 3:12.167 | 3:13.650 | 3:21.950 | 3:08.767 | 3:12.867 | 3:20.067 | 3:08.950 | 3:06.400 | 3:08.300 |
 | Banked Speedway | 2:01.017 | 2:17.317 | 1:55.450 | 2:04.017 | 2:23.150 | 1:48.600 | 1:54.550 | 2:10.850 | 1:46.333 |
 | Technical Trial | 3:50.300 | 3:46.467 | 3:52.567 | 3:50.067 | 3:52.117 | 3:35.650 | 3:26.417 | 3:52.117 | 3:28.500 |
 | Grand Marathon | 2:30.667 | 2:33.000 | 2:29.483 | 2:32.283 | 2:39.033 | 2:19.267 | 2:15.117 | 2:33.017 | 2:12.250 |
 | Coastal GP | 3:07.950 | 3:09.750 | 3:13.283 | 3:09.533 | 3:16.167 | 2:54.900 | 2:43.417 | 3:10.633 | 2:45.050 |
-| Mountain Pass | 1:51.350 | 1:50.533 | 1:57.333 | 1:52.867 | 1:53.317 | 1:49.600 | 1:49.717 | 1:50.150 | 1:52.267 |
-| Canyon Run | 4:34.333 | 4:32.617 | 4:59.633 | 4:37.133 | 4:30.383 | 4:42.083 | 4:34.550 | 4:44.717 | 4:31.233 |
+| Mountain Pass | 2:10.233 | 2:07.017 | 2:17.950 | 2:10.500 | 2:08.283 | 2:13.967 | 2:07.233 | 2:05.233 | 2:11.083 |
+| Canyon Run | 4:15.800 | 4:12.333 | 4:28.283 | 4:16.733 | 4:17.917 | 4:23.533 | 4:05.867 | 4:15.067 | 4:10.733 |
 | Night Highway | 3:15.450 | 3:19.050 | 3:15.050 | 3:16.367 | 3:24.583 | 2:58.767 | 2:52.467 | 3:17.367 | 2:49.550 |
 | Lighthouse Bay | 2:38.067 | 2:37.433 | 2:40.467 | 2:40.817 | 2:43.533 | 2:28.617 | 2:07.350 | 2:41.417 | 2:14.950 |
 | Seaside Stunts | 1:08.233 | 1:09.650 | 1:08.617 | 1:07.967 | 1:10.500 | 1:01.433 | 0:58.550 | 1:07.567 | 0:57.200 |
-| Forest Rally | 3:20.733 | 3:17.283 | 3:38.517 | 3:17.983 | 3:06.533 | 3:39.583 | 3:51.150 | 3:07.050 | 3:41.767 |
-| Northern Lights | 3:17.083 | 3:09.183 | 3:41.067 | 3:09.700 | 3:02.917 | 3:41.917 | 3:41.800 | 2:51.283 | 3:44.467 |
-| Summit Rush | 1:50.650 | 1:49.300 | 2:02.200 | 1:49.267 | 1:45.067 | 2:01.183 | 2:03.683 | 1:41.800 | 2:01.617 |
-| Pine Ridge | 1:21.883 | 1:22.950 | 1:31.900 | 1:22.400 | 1:18.900 | 1:29.850 | 1:32.800 | 1:16.733 | 1:28.333 |
-| Dune Sea | 1:33.383 | 1:31.433 | 1:42.650 | 1:32.033 | 1:28.917 | 1:43.417 | 1:48.450 | 1:27.367 | 1:44.800 |
-| Frozen Lake | 1:51.650 | 1:45.983 | 2:42.550 | 1:48.567 | 1:38.050 | 2:08.800 | 2:11.817 | 1:34.750 | 2:12.500 |
-| Monsoon Trail | 1:41.733 | 1:38.283 | 2:08.550 | 1:45.683 | 1:35.033 | 1:52.500 | 2:01.350 | 1:43.133 | 1:58.517 |
-| Monaco | 3:20.017 | 3:18.717 | 3:21.483 | 3:19.917 | 3:24.083 | 3:07.983 | 3:04.533 | 3:18.183 | 3:01.550 |
+| Forest Rally | 3:35.417 | 3:32.867 | 3:48.467 | 3:34.467 | 3:31.200 | 3:52.583 | 3:42.383 | 3:33.300 | 3:43.450 |
+| Northern Lights | 3:23.800 | 3:17.700 | 3:35.983 | 3:19.050 | 3:21.400 | 3:40.817 | 3:09.750 | 3:06.967 | 3:18.150 |
+| Summit Rush | 1:51.217 | 1:50.867 | 1:57.367 | 1:50.933 | 1:50.017 | 1:55.700 | 1:46.117 | 1:48.700 | 1:49.117 |
+| Pine Ridge | 1:15.633 | 1:15.100 | 1:21.450 | 1:15.050 | 1:14.567 | 1:21.217 | 1:14.450 | 1:13.917 | 1:17.450 |
+| Dune Sea | 1:21.783 | 1:22.067 | 1:25.617 | 1:22.467 | 1:23.750 | 1:27.367 | 1:20.800 | 1:22.683 | 1:24.350 |
+| Frozen Lake | 1:49.383 | 1:45.650 | 2:01.817 | 1:50.717 | 1:44.067 | 2:02.650 | 1:57.567 | 1:38.967 | 1:59.633 |
+| Monsoon Trail | 1:43.750 | 1:42.300 | 1:52.733 | 1:46.267 | 1:42.183 | 1:54.950 | 1:50.683 | 1:45.400 | 1:50.567 |
+| Monaco | 3:22.317 | 3:20.467 | 3:26.700 | 3:22.233 | 3:25.383 | 3:12.133 | 3:08.083 | 3:23.717 | 3:06.050 |
 | Silverstone | 4:25.533 | 4:26.683 | 4:26.300 | 4:27.033 | 4:34.983 | 4:05.133 | 3:48.633 | 4:28.867 | 3:46.300 |
 | Spielberg | 3:11.667 | 3:14.317 | 3:12.367 | 3:12.633 | 3:20.033 | 2:56.000 | 2:52.550 | 3:12.733 | 2:47.950 |
+| Le Mans | 4:03.733 | 4:15.883 | 3:54.533 | 4:06.533 | 4:24.967 | 3:34.100 | 3:35.767 | 4:09.633 | 3:23.483 |
+
+<!-- end -->
 
 The times are for the full race you drive (3 laps, 2 on the grand-prix circuits, or the whole sprint), from a standing start with a full
 nitro tank. The author time is the fastest of 50 runs of a simple autopilot with different cornering
 settings, driving each car with the same physics as you: it burns nitro on the straights and its points
 refill the tank as yours do (`tools/medals.gd`, see [Tests and tools](#tests-and-tools)). The autopilot only
 follows the centre line and uses nitro simply, so a driver with a real racing line and good nitro timing can beat
-even the author time. A medal counts to the millisecond the race display shows. (On the six all-asphalt tracks that are still
+even the author time. A medal counts to the millisecond the race display shows. (On the all-asphalt tracks that still have
 the browser version's layouts the first four cars' author, gold and silver times are the browser version's; its bronze
-is 1.5 × the author time. Hairpin Valley, Ramp Rally,
-Mountain Pass and Canyon Run got dirt or snow in version 6.3.0 and new times, 0.8-37 s slower than before depending on
-the car: see [Road surfaces](#road-surfaces). Hairpin Valley, Technical Trial, Grand Marathon, Mountain Pass and Canyon
-Run got rounder, wider hairpins in version 6.6.0 and new times again: see [Tracks](#tracks). The Dune, the Vortex,
-the Apex, the Quadra, the Sarthe, the three tracks of version 6.4.0, the four stages of version 6.23.0 and the three grand-prix
-circuits of version 6.28.0 exist only in this version.)
+is 1.5 × the author time. The eleven tracks with loose ground have new roads and new times since version 8.2.0, Monaco since 8.1.0.)
 
 **The faster bronze (version 6.9.0).** Until version 6.8.0 bronze was 1.5 × the author time; it is 1.3 × now, 13 to
 54 s faster depending on the track and car. The medals your best times hold are worked out from the times when they
@@ -1365,31 +1371,29 @@ it doesn't depend on the frame rate, and an AI trained at Max speed drives exact
 
 ### Road surfaces
 
-Most of the road is asphalt. Since version 6.3.0 four tracks also have stretches of **dirt** and **packed snow**, and
-the three tracks of version 6.4.0 are mostly dirt or snow. The four rally stages of version 6.23.0 run on four more
-surfaces, **gravel**, **sand**, **ice** and **mud** (see [The rally surfaces](#the-rally-surfaces-version-6230)
-below).
-You see them coming: a brown gravel road or a white one of packed snow, no painted lines or kerbs, and (since
-version 8.2.0) open land you can drive on beside it instead of barriers. You also feel them:
+Twelve tracks are all asphalt. The other eleven have stretches of **dirt**, **packed snow**, **gravel**, **sand**, **ice** or
+**mud** (see [Tracks](#tracks) for how much of each, and [The rally surfaces](#the-rally-surfaces-version-6230) below). You see them coming: an
+earth road with ruts and stones or a white one of packed snow, no painted lines, and (since version 8.2.0) open land you can
+drive on beside it instead of barriers. You also feel them:
 
-| The Dune jumping on Ramp Rally's dirt | The Racer sliding on Hairpin Valley's packed snow |
+| Ramp Rally's dirt | Mountain Pass's packed snow |
 | --- | --- |
-| ![The Dune buggy in the air at 147 km/h over the brown dirt of Ramp Rally between two rows of cones, the jump of 0.8 s so far counted at the top right](docs/screenshots/dirt.png) | ![The red Racer sliding out of a hairpin on Hairpin Valley's packed snow between cones, snowy pines and mountains behind](docs/screenshots/snow.png) |
+| ![The Dune buggy on Ramp Rally's red earth road, a radio telescope and mesas behind](docs/screenshots/ramp-rally.jpg) | ![A car on Mountain Pass's packed snow between ploughed banks, white peaks behind](docs/screenshots/mountain-pass.jpg) |
 
 | Surface | Grip | Rolling resistance | Slides | Where |
 | --- | --- | --- | --- | --- |
 | Asphalt | all of it | normal | as before | every track |
-| Dirt | 63-99 % of the car's tarmac grip, depending on the car | 3 × asphalt | start sooner and are easier to hold | Forest Rally (88 % of a lap), Ramp Rally (47 %), Summit Rush (30 %), Canyon Run (14 %), Mountain Pass (11 %) |
-| Packed snow | 50-88 % | 2.2 × asphalt | as on dirt, on even less grip | Northern Lights (79 %), Frozen Lake (31 %), Hairpin Valley (27 %), Summit Rush (21 %), Mountain Pass (19 %) |
-| Gravel (6.23.0) | 64-100 % | 2.4 × asphalt | as on dirt, with a little more grip | Pine Ridge (85 %), Dune Sea (19 %), Monsoon Trail (18 %) |
-| Sand (6.23.0) | 55-87 % | 4.4 × asphalt | long and slow: the sand drags the car down | Dune Sea (68 %) |
-| Ice (6.23.0) | 38-67 % | 1.2 × asphalt | start at once and go on and on | Frozen Lake (54 %) |
-| Mud (6.23.0) | 54-84 % | 4 × asphalt | as on sand, on a narrower road | Monsoon Trail (67 %) |
+| Dirt | 63-99 % of the car's tarmac grip, depending on the car | 3 × asphalt | start sooner and are easier to hold | Forest Rally (86 %), Ramp Rally (76 %), Canyon Run (58 %), Summit Rush (33 %), Mountain Pass (24 %) |
+| Packed snow | 50-88 % | 2.2 × asphalt | as on dirt, on even less grip | Northern Lights (75 %), Hairpin Valley (42 %), Frozen Lake (39 %), Mountain Pass (23 %), Summit Rush (19 %) |
+| Gravel (6.23.0) | 64-100 % | 2.4 × asphalt | as on dirt, with a little more grip | Pine Ridge (86 %), Dune Sea (23 %), Monsoon Trail (19 %) |
+| Sand (6.23.0) | 55-87 % | 4.4 × asphalt | long and slow: the sand drags the car down | Dune Sea (64 %) |
+| Ice (6.23.0) | 38-67 % | 1.2 × asphalt | start at once and go on and on | Frozen Lake (51 %) |
+| Mud (6.23.0) | 54-84 % | 4 × asphalt | as on sand, on a narrower road | Monsoon Trail (69 %) |
 
 Version 8.2.0 made **all loose ground clearly less slippery**: the Racer keeps 85 % of its grip on dirt (70 % before), 87 on
 gravel, 75 on sand, 72 on mud, 70 on packed snow (55) and 53 on ice (43). The three cars on racing tyres (Vortex, Apex,
-Sarthe) gained a little less, so the Dune and the Quadra stay the quickest where the ground is loose, and nothing grips
-better than asphalt. The barriers along loose ground are slidier (wall friction × 0.55 on dirt, × 0.45 on snow).
+Sarthe) gained a little less, so the Dune and the Quadra stay the ones to beat on gravel, snow, ice and mud (on Dune Sea's wide, fast
+sand the Apex and its wings are quicker), and nothing grips better than asphalt. The barriers along loose ground are slidier (wall friction × 0.55 on dirt, × 0.45 on snow).
 
 #### The rally surfaces (version 6.23.0)
 
@@ -1451,82 +1455,21 @@ What that does to each car (measured with `tools/car_stats.gd --surface=dirt` an
 | Quadra (6.24.0) | 92 % / 88 % | 31.2 / 30.5 / 31.0 m | 1.62 / 1.46 / 1.38 g | 238.1 / 240.8 km/h (244.9) | 0.72 / 0.90 s |
 | Sarthe (6.29.0) | 67 % / 54 % | 23.7 / 33.5 / 42.0 m | 1.86 / 1.16 / 0.92 g | 309.2 / 319.5 km/h (335.9) | 1.57 / 0.72 s |
 
-Why these tracks:
-
-- **Ramp Rally** (desert) is a rally stage now: from the first jump's run-out to the third jump, the S-bend, the dune
-  and the banked left are dirt, and the big 7 m jump takes off from it.
-- **Canyon Run**: the double-left turnaround between the two canyons is a gravel track, a place to slide the car
-  round instead of braking to a crawl.
-- **Mountain Pass** (alpine): the fast valley sweepers at the start are a dirt road, and the summit ridge is packed
-  snow; the asphalt comes back 60 m before the first hairpin down, so you brake for it on tarmac.
-- **Hairpin Valley** (alpine): packed snow from the third switchback up and over the ridge, the highest and coldest part.
-
-The three tracks of version 6.4.0 were made for the surfaces: see [Tracks](#tracks). The other eight tracks are all
-asphalt and unchanged. On loose ground the tyres throw up **dust** on dirt and **snow spray** (blue-grey, so it shows
-on the white road) on snow (more when you slide; fewer particles at Medium and Low graphics; the AI opponent you race
+On loose ground the tyres throw up **dust** on dirt and **snow spray** on snow (more when you slide; fewer particles at Medium and Low graphics; the AI opponent you race
 throws them up too), leave **tyre tracks in the colour of the surface** (faint ones even without sliding). The
 track page names a track's surfaces ("Circuit · 3 laps · 2.37 km a lap · Asphalt, dirt").
 
-**How they look (version 6.10.0).**
+**Mud and snow on the screen.** On dirt, splats of mud hit the screen (some run down in a drip) and a film of dried
+mud and specks creeps in from the corners and the bottom; on snow, flecks of snow land and melt into clear drops and
+frost grows in from the corners; a few clods or flakes fly past close to the camera. It builds up with speed, with
+sliding and when you follow the AI car close behind on loose ground, and on asphalt it slides off and fades within
+about two seconds. It always stays out of an oval around the middle of the screen, so the road ahead stays clear;
+there are fewer splats at lower graphics quality, and **Mud and snow on the screen** in [Settings](#settings) turns it off.
 
-- **Mud and snow on the screen.** On dirt, splats of mud hit the screen (some run down in a drip) and a film of dried
-  mud and specks creeps in from the corners and the bottom; on snow, flecks of snow land and melt into clear drops and
-  frost grows in from the corners; a few clods or flakes fly past close to the camera. It builds up with speed, with
-  sliding and when you follow the AI car close behind on loose ground, and on asphalt it slides off and fades within
-  about two seconds. It always stays out of an oval around the middle of the screen, so the road ahead stays clear;
-  there are fewer splats at lower graphics quality, and **Mud and snow on the screen** in [Settings](#settings) turns it off.
-  (It replaces version 6.3's camera rumble on loose ground; hitting or scraping a wall still shakes the camera.)
-- **The roads.** Dirt has two worn wheel ruts in each lane (darker and packed, fewer stones), damp patches, small dark
-  puddles in the ruts, pebbles and cracks, and a colour that drifts over 50-200 m; snow has packed grey tyre tracks in
-  the lanes, loose white powder at the sides, glints that twinkle as you move, glossy blue-grey ice in places and
-  bluish shade in the hollows. The detail is mixed from two samples at different scales and angles, so no tile repeats
-  at driving height.
-- **Where the surface changes** the road is no longer cut by a straight line: the dirt reaches onto the asphalt in big
-  ragged patches and tongues carried along the wheel tracks, snow drifts in from the edges, scattered clumps lie a
-  little before and after, and the tarmac next to it is dusty or frosted. The look spreads over about ±20 m while the
-  grip still changes over about 10 m, and the middle of the look's change follows the grip's, so what you see and what
-  you feel agree.
-- **The barriers** along dirt are darker low down with smears and drops of mud, wet mud at the foot and grime
-  streaks running down; along snow they have a crust of snow on top, snow piled at the foot, rime and flecks of snow
-  low down and a glossy glaze of ice in places. It fades in and out with the surface.
-
-| Mud on the screen on Ramp Rally | Snow and frost on Hairpin Valley |
-| --- | --- |
-| ![The Dune at 150 km/h on the rutted, pebbly dirt of Ramp Rally between cones, splats and specks of mud at the edges of the screen, the middle clear](docs/screenshots/screen_mud.png) | ![The Racer on Hairpin Valley's packed snow between cones, flecks of snow and melting drops at the edges of the screen and a haze of frost in its top corners](docs/screenshots/screen_snow.png) |
-
-| The change onto dirt, version 6.9.0 | The same spot in version 6.10.0 |
-| --- | --- |
-| ![Ramp Rally: the asphalt ends at a straight line across the road and the dirt begins](docs/screenshots/border_old.png) | ![Ramp Rally: tongues and patches of dirt reach onto the asphalt along the wheel tracks, dusty tarmac round them](docs/screenshots/border_new.png) |
-
-The four tracks are **new versions** of themselves: best times, best scores and ghosts set on them before 6.3.0 no
-longer count (the menu shows none and the medals are new), and so do the AI's best laps there. They are not deleted:
-the save file keeps them under `"archive"` (see [Saved data](#saved-data)). The new author times compared with the
-old all-asphalt ones:
-
-| Track | Racer | Kestrel | Thunder | Drifter | Dune | Vortex |
-| --- | --- | --- | --- | --- | --- | --- |
-| Hairpin Valley (snow) | +20.65 s | +18.22 s | +30.07 s | +19.95 s | +11.10 s | +36.55 s |
-| Ramp Rally (dirt) | +13.22 s | +9.32 s | +19.40 s | +11.90 s | +1.77 s | +28.95 s |
-| Mountain Pass (dirt and snow) | +5.58 s | +4.08 s | +7.37 s | +4.77 s | +1.60 s | +8.80 s |
-| Canyon Run (dirt) | +8.62 s | +7.95 s | +6.65 s | +9.25 s | +0.77 s | +14.23 s |
-
-**Version 6.10.0** changed the brakes and walls on loose ground, so the medal times of the seven dirt and snow tracks
-were worked out again (`tools/medals.gd --update`; the eight asphalt tracks keep theirs to the millisecond) and their
-AI opponents recalibrated. Best times, scores and ghosts set before stay (a record set under the old brakes may be a
-little easier or harder to beat now), and so do tracks opened and rewards paid. The author times, against 6.9.0:
-
-| Track | Racer | Kestrel | Thunder | Drifter | Dune | Vortex |
-| --- | --- | --- | --- | --- | --- | --- |
-| Hairpin Valley | -3.68 s | -4.10 s | -3.27 s | -4.33 s | -1.82 s | -3.73 s |
-| Ramp Rally | -1.48 s | -1.57 s | -2.57 s | -2.17 s | +0.03 s | -3.87 s |
-| Mountain Pass | -0.70 s | -0.12 s | -1.27 s | -0.50 s | -0.05 s | -0.98 s |
-| Canyon Run | -0.42 s | -0.95 s | -1.52 s | -0.15 s | +1.78 s | -0.93 s |
-| Forest Rally | -3.45 s | -2.33 s | -7.73 s | -1.35 s | +2.00 s | -8.28 s |
-| Northern Lights | -2.53 s | -1.35 s | -6.22 s | -0.53 s | -0.25 s | -9.32 s |
-| Summit Rush | -1.88 s | -1.57 s | -2.85 s | -2.62 s | +0.67 s | -3.80 s |
-
-(Mostly faster: braking later and sliding along walls saves time. The Dune, which already braked best on loose
-ground, gains little, and its fastest autopilot run came out up to 2 s slower on four tracks.)
+**The roads (version 8.2.0).** Dirt, gravel, sand, mud, snow and ice are made from photographs, with the ruts of many cars along the line they
+take, stones thrown to the sides, puddles, ploughed banks of snow and cracks deep in the ice. Where the surface changes, the new one reaches onto the
+old in ragged tongues along the wheel tracks, spread over about ±20 m while the grip changes over about 10 m. The verge runs out into the
+land without an edge.
 
 ### Off the road
 
@@ -1544,7 +1487,8 @@ Valley, Ramp Rally, Mountain Pass, Canyon Run, Forest Rally, Northern Lights, Su
   0.3 s of each trip are free, and nothing counts in the air. The seconds run up in red beside the race time ("+3.4") and
   stay there; the time, every split and the results have them in it, and so have the standings of a race with others.
   It also spoils the clean-driving combo, but costs no points. The same rule holds for the AI cars, the ghosts and the medal times.
-- **Trees, rocks and houses are solid.** Hit one and the car stops as at a wall ("Crash").
+- **Trees, rocks and houses are solid.** Hit one and the car stops as at a wall ("Crash"). Reverse out, or keep the pedal down: after
+  2 s against it the car is put back on the road.
 - **Barriers** stand along the longer asphalt stretches (60 m and more). Their ends bend away from the road and lead a
   car that comes along the edge back onto it.
 - **Cones** (a few, on the inside) only mark sharp corners. Knock them over as you like: they fly off, stay down until a
@@ -1555,31 +1499,51 @@ Valley, Ramp Rally, Mountain Pass, Canyon Run, Forest Rally, Northern Lights, Su
 
 ### Tracks
 
-| # | Track | Type | Length | Scenery | Surface | Difficulty | What it asks of you |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Rookie Oval | 3 laps | 2.17 km/lap | meadow | asphalt | ★ | Learn the car, carry speed through sweepers |
-| 2 | Hairpin Valley | 3 laps | 2.44 km/lap | alpine | asphalt, packed snow over the ridge | ★★ | Five switchbacks over a ridge: brake early, power out |
-| 3 | Ramp Rally | 3 laps | 2.37 km/lap | desert | asphalt, dirt from the first jump to the third | ★★★ | Four kicker jumps of 4-7 m: hit each ramp straight |
-| 4 | Banked Speedway | 3 laps | 2.84 km/lap | dusk | asphalt | ★★★ | Steep banked bowls (24-28°): trust the banking |
-| 5 | Technical Trial | 3 laps | 2.70 km/lap | canyon | asphalt | ★★★★ | A 10 m chicane, a jump, banked sweepers and a switchback climb |
-| 6 | Grand Marathon | Sprint | 7.20 km | meadow | asphalt | ★★★★★ | Everything from 1-5 in one long point-to-point run |
-| 7 | Coastal GP | 3 laps | 2.90 km/lap | dusk | asphalt | ★★★ | Fast grand-prix circuit: big braking zones, quick esses |
-| 8 | Mountain Pass | Sprint | 4.64 km | alpine | asphalt, a dirt valley road, packed snow on the summit | ★★★★ | Banked switchbacks up to the summit and a twisting descent |
-| 9 | Canyon Run | 3 laps | 2.90 km/lap | canyon | asphalt, a dirt turnaround at the far end | ★★★★★ | Narrow road, jumps, blind crests and tight S-bends |
-| 10 | Night Highway | 3 laps | 3.12 km/lap | night | asphalt | ★★ | Kilometre-long straights and slow corners under the lights: brake hard, then fire the nitro |
-| 11 | Lighthouse Bay | 3 laps | 2.35 km/lap | seaside | asphalt | ★★★ | Long sweeping bends round a bay, past a lighthouse: hold the drift |
-| 12 | Seaside Stunts | Sprint | 3.02 km | seaside | asphalt | ★★★★ | Six kickers down the coast road, with step-downs and a 7.5 m launch |
-| 13 | Forest Rally | 3 laps | 2.54 km/lap | autumn | dirt, but for the start and finish straight | ★★★ | A rally stage through autumn woods: flowing bends to slide through, crests and two jumps |
-| 14 | Northern Lights | 3 laps | 2.83 km/lap | arctic | packed snow, two asphalt stretches | ★★★★ | Banked snow bowls (20-24°), a jump and long slides at night under the aurora: smooth hands win |
-| 15 | Summit Rush | Sprint | 4.38 km | highland | asphalt, a dirt forest climb, packed snow on the summit, dirt again on the way down | ★★★★★ | The finale: two jumps, sweeping switchbacks up to 18 m, the snow, and a flying descent |
-| 16 | Pine Ridge | Sprint | 3.35 km | pinewood | gravel, but for the start and the finish | ★★★ | A fast gravel stage through the pine forest: flowing bends, blind crests and two jumps |
-| 17 | Dune Sea | Sprint | 3.92 km | dunes | soft sand, a gravel lake bed, asphalt at the start and the finish | ★★★★ | Long slides over the dunes, a flat-out dry lake bed and a jump off a dune |
-| 18 | Frozen Lake | Sprint | 3.21 km | frozen | bare ice out on the lake, packed snow along the shore | ★★★★ | Brake early and steer with the throttle: on the bare ice a car keeps a quarter to a half of its grip, and there is a jump off the bank |
-| 19 | Monsoon Trail | Sprint | 3.21 km | jungle | deep mud, a gravel climb | ★★★★★ | A narrow (11 m) jungle track in the rains: two hairpins up a gravel climb and a drop off the ridge |
-| 20 | Monaco | 2 laps | 3.35 km/lap | riviera | asphalt | ★★★★★ | The real harbour street circuit, 12 m wide between walls: the climb to the Casino, the Grand Hotel hairpin (10.5 m), the long bend along the sea and the swimming pool |
-| 21 | Silverstone | 2 laps | 5.85 km/lap | parkland | asphalt | ★★★ | The real airfield circuit: Copse, the Maggotts-Becketts sweepers, the Hangar and Wellington straights, the Loop |
-| 22 | Spielberg | 2 laps | 4.28 km/lap | styria | asphalt | ★★★ | The real Austrian circuit: a long climb to the hairpin at the top (18 m up), then fast sweepers down the hill |
-| 23 | Le Mans | 1 lap | 13.63 km/lap | sarthe | asphalt | ★★★ | The 24-hour circuit: the 6 km Mulsanne straight through the woods with two chicanes, the Mulsanne and Arnage hairpins, the Porsche curves |
+<!-- tracks -->
+
+| # | Track | Type | Length | Lowest to highest | Place | Road | Difficulty | What it asks of you |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Rookie Oval | 3 laps | 2.17 km/lap | 3 m | meadows | asphalt | ★ | A wide, flowing loop with gentle slopes: learn the car and carry speed through the sweepers. |
+| 2 | Hairpin Valley | 3 laps | 2.79 km/lap | 55 m | a high valley in the Alps, the first snow | asphalt 58 %, packed snow 42 % | ★★ | Climb three switchbacks into the snow, cross the ridge and drop down two more: brake early, power out. |
+| 3 | Ramp Rally | 3 laps | 2.70 km/lap | 22 m | red desert under mesas | dirt 76 %, asphalt 24 % | ★★★ | Four kicker jumps from 4 to 7 m: hit each ramp straight and land on the long run-outs. |
+| 4 | Banked Speedway | 3 laps | 2.84 km/lap | 3 m | dusk | asphalt | ★★★ | Steep banked bowls hold the car at full speed: trust the banking and stay flat out. |
+| 5 | Technical Trial | 3 laps | 2.70 km/lap | 12 m | a gorge of banded red rock | asphalt | ★★★★ | Narrow chicanes, a jump, banked sweepers and a switchback climb: rhythm beats top speed. |
+| 6 | Grand Marathon | Sprint | 7.20 km | 13 m | meadows | asphalt | ★★★★★ | Over 6 km point to point: jumps, switchbacks, banked bowls and narrow chicanes in one run. |
+| 7 | Coastal GP | 3 laps | 2.90 km/lap | 6 m | dusk | asphalt | ★★★ | A fast grand-prix circuit at sunset: big braking zones, quick esses and a narrow final sector. |
+| 8 | Mountain Pass | Sprint | 4.71 km | 128 m | a mountain pass | asphalt 53 %, dirt 24 %, packed snow 23 % | ★★★★ | A sprint over the pass: a dirt valley, switchbacks up to the snowy summit and a fast, twisting descent. |
+| 9 | Canyon Run | 3 laps | 3.21 km/lap | 21 m | a gorge of banded red rock | dirt 58 %, asphalt 42 % | ★★★★★ | Out and back through narrow red-rock badlands with jumps, blind crests and tight S-bends: the hardest circuit. |
+| 10 | Night Highway | 3 laps | 3.12 km/lap | 3 m | night | asphalt | ★★ | Kilometre-long straights under the lights: brake hard for the slow corners and fire the nitro out of them. |
+| 11 | Lighthouse Bay | 3 laps | 2.35 km/lap | 4 m | the seaside | asphalt | ★★★ | Long sweeping bends round the bay, past the lighthouse: throw the car sideways and hold the drift. |
+| 12 | Seaside Stunts | Sprint | 3.02 km | 16 m | the seaside | asphalt | ★★★★ | Six kickers down the coast road, with step-downs and a 7.5 m launch: line up straight and fly far. |
+| 13 | Forest Rally | 3 laps | 2.76 km/lap | 20 m | beech and maple woods in autumn | dirt 86 %, asphalt 14 % | ★★★ | A dirt rally stage through the autumn woods: flowing bends to slide through, crests and a jump. |
+| 14 | Northern Lights | 3 laps | 3.09 km/lap | 32 m | Lapland, night, northern lights | packed snow 75 %, asphalt 25 % | ★★★★ | Packed snow under the aurora: banked snow bowls, a jump and long slides. Smooth hands win here. |
+| 15 | Summit Rush | Sprint | 4.75 km | 124 m | glens, heather, a snowy top | asphalt 48 %, dirt 33 %, packed snow 19 % | ★★★★★ | The finale over the mountain: asphalt, a dirt forest climb, snow on the summit and a flying descent. |
+| 16 | Pine Ridge | Sprint | 3.26 km | 25 m | pine woods between lakes | gravel 86 %, asphalt 14 % | ★★★ | A fast gravel stage through the pine forest: flowing bends, blind crests and two jumps. |
+| 17 | Dune Sea | Sprint | 3.64 km | 20 m | a sea of dunes, an oasis | sand 64 %, gravel 23 %, asphalt 14 % | ★★★★ | Soft sand over the dunes: long slides, a flat-out dry lake bed and a jump off a dune. |
+| 18 | Frozen Lake | Sprint | 3.68 km | 24 m | a frozen lake and its shore | ice 51 %, packed snow 39 %, asphalt 10 % | ★★★★ | Bare ice out on the lake and packed snow along the shore: brake early and steer with the throttle. |
+| 19 | Monsoon Trail | Sprint | 3.58 km | 89 m | jungle hills in the rains | mud 69 %, gravel 19 %, asphalt 12 % | ★★★★★ | A narrow jungle track in the rains: deep mud, switchbacks up a gravel climb and a drop off the ridge. |
+| 20 | Monaco | 2 laps | 3.31 km/lap | 42 m | Monaco | asphalt | ★★★★★ | The real harbour street circuit: walls on both sides, the Casino climb, the tightest hairpin, the quayside. |
+| 21 | Silverstone | 2 laps | 5.85 km/lap | 4 m | English fields | asphalt | ★★★ | The real airfield circuit: fast sweepers through Maggotts and Becketts, two long straights and the Loop. |
+| 22 | Spielberg | 2 laps | 4.28 km/lap | 15 m | Styrian hills | asphalt | ★★★ | The real Austrian circuit on a Styrian hillside: a long climb to a tight hairpin, then fast sweepers down. |
+| 23 | Le Mans | 1 lap | 13.63 km/lap | 17 m | woods and farmland, evening | asphalt | ★★★ | The 24-hour circuit: a 6 km straight through the woods with two chicanes, Mulsanne and Arnage. |
+
+<!-- end -->
+
+The **eleven tracks with loose ground** were built again in version 8.2.0: same name, idea and about the same length, but a new road on real
+hills (Hairpin Valley climbs 55 m up a mountainside, it was 18), in land that goes on to the horizon. Trees, crops, rocks, water, villages and their
+people, animals, traffic, weather and light belong to each place. Nothing of it changes the grip.
+
+| Forest Rally | Northern Lights | Summit Rush |
+| --- | --- | --- |
+| ![Forest Rally: a car on a dark earth road between maples and beeches in red and gold](docs/screenshots/forest-rally.jpg) | ![Northern Lights: headlights on a snowy road at night, green northern lights over white fells](docs/screenshots/northern-lights.jpg) | ![Summit Rush: a car between dry-stone walls in a green glen, clouds over the hills](docs/screenshots/summit-rush.jpg) |
+
+| Pine Ridge | Dune Sea |
+| --- | --- |
+| ![Pine Ridge: a pale gravel road through tall pines, their shadows across it](docs/screenshots/pine-ridge.jpg) | ![Dune Sea: the Dune buggy on a road of sand below tall dunes, chevron signs at the bend](docs/screenshots/dune-sea.jpg) |
+
+| Frozen Lake | Monsoon Trail |
+| --- | --- |
+| ![Frozen Lake: a car on dark cracked ice between low banks of snow, a rocky shore behind](docs/screenshots/frozen-lake.jpg) | ![Monsoon Trail: the Dune buggy on wet red mud with puddles, jungle hills in the rain](docs/screenshots/monsoon-trail.jpg) |
 
 #### The grand-prix circuits (version 6.28.0)
 
@@ -1620,66 +1584,6 @@ shadows, pine and oak woods close along the straights and farmland beyond, with 
 It is in no championship; its long lap is the place for the [endurance races](#endurance-races-version-6330).
 
 ![Le Mans: the red Racer on nitro at 239 km/h down the long straight between barriers, the road running dead straight to the horizon past pines and oaks and open fields, the map of the whole circuit at the bottom left](docs/screenshots/le-mans.png)
-
-#### The reworked corners (version 6.6.0)
-
-Version 6.6.0 opened up the corners that caught cars out the most on five tracks. Every hairpin (a turn of about
-180°) is now at least 24 m round, the road through it 2-3 m wider, and the straights next to each corner were
-shortened by as much as the corner grew, so each track keeps its shape, its start and its dirt and snow where they
-were. Radius and road width, before and after:
-
-| Track | What changed | Length |
-| --- | --- | --- |
-| Hairpin Valley | the six switchback corners 16 → 22 m and the two hairpins down 17 → 24 m, on a 15 m road (was 13); the snowy left at the end of the ridge keeps its 40 m but is 15 m wide and banked 12° (it was flat) | 2.42 → 2.44 km/lap |
-| Technical Trial | the two hairpins of the switchback climb 15 → 24 m, on a 16 m road (14); the 10 m chicane stays | 2.59 → 2.70 km/lap |
-| Grand Marathon | the hairpin of the switchback climb 16 → 24 m and the corners either side of it 20 → 24 m, on a 17 m road (15) | 7.18 → 7.20 km |
-| Mountain Pass | the six banked hairpins 18 → 24 m going up and 19 → 25 m coming down, on a 15 m road (13) | 4.50 → 4.64 km |
-| Canyon Run | the hairpin of the far tongue 13 → 24 m and the rights either side 20 → 26 m, on a 13 m road (10); the gravel turnaround's two lefts 22 → 28 m on a 12 m road (10); the narrow canyons stay narrow | 2.85 → 2.90 km/lap |
-
-How much it helps, measured with the medal autopilot (`tools/corners.gd`, all 50 settings of the medal sweep with
-each of the six cars): it touches a wall on these five tracks 6-41 % less per lap (Hairpin Valley 140 → 82 steps of
-wall contact a lap, Technical Trial 104 → 92, Grand Marathon 147 → 138, Mountain Pass 148 → 133, Canyon Run 159 →
-139), and it is 10-17 km/h faster through the hairpins at their slowest point (Technical Trial's hairpins 14 → 27
-km/h, Canyon Run's 13 → 30, Mountain Pass's 49-51 → 60-63). The new author times are 10.7 s faster to 5.2 s slower
-than the old ones, depending on the track and car (the tracks got 18-142 m longer).
-
-| Technical Trial's first hairpin in 6.5.0 (15 m) | The same hairpin in 6.6.0 (24 m), from the same camera |
-| --- | --- |
-| ![Technical Trial's first hairpin before version 6.6.0: a tight 15 m U-turn in the desert, the red Racer in it](docs/screenshots/corners-before.png) | ![The same hairpin after version 6.6.0: a much rounder 24 m U-turn on a wider road, a checkpoint gate on the way in](docs/screenshots/corners-after.png) |
-
-These five tracks are **new versions**: best times, best scores and ghosts set on them before 6.6.0 no longer count
-(the menu shows none, and the medal times and AI opponents are new). They are not deleted: the save file keeps them
-under `"archive"` (see [Saved data](#saved-data)). Money and points already paid for medals and AI wins on them stay
-paid and are not paid a second time: a track pays each medal and each AI level once per car, whatever its version.
-
-Tracks 13-15 (version 6.4.0) come after the twelve of the browser version, harder from one to the next, and each
-has a scenery of its own: **autumn** (a golden afternoon in mixed woods that grow close to the road: orange oaks, red
-maples, birches and pines), **arctic** (a polar night with the northern lights rippling over the sky, snowy pines,
-moonlight, lit barriers and headlights) and **highland** (bright and cold: larch and pine forest below, and above it
-snow on the ground beside the snowy road, where the trees carry snow too).
-
-Tracks 16-19 (version 6.23.0) are the **rally stages**: point-to-point sprints on gravel, sand, ice and mud (see
-[The rally surfaces](#the-rally-surfaces-version-6230)), with no street lamps beside the road and a scenery each:
-**pinewood** (a northern summer day in a forest of tall pines and green birches), **dunes** (the open desert at
-midday: pale sand hills in the haze, a few palms and dry scrub), **frozen** (a winter morning on a lake, a low rosy
-sun and snowy pines along the shore) and **jungle** (the rainy season: a low grey sky, mist between palms and
-broad-leaved trees, ferns by the road, headlights on).
-
-| Pine Ridge | Dune Sea |
-| --- | --- |
-| ![Pine Ridge: the Racer turning into a gravel bend lined with cones, a grey run-off beside it, pines and green hills behind](docs/screenshots/pine-ridge.png) | ![Dune Sea: the Dune buggy sliding on rippled sand between cones, a dust cloud behind it, red rocks and palms out to the horizon](docs/screenshots/dune-sea.png) |
-
-| Frozen Lake | Monsoon Trail |
-| --- | --- |
-| ![Frozen Lake: the Racer on cracked blue ice between cones, snow-covered pines and a low sun](docs/screenshots/frozen-lake.png) | ![Monsoon Trail: the Dune buggy on wet, rutted mud with puddles between cones, broad-leaved trees and palms on both sides under a grey sky](docs/screenshots/monsoon-trail.png) |
-
-| Forest Rally | Northern Lights | Summit Rush |
-| --- | --- | --- |
-| ![The Racer with nitro on Forest Rally's dirt road between cones, golden, orange and red autumn trees and dark pines on both sides, specks of mud at the edges of the screen](docs/screenshots/forest-rally.png) | ![The Racer on Northern Lights at night, its headlights on the packed snow between cones, green and blue northern lights over the mountains](docs/screenshots/northern-lights.png) | ![The Racer sliding through a dirt bend of Summit Rush between cones, dust behind it, green and golden larches beside the road and snowy peaks behind](docs/screenshots/summit-rush.png) |
-
-Roads vary in width (10 to 22 m) and height (up to about 18 m of climb). A map of the first twelve tracks is in
-[web/docs/tracks-overview.svg](web/docs/tracks-overview.svg) (their layouts are the browser version's, except the
-corners reworked in 6.6.0; the browser version has no dirt or snow, and not tracks 13-19).
 
 ## Training the AI
 

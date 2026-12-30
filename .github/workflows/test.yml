@@ -6,13 +6,23 @@ on:
 
 jobs:
   # The Godot game (the repo root): import the project with Godot 4.7.2, then run the
-  # headless test suite (tests/run_tests.gd: sim, ui, menu, race_ui, world, game, ai).
+  # headless test suite (tests/run_tests.gd), four parts side by side.
   # ubuntu-24.04: the native training library in bin/ needs glibc 2.38 or newer.
   godot-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "sim 1", files: "sim", part: "1/2" }
+          - { name: "sim 2", files: "sim", part: "2/2" }
+          - { name: "screens and world", files: "ui menu race_ui world places air offroad", part: "" }
+          - { name: "game and AI", files: "game ai", part: "" }
+    name: godot-tests (${{ matrix.name }})
     env:
       GODOT_VERSION: "4.7.2"
+      SIM_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
       - name: Download Godot ${{ env.GODOT_VERSION }}
@@ -26,7 +36,7 @@ jobs:
       - name: Headless tests
         run: |
           set -o pipefail
-          timeout 1500 "$GODOT" --headless --path . --script res://tests/run_tests.gd -- sim ui menu race_ui world game ai 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          timeout 1500 "$GODOT" --headless --path . --script res://tests/run_tests.gd -- ${{ matrix.files }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
           # a script error ends a test function early without failing a check: count it as a failure
           if grep -q "SCRIPT ERROR" "$RUNNER_TEMP/tests.log"; then echo "::error::script error in the tests"; exit 1; fi
 

@@ -202,11 +202,12 @@ func _slopes() -> void:
 	# along the hillside: it pulls down to the road, and the car leans with it
 	var along := _car(tr, i, side, 25.0, 0.0, 12.0)
 	tr.land.slope(along.x, along.z)
-	var lat0: float = along.lat
+	var from := Vector2(along.x, along.z)
 	for k in 90:
 		along.step(tr, none, DT)
-	t.check((along.lat - lat0) * side < 0.0 and along.roll * side > 0.03, "along it the car leans (%.0f°) and drifts down (%.2f m)" % [
-		rad_to_deg(along.roll), (along.lat - lat0) * side])
+	# (from its own straight line: the road may bend a little)
+	var up_by: float = (Vector2(along.x, along.z) - from).dot(Vector2(tr.nx[i], tr.nz[i])) * side
+	t.check(up_by < 0.0 and along.roll * side > 0.03, "along it the car leans (%.0f°) and drifts down (%.2f m)" % [rad_to_deg(along.roll), -up_by])
 
 
 func _drag_and_grip() -> void:
@@ -248,9 +249,10 @@ func _put_back() -> void:
 	t.section("put back on the road")
 	var ok := true
 	var said: PackedStringArray = []
+	var closed_in: PackedStringArray = [] # (trees all along)
 	var worst := 0
 	for tr in tracks:
-		# off the road at 25 m/s and straight on, over an open side without solids on the way
+		# off the road at 25 m/s and straight on, over an open side without solids or a steep climb on the way
 		var car: Car = null
 		var side := 1.0
 		var i := 0
@@ -258,16 +260,25 @@ func _put_back() -> void:
 			for s: float in [1.0, -1.0]:
 				if car != null or tr.fence_near[k] != 0 or tr.fence_near[k + 15] != 0 or _room(tr, k, s) < 25.0:
 					continue
+				# (no bend that way: the line has to lead away from the road)
+				var bend: float = maxf(wrapf(tr.heading(k + 20) - tr.heading(k), -PI, PI) * s, wrapf(tr.heading(k + 45) - tr.heading(k), -PI, PI) * s)
+				if bend > 0.15:
+					continue
 				var a := _car(tr, k, s, -2.0, s * 0.9, 25.0)
 				var free := true
 				for m in range(0, 110, 6):
-					free = free and _clear(tr, a.x + sin(a.yaw) * m, a.z + cos(a.yaw) * m, 9.0)
+					var x: float = a.x + sin(a.yaw) * m
+					var z: float = a.z + cos(a.yaw) * m
+					free = free and _clear(tr, x, z, 9.0)
+					if tr.land != null:
+						tr.land.slope(x, z)
+						free = free and tr.land.grad_x * sin(a.yaw) + tr.land.grad_z * cos(a.yaw) < 0.25
 				if free:
 					car = a
 					side = s
 					i = k
 		if car == null:
-			said.append("%s: no place" % tr.id)
+			closed_in.append(tr.id)
 			continue
 		var out := 0.0
 		var left := car.prog
@@ -288,8 +299,8 @@ func _put_back() -> void:
 		if not fine:
 			ok = false
 			said.append("%s sample %d: %d steps, %d backs, %.1f m out, %.1f m from where it left, %.1f m/s" % [tr.id, i, steps, car.put_backs, out, absf(car.prog - left) * tr.seg_len, car.speed])
-	t.check(ok, "driven straight off the road on %d tracks: past the limit the car rolls along the road at %.0f m/s where it left it, on that side, the flag for one step (%.1f s at most)%s" % [
-		tracks.size(), Car.BACK_V, worst * DT, "" if said.is_empty() else "; " + "; ".join(said)])
+	t.check(ok and closed_in.size() <= 3, "driven straight off the road on %d tracks: past the limit the car rolls along the road at %.0f m/s where it left it, on that side, the flag for one step (%.1f s at most)%s" % [
+		tracks.size() - closed_in.size(), Car.BACK_V, worst * DT, "" if said.is_empty() else "; " + "; ".join(said)])
 	# the state goes through a snapshot
 	var tr0: BuiltTrack = tracks[0]
 	var c0 := _car(tr0, 60, 1.0, 3.0, 0.3, 20.0)

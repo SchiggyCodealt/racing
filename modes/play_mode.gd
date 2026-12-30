@@ -85,6 +85,8 @@ const Views := preload("res://world/car_views.gd")
 const STEP := 1.0 / 60.0
 const COUNTDOWN := 3.0
 const STUCK_TIME := 3.0 # s without progress before an AI car is respawned
+## (v8.2) s against a tree, a rock or a slope beside the road, the pedal down, before the car is put back on it
+const STUCK_OUTSIDE := 2.0
 const PB_COLOR := Color("#8fd6ff") # the best-run ghost (the AI ghost is purple)
 const AI_GHOST_COLOR := Color("#b36bff")
 ## (v6.26) s a finished lap's sector times stay on the minimap into the next lap
@@ -197,6 +199,7 @@ var step_usec := 0
 var _prev := {}       # "car" / "ghost" -> the pose before the last step
 var _gates_done := -1
 var _coast := Car.Controls.new()
+var _stands := 0.0 # (v8.2) how long it has been stuck out there
 var _spec_info: Dictionary = {}
 var _rev_spec: Dictionary = {}
 
@@ -621,6 +624,7 @@ func _race_step(dt: float) -> void:
 		c = roll_out(car, track, _coast)
 	else:
 		c = _drive(dt)
+	_stuck_outside(c, dt)
 	car.step(track, c, dt)
 	_beside(car)
 	if car.put_back:
@@ -667,6 +671,14 @@ func _beside(c: Car) -> void:
 	var tn: Object = app.world.track_node
 	if tn != null:
 		tn.call("touch", Vector3(c.x, c.y, c.z), Vector3(c.vx, c.vy, c.vz))
+
+
+## (v8.2) The player's car stands against something beside the road with the pedal down: back onto the road with it.
+func _stuck_outside(c: Car.Controls, dt: float) -> void:
+	_stands = _stands + dt if car.off_road and car.speed < 1.5 and absf(c.throttle) > 0.5 and phase == "race" and driver == "human" else 0.0
+	if _stands > STUCK_OUTSIDE:
+		_stands = 0.0
+		car.give_up = true
 
 
 ## (v8.2) The main car went past the open land or behind a barrier and stands on the road again (Car.put_back):

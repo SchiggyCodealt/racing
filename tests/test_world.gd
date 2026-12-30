@@ -640,6 +640,8 @@ func _car_lights(t) -> void:
 	var st := {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0}
 	car.update(st)
 	t.check(kinds.call() == "SpotLight3D,SpotLight3D" and car.detail == 1, "night, high: two spot lights (%s)" % kinds.call())
+	var beams: bool = car.headlights.all(func(l: SpotLight3D) -> bool: return l.light_projector == null or l.shadow_enabled and l.shadow_caster_mask == 0)
+	t.check(beams, "a headlight with a beam's picture has the (empty) shadow map it takes")
 	w.set_quality("medium")
 	t.check(kinds.call() == "SpotLight3D", "night, medium: one (%s)" % kinds.call())
 	w.set_quality("low")
@@ -1039,6 +1041,20 @@ func _wild_layers(t) -> void:
 			node.apply_quality(Themes.QUALITY[q])
 		t.check(node.touchers.size() >= 3 and node.resetters.size() >= 2, "%s: bushes, fences and signs listen to the cars, and stand again" % id)
 		node.free()
+	# far woods lie in the haze: everything with leaves is drawn before the veil
+	var w := World.build(Tracks.build("monsoon-trail"), "high")
+	w.air._leaves_first()
+	var veil: int = w.air._veil_mat.render_priority
+	var kinds := {}
+	var late := PackedStringArray()
+	for g: MultiMeshInstance3D in w.track_node.get_node("plants").find_children("*", "MultiMeshInstance3D", true, false):
+		var m := g.material_override as ShaderMaterial
+		if m != null and m.shader.code.contains("alpha_to_coverage"):
+			kinds[m.shader.resource_path.get_file()] = true
+			if m.render_priority >= veil:
+				late.append(g.name)
+	t.check(kinds.size() >= 2 and late.is_empty(), "leaves are drawn before the haze (%s)%s" % [", ".join(kinds.keys()), "" if late.is_empty() else "; not: " + ", ".join(late.slice(0, 5))])
+	w.free()
 
 
 func _surfaces(t) -> void:

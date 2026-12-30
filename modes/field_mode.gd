@@ -203,6 +203,7 @@ func respawn(standing: bool = false) -> void:
 func _race_step(dt: float) -> void:
 	race_step += 1
 	var c: Car.Controls = roll_out(car, track, _coast) if phase == "finished" else _drive(dt)
+	_stuck_outside(c, dt)
 	var events := field.step(dt, c)
 	_field_cones()
 	for r in field.racers:

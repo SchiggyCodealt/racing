@@ -171,10 +171,10 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.04; // (the engine adds the two: the edge lies at a half)
 	ALPHA_ANTIALIASING_EDGE = 0.46;
 	ALPHA_TEXTURE_COORDINATE = vec2(0.0);
-	vec3 col = mix(v_foot * 0.62, c.rgb * v_tone * (0.82 + 0.42 * v_y), smoothstep(0.0, 0.45, v_y));
+	vec3 col = mix(v_foot * 0.78, c.rgb * v_tone * (0.82 + 0.42 * v_y), smoothstep(0.0, 0.45, v_y));
 	float lies = v_snow * smoothstep(0.35, 0.9, v_y) * 0.35;
 	ALBEDO = mix(col, vec3(0.80, 0.85, 0.92), lies);
-	AO = mix(0.45, 1.0, smoothstep(0.0, 0.55, v_y));
+	AO = mix(0.62, 1.0, smoothstep(0.0, 0.55, v_y));
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = 0.78 - 0.2 * real_wet;
 	SPECULAR = 0.12;

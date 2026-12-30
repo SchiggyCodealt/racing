@@ -504,10 +504,33 @@ var _rain := 0.0
 var _noise: Image
 
 
+## Leaves whose edges are smoothed by their alpha are drawn among the see-through things, though they are as solid as the ground: they have
+## to be there before the veil, or the far woods stand black before the pale hills behind them.
+func _leaves_first() -> void:
+	if world.track_node == null:
+		return
+	var known := {} # {Shader: does it do so?}
+	for g: GeometryInstance3D in world.track_node.find_children("*", "GeometryInstance3D", true, false):
+		var mats: Array[Material] = [g.material_override]
+		var mesh: Mesh = g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh != null else g.mesh if g is MeshInstance3D else null
+		if mesh != null and g.material_override == null:
+			for i in mesh.get_surface_count():
+				mats.append(mesh.surface_get_material(i))
+				if g is MeshInstance3D:
+					mats.append(g.get_surface_override_material(i))
+		for m in mats:
+			if m is ShaderMaterial and m.shader != null:
+				if not known.has(m.shader):
+					known[m.shader] = m.shader.code.contains("alpha_to_coverage")
+				if known[m.shader]:
+					m.render_priority = Material.RENDER_PRIORITY_MIN
+
+
 func _make_veil() -> void:
 	_veil_mat = ShaderMaterial.new()
 	_veil_mat.shader = VEIL_SHADER
-	_veil_mat.render_priority = Material.RENDER_PRIORITY_MIN # (before everything else that is see-through)
+	_veil_mat.render_priority = Material.RENDER_PRIORITY_MIN + 1 # (before everything else that is see-through)
+	_leaves_first.call_deferred() # (they come after the air)
 	_veil_mat.set_shader_parameter("noise_map", NOISE)
 	var g := Image.create_from_data(site.nx, site.nz, false, Image.FORMAT_RF, site.h.to_byte_array())
 	_veil_mat.set_shader_parameter("land_map", ImageTexture.create_from_image(g))

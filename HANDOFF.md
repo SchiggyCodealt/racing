@@ -4,8 +4,9 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-29 (v8.1.0, on `main`: release 1 of the 3D redesign, all nine cars with new bodies, cockpits, three cameras and new
-upgrade pieces, and the new Monaco; see [The 3D redesign](#the-3d-redesign-v800-on). Next, without asking: release 2a.
+_Last updated: 2026-12-30 (v8.2.0: release 2a of the 3D redesign, the 11 tracks with loose ground on new roads in real land, with the off-road
+rules; see [The 3D redesign](#the-3d-redesign-v800-on). Next, without asking: release 2b, the other 8 invented tracks (docs/3d-walled.md), then 3.
+v8.1.0: release 1, all nine cars with new bodies, cockpits, three cameras and new upgrade pieces, and the new Monaco.
 v8.0.0: a sample on a branch, Monaco and the Racer.
 v7.6.0: more settings for an AI's training; see [Training controls](#training-controls-v760).
 v7.5.0: round 11, item 4 of 4, the last: an AI that brakes instead of leaning on the walls: walls cost
@@ -142,7 +143,7 @@ contracts and who owns which file, is [docs/3d-redesign.md](docs/3d-redesign.md)
 - **Cars**: new bodies for all nine; names, handling, prices and upgrades stay. Cockpit and bonnet cameras. **Life** everywhere, weather as a look.
 - Changed tracks start fresh and pay again; money, cars and open tracks stay. Download up to about 400 MB.
 - **Order since 2026-12-29**: the sample (v8.0.0, done); **release 1, the cars** (v8.1.0, done; the new Monaco goes with it); **release 2a**, the 11
-  tracks with loose ground reshaped, with the off-road rules above, life and weather there; **release 2b**, the other 8 invented tracks ("same
+  tracks with loose ground reshaped, with the off-road rules above, life and weather there (v8.2.0, done); **release 2b**, the other 8 invented tracks ("same
   idea, better road"); **release 3**, Silverstone, Spielberg, Le Mans. Each goes to `main` with a Windows zip. The owner's words (2026-12-29): "do not ask
   for permission or stop to ask if i have enough usage anymore moving forward", so go straight on from one to the next.
 
@@ -192,6 +193,7 @@ The land itself (roads, heights, looks) is in [docs/3d-offroad.md](docs/3d-offro
   (`Car._attitude`). It takes off over a crest there too (LAND_LIFT, LAND_LOSS, LAND_CRASH). A track with open edges but no land (test roads) stays flat.
 - **Put back** (`Car._beside_the_road`): beyond the limit, or behind a barrier (FENCE_BEHIND, unless it flies over, FENCE_OVER), the step ends with the car on the road where
   it left it, along it, at BACK_V 8 m/s: `car.put_back` for that step, `car.put_backs` counts. Everything that follows a car (camera, ghosts' recorder, sound, HUD) looks at `put_back`.
+  A player who stands against a tree or a slope out there for 2 s with the pedal down is put back too (`PlayMode._stuck_outside` sets `car.give_up`).
 - **Drag and grip out there**: VERGE_ROLL 13 x the rolling resistance (.17 g), VERGE_GRIP .8 of the loose surface beside it.
 - **Barriers**: collisions on these tracks use `track.fence_grid` near `track.fence_near`; the AI's sensors and raycasts keep the road's edges (`track.grid`). Their ends open
   over FENCE_LEAD 24 m (16 m stopped a car that came along the edge). **Solids**: `Collision.collide_solids(land, ...)` for the two circles of the car, by the same wall contact; `hit_solid`.
@@ -208,6 +210,24 @@ The land itself (roads, heights, looks) is in [docs/3d-offroad.md](docs/3d-offro
   the tests that count medals and opponents fail. A first `--train` on the first new roads beat the gold time on all 11 with the Racer in 80 generations (40 to 90 s a track).
 - **Known to be weak**: a barrier touched at more than about 20 degrees stops a car as it does on the walled tracks; in dense woods (Pine Ridge, Monsoon Trail) a tree ends most trips
   long before the limit; the Dune gains nothing on dirt from the loose grip upgrade (it already keeps 99 %).
+
+### Release 2a, the land of the 11 tracks (v8.2.0)
+
+- **Data**: `data/sites/<id>/`, made by `/opt/bpyenv/bin/python tools/land/make.py <track>` (30-60 s each; needs numpy, scipy, Pillow, a C++ compiler for `seen.cpp`); the format is in
+  docs/3d-offroad.md. **The heights and solids are part of the physics**: a new `ground.bin` or `solids.json` changes the track's signature, so medals and opponents of that track are due again.
+- **Layers** `world/wild/*.gd` (land, road, trackside, village, plants, life), chosen by `RealTrack.layers`. A layer may add a Callable to `node.touchers` (called with every car's place each
+  step: bushes, signs and fences give way) and to `node.resetters` (a restart).
+- **What a view costs** (`tests/visual/frame_cost.gd -- track=<id> at=<metres> hide=<layers>`, software-drawn, only good for comparing): the forests cost five times Monaco at first, nearly all
+  of it in the **sun's shadows**, not in the camera pass. What helped: `tools/land/seen.py` leaves out trees and bushes that show less than a tenth of themselves from anywhere on the road (all
+  within 66 m stay), a cheap path in the leaf shaders for the shadow pass (`IN_SHADOW_PASS`), simple shapes as casters. Now a dense view costs about twice Monaco's.
+- **Haze and leaves**: leaves with `alpha_to_coverage` are drawn in the transparent pass, after the haze veil, unless their render priority is lower. `Air._leaves_first` sets it for everything with such
+  a material when the world is built; new leaf materials added later need `render_priority = RENDER_PRIORITY_MIN` themselves. Without it far woods stand dark before the haze.
+- **Headlights**: the beam is a projector picture (`tools/real/headlight.py`); Godot shows a projector only on a light with shadows on, so they are on with `shadow_caster_mask = 0`.
+- **Tests that build these worlds** can hang or abort when they end: `tests/run_tests.gd` leaves through `game/leave.gd`.
+- **README tables**: `tools/readme_tables.gd` writes the author times, the track list and the shares of the surfaces. Run it after medals or roads change.
+- **Opponents**: one `--train` pass (80 generations; 4 processes, `--share=k/4 --threads=1`, 1 h 50 min in all), then `--missing` for the levels, no `--tune` yet: every network beats the author time
+  (by 0.5 to 22 %). `--tune` may make the Elite level a little faster still.
+- **Known to be weak**: no graphics card here, so the frame rate is the owner's to tell; sheep, people and boats are simple up close; Pine Ridge and Forest Rally are the heaviest views.
 
 ## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 

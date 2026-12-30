@@ -236,9 +236,10 @@ func _fill_cards(running: bool) -> void:
 		c.photo = UiPhotos.track(String(trs[k].id))
 		c.number = str(k + 1)
 		c.title = String(t.name)
-		c.text = "%s, %s km\n%s" % ["%d laps" % int(t.laps) if t.closed and int(t.laps) > 1 else ("1 lap" if t.closed else "Start to finish"),
+		# (v8.2: four races make narrow cards: a sprint says only its length, and the picture is lower)
+		c.text = "%s%s km\n%s" % ["%d laps, " % int(t.laps) if t.closed and int(t.laps) > 1 else ("1 lap, " if t.closed else ("" if trs.size() > 3 else "Start to finish, ")),
 			UiFormat.km(float(t.length) * int(t.laps) if t.closed else float(t.sprint_length)), String(t.get("surfaces", "Asphalt")).replace(" + ", ", ")]
-		c.share = 0.48 if running else 0.52
+		c.share = (0.48 if running else 0.52) if trs.size() < 4 else (0.40 if running else 0.48)
 		c.locked = not running and not bool(trs[k].open)
 		c.foot = ""
 		if running:

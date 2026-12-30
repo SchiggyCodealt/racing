@@ -69,6 +69,7 @@ const Real = preload("res://world/car_real.gd")
 const GLASS_SHADER = preload("res://world/shaders/car_glass.gdshader")
 const GHOST_DEPTH = preload("res://world/shaders/ghost_depth.gdshader")
 const Views = preload("res://world/car_views.gd")
+const BEAM = preload("res://assets/real/tex/headlight/beam.png")
 
 const CAR_LAYER := 2
 ## Steering wheel turns per radian of front wheel angle.
@@ -648,13 +649,15 @@ func _build_headlights() -> void:
 		l.spot_angle_attenuation = 1.2
 		l.spot_attenuation = 0.5
 		if _world != null and _world.air != null:
-			# (v8.2) a wide beam that fades towards its rim, no cone cut out of the dark
+			# (v8.2) a beam as a lamp throws it, far down the road and fading to the sides, no cone cut out of the dark
+			l.light_projector = BEAM
 			l.spot_angle = 44.0
-			l.spot_angle_attenuation = 0.32
-			l.light_energy *= 2.2
-			l.spot_range = 110.0
-			l.rotate_y(0.05 * signf(p.x))
-		l.shadow_enabled = false
+			l.spot_angle_attenuation = 6.0
+			l.light_energy *= 20.0
+			l.spot_range = 130.0
+			l.rotate_y(0.04 * signf(p.x))
+		l.shadow_enabled = l.light_projector != null # (the engine only throws a picture with a light that has a shadow map ...
+		l.shadow_caster_mask = 0                     # ... which stays empty: nothing is drawn into it)
 		l.light_cull_mask = 0xFFFFF & ~CAR_LAYER
 		l.light_specular = 0.3
 		add_child(l)

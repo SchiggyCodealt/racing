@@ -203,6 +203,8 @@ var tyre_grip: float = 1.0
 var off_road: bool = false
 var put_back: bool = false
 var put_backs: int = 0
+## set by the game when a car stands against something out there: the next step puts it back
+var give_up: bool = false
 # internal state
 var _sc: float = 0.0
 var _ax: float = 0.0
@@ -1356,6 +1358,7 @@ func _beside_the_road(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, prev_pr
 	off_road = false
 	if e <= 0.0 and loc.t_raw >= 0.0 and loc.t_raw <= 1.0:
 		_cut = 0.0
+		give_up = false
 		if grounded:
 			_back_p = prog
 			_back_lat = lat
@@ -1374,7 +1377,7 @@ func _beside_the_road(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, prev_pr
 	if (track.fenced[idx] & (1 if lat > 0.0 else 2)) != 0:
 		lim = minf(lim, FENCE_BEHIND if grounded else FENCE_OVER)
 	var past_end: float = maxf(-loc.t_raw, loc.t_raw - 1.0) if not track.closed else 0.0
-	if e <= lim and _cut <= CUT_MAX and past_end * track.seg_len <= FENCE_BEHIND:
+	if not give_up and e <= lim and _cut <= CUT_MAX and past_end * track.seg_len <= FENCE_BEHIND:
 		return false
 	_put_back(track)
 	return true
@@ -1405,6 +1408,7 @@ func _put_back(track: BuiltTrack) -> void:
 	})
 	put_back = true
 	put_backs += 1
+	give_up = false
 
 
 ## Remember the latest wall contact (point and normal back to the road) for effects.

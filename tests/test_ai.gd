@@ -1822,8 +1822,8 @@ func _opponents() -> void:
 		Opponents.file_data("racer").get("upgrades") is Array and Upgrades.clean(Opponents.file_data("racer").upgrades) == Opponents.UPGRADES,
 		"the AI opponents drive their car with every part at upgrade level 3 (v6.25), and the files say so")
 	t.check(off.is_empty(), "each slowed level within 2 %% of its target (pace × author, at least %.2f × the level above) %s" % [Opponents.MIN_GAP, off])
-	t.check(walls_bad.is_empty() and walled == 12 * Cars.ids().size() * ids.size() and clean >= WALLS_CLEAN * walled and on_walls <= WALLS_SHARE * racing,
-		"they brake instead of using the walls (v7.5.0): %d of %d races between walls without touching one, %.2f s against them in an hour of racing, %.1f s in a race at most %s" % [
+	t.check(walls_bad.is_empty() and walled == Tracks.ids().size() * Cars.ids().size() * ids.size() and clean >= WALLS_CLEAN * walled and on_walls <= WALLS_SHARE * racing,
+		"they brake instead of using the walls (v7.5.0; v8.2: measured on every track): %d of %d races without touching one, %.2f s against them in an hour of racing, %.1f s in a race at most %s" % [
 			clean, walled, on_walls / racing * 3600.0, longest, walls_bad])
 
 	# the races: re-run with ai/opponent_race.gd (the game's AI ghost race), they finish on the stored time

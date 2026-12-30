@@ -316,45 +316,18 @@ func _app(t) -> void:
 		app.show_menu()
 		var saved: Variant = SaveData.load_network()
 		t.check(saved is Dictionary and AiLink.parse_network_file(saved).has("net"), "the loaded network is kept in the save file")
-	_app_training(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	if AiLink.ready() and FileAccess.file_exists(fixture):
-		_app_cars(t, app, fixture)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	if AiLink.ready() and FileAccess.file_exists(fixture):
-		_app_nitro(t, app, fixture)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	if AiLink.ready():
-		_app_career(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	_app_terminal(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	_app_upgrades(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	_app_unlock(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	if AiLink.ready():
-		_app_field(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	if AiLink.ready():
-		_app_endurance(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	if AiLink.ready():
-		_app_cup(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
-	_app_offroad(t, app)
-	if app.mode != app.menu_mode:
-		app.show_menu()
+	# GAME_ONLY=offroad,cup (environment): only these parts of what follows (to run a failed one again)
+	var only := OS.get_environment("GAME_ONLY").split(",", false)
+	var ai := AiLink.ready()
+	var net := ai and FileAccess.file_exists(fixture)
+	for part: Array in [["training", _app_training.bind(t, app), true], ["cars", _app_cars.bind(t, app, fixture), net], ["nitro", _app_nitro.bind(t, app, fixture), net],
+			["career", _app_career.bind(t, app), ai], ["terminal", _app_terminal.bind(t, app), true], ["upgrades", _app_upgrades.bind(t, app), true],
+			["unlock", _app_unlock.bind(t, app), true], ["field", _app_field.bind(t, app), ai], ["endurance", _app_endurance.bind(t, app), ai], ["cup", _app_cup.bind(t, app), ai],
+			["offroad", _app_offroad.bind(t, app), true]]:
+		if part[2] and (only.is_empty() or only.has(part[0])):
+			(part[1] as Callable).call()
+			if app.mode != app.menu_mode:
+				app.show_menu()
 	_app_audio(t, app)
 	if app.mode != app.menu_mode:
 		app.show_menu()
@@ -915,6 +888,44 @@ static func way_out(tr: BuiltTrack, i: int, side: float) -> bool:
 ## v8.2.0: a time trial that leaves the road: the land beside it hears of the car (TrackMesh.touchers), the
 ## red seconds start 0.3 s after the whole car is off, the limit puts it back (a cut, a short fade, a sound, a word),
 ## and the finish, the record and the ghost know what it cost; then a grid race there, if its opponents are trained.
+## A car that stands against a tree or a rock beside the road with the pedal down is put back after a while.
+func _against_a_solid(t, m: Node, track: BuiltTrack, car: Car, inp: Object) -> void:
+	var loc := Collision.Loc.new()
+	var land: Land = track.land
+	for k in land.round_.size() / 4:
+		var x: float = land.round_[k * 4]
+		var z: float = land.round_[k * 4 + 1]
+		var near := -1
+		var d2 := 45.0 * 45.0
+		for i in range(car.idx, track.seg_count, 3): # (further on, so that no checkpoint is left out)
+			var q := (track.px[i] - x) * (track.px[i] - x) + (track.pz[i] - z) * (track.pz[i] - z)
+			if q < d2:
+				d2 = q
+				near = i
+		if near < 0 or near > car.idx + 250:
+			continue
+		Collision.locate_near(track, x, z, near, loc)
+		var side := signf(loc.lat)
+		var i := loc.idx
+		if absf(loc.lat) < loc.hw + 8.0 or absf(loc.lat) > loc.hw + track.runoff[2 * i + (0 if side > 0.0 else 1)] - 6.0 or track.fence_near[i] != 0:
+			continue
+		var backs := car.put_backs
+		var d := land.round_[k * 4 + 2] + 3.5
+		var yaw := atan2(track.nx[i] * side, track.nz[i] * side)
+		car.place(track, i, {"x": x - sin(yaw) * d, "z": z - cos(yaw) * d, "yaw": yaw, "vx": 0.0, "vz": 0.0, "idx": i, "laps": 0})
+		inp.feed = func(_speed: float) -> void:
+			inp.pad_steer = clampf(wrapf(atan2(x - car.x, z - car.z) - car.yaw, -PI, PI) * 3.0, -1.0, 1.0)
+			inp.pad_throttle = 1.0
+			inp.pad_brake = 0.0
+		var slow := [0]
+		_run_until(m, func() -> bool:
+			slow[0] += 1 if car.off_road and car.speed < 1.5 else 0
+			return car.put_backs > backs, 12.0)
+		t.check(car.put_backs == backs + 1 and absf(car.lat) < track.hw[car.idx], "against a tree or a rock with the pedal down: back on the road after %.1f s" % (slow[0] / 60.0))
+		return
+	print("  (nothing solid near enough beside the road)")
+
+
 func _app_offroad(t, app: GameApp) -> void:
 	t.section("the app: off the road (v8.2.0)")
 	var path := "user://test_game_offroad.json"
@@ -978,6 +989,8 @@ func _app_offroad(t, app: GameApp) -> void:
 	_run_until(m, func() -> bool: return race.time > 1e9, 1.0)
 	t.check(race.penalty == pen and not bool(hud.clock.get("_pen_live")) and hud.clock.lines[3] == UiFormat.penalty(pen) and not (hud.get("_black") as CanvasItem).visible,
 		"on the road again \"%s\" stands still, the picture is clear" % hud.clock.lines[3])
+	_against_a_solid(t, m, track, car, inp)
+	_feed(app, Autopilot.medal(track, 18.0, 1.3, true, Autopilot.DECEL, Cars.spec("racer")))
 	_run_until(m, func() -> bool: return m.get("phase") == "finished", 200.0)
 	_feed(app, null)
 	var fs: Dictionary = m.get("finish_state")

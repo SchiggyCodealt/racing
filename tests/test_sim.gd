@@ -139,36 +139,17 @@ var _seed: int = 0
 
 func run(checker: Variant) -> bool:
 	t = checker
-	_tracks_and_autopilot()
-	_physics()
-	_cars_and_nitro()
-	_surfaces()
-	_rally_stages()
-	_score()
-	_ghosts()
-	_medals()
-	_save()
-	_career()
-	_unlocks()
-	_faster_bronze()
-	_upgrades()
-	_supercharger()
-	_aero_tune()
-	_brakes()
-	_suspension()
-	_wing()
-	_tyres()
-	_nitro_tune()
-	_looks()
-	_presets()
-	_field()
-	_endurance()
-	_cups()
-	_sectors()
-	_top_lists()
-	_open_edges()
-	_reset_everything()
-	_fresh_start()
+	if tracks.is_empty():
+		for id: String in Tracks.ids():
+			tracks.append(Tracks.build(id))
+	# SIM_PART=k/n (environment): only every n-th part from the k-th on, so that n processes side by side share the work
+	var share := OS.get_environment("SIM_PART").split_floats("/")
+	var parts: Array[Callable] = [_tracks_and_autopilot, _physics, _cars_and_nitro, _surfaces, _rally_stages, _score, _ghosts, _medals, _save,
+		_career, _unlocks, _faster_bronze, _upgrades, _supercharger, _aero_tune, _brakes, _suspension, _wing, _tyres, _nitro_tune, _looks,
+		_presets, _field, _endurance, _cups, _sectors, _top_lists, _open_edges, _reset_everything, _fresh_start]
+	for q in parts.size():
+		if share.size() < 2 or q % int(share[1]) == int(share[0]) - 1:
+			parts[q].call()
 	t.section("formatters")
 	t.check(RaceState.format_time(119.9996) == "2:00.000" and RaceState.format_time(61.5) == "1:01.500" and RaceState.format_time(INF) == "--:--.---",
 		"format_time rounds correctly (119.9996 s -> 2:00.000; no time -> --:--.---)")
@@ -479,7 +460,6 @@ func _tracks_and_autopilot() -> void:
 	var exact: int = 0
 	var plain_time: Dictionary = {} # id -> the test autopilot's time on the all-asphalt track
 	for id: String in ids:
-		tracks.append(Tracks.build(id))
 		var track: BuiltTrack = asphalt(id) # (the web game's track: no dirt or snow)
 		var car := Car.new(track)
 		var race := RaceState.new(track)
@@ -968,7 +948,8 @@ func _rally_stages() -> void:
 				if share < 0.05:
 					clean += 1
 	# (v6.24: the Quadra takes the gravel and the ice stage from the Dune, which keeps the sand and the mud;
-	# v6.27, without barriers: the Quadra takes the sand by 1.5 s too)
+	# v6.27, without barriers: the Quadra takes the sand by 1.5 s too; v8.2, more grip on wide, fast sand: there
+	# the Apex with its wings is 2 s quicker)
 	var winners: PackedStringArray = []
 	for id: String in V623_STAGES:
 		var best_car: String = ""
@@ -976,8 +957,8 @@ func _rally_stages() -> void:
 			if best_car == "" or float(Medals.data().tracks[id].cars[car].author) < float(Medals.data().tracks[id].cars[best_car].author):
 				best_car = car
 		winners.append(best_car)
-	var dune_best: bool = winners == PackedStringArray(["quadra", "quadra", "quadra", "dune"])
-	t.check(ok and clean >= 5 and worst < 0.3 and dune_best, "medal times for every car on the four stages; the Quadra is the quickest car on gravel, sand and ice, the Dune on mud; on the ice %d of %d author runs touch the banks for under 5 %% of the run (the worst %d %%; quickest: %s)" % [
+	var dune_best: bool = winners == PackedStringArray(["quadra", "apex", "quadra", "dune"])
+	t.check(ok and clean >= 5 and worst < 0.3 and dune_best, "medal times for every car on the four stages; the Quadra is the quickest car on gravel and ice, the Apex on the fast sand, the Dune on mud; on the ice %d of %d author runs touch the banks for under 5 %% of the run (the worst %d %%; quickest: %s)" % [
 		clean, Cars.ids().size(), roundi(worst * 100.0), ", ".join(winners)])
 
 	# a save from before v6.23 with a bronze on Summit Rush (then the last track): Pine Ridge opens

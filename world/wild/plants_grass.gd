@@ -29,6 +29,7 @@ var _at := Vector2(INF, INF)
 func setup(site: Site, info: Dictionary, raw: PackedByteArray, push: Texture2D, land: ShaderMaterial) -> void:
 	_site = site
 	_mat = ShaderMaterial.new()
+	_mat.render_priority = Material.RENDER_PRIORITY_MIN # (before the veil: air.gd)
 	_mat.shader = SHADER
 	_mat.set_shader_parameter("leaf_albedo", load("res://assets/real/models/plants/wild/leaves_albedo.png"))
 	_mat.set_shader_parameter("push", push)
@@ -75,14 +76,9 @@ func setup(site: Site, info: Dictionary, raw: PackedByteArray, push: Texture2D, 
 	rng.seed = 7
 	for i in 3:
 		var mesh := _group(rng)
-		_sets.append(_scatter(rng, mesh))
-		var few := MultiMesh.new()
-		few.transform_format = MultiMesh.TRANSFORM_3D
-		few.use_custom_data = true
-		few.mesh = mesh
-		few.instance_count = int(COUNT * FEW)
-		few.buffer = _sets[i].buffer.slice(0, few.instance_count * 16)
-		_few.append(few)
+		var all := _scatter(rng)
+		_sets.append(_many(mesh, all))
+		_few.append(_many(mesh, all.slice(0, int(COUNT * FEW) * 16)))
 
 
 ## How far it grows from the camera (m, 0 = none).
@@ -184,16 +180,24 @@ static func _group(rng: RandomNumberGenerator) -> ArrayMesh:
 	return m
 
 
-static func _scatter(rng: RandomNumberGenerator, mesh: Mesh) -> MultiMesh:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = mesh
-	mm.instance_count = COUNT
+## COUNT groups on a tile, as the numbers of a MultiMesh.
+static func _scatter(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	# (every part of the list lies all over the tile, so that the first few of it are a thinner tile, not a corner)
 	for i in COUNT:
 		var x := (fposmod(i * 0.754877666 + rng.randf() * 0.02, 1.0) - 0.5) * TILE
 		var z := (fposmod(i * 0.569840291 + rng.randf() * 0.02, 1.0) - 0.5) * TILE
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(x, 0.0, z)))
-		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), (i + 0.5) / COUNT))
+		var b := Basis(Vector3.UP, rng.randf() * TAU)
+		out.append_array([b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, 0.0, b.x.z, b.y.z, b.z.z, z,
+			rng.randf(), rng.randf(), rng.randf(), (i + 0.5) / COUNT])
+	return out
+
+
+static func _many(mesh: Mesh, numbers: PackedFloat32Array) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = numbers.size() / 16
+	mm.buffer = numbers
 	return mm

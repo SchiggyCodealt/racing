@@ -248,6 +248,10 @@ func _wrong(menu: MainMenu, id: String) -> String:
 			if (o[1] as Rect2).grow(-0.6).intersects(r.grow(-0.6)):
 				return "%s over %s (%s, %s)" % [c, o[0], r, o[1]]
 		seen.append([c, r])
+	if id in ["cups", "kinds"]: # (v8.2: four races make narrow cards)
+		for c: UiCards.Card in (menu.cups.cards if id == "cups" else menu.race_page.cards).cards:
+			if c.is_visible_in_tree() and c.text_over() > 0.0:
+				return "the text of the card %s runs %.0f px over (%s | %s)" % [c.title, c.text_over(), c.text, c.foot]
 	for c: Control in (menu.pages[id] as UiPage).live():
 		var sc := _scrolled_in(c) # (v7.6.0: in a panel that scrolls, the panel must be inside)
 		if not room.encloses(sc.get_global_rect() if sc != null else c.get_global_rect()):
@@ -320,10 +324,11 @@ func _fit(t) -> void:
 			CupPage.picked_cup = id
 			menu.refresh()
 			look.call("cup " + id)
-		var run := CupRun.start("grand-prix", "elite", "racer")
-		menu.cups.run_view = func() -> Dictionary: return UiData.cup_view(run)
-		menu.cups.open()
-		look.call("a cup running")
+		for id: String in ["rally", "grand-prix"]:
+			var run := CupRun.start(id, "elite", "racer")
+			menu.cups.run_view = func() -> Dictionary: return UiData.cup_view(run)
+			menu.cups.open()
+			look.call("a cup running, " + id)
 		menu.go_tab("records")
 		look.call("records")
 		menu.go_tab("ai")

@@ -28,7 +28,8 @@ extends SceneTree
 ##       Opponents.LEVELS pace × the car's author time, and at least Opponents.MIN_GAP × the level
 ##       above (within TOLERANCE); a level the network flat out doesn't beat has no cap. (v7.5.0)
 ##       A cap at which the car touches a wall is moved a little when it doesn't there. Each
-##       level's cap, measured finish time and seconds against walls (v8.2: and off the road) are stored.
+##       level's cap, measured finish time and seconds against walls (v8.2: and off the road) are stored,
+##       each track as soon as it is done: a run that was stopped goes on with --missing.
 ##   ... -- --check     re-run every stored level's race and compare the times (writes nothing;
 ##                      exits 1 on a difference)
 ## Options: --cars=a,b  --tracks=a,b (only these), --threads=N (FleetSim threads when training,
@@ -70,6 +71,7 @@ static var walls_times: float = 1.0
 var _opt: Dictionary = {}
 var _jobs: Array[Dictionary] = []
 var _next: int = 0
+var _t0: int = 0
 var _results: Dictionary = {}
 var _mutex: Mutex = Mutex.new()
 
@@ -138,11 +140,13 @@ static func file_text(d: Dictionary) -> String:
 	return "\n".join(lines) + "\n"
 
 
-static func write_file(d: Dictionary) -> void:
+## `forget`: the game's copy of the files read so far goes too (not from a thread while others race).
+static func write_file(d: Dictionary, forget: bool = true) -> void:
 	var f := FileAccess.open(file_path(d.car), FileAccess.WRITE)
 	f.store_string(file_text(d))
 	f.close()
-	Opponents.reload()
+	if forget:
+		Opponents.reload()
 
 
 static func _ms(t: float) -> float:
@@ -202,16 +206,18 @@ static func slow_caps(t: BuiltTrack, car_id: String, r: Dictionary) -> Dictionar
 	return out
 
 
-## `net`'s whole race flat out and what walls cost it in the races at `caps`: OpponentRace.run's result with
-## slow_cost (s; INF when one doesn't finish) and slow_walls (s against a wall in them).
+## `net`'s whole race flat out and what walls and (v8.2) the red seconds off the road cost it in the races at `caps`:
+## OpponentRace.run's result with slow_cost (s; INF when one doesn't finish), slow_walls (s against a wall in them) and slow_off.
 static func trial(net: NeuralNetwork, t: BuiltTrack, car_id: String, caps: Dictionary) -> Dictionary:
 	var r: Dictionary = OpponentRace.run(net, t, car_id)
 	r.slow_cost = 0.0
 	r.slow_walls = 0.0
+	r.slow_off = 0.0
 	for id: String in caps:
 		if caps[id] < INF and r.finished:
 			var s: Dictionary = OpponentRace.run(net, t, car_id, caps[id])
-			r.slow_cost += wall_cost(s) if s.finished else INF
+			r.slow_cost += wall_cost(s) + s.off if s.finished else INF
+			r.slow_off += s.off
 			r.slow_walls += s.wall_steps / 60.0
 	return r
 
@@ -221,10 +227,10 @@ static func wall_cost(r: Dictionary) -> float:
 
 
 ## Put one entry into the car's file, read again just before: other processes may have stored theirs.
-static func store(car_id: String, track_id: String, e: Dictionary) -> void:
+static func store(car_id: String, track_id: String, e: Dictionary, forget: bool = true) -> void:
 	var d: Dictionary = read_file(car_id)
 	d.tracks[track_id] = e
-	write_file(d)
+	write_file(d, forget)
 
 
 ## The trainer of both steps: in the AI's car, no nitro, walls that cost points. `more`: how it starts.
@@ -251,7 +257,8 @@ static func _race_text(r: Dictionary) -> String:
 		return "dnf"
 	return _fmt(r.time) + (" (walls %.1f s, %.0f m/s)" % [r.wall_steps / 60.0, r.wall_speed] if r.wall_steps > 0 else "") + \
 		(" (off the road %.1f s)" % r.off if r.off > 0.0 else "") + \
-		(" (slower %.1f s)" % r.slow_walls if float(r.get("slow_walls", 0.0)) > 0.0 else "")
+		(" (slower %.1f s)" % r.slow_walls if float(r.get("slow_walls", 0.0)) > 0.0 else "") + \
+		(" (slower off %.1f s)" % r.slow_off if float(r.get("slow_off", 0.0)) > 0.0 else "")
 
 
 func _train(cars: PackedStringArray, track_ids: PackedStringArray) -> int:
@@ -427,6 +434,7 @@ static func tune_one(t: BuiltTrack, car_id: String, old: Dictionary, others: Arr
 func _levels(cars: PackedStringArray, track_ids: PackedStringArray, check: bool) -> int:
 	var threads: int = int(_opt.get("threads", 3))
 	var t_all: int = Time.get_ticks_msec()
+	_t0 = t_all
 	var files: Dictionary = {}
 	for car_id: String in cars:
 		files[car_id] = read_file(car_id)
@@ -484,10 +492,8 @@ func _levels(cars: PackedStringArray, track_ids: PackedStringArray, check: bool)
 				("  " + r.note) if str(r.get("note", "")) != "" else ""])
 			if not r.ok:
 				code = 1
-			if not check:
-				files[car_id].tracks[id].levels = r.levels
 		if not check:
-			write_file(files[car_id])
+			write_file(read_file(car_id)) # (its header of today)
 	print("\n%s in %.0f s" % ["checked" if check else "levels written", (Time.get_ticks_msec() - t_all) / 1000.0])
 	if walled > 0:
 		print("%d of %d races between walls without touching one, at most %.1f s against them" % [clean, walled, most])
@@ -509,6 +515,12 @@ func _work() -> void:
 		var r: Dictionary = check_levels(t, job.car, job.entry) if job.check else make_levels(t, job.car, job.entry)
 		_mutex.lock()
 		_results[job.car + " " + job.track] = r
+		if not job.check: # (v8.2: stored at once, so a run that is stopped goes on where it was with --missing)
+			var e: Dictionary = (job.entry as Dictionary).duplicate()
+			e.levels = r.levels
+			store(job.car, job.track, e, false)
+			print("%s %s: levels stored, %d of %d after %.0f s%s" % [job.car, job.track, _results.size(), _jobs.size(),
+				(Time.get_ticks_msec() - _t0) / 1000.0, (" (%s)" % r.note) if r.note != "" else ""])
 		_mutex.unlock()
 
 
@@ -516,10 +528,15 @@ func _work() -> void:
 ## {ok, levels {id: {cap, time, walls, off}}, note}. From the
 ## fastest level down: the target is pace × author, at least MIN_GAP × the level above; a level
 ## the network flat out does not beat by more than TOLERANCE drives with no cap.
-static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Dictionary:
+## (v8.2) The caps are tried with the native simulation (QuickRace, some 50 times faster) when it is loaded; what is
+## stored comes from the game's own race at the cap found. Where the two differ (the game put the car back at a checkpoint) that
+## cap is out and the search runs again: `known` has the game's races so far {cap: race, "top": flat out}.
+static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary, known: Dictionary = {}) -> Dictionary:
 	var net: NeuralNetwork = Trainer.parse_network_file(e.network).net
+	var racer := QuickRace.new(net, t, car_id, Trainer.native_available(), known)
 	var author: float = float(Medals.medal_times(t, car_id).author)
-	var top: Dictionary = OpponentRace.run(net, t, car_id, INF, OpponentRace.MAX_TIME, true)
+	var top: Dictionary = known.top if known.has("top") else OpponentRace.run(net, t, car_id, INF, OpponentRace.MAX_TIME, true)
+	known.top = top
 	var levels: Dictionary = {}
 	if not top.finished:
 		return {ok = false, levels = levels, note = "the network does not finish"}
@@ -538,7 +555,7 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 			var est_target: float = target
 			for it in 8:
 				var cap: float = _cap(_solve_cap(top.speeds, est_target, top.top))
-				var r: Dictionary = OpponentRace.run(net, t, car_id, cap)
+				var r: Dictionary = racer.run(cap)
 				if not r.finished:
 					est_target *= 0.97 # (too slow to finish: aim a little faster)
 					continue
@@ -557,7 +574,7 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 				var c0: float = float(best.cap)
 				for i in 24:
 					var cap2: float = _cap(c0 * (1.0 + 0.0125 * float(i / 2 + 1) * (1.0 if i % 2 == 0 else -1.0)))
-					var r2: Dictionary = OpponentRace.run(net, t, car_id, cap2)
+					var r2: Dictionary = racer.run(cap2)
 					if not r2.finished:
 						continue
 					runs.append(Vector2(cap2, r2.time))
@@ -583,7 +600,7 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 					if lo < 0.0 or hi - lo < 0.05:
 						break
 					var cap3: float = _cap(0.5 * (lo + hi))
-					var r3: Dictionary = OpponentRace.run(net, t, car_id, cap3)
+					var r3: Dictionary = racer.run(cap3)
 					if not r3.finished or r3.time > target:
 						lo = cap3
 					else:
@@ -601,7 +618,7 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 				var c1: float = float(best.cap)
 				for i in 12:
 					var cap4: float = _cap(c1 * (1.0 + 0.0033 * float(i / 2 + 1) * (1.0 if i % 2 == 0 else -1.0)))
-					var r4: Dictionary = OpponentRace.run(net, t, car_id, cap4)
+					var r4: Dictionary = racer.run(cap4)
 					var err4: float = absf(r4.time - target)
 					if r4.finished and err4 <= TOLERANCE * target and (above <= 0.0 or r4.time > above) and wall_cost(r4) < wall_cost(best.race):
 						best = {cap = cap4, time = r4.time, err = err4, race = r4}
@@ -611,6 +628,14 @@ static func make_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Diction
 			notes.append("%s does not finish" % ids[k])
 			ok = false
 			break
+		if best.race.get("quick", false):
+			var real: Dictionary = OpponentRace.run(net, t, car_id, float(best.cap), best.race.time + 1.0)
+			known[float(best.cap)] = real
+			if not real.finished or real.time != best.race.time or real.wall_steps != best.race.wall_steps:
+				real.merge({finished = false, time = INF}, true)
+				print("%s %s: %s not at %.2f m/s, the car is put back at a checkpoint there" % [car_id, t.id, ids[k], best.cap])
+				return make_levels(t, car_id, e, known)
+			best.race = real
 		if best.err > TOLERANCE * target and best.cap != null:
 			notes.append("%s %.1f %% off" % [ids[k], 100.0 * best.err / target])
 		if above > 0.0 and best.time <= above:
@@ -674,3 +699,54 @@ static func check_levels(t: BuiltTrack, car_id: String, e: Dictionary) -> Dictio
 			if not JsMath.same(lv.get("off"), levels[id].off):
 				notes.append("%s %.3f s off the road, stored %s" % [id, levels[id].off, str(lv.get("off"))])
 	return {ok = notes.is_empty(), levels = levels, note = ", ".join(notes)}
+
+
+## (v8.2) Races of one network at different speed caps for the levels' search: natively (FleetSim, one car, the race's laps, no
+## nitro), marked `quick`, without the seconds off the road; by OpponentRace.run when `native` is off. A cap at which the car gets
+## stuck counts as not finished here (the game puts it back at a checkpoint, where it mostly gets stuck again: --tune it).
+class QuickRace:
+	var net: NeuralNetwork
+	var track: BuiltTrack
+	var car_id: String
+	var fleet: Object = null
+	var rules: Dictionary = {}
+	var known: Dictionary = {}
+
+	func _init(p_net: NeuralNetwork, t: BuiltTrack, p_car: String, native: bool, p_known: Dictionary = {}) -> void:
+		known = p_known
+		net = p_net
+		track = t
+		car_id = p_car
+		if not native:
+			return
+		var laps: int = t.laps if t.closed else 1
+		var spec: CarSpec = Opponents.spec(car_id)
+		fleet = ClassDB.instantiate("FleetSim")
+		if String(fleet.call("version")) != Trainer.NATIVE_VERSION:
+			fleet = null
+			return
+		rules = Trainer.RULES.duplicate()
+		# (only a car that stands still ends a race early)
+		rules.merge({stall_time = OpponentRace.PlayMode.STUCK_TIME - 0.1, backwards = INF, min_pace = 1000.0, gate_slack = OpponentRace.MAX_TIME,
+			time_slack = OpponentRace.MAX_TIME, laps = laps, nitro = false}, true)
+		fleet.call("set_spec", Trainer.spec_data(spec))
+		fleet.call("set_threads", 1)
+		fleet.call("set_track", Trainer.track_data(t, laps, spec))
+		fleet.call("set_networks", net.sizes, net.params(), 1)
+
+	func run(cap: float) -> Dictionary:
+		if known.has(cap):
+			return known[cap]
+		if fleet != null:
+			rules.speed_cap = cap
+			fleet.call("set_rules", rules)
+			fleet.call("begin_run")
+			while not bool(fleet.call("is_run_over")):
+				if int(fleet.call("step", 6000, OpponentRace.STEP)) == 0:
+					break
+			var a: Dictionary = fleet.call("get_agent", 0)
+			var c: Dictionary = fleet.call("get_car_state", 0)
+			var there: bool = bool(a.get("race_finished", false))
+			return {finished = there, time = float(a.finish_time) if there else INF, wall_steps = int(c.get("wallHits", 0)),
+				wall_speed = float(a.get("wall_speed", 0.0)), quick = true}
+		return OpponentRace.run(net, track, car_id, cap)

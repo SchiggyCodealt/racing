@@ -74,4 +74,5 @@ func _run_all() -> void:
 	print("\n%d checks passed, %d failed (%d test files, %.1f s)" % [t.passed, t.failed, files.size(), (Time.get_ticks_msec() - t_all) / 1000.0])
 	for s: String in t.failures:
 		print("  FAILED ", s)
-	quit(1 if t.failed or files.is_empty() else 0)
+	# (plain quit() can hang or crash here: worlds with land of their own have many shaders still waiting to be compiled)
+	preload("res://game/leave.gd").now(self, 1 if t.failed or files.is_empty() else 0)

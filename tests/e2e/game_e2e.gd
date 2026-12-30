@@ -167,6 +167,7 @@ extends SceneTree
 ##   tracks) and picking My AI as the opponent (they were written before the career: they drive
 ##   every car on every track and race the car's own network).
 ## Prints "ok"/"FAIL" lines and "E2E <scenario>: n passed, m failed"; quits with 1 on a failure.
+## only_shots=1 draws nothing but the pictures, for a busy machine without a graphics card.
 ## out=<dir> (default user://e2e) also holds the scratch files of the modes scenario;
 ## net=<file> is the network it loads (default the test fixture, a browser-format file).
 
@@ -181,6 +182,7 @@ var scenario := ""
 var out_dir := ""
 var passed := 0
 var failed := 0
+var only_shots := false
 var _pilot: Autopilot = null
 
 
@@ -191,7 +193,10 @@ func _initialize() -> void:
 	scenario = str(opts.get("scenario", "races"))
 	out_dir = str(opts.get("out", ProjectSettings.globalize_path("user://e2e")))
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	if scenario == "offroad" or (scenario == "views" and str(opts.get("drawn", "1")) == "0"): # (nor the menu: a town's first pictures take minutes in software)
+	only_shots = str(opts.get("only_shots", "0")) != "0"
+	if only_shots:
+		Engine.max_fps = 60 # (undrawn frames fly by: what waits a number of frames should see the usual time pass)
+	if only_shots or scenario == "offroad" or (scenario == "views" and str(opts.get("drawn", "1")) == "0"): # (nor the menu: a town's first pictures take minutes in software)
 		RenderingServer.render_loop_enabled = false
 	var scene: PackedScene = load("res://main.tscn")
 	app = scene.instantiate()
@@ -440,11 +445,16 @@ func scroll_to(c: Control) -> void:
 
 
 func shot(name: String) -> void:
+	var on := RenderingServer.render_loop_enabled
+	if not on:
+		RenderingServer.render_loop_enabled = true
+		await frames(3)
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	var path := "%s/%s.png" % [out_dir, name]
 	img.save_png(path)
 	print("shot ", path, " ", img.get_size())
+	RenderingServer.render_loop_enabled = on
 
 
 ## The key that picks track `i` on the menu (1-9, 0, -, =: the first 12 tracks).
@@ -573,7 +583,9 @@ func fast(on: bool) -> void:
 	Engine.time_scale = float(opts.get("speed", "12")) if on else 1.0
 	app.max_frame = 1.0 if on else 0.1
 	# (v8.0: drawn=0 draws nothing while the race is run fast, for a track with a real town, a second a frame here)
-	RenderingServer.render_loop_enabled = not on or str(opts.get("drawn", "1")) != "0"
+	RenderingServer.render_loop_enabled = not only_shots and (not on or str(opts.get("drawn", "1")) != "0")
+	if only_shots:
+		app.world.visible = not on # (see _drawn)
 
 
 # ---------------------------------------------------------------- races
@@ -1672,9 +1684,13 @@ func _way_out(tr: BuiltTrack, i: int, side: float) -> bool:
 	if absf(wrapf(tr.heading(tr.wrap(i + 30)) - tr.heading(i), -PI, PI)) > 0.25:
 		return false
 	var yaw := tr.heading(i) + side * 0.6
-	var x: float = tr.px[i]
-	var z: float = tr.pz[i]
-	return not Collision.collide_solids(tr.land, x, z, x + sin(yaw) * 130.0, z + cos(yaw) * 130.0, 4.0, INF, Collision.Contact.new())
+	for ahead: float in [8.0, 16.0]: # (m: at speed it takes a while to turn, so it leaves the road about that much further on)
+		var j := tr.wrap(i + roundi(ahead / tr.seg_len))
+		var x: float = tr.px[j]
+		var z: float = tr.pz[j]
+		if Collision.collide_solids(tr.land, x, z, x + sin(yaw) * 130.0, z + cos(yaw) * 130.0, 4.0, INF, Collision.Contact.new()):
+			return false
+	return true
 
 
 func _offroad_on(tid: String, to_the_end: bool) -> void:
@@ -1732,12 +1748,12 @@ func _offroad_on(tid: String, to_the_end: bool) -> void:
 		seen[0] = maxf(seen[0], out.call())
 		return car.put_backs > backs0, 60.0)
 	var t0 := race.time
+	autopilot(float(run.aLat), float(run.lookK)) # (at once: pointed outwards still it would be off the road again)
 	await _picture("offroad_%s_back" % tid)
 	var cam: Camera3D = root.get_viewport().get_camera_3d()
-	check(car.put_backs == backs0 + 1 and seen[0] > 30.0 and absf(car.lat) < track.hw[car.idx] and car.speed < 12.0 and cam.global_position.distance_to(Vector3(car.x, car.y, car.z)) < 14.0,
+	check(car.put_backs == backs0 + 1 and seen[0] > 30.0 and absf(car.lat) < track.hw[car.idx] and car.speed < 15.0 and cam.global_position.distance_to(Vector3(car.x, car.y, car.z)) < 14.0,
 		"%s: put back on the road from %.0f m beside it (%.1f m from the middle, %d km/h, the camera %.1f m from the car)" % [
 			tid, seen[0], absf(car.lat), roundi(car.speed * 3.6), cam.global_position.distance_to(Vector3(car.x, car.y, car.z))])
-	autopilot(float(run.aLat), float(run.lookK))
 	pen = race.penalty
 	await wait_until(func() -> bool: return race.time > t0 + 6.0 and car.speed > 20.0, 90.0)
 	await _picture("offroad_%s_after" % tid)
