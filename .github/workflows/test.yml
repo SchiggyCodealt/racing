@@ -4,13 +4,50 @@ on:
   push:
   pull_request:
 
+env:
+  GODOT_VERSION: "4.7.2"
+
 jobs:
-  # The Godot game (the repo root): import the project with Godot 4.7.2, then run the
-  # headless test suite (tests/run_tests.gd), four parts side by side.
+  # Importing the project (its pictures, skies and models) takes Godot about ten minutes on these machines: done once,
+  # kept as a cache (.godot/) that the test jobs start from; a push that changes no such file finds it ready.
   # ubuntu-24.04: the native training library in bin/ needs glibc 2.38 or newer.
-  godot-tests:
+  import:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What is imported
+        id: key
+        run: echo "key=godot-${GODOT_VERSION}-$(git ls-files -s | grep -vE '[.](gd|uid|md|json|yml|tscn|svg)$' | grep -vE '\sweb/' | sha256sum | cut -c1-24)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: kept
+        with:
+          path: .godot
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: godot-${{ env.GODOT_VERSION }}-
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import the project
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: timeout 3000 "$GODOT" --headless --path . --import
+      - uses: actions/cache/save@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: .godot
+          key: ${{ steps.key.outputs.key }}
+
+  # The Godot game (the repo root): the headless test suite (tests/run_tests.gd), four parts side by side.
+  godot-tests:
+    needs: import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -21,18 +58,21 @@ jobs:
           - { name: "game and AI", files: "game ai", part: "" }
     name: godot-tests (${{ matrix.name }})
     env:
-      GODOT_VERSION: "4.7.2"
       SIM_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: ${{ needs.import.outputs.key }}
       - name: Download Godot ${{ env.GODOT_VERSION }}
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
           echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
-      - name: Import the project
-        run: timeout 600 "$GODOT" --headless --path . --import
+      - name: Import the project (what the cache lacks)
+        run: timeout 1500 "$GODOT" --headless --path . --import
       - name: Headless tests
         run: |
           set -o pipefail
