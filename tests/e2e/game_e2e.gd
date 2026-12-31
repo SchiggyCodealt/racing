@@ -2240,15 +2240,15 @@ func economy() -> void:
 	fast(true)
 	var gcar: Car = m.get("ghost").car
 	var c: Car = m.get("car")
-	# (the shot when the player is close behind it: under 22 m, from 5 s; v6.25: the Pro AI's level 3 car pulls
-	# away at first and is held to its cap from the first long straight)
-	await wait_until(func() -> bool: return (m.get("race") as RaceState).time >= 5.0 and gcar.prog > c.prog and \
+	# (the shot when the player is close behind it: under 22 m, from 2.5 s; on v8.3's road it is past it after 7 s, and a
+	# fast-forwarded frame is up to a second)
+	await wait_until(func() -> bool: return (m.get("race") as RaceState).time >= 2.5 and gcar.prog > c.prog and \
 		Vector3(gcar.x - c.x, gcar.y - c.y, gcar.z - c.z).length() < 22.0 or (m.get("race") as RaceState).time >= 40.0, 120.0)
 	fast(false)
-	var led := gcar.prog > c.prog # (now: where a frame takes a tenth of a second, the player is past it 20 frames later)
+	var led: bool = gcar.prog > c.prog and (m.get("ghost_model") as CarModel).visible # (now: where a frame takes a tenth of a second, the player is past it 20 frames later)
 	var gap := Vector3(gcar.x - c.x, gcar.y - c.y, gcar.z - c.z).length()
 	await frames(20)
-	check(led and gap < 60.0 and (m.get("ghost_model") as CarModel).visible, "the Pro AI's car leads, %.0f m ahead: %s" % [gap, app.ui.hud.clock.lines[1]])
+	check(led and gap < 60.0, "the Pro AI's car leads, %.0f m ahead: %s" % [gap, app.ui.hud.clock.lines[1]])
 	await shot("economy_race")
 	fast(true)
 	await wait_until(func() -> bool: return m.get("phase") == "finished", 600.0)
