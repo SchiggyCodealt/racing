@@ -22,7 +22,8 @@ from scipy import ndimage
 import lib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-THEME = {"farmland": "club", "speedway": "speedway", "quarry": "trial", "vineyards": "sprint", "bay": "harbour", "city": "city", "cliffs": "coast", "beach": "resort"}
+THEME = {"farmland": "club", "speedway": "speedway", "quarry": "trial", "vineyards": "sprint", "bay": "harbour", "city": "city", "cliffs": "coast", "beach": "resort",
+         "parkland": "circuit", "styria": "circuit", "sarthe": "circuit"}
 
 
 class Town:
@@ -449,6 +450,12 @@ def coast(t):
     marked_stands(t, "scaffold", 8, 1)
     t.stand(25, 1.0, "scaffold", 9) or t.stand(25, -1.0, "scaffold", 9)
     t.screen(-50, 1.0, 7.0) or t.screen(-50, -1.0, 7.0)
+
+
+def circuit(t):
+    """(v8.4) the real circuits: town_real.py"""
+    import town_real
+    print("   ", t.id, town_real.build(t), flush=True)
 
 
 # ---- the city at night
@@ -1236,7 +1243,7 @@ def build(tid):
     if what is None:
         return "nothing"
     globals()[what](t)
-    t.o["built"] = [[round(float(v), 1) for v in np.mean(c, 0)] + [round(float(np.hypot(*(np.array(c[a]) - np.array(c[b])))) / 2, 1) for a, b in ((0, 1), (1, 2))] +
+    t.o["built"] = t.o.get("built", []) + [[round(float(v), 1) for v in np.mean(c, 0)] + [round(float(np.hypot(*(np.array(c[a]) - np.array(c[b])))) / 2, 1) for a, b in ((0, 1), (1, 2))] +
                     [round(float(np.arctan2(c[0][1] - c[1][1], c[1][0] - c[0][0])), 3)] for c, *_ in t.houses] + [[w[0], w[1], w[4] / 2, w[5] / 2, w[3]] for w in t.o["towers"]]
     lib.write(lib.site(tid, "town.json"), t.o)
     return "%s: %d stands, %d houses, %d towers, %d ways, %d areas" % (what, len(t.o["stands"]), len(t.houses), len(t.o["towers"]), len(t.o["ways"]), len(t.o["areas"]))

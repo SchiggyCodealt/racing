@@ -41,7 +41,7 @@ var _first := PackedInt32Array()   # per sample: the first cone at or after it (
 
 func _init(track: BuiltTrack) -> void:
 	_track = track
-	if track == null or not track.open_edges:
+	if track == null or not track.open_edges or track.edges != null: # (v8.4: none on a real circuit)
 		return
 	var n: int = track.count
 	# the road's curvature (1/m, + = to the left) and its sharp stretches: runs of samples that turn hard

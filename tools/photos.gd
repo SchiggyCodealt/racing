@@ -38,14 +38,14 @@ const SHOTS := {
 	"frozen-lake": {"f": 0.2400, "side": 6.0},
 	"monsoon-trail": {"f": 0.5950, "side": 5.0},
 	"monaco": {"f": 0.372, "back": 16.0, "side": 5.0, "h": 5.0, "fov": 62.0},
-	"silverstone": {"f": 0.3833, "side": 7.0},
-	"spielberg": {"f": 0.7167, "side": 7.0},
-	"le-mans": {"f": 0.8833, "side": -7.0},
+	"silverstone": {"f": 0.985, "side": 5.0},
+	"spielberg": {"f": 0.6950, "side": -6.0},
+	"le-mans": {"f": 0.0560, "side": 5.0},
 }
 const EVENTS := {
 	"trial": {"track": "coastal-gp", "f": 0.05, "cars": [[0, 0, "vortex"]], "cam": [11, 3.4, 1.5], "look": [0, 0.2, 0.7], "fov": 42.0},
 	"duel": {"track": "canyon-run", "f": 0.86, "cars": [[0, 2.2, "racer"], [-3.5, -2.2, "thunder"]], "cam": [12, 0.5, 1.6], "look": [0, 0, 0.7], "fov": 42.0},
-	"grid": {"track": "silverstone", "f": 0.02, "speed": 0.0, "cars": [[0, 2.4, "apex"], [-7, -2.4, "sarthe"], [-14, 2.4, "vortex"], [-21, -2.4, "thunder"], [-28, 2.4, "racer"], [-35, -2.4, "kestrel"]],
+	"grid": {"track": "silverstone", "f": 0.99, "speed": 0.0, "cars": [[0, 2.4, "apex"], [-7, -2.4, "sarthe"], [-14, 2.4, "vortex"], [-21, -2.4, "thunder"], [-28, 2.4, "racer"], [-35, -2.4, "kestrel"]],
 		"cam": [13, -3.6, 2.6], "look": [-7, 0.6, 0.6], "fov": 40.0},
 	"watch": {"track": "night-highway", "f": 0.54, "cars": [[0, 0, "racer"]], "cam": [-11, 3.0, 5.2], "look": [6, 0, 0.6], "fov": 58.0},
 }

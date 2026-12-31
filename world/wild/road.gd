@@ -15,9 +15,11 @@ const Gates = preload("res://world/wild/road_gates.gd")
 const Barriers = preload("res://world/wild/road_barriers.gd")
 const Things = preload("res://world/wild/road_things.gd")
 const Race = preload("res://world/wild/road_race.gd")
+const Circuit = preload("res://world/wild/road_circuit.gd")
 const Walls = preload("res://world/wild/road_walls.gd")
 const Works = preload("res://world/wild/road_works.gd")
 const RaceSide = preload("res://world/wild/trackside_race.gd")
+const CircuitSide = preload("res://world/wild/trackside_circuit.gd")
 const CHUNK := 200  # samples a mesh (about 400 m)
 const ACROSS: PackedFloat32Array = [1.0, 0.5, 0.0, -0.5, -1.0]
 const TUCK := 0.35  # m that the road's own mesh runs on under the verge
@@ -60,6 +62,9 @@ static func _walled(node: Node3D, root: Node3D, k: RoadLook, ms: Dictionary) -> 
 		f.call()
 		ms[what] = (Time.get_ticks_usec() - t0) / 1000
 	step.call("mesh", func() -> void:
+		if k.circuit:  # (v8.4) its run-off is its verge
+			Circuit.build(root, k)
+			return
 		Race.build(root, k)
 		var mat := materials(k)[1]
 		var i := 0
@@ -77,7 +82,10 @@ static func _walled(node: Node3D, root: Node3D, k: RoadLook, ms: Dictionary) -> 
 	step.call("gates", func() -> void:
 		Things.of(node)  # (nothing gives way here, all of it is behind the walls; and there are no cones)
 		_cones(node, k)
-		RaceSide.gates(node, root, k))
+		if k.circuit:
+			CircuitSide.gates(node, root, k)
+		else:
+			RaceSide.gates(node, root, k))
 	node.stats["road_ms"] = ms
 
 

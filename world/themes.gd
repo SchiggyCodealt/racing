@@ -422,6 +422,19 @@ const THEMES := {
 		"accent": [0x1f5fbf, 0xf3f5f8], "lamps": false,
 		"scenery": ["broadleaf", "bush", "broadleaf", "birchGreen", "bush"],
 		"tuft": {"color": 0x6a9a3c, "tip": 0xa9c266},
+		"real": {
+			# (v8.4) Silverstone, a breezy July afternoon: Sunflowers, rows of white cumulus down to the horizon; their shadows run over the airfield
+			"sky": {"map": "parkland", "squeeze": 0.55, "energy": 0.50, "mean": [0.933, 1.018, 1.017], "tint": [0.90, 1.0, 1.12], "haze": 0.62, "haze_height": 0.07, "glow": 0.16, "neutral": 0.3},
+			"sun": {"color": 0xfff0d8, "energy": 2.45, "elevation": 46.0, "azimuth": 310.0},
+			"ground": {"albedo": [0.23, 0.28, 0.13], "lit": 0.8},
+			"fog": {"color": [0.90, 1.0, 1.10], "near": 420.0, "far": 9000.0, "curve": 0.62, "most": 0.88, "aerial": 0.0, "scatter": 0.12},
+			"tone": {"mapper": "agx", "exposure": 1.22, "white": 14.0, "contrast": 1.6, "saturation": 1.2, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 60.0, "strength": 0.85},
+			"weather": "fair",
+			"air": {"in_shade": 0.24, "own": {"shade": 0.42}},
+			"loose": {"off": "land", "land": 0x6d6044, "dirt": 0x86765c, "gravel": 0xb7a582},
+		},
 	},
 	"styria": {
 		# high summer in the Styrian hills: green meadows, dark spruce woods on the slopes, the Alps behind
@@ -438,6 +451,19 @@ const THEMES := {
 		"woods": {"count": 1.2, "spacing": 9.0, "peak": 0.6, "near": 140.0, "open": 0.45},
 		"scenery": ["pine", "pineTall", "pine", "broadleaf", "rock"],
 		"tuft": {"color": 0x5e9238, "tip": 0xa4c25e},
+		"real": {
+			# (v8.4) Spielberg, a clear afternoon after a shower: Kloofendal 48d, tall white clouds over the Alps; crisp air, one sees 25 km
+			"sky": {"map": "styria", "squeeze": 0.55, "energy": 0.47, "mean": [0.854, 0.997, 1.464], "tint": [0.96, 1.02, 1.0], "haze": 0.42, "haze_height": 0.06, "glow": 0.16, "neutral": 0.3},
+			"sun": {"color": 0xfff0da, "energy": 2.4, "elevation": 44.0, "azimuth": 285.0},
+			"ground": {"albedo": [0.20, 0.27, 0.11], "lit": 0.75},
+			"fog": {"color": [0.80, 0.98, 1.22], "near": 900.0, "far": 21000.0, "curve": 0.66, "most": 0.78, "aerial": 0.0, "scatter": 0.08},
+			"tone": {"mapper": "agx", "exposure": 1.24, "white": 14.0, "contrast": 1.62, "saturation": 1.22, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 110.0, "strength": 0.4},
+			"weather": "crisp",
+			"air": {"own": {"shade": 0.14, "wet": 0.08}},
+			"loose": {"off": "land", "land": 0x64573d, "dirt": 0x85755a, "gravel": 0xb3ada0},
+		},
 	},
 	# v6.33 (Le Mans, track 23)
 	"sarthe": {
@@ -452,10 +478,23 @@ const THEMES := {
 		"bloom": {"strength": 0.24, "radius": 0.5, "threshold": 1.1},
 		"ground": {"a": 0x4f7a2e, "b": 0x6b8c3a, "dry": 0x9a9450, "dirt": 0x7c6646, "rock": 0x8a8478, "snow": -1, "far": 0x5c7c3c},
 		"hills": 5.0, "mountains": 40.0, "mountainStyle": "peaks",
-		"accent": [0x1c5cc8, 0xf4f2ec], "lamps": false, "headlights": 0.25,
+		"accent": [0x1c5cc8, 0xf4f2ec], "lamps": true, "headlights": 0.55,
 		"woods": {"count": 1.3, "spacing": 9.0, "peak": 0.75, "near": 110.0, "open": 0.35},
 		"scenery": ["pine", "broadleaf", "pineTall", "broadleaf", "bush"],
 		"tuft": {"color": 0x6a9238, "tip": 0xb4c060},
+		"real": {
+			# (v8.4) Le Mans, the first evening of the 24 hours: Wasteland Clouds, a low gold sun through the trees, haze over the meadows, the first lamps
+			"sky": {"map": "sarthe", "squeeze": 0.55, "energy": 0.36, "mean": [0.76, 1.049, 1.22], "tint": [1.24, 0.97, 0.80], "haze": 0.6, "haze_height": 0.08, "glow": 0.6, "neutral": 0.15},
+			"sun": {"color": 0xffc67e, "energy": 2.3, "elevation": 11.5, "azimuth": 243.0},
+			"ground": {"albedo": [0.27, 0.23, 0.12], "lit": 0.5},
+			"fog": {"color": [1.16, 0.99, 0.78], "near": 200.0, "far": 7500.0, "curve": 0.62, "most": 0.88, "aerial": 0.0, "scatter": 0.3},
+			"tone": {"mapper": "agx", "exposure": 1.62, "white": 14.0, "contrast": 1.56, "saturation": 1.2, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.5, "levels": [0.0, 0.6, 1.0, 0.9, 0.6, 0.3, 0.0]},
+			"wind": {"to": 70.0, "strength": 0.3},
+			"weather": "clear", "light": "dusk",
+			"air": {"mist": 0.004, "mist_height": 2.6, "mist_all": 0.04, "mist_tint": [1.14, 0.96, 0.74], "own": {"mist": 0.6}},
+			"loose": {"off": "land", "land": 0x7a6546, "dirt": 0x96805c, "gravel": 0xbca982},
+		},
 	},
 	# v8.2 (Mountain Pass): the high pass; a copy of alpine as the classic look, a light of its own as the realistic one
 	"pass": {

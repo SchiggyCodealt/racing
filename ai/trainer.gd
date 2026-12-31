@@ -131,7 +131,7 @@ const COOL_DOWN: float = 0.85
 const COOL_UP: float = 1.3
 const COOL_WAIT: int = 5
 ## (v7.6.0) The native library this script needs (FleetSim.version()); an older one is not used.
-const NATIVE_VERSION: String = "trackrush-native 10"
+const NATIVE_VERSION: String = "trackrush-native 11"
 
 ## Training wall rules (see the header): value -> label in the training form's Walls menu.
 const WALL_RULES: Dictionary = {ride = "Ride them (car keeps going)", crash = "Crash out (car is out)"}
@@ -478,6 +478,12 @@ static func track_data(t: BuiltTrack, laps: int, s: CarSpec) -> Dictionary:
 			d.merge({fence_cell = f.cell, fence_min_x = f.min_x, fence_min_z = f.min_z, fence_cols = f.cols, fence_rows = f.rows,
 				fence_seg_d = f.seg_d, fence_inward = f.inward, fence_cell_start = f.cell_start, fence_cell_segs = f.cell_segs,
 				fence_seg_cell = f.seg_cell})
+		if t.edges != null: # (v8.4: a real circuit's run-off and how far off its barriers stand)
+			d.merge({edge_kerb = t.edges.kerb, edge_to = t.edges.to, edge_kind = t.edges.kind, edge_kind2 = t.edges.kind2,
+				wall_at = t.wall_at, wall_from = t.wall_from, kind_grip = TrackEdges.column("grip"), kind_loose = TrackEdges.column("loose"),
+				kind_roll = TrackEdges.column("roll"), kind_slow = TrackEdges.column("slow"), kind_fast = TrackEdges.column("fast"),
+				kind_stiff = TrackEdges.column("stiffness"), kind_esc = TrackEdges.column("esc"), kind_brake = TrackEdges.column("brake"),
+				kind_abs = TrackEdges.column("abs"), kind_wall = TrackEdges.column("wall")})
 		var l: Land = t.land
 		if l != null:
 			d.merge({land_x0 = l.x0, land_z0 = l.z0, land_step = l.step, land_nx = l.nx, land_nz = l.nz, land_h = l.h,

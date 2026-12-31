@@ -998,7 +998,11 @@ func _road_tilt(car: CarEffects.Pose, track: BuiltTrack) -> Vector2:
 ## mud; Surfaces.throw_of), and the weights of the track's two surface slots (Surfaces.slots: the
 ## tyre marks' colours). Zero on asphalt or without a track.
 ## (v8.2) Beside the road (on land of the track's own) it is all loose: the surface of the run-off where the road is asphalt.
+## (v8.4) Beside a real circuit's road: gravel in slot 1, grass (half as much dust) in slot 2 (_surface_colours).
 static func ground_at(car: CarEffects.Pose, tr: BuiltTrack) -> Vector4:
+	if tr != null and tr.edges != null and car.idx >= 0:
+		var g := _run_off(car, tr)
+		return Vector4(g.x + 0.5 * g.y, 0.0, g.x, g.y)
 	if tr == null or tr.surf_w.is_empty() or car.idx < 0:
 		return Vector4.ZERO
 	var n := tr.surf_n
@@ -1021,6 +1025,12 @@ static func ground_at(car: CarEffects.Pose, tr: BuiltTrack) -> Vector4:
 	out.z = sw.x
 	out.w = sw.y
 	return out
+
+
+## (v8.4) How much of the car stands on a real circuit's gravel (x) and grass (y).
+static func _run_off(car: CarEffects.Pose, tr: BuiltTrack) -> Vector2:
+	var i := clampi(car.idx, 0, tr.count - 1)
+	return tr.edges.loose(tr, i, (car.x - tr.px[i]) * tr.nx[i] + (car.z - tr.pz[i]) * tr.nz[i])
 
 
 ## (v8.2) Whether the car's middle is beyond the road's edge, on a track with land of its own.
@@ -1054,7 +1064,7 @@ func _surface_colours(tr: BuiltTrack) -> void:
 	if spray != null:
 		spray.set_color(_spray_col["snow"])
 	if skids != null:
-		skids.set_slots(Surfaces.slots(tr))
+		skids.set_slots(Surfaces.slots(tr) if tr.edges == null else PackedInt32Array([Surfaces.index_of("gravel"), Surfaces.index_of("dirt")]))
 	_place_col = {}
 	if tr.land != null:
 		_place_col = (Themes.get_theme(tr.theme).get("real", {}) as Dictionary).get("loose", {})
@@ -1111,6 +1121,11 @@ func _look_of(kind: String, car: CarEffects.Pose, tr: BuiltTrack, wet: float) ->
 		return [CarEffects.LOOSE["water"], Color(0.80, 0.83, 0.86)]
 	var sid := ""
 	var i := clampi(car.idx, 0, tr.count - 1) if tr != null else 0
+	if tr != null and tr.edges != null:
+		var g := _run_off(car, tr)
+		sid = "gravel" if g.x >= g.y else "land"
+		if not _place_col.has(sid): # (the stones' own grey, the earth under the grass)
+			return [CarEffects.LOOSE["mud" if wet > 0.6 else sid], Color("#c3bdb0") if sid == "gravel" else Color("#7d6d4e")]
 	if tr != null and not tr.surf_w.is_empty():
 		if beside_road(car, tr) and tr.surface[i] == Surfaces.ASPHALT:
 			sid = String(_place_col.get("off", Surfaces.id(tr.verge)))

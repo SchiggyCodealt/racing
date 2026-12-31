@@ -39,7 +39,10 @@ func run(checker: Variant) -> bool:
 		t.section(def.id)
 		var d: Dictionary = site.json("places")
 		_things(site, d)
-		_folk(site, d)
+		if track.edges == null:
+			_folk(site, d)
+		else:
+			_folk_behind(site)
 		_herds(site, d)
 		if n == 1:
 			_gives_way(site, d)
@@ -102,6 +105,23 @@ static func _sea(site: Site) -> float:
 		if w is Dictionary and w.get("kind", "") == "sea":
 			return float(w.level)
 	return -1e9
+
+
+## (v8.4) the real circuits: their people are in town.json; those on the ground stand behind the barrier, wherever that is.
+func _folk_behind(site: Site) -> void:
+	var tr := site.track
+	var people: Array = site.json("town").people
+	var inside := 0
+	for q: Array in people:
+		var n := site.near(q[0], q[2])
+		if n.i < 0 or q[1] > site.height(q[0], q[2]) + 1.5: # (on a stand, a roof, a bridge)
+			continue
+		var o: int = 0 if n.side > 0 else 1
+		var wall: float = tr.edges.wall[n.i * 2 + o]
+		for k in range(1, 14 if wall < 0.0 else 1): # (between one barrier and the next behind it)
+			wall = maxf(wall, maxf(tr.edges.wall[tr.wrap(n.i - k) * 2 + o], tr.edges.wall[tr.wrap(n.i + k) * 2 + o]))
+		inside += int(n.d < wall)
+	t.check(people.size() > 2000 and inside == 0, "%d people, %d of them this side of the barriers" % [people.size(), inside])
 
 
 func _folk(site: Site, d: Dictionary) -> void:

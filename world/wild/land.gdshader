@@ -8,6 +8,8 @@ render_mode world_vertex_coords;
 uniform vec3 eye;
 uniform float reach = 200.0; // the finest grid (2 m) up to here, every next one twice as far
 uniform float cells = 1.0;   // 2: only every second corner (low quality)
+// (v8.4) how far the land sinks below a real circuit's paved run-off and gravel (road_circuit.gd draws those): never at their rims
+uniform sampler2D run_off : filter_linear, repeat_disable, hint_default_black;
 
 varying vec3 wp;
 
@@ -22,7 +24,7 @@ void vertex() {
 	float k = clamp((far / (reach * s * 0.5) - 0.76) / 0.21, 0.0, 1.0);
 	v -= fract(v / cells * 0.5) * 2.0 * cells * k;
 	q = clamp(o + v * s, lo, hi);
-	VERTEX = vec3(q.x, ground_y(q), q.y);
+	VERTEX = vec3(q.x, ground_y(q) - textureLod(run_off, ((q - grid.xy) / grid.z + 0.5) / grid_n, 0.0).r * 0.6, q.y);
 	NORMAL = normalize(vec3(ground_y(q - vec2(4.0, 0.0)) - ground_y(q + vec2(4.0, 0.0)), 8.0, ground_y(q - vec2(0.0, 4.0)) - ground_y(q + vec2(0.0, 4.0))));
 	wp = VERTEX;
 }

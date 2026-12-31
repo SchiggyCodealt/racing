@@ -26,6 +26,9 @@ the sun taken out, brightness set to 1 on level ground; those since v8.2 also wi
 | `sky/cliffs.hdr` (lighthouse-bay) | [Table Mountain 1](https://polyhaven.com/a/table_mountain_1_puresky) | Greg Zaal and Jarod Guest | 2048 x 512 |
 | `sky/beach.hdr` (seaside-stunts) | [Kloppenheim 05](https://polyhaven.com/a/kloppenheim_05_puresky) | Greg Zaal and Jarod Guest | 2048 x 512 |
 | `sky/city.hdr` (night-highway) | [Kloppenheim 02](https://polyhaven.com/a/kloppenheim_02_puresky) | Greg Zaal and Jarod Guest | 1024 x 256 |
+| `sky/parkland.hdr` (silverstone) | [Sunflowers](https://polyhaven.com/a/sunflowers_puresky) | Jarod Guest and Sergej Majboroda | 2048 x 512 |
+| `sky/styria.hdr` (spielberg) | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal and Jarod Guest | 2560 x 512 |
+| `sky/sarthe.hdr` (le-mans) | [Wasteland Clouds](https://polyhaven.com/a/wasteland_clouds_puresky) | Sergej Majboroda and Jarod Guest | 1536 x 384 |
 
 Made by `tools/real/sky/make_air.py` from noise, no pictures: `sky/air_noise.png` (mist, cloud shadows, blowing sand, aurora) and
 `sky/puffs.png` (dust, computed as small clouds with the light that passes through them from three sides).

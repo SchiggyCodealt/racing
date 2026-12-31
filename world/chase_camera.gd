@@ -251,6 +251,10 @@ func _place(c: CarEffects.Pose, t: BuiltTrack) -> void:
 		var lim := loc.hw + 1.0
 		if t.open_edges:
 			lim = loc.hw + t.runoff_at(loc.idx, loc.t, signf(loc.lat)) + 1.5
+		var wall := lim
+		if t.edges != null: # (v8.4: over a barrier's top at most, wherever it stands)
+			wall = loc.hw + t.wall_at[loc.idx * 2 + (0 if loc.lat > 0.0 else 1)]
+			lim = minf(lim, wall + 1.0)
 		if absf(loc.lat) > lim:
 			var push := absf(loc.lat) - lim
 			var s := signf(loc.lat)
@@ -261,6 +265,8 @@ func _place(c: CarEffects.Pose, t: BuiltTrack) -> void:
 			# road height under the camera (clamped to the road, i.e. barrier height beyond it)
 			var lat := clampf(loc.lat, -loc.hw, loc.hw)
 			ground = loc.ground_y + (loc.lat - lat) * tan(loc.bank) + (1.1 if absf(loc.lat) > loc.hw else 0.0)
+		elif t.edges != null and absf(loc.lat) > wall:
+			ground += 1.1
 		p.y = maxf(p.y, ground + 1.6)
 	look = Vector3(c.x + hx * 4.5, y + 1.3, c.z + hz * 4.5)
 	transform = Transform3D(Basis.looking_at(look - p, Vector3.UP), p)

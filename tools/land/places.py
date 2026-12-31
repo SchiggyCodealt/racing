@@ -31,6 +31,10 @@ TEAM = ["c42a1c", "1f56a8", "e08a12", "20242a", "2c8a55", "d8d6cc"]
 # herds: (animal, how many) on the pastures; wild: animals beside the road without a fence; birds; scenes: what else stands out there (weights);
 # cars: what is parked; cold, wet: how people dress and what they stand under
 B = {
+    # (v8.4) the real circuits: only what places_real.py asks for
+    "parkland": dict(houses=[], farm=[], birds=[], cars=["car_a", "van"], paints=["8c8a80"]),
+    "styria": dict(houses=[], farm=[], birds=[], cars=["car_a", "van"], paints=["8c8a80"]),
+    "sarthe": dict(houses=[], farm=[], birds=[], cars=["car_a", "van"], paints=["8c8a80"]),
     "alpine": dict(houses=["chalet_a", "chalet_b", "chalet_c", "chalet_d"], farm=["chalet_c", "alpbarn_a", "alpbarn_b"], loose=1, garden="fence_picket", pasture="fence_rail", paints=["4a7a50", "9a2f24", "3f6a80", "7a5a3a"],
                    herds=[("cow", 9), ("goat", 7), ("cow", 7)], wild=[("deer", 3)], birds=[("crow", 9), ("eagle", 2)], cars=["car_a", "car_c", "jeep", "van", "camper"],
                    scenes=dict(alpbarn_b=3, shrine=2, haystack=3, woodpile2=2, trough=2, hives=1, bench=2, logs=1, signpost=1), lamp="lantern", yard=["woodpile", "bench", "stumps", "laundry", "trough"]),
@@ -1073,6 +1077,9 @@ def build(tid):
     if tid in lib.WALLED:
         import places_walled                                 # (it builds on this file)
         return places_walled.build(tid)
+    if tid in lib.REAL:                                      # (v8.4) the real circuits
+        import places_real
+        return places_real.build(tid)
     p = Places(tid)
     print(tid)
     by = lambda k: [s for s in p.spots if s["kind"] == k]  # noqa: E731

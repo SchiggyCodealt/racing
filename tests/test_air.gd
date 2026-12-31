@@ -8,9 +8,9 @@ const Air = preload("res://world/real/air.gd")
 const PLACES := {"hairpin-valley": "crisp", "ramp-rally": "haze", "mountain-pass": "cloud_banks", "canyon-run": "clear", "forest-rally": "morning_mist",
 	"northern-lights": "clear", "summit-rush": "showers", "pine-ridge": "fair", "dune-sea": "blowing_sand", "frozen-lake": "light_snow", "monsoon-trail": "rain",
 	"rookie-oval": "fair", "grand-marathon": "clear", "banked-speedway": "clear", "technical-trial": "clear", "coastal-gp": "clear", "night-highway": "clear",
-	"lighthouse-bay": "fair", "seaside-stunts": "fair"}
+	"lighthouse-bay": "fair", "seaside-stunts": "fair", "silverstone": "fair", "spielberg": "crisp", "le-mans": "clear"}
 ## (v8.3) where the lamps are on
-const LIGHT := {"speedway": "dusk", "bay": "dusk", "city": "night"}
+const LIGHT := {"speedway": "dusk", "bay": "dusk", "sarthe": "dusk", "city": "night"}
 
 
 func run(t) -> bool:
@@ -39,7 +39,7 @@ func _haze(t) -> void:
 		n += 1
 		var map: String = th["real"]["sky"]["map"]
 		ok = ok and all.has(map) and (all[map][2] as Array).size() == int(all[map][0]) * int(all[map][1]) * 3 and ResourceLoader.exists("res://assets/real/sky/%s.hdr" % map)
-	t.check(ok and n == 19, "%d places, each with its sky and the colours of its haze round the horizon (data/haze.json)" % n)
+	t.check(ok and n == 22, "%d places, each with its sky and the colours of its haze round the horizon (data/haze.json)" % n)
 	t.check(not all.has("riviera") and not (Themes.THEMES["riviera"]["real"] as Dictionary).has("air"), "Monaco keeps its own haze, no veil")
 
 
@@ -62,7 +62,7 @@ func _weathers(t) -> void:
 	t.check(falls and int(Themes.QUALITY["low"]["real"]["veil"]) == 0, "the veil and what falls get less with the graphics level; no veil at low")
 
 
-## Every one of the nineteen tracks: its weather, its haze (never paler than the brighter half of the horizon), the veil by quality.
+## Every one of the twenty-two tracks: its weather, its haze (never paler than the brighter half of the horizon), the veil by quality.
 func _places(t) -> void:
 	t.section("places")
 	for tid: String in PLACES:
@@ -105,7 +105,7 @@ func _evening(t) -> void:
 			ok = ok and bool(th["lamps"]) and float(th["headlights"]) > 0.0
 		elif walled:
 			ok = ok and not bool(th["lamps"])
-	t.check(ok and Themes.light_of("nope") == "day", "windows, lamps and headlights at dusk (speedway, bay) and at night (city), by day nowhere")
+	t.check(ok and Themes.light_of("nope") == "day", "windows, lamps and headlights at dusk (speedway, bay, sarthe) and at night (city), by day nowhere")
 	var site := Site.of(Tracks.build("coastal-gp"))
 	var out := Vector2.ZERO
 	for b: Dictionary in site.info.water:

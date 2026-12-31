@@ -43,6 +43,7 @@ void fragment() {
 	q.line = snow.x;
 	q.lot = 0.0;
 	q.pave = 0.0;
+	q.field = 0.0;
 	// the grid's own cover goes on beyond its edge as in a mirror, and turns into the rule for all the rest
 	vec2 at = (wp.xz - grid.xy) / grid.z;
 	vec2 mirror = grid_n - 1.0 - abs(grid_n - 1.0 - abs(at));

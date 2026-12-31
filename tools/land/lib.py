@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WILD = ["hairpin-valley", "ramp-rally", "mountain-pass", "canyon-run", "forest-rally", "northern-lights",
         "summit-rush", "pine-ridge", "dune-sea", "frozen-lake", "monsoon-trail"]
 WALLED = ["rookie-oval", "banked-speedway", "technical-trial", "grand-marathon", "coastal-gp", "night-highway", "lighthouse-bay", "seaside-stunts"]
+REAL = ["silverstone", "spielberg", "le-mans"]   # (v8.4) the real circuits: real.py
 STAND_IN = {"farmland": "highland", "vineyards": "autumn", "speedway": "highland", "quarry": "canyon", "bay": "highland", "cliffs": "highland", "beach": "pinewood", "city": "pinewood"}
 CLEAR = 10.0   # nothing solid nearer to the road's edge (m; sim/land.gd)
 LIMIT = 60.0   # how far out a car may drive (m; TrackBuilder.RUNOFF)
@@ -80,7 +81,7 @@ class Road:
     def near(self, x, z, k=1):
         """For points: dict(d = m beyond the road's edge (< 0 on it), i, f = sample and fraction, side +1 left / -1, lat)."""
         p = np.stack([np.ravel(x), np.ravel(z)], 1)
-        r, q = self.tree.query(p, workers=2)
+        r, q = self.tree.query(p, workers=2 if len(p) > 20000 else 1)  # (threads cost more than they save on a few points)
         i, f, j = self._i[q], self._f[q], self._j[q]
         nx, nz = self.at(self.nx, i, f, j), self.at(self.nz, i, f, j)
         lat = (p[:, 0] - self._x[q]) * nx + (p[:, 1] - self._z[q]) * nz

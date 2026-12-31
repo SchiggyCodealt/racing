@@ -46,6 +46,11 @@ constexpr double FENCE_BEHIND = 2.0;
 constexpr double FENCE_OVER = 12.0;
 constexpr double CUT_MAX = 25.0;
 constexpr double FENCE_AWAY = 1.2;
+// (v8.4) run-off: car.gd EDGE_BLEND, WHEEL_OUT, TrackEdges.DIRT
+constexpr double EDGE_BLEND = 0.4;
+constexpr double WHEEL_OUT = 0.8;
+constexpr double CATCH_HEIGHT = 4.0;
+constexpr double EDGE_DIRT = 0.85;
 constexpr double LAND_CLEAR = 10.0;
 constexpr double LAND_CELL = 16.0;
 constexpr double FENCE_FLARE = 5.0;
@@ -900,10 +905,106 @@ void axle_mix(CarState &c, const Spec &P, const Track &track, double p) {
 	c.mx_w = wl;
 }
 
+// Car._edge_add (v8.4): a share w of a kind of run-off (into c.mx_*).
+void edge_add(CarState &c, const Spec &P, const Track &track, int kind, double w) {
+	if (w <= 0.0) {
+		return;
+	}
+	double g = track.kind_grip[kind];
+	if (track.kind_loose[kind] > 0.0) {
+		g = minf(0.95, g * (P.surf_grip.size() > 1 ? P.surf_grip[1] : EDGE_DIRT) / EDGE_DIRT);
+	}
+	double s = c.speed / track.kind_fast[kind]; // (the speed of the last step)
+	s = s > 1.0 ? 1.0 : s;
+	c.mx_g += w * g;
+	c.mx_k += w * track.kind_stiff[kind];
+	c.mx_r += w * (track.kind_slow[kind] + (track.kind_roll[kind] - track.kind_slow[kind]) * s);
+	c.mx_e += w * track.kind_esc[kind];
+	c.mx_b += w * track.kind_brake[kind];
+	c.mx_a += w * track.kind_abs[kind];
+	c.mx_w += w * track.kind_wall[kind];
+}
+
+// Car._edge_axle (v8.4): one axle at fractional sample p, e m beyond the road's edge, its wheels w m either side, on side o.
+void edge_axle(CarState &c, const Spec &P, const Track &track, double p, double e, double w, int o) {
+	int k = (int)std::floor(p + 0.5);
+	int n = track.count;
+	if (track.closed) {
+		k = posmod(k, n);
+	} else {
+		k = k < 0 ? 0 : (k > n - 1 ? n - 1 : k);
+	}
+	int q = k * 2 + o;
+	double kerb = track.edge_kerb[q];
+	double to = track.edge_to[q];
+	double u = (e + w - kerb) / EDGE_BLEND;
+	u = u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
+	double v = (e + w - to) / EDGE_BLEND;
+	v = v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
+	double u2 = (e - w - kerb) / EDGE_BLEND;
+	u2 = u2 < 0.0 ? 0.0 : (u2 > 1.0 ? 1.0 : u2);
+	double v2 = (e - w - to) / EDGE_BLEND;
+	v2 = v2 < 0.0 ? 0.0 : (v2 > 1.0 ? 1.0 : v2);
+	double wb = (u * v + u2 * v2) * 0.5;
+	double wa = (u + u2) * 0.5 - wb;
+	double wr = 1.0 - wa - wb;
+	c.mx_pure = u == 0.0 && u2 == 0.0;
+	c.mx_g = wr;
+	c.mx_k = wr;
+	c.mx_r = wr;
+	c.mx_e = wr;
+	c.mx_b = wr;
+	c.mx_a = wr * 0.97;
+	c.mx_w = wr;
+	edge_add(c, P, track, track.edge_kind[q], wa);
+	edge_add(c, P, track, track.edge_kind2[q], wb);
+}
+
+// Car._edge_mix (v8.4): the run-off of a real circuit under the car.
+void edge_mix(CarState &c, const Spec &P, const Track &track) {
+	double side = c.lat > 0.0 ? 1.0 : -1.0;
+	double e = c.lat * side - c.hw;
+	if (e < -(P.half_length + P.radius)) {
+		return;
+	}
+	double fx = std::sin(c.yaw);
+	double fz = std::cos(c.yaw);
+	double cos_t = fx * -c.nz + fz * c.nx; // heading along the road, and out of it
+	double out = (fx * c.nx + fz * c.nz) * side;
+	double w = WHEEL_OUT * P.radius * (cos_t > 0.0 ? cos_t : -cos_t);
+	int o = c.lat > 0.0 ? 0 : 1;
+	double p0 = c.idx + c.t;
+	edge_axle(c, P, track, p0 + (P.cg_to_front * cos_t) / track.seg_len, e + P.cg_to_front * out, w, o);
+	bool pure_f = c.mx_pure;
+	c.env_gf = c.mx_g;
+	c.env_kf = c.mx_k;
+	c.env_rf = c.mx_r;
+	double esc_f = c.mx_e;
+	double bk_f = c.mx_b;
+	double abs_f = c.mx_a;
+	double wall_f = c.mx_w;
+	edge_axle(c, P, track, p0 - (P.cg_to_rear * cos_t) / track.seg_len, e - P.cg_to_rear * out, w, o);
+	if (pure_f && c.mx_pure) {
+		return;
+	}
+	c.env_loose = true;
+	c.env_gr = c.mx_g;
+	c.env_kr = c.mx_k;
+	c.env_rr = c.mx_r;
+	c.env_sesc = (esc_f + c.mx_e) * 0.5;
+	c.env_pk = std::atan((P.peak_slip / c.env_kf) * P.steer_slip_gain);
+	c.env_bk = (bk_f + c.mx_b) * 0.5;
+	c.env_abs = (abs_f + c.mx_a) * 0.5;
+	c.env_wall = (wall_f + c.mx_w) * 0.5;
+}
+
 // Car._surface_mix: the surface blend under both axles (front cg_to_front ahead, rear cg_to_rear behind).
 void surface_mix(CarState &c, const Spec &P, const Track &track) {
 	c.env_loose = false;
 	if (track.surf_w.empty()) {
+		if (track.has_edges) {
+			edge_mix(c, P, track);
+		}
 		return;
 	}
 	double cos_t = std::sin(c.yaw) * -c.nz + std::cos(c.yaw) * c.nx; // heading against the road's tangent
@@ -1512,7 +1613,12 @@ void open_walls(CarState &c, const Spec &P, const Track &track, const Loc &loc, 
 	double e = std::fabs(loc.lat) - loc.hw;
 	double reach = P.half_length + 1.5;
 	bool fences = near_end || (e > -reach && e < FENCE_FLARE + reach && (track.fence_near[loc.idx] & (loc.lat > 0.0 ? 1 : 2)) != 0);
-	if (!track.has_fences || (!c.grounded && c.y - loc.ground_y > P.wall_height)) {
+	double high = P.wall_height;
+	if (track.has_edges) { // (v8.4: set back from the road)
+		fences = near_end || e > track.wall_from[loc.idx * 2 + (loc.lat > 0.0 ? 0 : 1)] - reach;
+		high = CATCH_HEIGHT;
+	}
+	if (!track.has_fences || (!c.grounded && c.y - loc.ground_y > high)) {
 		fences = false;
 	}
 	bool solids = track.has_land && e > LAND_CLEAR - 2.0 * reach;
@@ -2084,7 +2190,11 @@ static bool beside_the_road(CarState &c, const Spec &P, const Track &track, cons
 	if (c.grounded) {
 		// the outline's reach across the road, from the car's middle
 		double across = std::fabs(fx * c.nx + fz * c.nz) * P.half_length + std::fabs(fz * c.nx - fx * c.nz) * P.radius;
-		c.off_road = e > across;
+		double kerb = 0.0;
+		if (track.has_edges) { // (v8.4: a kerb is part of the road)
+			kerb = track.edge_kerb[c.idx * 2 + (c.lat > 0.0 ? 0 : 1)];
+		}
+		c.off_road = e - kerb > across;
 	}
 	c.cut += (c.prog - prev_prog) * track.seg_len - std::sqrt(c.vx * c.vx + c.vz * c.vz) * dt;
 	if (c.cut < 0.0) {
@@ -2092,7 +2202,11 @@ static bool beside_the_road(CarState &c, const Spec &P, const Track &track, cons
 	}
 	double side = c.lat > 0.0 ? 1.0 : -1.0;
 	double lim = runoff_at(track, c.idx, c.t, side);
-	if ((track.fenced[c.idx] & (c.lat > 0.0 ? 1 : 2)) != 0) {
+	if (track.has_edges) { // (v8.4: behind a barrier set back from the road)
+		int o = c.lat > 0.0 ? 0 : 1;
+		int j = track.closed ? (c.idx + 1) % track.N : mini(c.idx + 1, track.count - 1);
+		lim = minf(lim, maxf(track.wall_at[c.idx * 2 + o], track.wall_at[j * 2 + o]) + (c.grounded ? FENCE_BEHIND : FENCE_OVER));
+	} else if ((track.fenced[c.idx] & (c.lat > 0.0 ? 1 : 2)) != 0) {
 		lim = minf(lim, c.grounded ? FENCE_BEHIND : FENCE_OVER);
 	}
 	double past_end = !track.closed ? maxf(-loc.t_raw, loc.t_raw - 1.0) : 0.0;

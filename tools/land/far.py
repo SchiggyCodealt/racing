@@ -31,6 +31,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 import lib
+import nature
 
 GEO = os.environ.get("GEO_SKADI", "/home/user/geo/skadi")
 URL = "https://s3.amazonaws.com/elevation-tiles-prod/skadi/%s/%s.hgt.gz"
@@ -60,6 +61,11 @@ REGIONS = {
     "cliffs": dict(at=(51.88, -9.95), reach=8000, up=0.55, sky=0.5, craggy=0.3),
     "beach": dict(at=(37.25, -8.20), reach=8000, up=0.6, sky=0.3, craggy=0.0),
     "city": dict(at=(49.45, 10.90), reach=8000, up=0.6, sky=0.2, craggy=0.0),
+    # (v8.4) the real circuits: the very land round them, neither turned nor moved (real): Northamptonshire; the Mur valley with the Seckau Alps
+    # and the Zirbitzkogel; the Sarthe
+    "parkland": dict(real=True, up=1.0, sky=0.0, craggy=0.0, dry=True),
+    "styria": dict(real=True, up=1.0, sky=0.0, craggy=0.55, dry=True),
+    "sarthe": dict(real=True, up=1.0, sky=0.0, craggy=0.0, dry=True),
 }
 # how the shore goes on beyond the map, on the one side and on the other: (from m, to m, degrees it turns out to sea); wander: degrees;
 # rise: m until the land behind has its height; cliff: m it stands over the water; islands: (m out, m along, radius, height)
@@ -74,10 +80,15 @@ COASTS = {
 WOODS = {"alpine": (0.55, 0.5, 0.3, (0, 8)), "pass": (0.5, 0.45, 0.45, (0, 8)), "autumn": (0.85, 9.0, 0.1, (8, 16)), "arctic": (0.35, 0.9, 0.25, (0, 8)),
          "highland": (0.3, 0.45, 0.4, (0, 8)), "pinewood": (0.85, 9.0, 0.1, (0, 8)), "frozen": (0.6, 2.0, 0.2, (0, 8)), "jungle": (0.95, 9.0, 0.1, (8, 16)),
          "farmland": (0.20, 9.0, 0.0, (8, 16)), "vineyards": (0.42, 9.0, 0.05, (8, 16)), "speedway": (0.80, 9.0, 0.0, (0, 8)), "quarry": (0.45, 9.0, 0.2, (8, 16)),
-         "bay": (0.55, 9.0, 0.25, (8, 16)), "cliffs": (0.10, 9.0, 0.12, (8, 16)), "beach": (0.38, 9.0, 0.0, (8, 16)), "city": (0.22, 9.0, 0.0, (8, 16))}
+         "bay": (0.55, 9.0, 0.25, (8, 16)), "cliffs": (0.10, 9.0, 0.12, (8, 16)), "beach": (0.38, 9.0, 0.0, (8, 16)), "city": (0.22, 9.0, 0.0, (8, 16)),
+         "parkland": (0.20, 9.0, 0.0, (8, 16)), "styria": (0.92, 4.0, 0.34, (0, 8)), "sarthe": (0.60, 9.0, 0.0, (4, 16))}
+TREE_LINE = {"styria": 1130.0}   # land_biomes.gd "tree_line": m over the lowest ground of the grid
+VALLEY = ("styria",)             # land_biomes.gd "valley": woods on the slopes only
+SNOW = {"styria": 2130.0}        # m above the sea: what is left of the snow in July
 # land_biomes.gd "fields": size of the patchwork's tile (m), and the trees along its hedges: m apart, width, height
-HEDGES = {"farmland": (2300.0, 15.0, 27.0, 5.2), "vineyards": (1900.0, 26.0, 16.0, 6.5), "cliffs": (1300.0, 30.0, 16.0, 2.6), "beach": (2100.0, 28.0, 18.0, 4.0)}
-TILE = {"farmland": 2300.0, "vineyards": 1900.0, "speedway": 2600.0, "cliffs": 1300.0, "beach": 2100.0, "city": 1500.0}
+HEDGES = {"farmland": (2300.0, 15.0, 27.0, 5.2), "vineyards": (1900.0, 26.0, 16.0, 6.5), "cliffs": (1300.0, 30.0, 16.0, 2.6), "beach": (2100.0, 28.0, 18.0, 4.0),
+          "parkland": (2300.0, 14.0, 27.0, 5.4), "sarthe": (2000.0, 17.0, 24.0, 6.5)}
+TILE = {"farmland": 2300.0, "vineyards": 1900.0, "speedway": 2600.0, "cliffs": 1300.0, "beach": 2100.0, "city": 1500.0, "parkland": 2300.0, "styria": 1700.0, "sarthe": 2000.0}
 # woods on hillsides steeper than plants.py plants: from, all from this slope on; how wide and high a card is (m)
 CLING = {"jungle": (0.75, 1.0, 25.0, 15.0)}
 _tiles = {}
@@ -172,6 +183,21 @@ def place(ground, dem, step, reg, rng):
     return best[1:]
 
 
+def at_home(tid):
+    """(lat, lon) of a real place's origin"""
+    r = nature.raw(tid)
+    return (r["origin"]["lat"], r["origin"]["lon"]) if r else None
+
+
+def over_sea(tid, g):
+    """m a real place's heights in the game lie over those above the sea (0, or less where the place was let down)"""
+    k = 60.0
+    dem = region(at_home(tid), 9000, k)
+    x, z = np.meshgrid(np.arange(g.x0 + 60, g.x0 + (g.nx - 1) * g.step - 60, 150.0), np.arange(g.z0 + 60, g.z0 + (g.nz - 1) * g.step - 60, 150.0))
+    half = (dem.shape[0] - 1) / 2
+    return float(np.median(g.height(x, z) - ndimage.map_coordinates(dem, [half + z / k, half + x / k], order=1, mode="nearest")))
+
+
 def heights(tid, g, biome):
     """the far heights on a square of N + 1 points of CELL m round the grid's middle; returns also its corner"""
     reg = REGIONS.get(biome, REGIONS["alpine"])
@@ -180,18 +206,22 @@ def heights(tid, g, biome):
     x0 = np.round((g.x0 + (g.nx - 1) * g.step / 2 - HALF) / CELL) * CELL
     z0 = np.round((g.z0 + (g.nz - 1) * g.step / 2 - HALF) / CELL) * CELL
     sea = sea_of(tid)
-    dem = region(reg["at"], 32000, 40.0)
-    turn, ox, oz, off, miss, sky = place(g, dem, 40.0, reg, rng)
+    real = reg.get("real") and at_home(tid)
+    if real:
+        reg = dict(reg, at=real)
+        turn, ox, oz, off, miss, sky = 0.0, x0 + HALF, z0 + HALF, over_sea(tid, g), 0.0, 0.0
+    else:
+        reg = reg if "at" in reg else REGIONS["farmland"]
+        turn, ox, oz, off, miss, sky = place(g, region(reg["at"], 32000, 40.0), 40.0, reg, rng)
     m = np.arange(N + 1) * CELL - HALF
     zz, xx = np.meshgrid(m, m, indexing="ij")
     c, s = np.cos(turn), np.sin(turn)
-    half = (dem.shape[0] - 1) / 2
     big = region(reg["at"], 44000, 25.0)
     half = (big.shape[0] - 1) / 2
     raw = ndimage.map_coordinates(big, [half + (oz + s * xx + c * zz) / 25.0, half + (ox + c * xx - s * zz) / 25.0], order=3, mode="nearest")
     flat = ndimage.maximum_filter(raw, 5) - ndimage.minimum_filter(raw, 5) < 0.8  # lakes
     water = ndimage.binary_opening(flat, iterations=2)
-    if biome in ("dunes", "desert", "canyon"):
+    if biome in ("dunes", "desert", "canyon") or reg.get("dry"):
         water[:] = False
     f = raw * reg["up"] + off
     if biome == "dunes":  # the land's broad waves are real, the dunes are those of the grid (dunes.py)
@@ -379,7 +409,7 @@ def field_at(biome, x, z):
 def things(tid, biome, g, road, f, x0, z0, vis, out, sea, rng):
     """land_things.bin: houses and towers beyond the map, for the eye only"""
     path = lib.site(tid, "land_things.bin")
-    if biome not in ("farmland", "vineyards", "speedway", "quarry", "bay", "cliffs", "beach", "city"):
+    if biome not in ("farmland", "vineyards", "speedway", "quarry", "bay", "cliffs", "beach", "city") + nature.PLACES:
         if os.path.exists(path):
             os.remove(path)
         return ""
@@ -428,7 +458,8 @@ def things(tid, biome, g, road, f, x0, z0, vis, out, sea, rng):
         # towns: how many, houses each, spread m, church, from .. to m off the map, steepest ground, on hilltops?
         many, houses, wide, near, far, steepest, top = {"farmland": (5, 34, 95, 160, 2600, 0.16, 0.0), "vineyards": (5, 60, 75, 200, 3600, 0.34, 1.0),
                                                         "speedway": (4, 16, 160, 200, 2600, 0.2, 0.0), "quarry": (3, 34, 80, 400, 3500, 0.3, 0.6), "bay": (9, 120, 260, 120, 5200, 0.62, -0.4),
-                                                        "cliffs": (6, 20, 130, 120, 3600, 0.3, 0.0), "beach": (6, 55, 260, 120, 4500, 0.3, -0.3)}[biome]
+                                                        "cliffs": (6, 20, 130, 120, 3600, 0.3, 0.0), "beach": (6, 55, 260, 120, 4500, 0.3, -0.3),
+                                                        "parkland": (7, 40, 120, 160, 3800, 0.16, 0.2), "styria": (12, 46, 150, 160, 5200, 0.16, -0.2), "sarthe": (8, 40, 170, 160, 3000, 0.16, 0.0)}[biome]
         x, z, off = ring(near, far, 90)
         y = rd(f, x, z)
         wet = rd((f < level + 2.5).astype(np.float32), x, z) > 0.02
@@ -591,6 +622,8 @@ def plant(tid, g, biome, road, f, x0, z0, vis, sky, fl, cr, water, rng):
     share, line, _, kinds = WOODS[biome]
     y0, y1 = float(g.h.min()), float(g.h.max())
     line, band = y0 + (y1 - y0) * line, max(40.0, (y1 - y0) * 0.15)
+    if biome in TREE_LINE:
+        line, band = y0 + TREE_LINE[biome], 130.0
     cover = np.asarray(Image.open(lib.site(tid, "cover.png")).convert("RGBA"), np.float32)[..., 0] / 255
     gz, gx = np.gradient(ndimage.gaussian_filter(f, 0.8), CELL)
     x1, z1 = g.x0 + (g.nx - 1) * g.step, g.z0 + (g.nz - 1) * g.step
@@ -614,6 +647,8 @@ def plant(tid, g, biome, road, f, x0, z0, vis, sky, fl, cr, water, rng):
         wood = smooth(-0.10, 0.14, ragged + share - 0.5 + flow_ * 0.25 - 0.05)
         wood *= 1 - smooth(-0.8, 0.8, (y - line) / band + ragged * 1.6 + (0.4 - flow_) * 0.8)
         wood *= 1 - smooth(0.85, 1.25, slope + (b_a - 0.5) * 0.4)
+        if biome in VALLEY:
+            wood *= smooth(0.05, 0.14, slope + (b_a - 0.5) * 0.12 + (noise(x / 2600, z / 2600, "a") - 0.5) * 0.10)
         mx = (g.nx - 1) - np.abs((g.nx - 1) - np.abs((x - g.x0) / g.step))
         mz = (g.nz - 1) - np.abs((g.nz - 1) - np.abs((z - g.z0) / g.step))
         here = ndimage.map_coordinates(cover, [np.clip(mz, 0, g.nz - 1), np.clip(mx, 0, g.nx - 1)], order=1)

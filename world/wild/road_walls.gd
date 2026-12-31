@@ -41,8 +41,16 @@ static func build(root: Node3D, look: RoadLook) -> void:
 	for h: String in look.place.belts:
 		s.belts.append(Color.html(h).srgb_to_linear())
 	for side: float in [1.0, -1.0]:
+		if look.circuit:
+			break
 		s.rng.seed = look.c.seed + (3 if side > 0.0 else 5)
 		s._side(side)
+	if look.circuit:  # (v8.4) set back from the road, where the physics have them
+		var q := 0
+		for f: Dictionary in look.t.fences:
+			s.rng.seed = look.c.seed + q * 7 + 3
+			s._line(Line.new(look, f), bool(f.closed))
+			q += 1
 	if not look.t.closed:
 		s._end(1, -1.0)
 		s._end(look.t.count - 2, 1.0)
@@ -68,8 +76,89 @@ func _side(side: float) -> void:
 		i = j
 
 
-func _run(e: Barriers.Edge, i: int, j: int, kind: String, fence: bool) -> void:
-	var length := e.m[j] - e.m[i]
+## (v8.4) One barrier of a real circuit, set back from the road (BuiltTrack.fences), as Barriers.Edge has the road's edge.
+class Line:
+	var side := 1.0
+	var pts := PackedVector3Array()
+	var out := PackedVector3Array()
+	var m := PackedFloat32Array()
+	var idx := PackedInt32Array()
+
+	func _init(k: RoadLook, f: Dictionary) -> void:
+		var t := k.t
+		side = f.side
+		var p: PackedFloat32Array = f.pts
+		var n := p.size() / 2
+		var i := t.wrap(int(f.from) - (0 if f.closed else roundi(TrackBuilder.FENCE_LEAD / t.seg_len)))
+		for q in n:
+			var v := Vector2(p[q * 2], p[q * 2 + 1])
+			# (the sample it belongs to: on from the last one's while that comes nearer)
+			for step in 40:
+				var u := t.wrap(i + 1)
+				if (v.x - t.px[i]) * t.tx[i] + (v.y - t.pz[i]) * t.tz[i] < t.seg_len * 0.5 or u == i:
+					break
+				i = u
+			var e := absf((v.x - t.px[i]) * t.nx[i] + (v.y - t.pz[i]) * t.nz[i]) - t.hw[i]
+			var at := k.edges.ground(i, side, e)
+			at = Vector3(v.x, at.y, v.y)
+			# (inside a tight bend the line may run back on itself)
+			if not pts.is_empty():
+				var d := at - pts[pts.size() - 1]
+				if d.x * t.tx[i] + d.z * t.tz[i] < 0.12:
+					continue
+			m.append(0.0 if pts.is_empty() else m[m.size() - 1] + pts[pts.size() - 1].distance_to(at))
+			pts.append(at)
+			idx.append(i)
+		for q in pts.size():
+			var d := pts[mini(q + 1, pts.size() - 1)] - pts[maxi(q - 1, 0)]
+			out.append(Vector3(d.z, 0.0, -d.x).normalized() * side)
+
+	func at(d: float, k: int) -> Array:
+		while k < pts.size() - 2 and m[k + 1] < d:
+			k += 1
+		var f := clampf((d - m[k]) / maxf(m[k + 1] - m[k], 1e-4), 0.0, 1.0)
+		return [pts[k].lerp(pts[k + 1], f), k, out[k].lerp(out[k + 1], f).normalized()]
+
+
+func _line(e: Line, closed: bool) -> void:
+	var n := e.pts.size() - 1
+	if n < 2:
+		return
+	var kinds := p.walls(e.side)
+	var fences := p.fenced(e.side)
+	# (its leads are of the kind of its ends)
+	var of := PackedStringArray()
+	var net := PackedByteArray()
+	var last := ""
+	for q in n + 1:
+		var w := kinds[e.idx[q]]
+		last = w if w != "" else last
+		of.append(last)
+		net.append(fences[e.idx[q]] if w != "" else 0)
+	for q in range(n, -1, -1):
+		if of[q] == "":
+			of[q] = of[mini(q + 1, n)] if of[mini(q + 1, n)] != "" else "armco"
+	var i := 0
+	while i < n:
+		var j := i
+		while j < n and of[j] == of[i] and net[j] == net[i]:
+			j += 1
+		_run(e, i, j, of[i], net[i] != 0)
+		i = j
+	if closed:
+		return
+	# an open end: tyres, bolted together, round its nose
+	for o in 2:
+		var q := 0 if o == 0 else n
+		var way := (e.pts[1] - e.pts[0] if o == 0 else e.pts[n - 1] - e.pts[n]).normalized()
+		for u in 4:
+			var at := e.pts[q] - way * (0.38 + 0.62 * (u / 2)) + e.out[q] * (0.05 + 0.62 * (u % 2))
+			at.y = k.site.height(at.x, at.z)
+			b.add("tyre_stack", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at), Color.WHITE, 0.0, rng.randf_range(0.2, 0.6))
+
+
+func _run(e: Variant, i: int, j: int, kind: String, fence: bool) -> void:
+	var length: float = e.m[j] - e.m[i]
 	var n := maxi(1, roundi(length / PIECE))
 	var q0 := i
 	var a: Vector3 = e.pts[i]
@@ -81,12 +170,12 @@ func _run(e: Barriers.Edge, i: int, j: int, kind: String, fence: bool) -> void:
 	var bare := rng.randi_range(0, 6)
 	var tone := rng.randi_range(0, 2)
 	for q in n:
-		var r := e.at(e.m[i] + length * (q + 1) / n, q0)
+		var r: Array = e.at(e.m[i] + length * (q + 1) / n, q0)
 		var at: Vector3 = r[0]
 		q0 = r[1]
 		var o: Vector3 = r[2]
 		var x := Barriers.place_piece(a, at, e.side)
-		var here := k.c.wrap(q0)
+		var here: int = e.idx[q0] if k.circuit else k.c.wrap(q0)
 		var sharp := absf(k.c.kappa[here]) > 0.012
 		var old := clampf(0.25 + rng.randf() * 0.45 + (0.2 if sharp else 0.0), 0.05, 0.95)
 		if share > 0.0 and left == 0 and bare == 0:
@@ -106,6 +195,8 @@ func _run(e: Barriers.Edge, i: int, j: int, kind: String, fence: bool) -> void:
 				b.add("armco_back" if printed else "armco_paint", x, club[(q / 2) % club.size()], 0.0, old)
 			"armco":
 				b.add("armco_back" if printed else "armco", x, Color.WHITE, 0.0, old)
+				if q % 5 == 2 and k.place.get("reflectors", false) and not printed:
+					b.add("reflector", x, Color.WHITE, 0.0, 0.1)
 			"white":
 				b.add("white_wall", x, club[0], 0.0, old * 0.6)
 			"step", "step_noise", "step_noise_b":
@@ -117,7 +208,7 @@ func _run(e: Barriers.Edge, i: int, j: int, kind: String, fence: bool) -> void:
 					b.add("noise_a" if kind == "step_noise" else "noise_b", y, [Color(0.36, 0.44, 0.42), Color(0.46, 0.47, 0.50), Color(0.40, 0.46, 0.55)][tone], 0.0, old * 0.7)
 			"concrete":
 				b.add("block_a" if q % 2 == 0 else "block_b", x, Color.WHITE, 0.0, old)
-				if not printed:
+				if not printed and (not k.circuit or sharp):
 					b.add("block_paint", x, club[(q / 2) % 2], 0.0, old)
 			"tecpro":
 				b.add("tecpro", x, [belts[1], belts[1], belts[0]][q % 3], 0.0, old)

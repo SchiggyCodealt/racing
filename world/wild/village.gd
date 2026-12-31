@@ -20,7 +20,7 @@ const SOLID_LINES: PackedStringArray = ["wall_dry", "wall_mud"]
 ## What rolls away instead of falling over, and what is thrown through the air.
 const ROLLS: PackedStringArray = ["bale_round", "bale_round2"]
 ## (v8.3) Where it is warm only one chimney in so many smokes.
-const HEARTHS := {"vineyards": 6, "bay": 6, "beach": 6, "farmland": 2, "cliffs": 3}
+const HEARTHS := {"vineyards": 6, "bay": 6, "beach": 6, "farmland": 2, "cliffs": 3, "parkland": 6, "styria": 4, "sarthe": 6}
 
 
 static func build(node: Node3D, site: Site, _c: RefCounted) -> void:

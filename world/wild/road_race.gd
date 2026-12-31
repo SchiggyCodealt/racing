@@ -10,13 +10,14 @@ const Plan = preload("res://world/wild/road_plan.gd")
 const RoadMesh = preload("res://world/real/road_mesh.gd")
 const Real = preload("res://world/real/road.gd")
 const TrackCtx = preload("res://world/track_ctx.gd")
-const CHUNK := 84  # samples a mesh
 const LAYER := 2
 const PATCH := Color(1, 1, 1, 0.0)
 const DECAL := Color(1, 1, 1, 1.0)
 const YELLOW := Color(0.70, 0.46, 0.07, 0.5)
 const BLACK := Color(0.030, 0.030, 0.031, 0.5)
 
+var chunk := 84  # samples a mesh
+var tuck := true # the road runs on under what stands at its edge
 var k: RoadLook
 var p: Plan
 var t: BuiltTrack
@@ -140,7 +141,7 @@ func _surface(root: Node3D) -> void:
 			for i in t.count:
 				setts[i] = p.town[i]
 	while i0 < c.segs:
-		var i1 := mini(i0 + CHUNK, c.segs)
+		var i1 := mini(i0 + chunk, c.segs)
 		var m := RoadMesh.new(c, line)
 		var under := RoadMesh.new(c, line)
 		var per := cols.size()
@@ -157,20 +158,21 @@ func _surface(root: Node3D) -> void:
 			var dry := Color(0.0 if p.in_tunnel[i] != 0 or Plan._hit([p.gallery] if not p.gallery.is_empty() else [], s, s, 0.0) else 1.0, 1.0, 1.0)
 			for f: Vector2 in cols:
 				m.vert(s, f.x * h + f.y, 0.0, dry, Vector2.ZERO, e)
-			for v: Vector2 in [Vector2(h + a, down), Vector2(h + a, 0.0), Vector2(h, 0.0), Vector2(-h, 0.0), Vector2(-h - a, 0.0), Vector2(-h - a, down)]:
+			for v: Vector2 in [] if not tuck else [Vector2(h + a, down), Vector2(h + a, 0.0), Vector2(h, 0.0), Vector2(-h, 0.0), Vector2(-h - a, 0.0), Vector2(-h - a, down)]:
 				under.vert(s, v.x, v.y, dry, Vector2.ZERO, e)
 		for r in i1 - i0:
 			for v in per - 1:
 				var a := r * per + v
 				m.face(a, a + per, a + 1, a + per + 1)
-			for v: int in [0, 1, 3, 4]:
+			for v: int in [0, 1, 3, 4] if tuck else []:
 				var a := r * 6 + v
 				under.face(a, a + 6, a + 1, a + 7)
 		var shadow := false   # (only a ramp throws one)
 		for r in range(i0, i1 + 1):
 			shadow = shadow or k.kick[c.wrap(r)] > 0.01
 		_add(root, m, "road", "road-surface-%d" % q, shadow)
-		_add(root, under, "road", "road-apron-%d" % q, shadow)
+		if tuck:
+			_add(root, under, "road", "road-apron-%d" % q, shadow)
 		q += 1
 		i0 = i1
 
@@ -178,7 +180,7 @@ func _surface(root: Node3D) -> void:
 # ---- patches, paint, decals --------------------------------------------------------------------------
 
 func at(s: float) -> RoadMesh:
-	return parts[clampi(int(fposmod(s, lap) / (CHUNK * t.seg_len)), 0, parts.size() - 1)]
+	return parts[clampi(int(fposmod(s, lap) / (chunk * t.seg_len)), 0, parts.size() - 1)]
 
 
 func hw(s: float) -> float:
@@ -187,7 +189,7 @@ func hw(s: float) -> float:
 
 ## A band along the road, cut where the meshes meet.
 func band(a: float, b: float, la: Variant, lb: Variant, color: Color, worn: float) -> void:
-	var step := CHUNK * t.seg_len
+	var step := chunk * t.seg_len
 	if t.closed and a < 0.0:
 		band(a + lap, minf(b, 0.0) + lap, _shift(la, -lap), _shift(lb, -lap), color, worn)
 		a = 0.0
@@ -207,7 +209,7 @@ func _shift(l: Variant, by: float) -> Variant:
 
 
 func _paint(root: Node3D) -> void:
-	var n := ceili(float(c.segs) / CHUNK)
+	var n := ceili(float(c.segs) / chunk)
 	for q in n:
 		parts.append(RoadMesh.new(c, line))
 	_patches()
@@ -255,7 +257,7 @@ func _patches() -> void:
 
 
 func _lay(s: float, l: float, la: Variant, lb: Variant, extra: Vector4) -> void:
-	var step := CHUNK * t.seg_len
+	var step := chunk * t.seg_len
 	var a := s
 	while a < s + l - 0.01:
 		var b := minf(s + l, (floorf((a + 0.01) / step) + 1.0) * step)

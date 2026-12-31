@@ -36,6 +36,7 @@ func run(t) -> bool:
 	_views(t)
 	_tracks(t)
 	_wild_roads(t)
+	_circuit_roads(t)
 	_wild_layers(t)
 	_surfaces(t)
 	# (the sound before the fleet and the threaded build: the audio thread lets go of a freed
@@ -802,8 +803,12 @@ func _views(t) -> void:
 
 func _tracks(t) -> void:
 	t.section("track meshes")
-	for id: String in ["silverstone", "spielberg", "le-mans"]: # (v8.3: the last ones without a land of their own)
-		var tr := Tracks.build(id)
+	for id: String in ["silverstone", "spielberg", "le-mans"]:
+		# (v8.4: every track has a land of its own; the older look, which is what a track without one gets, between walls)
+		var bare: Dictionary = Tracks.build(id).def.duplicate(true)
+		bare.erase("site")
+		bare.edges = "walls"
+		var tr := Tracks.build_def(bare)
 		var t0 := Time.get_ticks_msec()
 		var node := TrackMesh.build(tr)
 		var ms := Time.get_ticks_msec() - t0
@@ -879,7 +884,7 @@ func _wild_roads(t) -> void:
 	for id: String in Tracks.ids():
 		var tr := Tracks.build(id)
 		var site := Site.of(tr)
-		if site == null or site.kind != "wild":
+		if site == null or site.kind != "wild" or tr.edges != null: # (the real circuits: _circuit_roads)
 			continue
 		ids.append(id)
 		var t0 := Time.get_ticks_msec()
@@ -1020,6 +1025,59 @@ func _wild_roads(t) -> void:
 	t.check(cones_off == 0 and give_ok, "cones stand on the ground as it is drawn; cones and %d signs and posts give way and stand again after a restart" % given)
 	t.check(states_ok, "every checkpoint's lights show next, passed and idle in their own colours")
 	t.check(quality_ok, "low quality hides the small things sooner, high brings them back")
+
+
+## (v8.4) The real circuits: road and trackside, the barriers drawn where the car hits them.
+func _circuit_roads(t) -> void:
+	t.section("the real circuits: road, run-off, barriers (v8.4)")
+	RealTrack.only = PackedStringArray(["road", "trackside"])
+	for id: String in ["silverstone", "spielberg", "le-mans"]:
+		var tr := Tracks.build(id)
+		var site := Site.of(tr)
+		var t0 := Time.get_ticks_msec()
+		var node := TrackMesh.build(tr)
+		var ms := Time.get_ticks_msec() - t0
+		var road: Node3D = node.get_node_or_null(^"road")
+		var gone := PackedStringArray()
+		for w: String in ["road-surface-0", "road-paint-0", "kerb*", "run-off-0", "barriers-*-0", "things", "checkpoint-light-%d-l" % (tr.cp_samples.size() - 1)]:
+			if road == null or road.find_child(w, false, false) == null:
+				gone.append(w)
+		t.check(gone.is_empty() and node.get_node_or_null(^"trackside") != null and ms < 8000, "%s: surface, paint, kerbs, run-off, barriers, lights in %d ms %s" % [id, ms, "" if gone.is_empty() else "missing: " + str(gone)])
+		if road == null:
+			node.free()
+			continue
+		var cells := {}
+		for n in road.get_children():
+			if String(n.name).begins_with("barriers-") and n is MultiMeshInstance3D:
+				var buf: PackedFloat32Array = n.multimesh.buffer
+				for q in buf.size() / 16:
+					var c := Vector2(buf[q * 16 + 3], buf[q * 16 + 11])
+					(cells.get_or_add(Vector2i(floori(c.x / 4.0), floori(c.y / 4.0)), []) as Array).append(c)
+		var points := 0
+		var seen := 0
+		for i in range(0, tr.count, 3):
+			for o in 2:
+				var w: float = tr.edges.wall[i * 2 + o]
+				if w < 0.0:
+					continue
+				points += 1
+				var e: float = (tr.hw[i] + w) * (1.0 if o == 0 else -1.0)
+				var p := Vector2(tr.px[i] + tr.nx[i] * e, tr.pz[i] + tr.nz[i] * e)
+				var best := INF
+				for cx in [-1, 0, 1]:
+					for cz in [-1, 0, 1]:
+						for c: Vector2 in cells.get(Vector2i(floori(p.x / 4.0) + cx, floori(p.y / 4.0) + cz), []):
+							best = minf(best, c.distance_to(p))
+				seen += int(best < 1.5)
+		# (the rest: far inside tight bends, where the line of points at one distance from the road folds over itself)
+		t.check(points > 1000 and seen >= 0.97 * points, "%s: a barrier is drawn at %d of the %d places where the car hits one" % [id, seen, points])
+		var things: Node3D = road.get_node(^"things")
+		var on := 0
+		for q in things.count():
+			on += int(things._r[q] > 0.0 and float(site.near(things._p[q].x, things._p[q].z, 25.0).d) < 0.35)
+		t.check(on == 0, "%s: none of the %d boards and posts stands on the road" % [id, things.count()])
+		node.free()
+	RealTrack.only = PackedStringArray()
 
 
 ## (v8.2) A whole world of each kind of land: every layer is there, with its nodes, and knows the quality levels.

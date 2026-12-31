@@ -26,7 +26,10 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var n := Vector2(site.nx, site.nz)
 	var biome := String(site.info.get("biome", "alpine"))
 	look.sea = Sea.of(site)
-	look.lots = _lots(site)
+	look.lots = _fields(site)
+	look.fields = look.lots != null
+	if look.lots == null:
+		look.lots = _lots(site)
 	look.heights = _tex(site.nx, site.nz, Image.FORMAT_RF, site.h.to_byte_array())
 	look.cover = load(site.path("cover.png"))
 	var mat := _here(material(site, "land", look), site, look)
@@ -105,7 +108,9 @@ static func _here(m: ShaderMaterial, site: Site, look: Dictionary) -> ShaderMate
 		m.set_shader_parameter("fields", Vector4(f.x, f.y * (1.0 if Biomes.of(String(site.info.biome)).has("streets") else 0.6), f.z, f.w))
 	if look.lots != null:
 		m.set_shader_parameter("lots", look.lots)
-		m.set_shader_parameter("has_lots", 1.0)
+		m.set_shader_parameter("has_lots", 2.0 if look.get("fields", false) else 1.0)
+	if look.get("fields", false): # (the real fields are on the map: no patchwork there)
+		m.set_shader_parameter("fields", Vector4.ZERO)
 	return m
 
 
@@ -120,6 +125,14 @@ static func material(site: Site, shader: String, look: Dictionary) -> ShaderMate
 	if not (look.sea as Dictionary).is_empty():
 		Biomes.apply_shore(m, String(site.info.get("biome", "alpine")), float(look.sea.level))
 	return m
+
+
+## (v8.4) land_fields.bin (tools/land/nature.py): the fields, meadows, car parks, old runways and service roads of a real place; null where there is none.
+static func _fields(site: Site) -> ImageTexture:
+	var f := FileAccess.get_file_as_bytes(site.path("land_fields.bin"))
+	if f.is_empty() or f.decode_u32(0) != site.nx or f.decode_u32(4) != site.nz:
+		return null
+	return _tex(site.nx, site.nz, Image.FORMAT_RGBA8, f.slice(8).decompress(site.nx * site.nz * 4, FileAccess.COMPRESSION_DEFLATE))
 
 
 ## (v8.3) land_lots.bin: m into a lot, paving; null where the place has none.

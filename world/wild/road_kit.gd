@@ -34,7 +34,7 @@ const BOARDS := {"orsa": Vector2(0, 0), "nova": Vector2(4, 0), "soleada": Vector
 const FAR := {"reflector": 130.0, "delineator": 190.0, "snow_pole": 260.0, "stake": 170.0, "tape": 230.0, "net": 230.0, "firepoint": 170.0, "bolt": 60.0,
 	"flag": 420.0, "cp_stand": 480.0, "sign_low": 380.0, "sign_tri": 420.0, "sign": 460.0, "chevron": 380.0, "sign_wide": 320.0, "tent": 520.0, "banner_frame": 300.0, "banner": 460.0,
 	"bag": 160.0, "strap": 200.0, "blower": 220.0, "clock": 320.0, "wood_post": 420.0, "cone": 220.0, "pebble_a": 110.0, "pebble_b": 110.0, "pebble_c": 110.0, "pebble_d": 90.0, "sleeper": 200.0, "bale": 320.0, "tyre_stack": 320.0,
-	"white_post": 260.0, "festoon": 260.0, "led_tube": 320.0, "extinguishers": 160.0, "fan": 220.0, "small_sign": 300.0, "marshal": 420.0, "camera": 420.0, "fence_post": 420.0, "oval_post": 520.0}
+	"white_post": 260.0, "festoon": 260.0, "led_tube": 320.0, "extinguishers": 160.0, "corner_board": 620.0, "light_panel": 420.0, "fan": 220.0, "small_sign": 300.0, "marshal": 420.0, "camera": 420.0, "fence_post": 420.0, "oval_post": 520.0}
 const SHADE := 100.0 # m: how far away barriers and the like still throw a shadow on the walled tracks
 const NO_SHADOW := ["festoon", "led_tube", "small_sign", "extinguishers", "fence_net", "oval_net", "lantern", "reflector", "tape", "net", "pebble_a", "pebble_b", "pebble_c", "pebble_d", "banner", "block_paint"]
 const LOW := 760.0 # barriers of the walled tracks: a metre high, less than a pixel beyond
@@ -80,6 +80,37 @@ func _load() -> void:
 			if n is MeshInstance3D:
 				_dress(String(n.name), n.mesh)
 		root.free()
+	if look.circuit:
+		_corner_board()
+
+
+## (v8.4) A corner's name on two posts, 4.4 x 0.62 m, over the barrier it stands behind: a cell of wr_circuit 2 wide, half a one high.
+func _corner_board() -> void:
+	var st := SurfaceTool.new()
+	var m := ArrayMesh.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.BACK)
+	for q: int in [0, 1, 2, 0, 2, 3]:
+		var v: Vector2 = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)][q]
+		st.set_uv(Vector2(v.x * 2.0, v.y * 0.5))
+		st.add_vertex(Vector3((v.x - 0.5) * 4.4, 2.42 - v.y * 0.62, 0.0))
+	st.commit(m)
+	m.surface_set_material(0, mat("names"))
+	var b := SurfaceTool.new()
+	b.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x: float in [-1.7, 1.7]:
+		for f in 4:
+			var a := f * PI / 2.0
+			var z := Vector3(sin(a), 0.0, cos(a))
+			var r := Vector3(cos(a), 0.0, -sin(a))
+			b.set_normal(z)
+			for q: int in [0, 1, 2, 0, 2, 3]:
+				var v: Vector2 = [Vector2(-1, 1), Vector2(1, 1), Vector2(1, 0), Vector2(-1, 0)][q]
+				b.set_uv(Vector2(0.02, 0.9))
+				b.add_vertex(Vector3(x, -0.4 + v.y * 2.75, -0.06) + (z + r * v.x) * 0.04)
+	b.commit(m)
+	m.surface_set_material(1, mat("thin"))
+	_meshes["corner_board"] = m
 
 
 ## The mesh in this place's materials (a copy: the next place has others).
@@ -120,7 +151,7 @@ func mat(which: String) -> ShaderMaterial:
 			m.set_shader_parameter("sign_tex", load(TEX + "wr_signs/map.webp"))
 		"board", "names":
 			m.shader = load("res://world/wild/shaders/road_sign.gdshader")
-			m.set_shader_parameter("sign_tex", load(TEX + "wr_%s/albedo.jpg" % ("boards" if which == "board" else "names")))
+			m.set_shader_parameter("sign_tex", load(TEX + "wr_%s/albedo.jpg" % ("boards" if which == "board" else ("circuit" if look.circuit else "names"))))
 			m.set_shader_parameter("glow", float(place.get("board_glow", 0.0)))
 		"light":
 			m.shader = load("res://world/wild/shaders/road_lamp.gdshader")

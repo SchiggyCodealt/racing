@@ -7,15 +7,25 @@ const Stands = preload("res://world/wild/town_stands.gd")
 const Crowd = preload("res://world/real/life_crowd.gd")
 const Folk = preload("res://world/wild/life_folk.gd")
 const MOST := 19000
+const MOST_REAL := 24000
 
 
 static func build(root: Node3D, site: Site, d: Dictionary, lights: Kit.Lights) -> int:
 	var seats := Stands.seats(d)
+	for r: Array in d.get("rows", []):   # (v8.4) [x, y, z, x, z, yaw]: a row of seats from one end to the other (tools/land/town_real.py)
+		var a := Vector3(r[0], r[1], r[2])
+		var b := Vector3(r[3], r[1], r[4])
+		var n := int(a.distance_to(b) / 0.52)
+		var turn := Basis(Vector3.UP, float(r[5]))
+		for i in n:
+			seats.append(Transform3D(turn, a.lerp(b, (i + 0.5) / n)))
 	if seats.is_empty() and d.get("people", []).is_empty():
 		return 0
 	var f := Folk.new()
 	f.crowd = Crowd.new(Folk.DIR)
 	f.crowd.name = "crowd"
+	if d.has("rows"):                                       # (v8.4) the real circuits: stands all round the lap
+		f.crowd.area = 210.0
 	f.site = site
 	f.rng.seed = 311
 	f.kit = Crowd.kit(Folk.DIR)
@@ -23,8 +33,8 @@ static func build(root: Node3D, site: Site, d: Dictionary, lights: Kit.Lights) -
 		f.looks[f.kit.looks[i]] = i
 	for i in (f.kit.clips as Array).size():
 		f.clips[f.kit.clips[i]] = i
-	f.set_name = "cool" if d.light == "night" or site.info.get("biome", "") in ["speedway", "farmland", "cliffs"] else "warm"
-	var share := minf(0.86, float(MOST) / maxf(1.0, seats.size()))
+	f.set_name = "cool" if d.light == "night" or site.info.get("biome", "") in ["speedway", "farmland", "cliffs", "sarthe"] else "warm"
+	var share := minf(0.86, float(MOST_REAL if d.has("rows") else MOST) / maxf(1.0, seats.size()))
 	var c: Dictionary = f.clips
 	var rest := [c.sit, c.sit, c.sit_lean, c.sit_lean, c.sit_folded, c.sit]
 	var ups := [c.sit_clap, c.sit_clap, c.sit_cheer, c.sit_cheer, c.sit_wave, c.sit_film]

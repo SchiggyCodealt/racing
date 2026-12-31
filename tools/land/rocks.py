@@ -30,6 +30,7 @@ STYLES = {
     "speedway": dict(steep=(1.0, 1.25), beds=0.0, out=1.2), "quarry": dict(steep=(0.75, 1.05), beds=3.4, out=1.5),
     "bay": dict(steep=(0.85, 1.1), beds=0.0, out=2.2), "cliffs": dict(steep=(0.80, 1.05), beds=2.6, out=3.0, fine=230),
     "beach": dict(steep=(0.9, 1.15), beds=2.0, out=1.5), "city": dict(steep=(1.1, 1.4), beds=0.0, out=1.0),
+    "parkland": dict(steep=(1.1, 1.4), beds=1.4, out=1.0), "styria": dict(steep=(0.95, 1.25), beds=0.0, out=1.8), "sarthe": dict(steep=(1.1, 1.4), beds=1.4, out=1.0),
 }
 BLOCK = 96.0
 

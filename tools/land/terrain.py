@@ -359,12 +359,12 @@ def bed(h, r, level, half, dry):
     return np.where((out >= 0) & (out < 45), np.maximum(h, level + 0.7 * smoothstep(-0.5, 5, out) - 0.02 * np.maximum(out - 20, 0)), np.where(out < 0, low, h))
 
 
-def fit(road, g, h, q, rim=5.7, reach=22.0, rounds=90, free=None):
-    """Bends h so that it meets the road's edges; the change dies away over about `reach` m (a screened membrane: smooth everywhere)."""
+def fit(road, g, h, q, rim=5.7, reach=22.0, rounds=90, free=None, drop=(0.30, 0.25)):
+    """Bends h so that it meets the road's edges (drop: m under them, under the road and beside it); the change dies away over about `reach` m (a screened membrane: smooth everywhere)."""
     i, f, j, d = q["i"], q["f"], q["j"], q["d"]
     hw = road.at(road.hw, i, f, j)
     lat = np.clip(q["lat"], -hw, hw)
-    want = road.at(road.py, i, f, j) - lat * np.tan(road.at(road.bank, i, f, j)) - np.where(d < 0, 0.30, 0.25)
+    want = road.at(road.py, i, f, j) - lat * np.tan(road.at(road.bank, i, f, j)) - np.where(d < 0, *drop)
     fixed = d < rim if free is None else (d < rim) & ~free  # (free: under a bridge)
     c = np.where(fixed, want - h, 0.0)
     goal = c.copy()

@@ -7,6 +7,7 @@
 ##   town_harbour.gd   boats, jetties, breakwater, church, hotel, promenade, the pier
 ##   town_fair.gd      the rides; town_moves.gd turns them, and has the traffic and the trains
 ##   town_life.gd      the people on the stands and in the pits
+##   town_built.gd     (v8.4) the real circuits' buildings, baked from their real outlines (built.bin)
 ## "light" (day | dusk | night) says whether windows, lamps and signs shine.
 extends RefCounted
 
@@ -19,6 +20,7 @@ const Harbour = preload("res://world/wild/town_harbour.gd")
 const Fair = preload("res://world/wild/town_fair.gd")
 const Moves = preload("res://world/wild/town_moves.gd")
 const Life = preload("res://world/wild/town_life.gd")
+const Built = preload("res://world/wild/town_built.gd")
 
 
 static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
@@ -37,6 +39,10 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var t := Time.get_ticks_msec()
 	stats.merge(Stands.build(root, d, light))
 	clock.call("stands", t)
+	if FileAccess.file_exists(site.path("built.json")):
+		t = Time.get_ticks_msec()
+		stats.merge(Built.build(root, site, light))
+		clock.call("built", t)
 	t = Time.get_ticks_msec()
 	stats.merge(City.houses(root, site, light))
 	clock.call("houses", t)
@@ -96,7 +102,10 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 				if mi != null:
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for n in root.get_children():
-		if n is GeometryInstance3D and (String(n.name).begins_with("lamp_posts") or String(n.name).begins_with("prom_")):
+		if n is GeometryInstance3D and (String(n.name).begins_with("many_") or String(n.name).begins_with("built_")):   # (v8.4)
+			if n.has_meta("reach"):
+				n.visibility_range_end = float(n.get_meta("reach")) * lerpf(0.45, 1.0, share)
+		elif n is GeometryInstance3D and (String(n.name).begins_with("lamp_posts") or String(n.name).begins_with("prom_")):
 			if not n.has_meta("reach"):
 				n.set_meta("reach", n.visibility_range_end)
 			n.visibility_range_end = float(n.get_meta("reach")) * lerpf(0.4, 1.0, share)

@@ -35,6 +35,7 @@ static var always := -1.0
 
 var dir := DIR
 var reach := 0.0                   # m: beyond this nobody is drawn (0: everybody)
+var area := AREA                   # (v8.4) m: how much town one far MultiMesh takes; a circuit with its stands far apart takes more
 var mats := {}
 var rows := PackedFloat32Array()   # 16 numbers a person, as MultiMesh.buffer has them
 var who := PackedByteArray()       # the look
@@ -248,7 +249,7 @@ func _sort() -> void:
 		if not by.has(who[i]):
 			by[who[i]] = PackedFloat32Array()
 		by[who[i]].append_array(r)  # (no `as`: that would append to a copy)
-		var a := Vector2i(floori(p.x / AREA), floori(p.z / AREA))
+		var a := Vector2i(floori(p.x / area), floori(p.z / area))
 		if not far.has(a):
 			far[a] = PackedFloat32Array()
 		far[a].append_array(r)
@@ -266,7 +267,7 @@ func _sort() -> void:
 		_fill(mi.multimesh, far[a])
 		if reach > 0.0:
 			mi.multimesh.custom_aabb = mi.multimesh.custom_aabb.grow(WAY)
-			mi.visibility_range_end = reach + AREA * 0.5
+			mi.visibility_range_end = reach + area * 0.5
 		mi.material_override = mats.far
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)

@@ -15,12 +15,15 @@
 ##   k.place                        PLACES entry: colours, paint, barriers, signs
 ## (v8.3) The walled tracks (k.walled: barriers at both edges all the way) are drawn by road_race.gd and what it calls, from their
 ## rows in WALLED and k.plan (road_plan.gd: kerbs, kinds of barrier, bridges, the tunnel, lamps ...).
+## (v8.4) So are the real circuits (k.circuit: BuiltTrack.edges), whose barriers stand back from the road: k.edges (road_edges.gd) says
+## what lies between; their roads are road_circuit.gd's.
 extends RefCounted
 
 const Self = preload("res://world/wild/road_look.gd")
 const TrackCtx = preload("res://world/track_ctx.gd")
 const Plan = preload("res://world/wild/road_plan.gd")
 const VNoise = preload("res://world/noise.gd")
+const RoadEdges = preload("res://world/wild/road_edges.gd")
 const Biomes = preload("res://world/wild/land_biomes.gd")
 const KINDS := {"shoulder": 1, "dirt": 0, "gravel": 1, "sand": 2, "snow": 3, "ice": 4, "mud": 5}
 const MAPS: PackedStringArray = ["wr_dirt", "wr_gravel", "wr_sand", "wr_snow", "wr_ice", "wr_mud"]
@@ -105,6 +108,20 @@ const WALLED := {
 		"walls": {"base": ["step", "step_noise", "step", "step_noise_b", "step"], "outside": "step", "bridge": "step", "fence": []}, "club": ["#1f5fa8", "#dedfda"], "belts": ["#c01c1c", "#dedfda"],
 		"lamps": {"piece": "mast", "every": 34.0, "side": "turns", "out": 1.25, "high": 9.75, "reach": 2.7, "power": 520.0, "color": "#ffdcae", "cone": 1.0, "light": 160.0, "range": 27.0},
 		"tunnel": 300.0, "flyovers": 2, "footbridges": 1, "bridge": "steel", "row": 5, "boards": 5.0, "banner": 0.0, "gantry": "#5b6068", "gantries": 4, "lamp_glow": 16.0, "board_glow": 0.55},
+	# (v8.4) the real circuits: see road_circuit.gd, road_plan.gd _set_back()
+	"parkland": {"dirt": "#7a6a4f", "gravel": "#a5967a", "paved": "#8b8984", "tone": "#4c4b4a", "paint": "#ecece8", "dust": ["#5f5c52", 0.03], "rubber": 1.7, "groove": 7.0, "aged": 0.12,
+		"centre": [0.0, 12.0, 0.0, 0.0], "edge": [0.10, 0.075], "kerb_sets": [["#1f55a8", "#e9e9e6"], ["#b8201f", "#e9e9e6"]], "stripe": 1.9, "kerb_back": "#3b6a4c", "back_wide": 1.1, "band_a": "#2b5da6", "band_b": "#c9ccca", "bands": [1.9, 2.6], "apron": 0.35, "dirty": 0.35, "rust": 0.05,
+		"walls": {"base": ["armco"], "near": ["armco", "concrete"], "outside": "tyres", "start": "concrete", "fence": ["start", "tyres", "folk"]}, "club": ["#1f55a8", "#e4e4e0"], "belts": ["#1f55a8", "#e4e4e0"],
+		"row": 0, "names": 0, "boards": 5.0, "banner": 0.30, "gantry": "#23262b"},
+	"styria": {"dirt": "#6f6148", "gravel": "#9c9484", "paved": "#868582", "tone": "#4e4d4c", "paint": "#ecece8", "dust": ["#5f5c52", 0.03], "rubber": 1.5, "groove": 6.0, "aged": 0.16,
+		"centre": [0.0, 12.0, 0.0, 0.0], "edge": [0.10, 0.075], "kerb_sets": [["#c0211f", "#ecebe6"]], "stripe": 2.1, "kerb_back": "#2f7d45", "back_wide": 1.5, "band_a": "#a32626", "band_b": "#d3d1ca", "bands": [2.2, 3.0], "apron": 0.35, "dirty": 0.35, "rust": 0.05,
+		"walls": {"base": ["armco"], "near": ["armco"], "outside": "tyres", "start": "concrete", "fence": ["start", "tyres", "folk"]}, "club": ["#c0211f", "#e4e4e0"], "belts": ["#c0211f", "#e4e4e0"],
+		"row": 1, "names": 1, "boards": 5.0, "banner": 0.30, "gantry": "#23262b"},
+	"sarthe": {"dirt": "#7c6a4c", "gravel": "#a8926c", "paved": "#878379", "tone": "#6b6862", "paint": "#e2e0d6", "dust": ["#7d725c", 0.10], "rubber": 0.9, "groove": 6.0, "aged": 0.72,
+		"fresh": {"tone": "#4a4b4d", "rubber": 1.5, "aged": 0.12, "dust": ["#5f5c52", 0.03]}, "public": [[0.143, 0.820]],
+		"centre": [3.0, 13.0, 0.07, 0.0], "edge": [0.10, 0.075], "kerb_sets": [["#b8201f", "#e6e4dc"], ["#dba91b", "#1f4f9c"]], "stripe": 1.8, "kerb_back": "#4a7350", "back_wide": 1.0, "band_a": "#1f4f9c", "band_b": "#dba91b", "bands": [1.6, 2.6], "apron": 0.35, "dirty": 0.6, "rust": 0.14, "reflectors": true,
+		"walls": {"base": ["armco"], "near": ["armco"], "outside": "tyres", "start": "concrete", "ranges": [[0.822, 0.97, "concrete"]], "fence": ["start", "tyres", "concrete", "folk"]}, "club": ["#1f4f9c", "#e4e4e0"], "belts": ["#dba91b", "#1f4f9c"],
+		"row": 2, "names": 2, "boards": 2.2, "banner": 0.12, "gantry": "#23262b", "board_glow": 0.10, "lamp_glow": 3.0},
 }
 
 static var _cache := {}
@@ -112,6 +129,9 @@ static var _lock := Mutex.new()
 
 ## barriers at both edges all the way; what lies where on such a track
 var walled := false
+## (v8.4) a real circuit with run-off; `walled` too, as it is drawn by the same builders
+var circuit := false
+var edges: RoadEdges
 var plan: Plan
 var c: TrackCtx
 var site: Site
@@ -159,16 +179,22 @@ func _make(p_site: Site, p_c: TrackCtx) -> void:
 	c = p_c
 	t = c.track
 	n = t.count
-	walled = not t.open_edges
+	circuit = t.edges != null
+	walled = circuit or not t.open_edges
 	place = WALLED.get(t.theme, WALLED.farmland) if walled else PLACES.get(t.theme, PLACES.alpine)
 	sl = maxf(1.0, roundf(n * t.seg_len / 240.0)) * 240.0 / n if t.closed else t.seg_len
 	slots = Surfaces.slots(t)
 	_shares()
 	_line()
 	_ridges()
-	_verge()
+	if circuit:
+		edges = RoadEdges.new(self)
+	else:
+		_verge()
 	if walled:
 		plan = Plan.new(self)
+	if circuit:
+		edges.corners(plan.corners)
 
 
 ## The surface in slot k (0, 1): its name, "" when the track has none.
@@ -426,6 +452,8 @@ func edge(i: int, s: float, e: float) -> Vector3:
 	var z := t.pz[i] + t.nz[i] * s * (t.hw[i] + e)
 	if e <= 0.0:
 		return Vector3(x, c.surf_y(i, s * (t.hw[i] + e)), z)
+	if circuit:
+		return edges.ground(i, s, e)
 	var m := COLS.size()
 	var f: float = ext_l[i] if s > 0.0 else ext_r[i]
 	var y := y_l if s > 0.0 else y_r

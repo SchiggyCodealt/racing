@@ -54,7 +54,7 @@ jobs:
         include:
           - { name: "sim 1", files: "sim", part: "1/2" }
           - { name: "sim 2", files: "sim", part: "2/2" }
-          - { name: "screens and world", files: "ui menu race_ui world places air offroad", part: "" }
+          - { name: "screens and world", files: "ui menu race_ui world places air offroad circuits", part: "" }
           - { name: "game and AI", files: "game ai", part: "" }
     name: godot-tests (${{ matrix.name }})
     env:

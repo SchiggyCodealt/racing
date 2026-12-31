@@ -169,9 +169,9 @@ func _open_edges() -> void:
 	var open_ids := PackedStringArray()
 	var match_loose := true
 	for tr in tracks:
-		if tr.open_edges:
+		if tr.open_edges and tr.edges == null: # (a real circuit's run-off: tests/test_circuits.gd)
 			open_ids.append(tr.id)
-		match_loose = match_loose and tr.open_edges == tr.has_surfaces()
+		match_loose = match_loose and tr.open_edges == (tr.has_surfaces() or tr.edges != null)
 	t.check(match_loose and open_ids.size() == 11,
 		"every track with loose surfaces has open edges, the all-asphalt ones their walls (%d: %s)" % [open_ids.size(), ", ".join(open_ids)])
 	var pine := by_id("pine-ridge")
@@ -575,7 +575,7 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		if same != V65_KEPT.has(id) or V65_KEPT.has(id) == V66_REWORKED.has(id):
 			kept_bad.append(id)
 	t.check(kept_bad.is_empty() and V65_KEPT.size() + V66_REWORKED.size() + V623_STAGES.size() + V628_CIRCUITS.size() + V633_LE_MANS.size() == ids.size(),
-		"the %d tracks neither v6.6 nor v8.2 and v8.3 reworked are bit for bit as in v6.5 (their tracks.json text); those of v6.6 (%s) are not%s" % [
+		"the %d tracks neither v6.6 nor v8.2 to v8.4 reworked are bit for bit as in v6.5 (their tracks.json text); those of v6.6 (%s) are not%s" % [
 			_not_rebuilt(V65_KEPT.keys()).size(), ", ".join(_not_rebuilt(V66_REWORKED.keys())), "" if kept_bad.is_empty() else ": wrong " + ", ".join(kept_bad)])
 	# signatures: the kept ones unchanged (the browser's layouts = v6.2's), the reworked ones new
 	# (neither v6.5's nor v6.2's, so what was made on the old versions stops counting), v6.4's as made
@@ -585,7 +585,7 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		var legacy: String = Tracks.legacy_signature(id)
 		var ok: bool = Tracks.signature(id) == String(SIGS.get(id, "?")) and tr.signature() == Tracks.signature(id) and (legacy == "") == (V64_TRACKS.has(id) or V623_STAGES.has(id) or V628_CIRCUITS.has(id) or V633_LE_MANS.has(id))
 		if _anew(id): # (v8.2, v8.3: another road than v8.1's, on its land)
-			ok = Tracks.signature(id) != String(SIGS[id]) and Tracks.signature(id).contains("|land") == tr.has_surfaces() and tr.signature() == Tracks.signature(id) and \
+			ok = Tracks.signature(id) != String(SIGS[id]) and Tracks.signature(id).contains("|land") == (tr.has_surfaces() or tr.edges != null) and tr.signature() == Tracks.signature(id) and \
 				tr.layout_signature() != legacy and (legacy == "" or Tracks.build_web(id).layout_signature() == legacy)
 		elif V66_REWORKED.has(id):
 			ok = ok and tr.layout_signature() != legacy and tr.signature() != String(V65_SIGS[id]) and \
@@ -595,7 +595,7 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		if not ok:
 			bad_sigs.append("%s %s" % [id, Tracks.signature(id)])
 	t.check(bad_sigs.is_empty() and SIGS.size() == ids.size(),
-		"track signatures: the kept tracks' unchanged (layouts = v6.2's), the reworked ones' new (not v6.5's or v6.2's; the browser's layout still built for the parity checks), the 3 circuits of v6.28 and Le Mans (v6.33) as made, the %d of v8.2 and v8.3 new, those with loose ground with their land%s" % [
+		"track signatures: the kept tracks' unchanged (layouts = v6.2's), the reworked ones' new (not v6.5's or v6.2's; the browser's layout still built for the parity checks), Monaco's as made, the %d of v8.2 to v8.4 new, those with loose ground or run-off with their land%s" % [
 			ids.size() - _not_rebuilt(ids).size(),
 			"" if bad_sigs.is_empty() else ": wrong " + ", ".join(bad_sigs)])
 	# medal times: the kept tracks' unchanged (data/medals.json), the reworked and v6.4 ones for every car
@@ -692,12 +692,12 @@ func _v66_corners() -> void:
 	t.check(ok, "the reworked tracks' corners are more forgiving and keep their hairpins and surfaces: %s" % "; ".join(lines))
 
 
-## Did v8.2 or v8.3 lay track `id` out anew (all invented ones; Monaco's is the real road)?
+## Did v8.2 to v8.4 lay track `id` out anew (all but Monaco, whose real road came with v8.0)?
 static func _anew(id: String) -> bool:
-	return Tracks.rebuilt(id) and not V628_CIRCUITS.has(id)
+	return Tracks.rebuilt(id) and id != "monaco"
 
 
-## Those of `ids` whose road v8.2 and v8.3 left alone.
+## Those of `ids` whose road v8.2 to v8.4 left alone.
 static func _not_rebuilt(ids: Array) -> Array:
 	return ids.filter(func(id: String) -> bool: return not _anew(id))
 
@@ -922,18 +922,18 @@ func _rally_stages() -> void:
 	var gp_lines: PackedStringArray = []
 	for gp: Array in [["monaco", 3337.0, "riviera", 5], ["silverstone", 5891.0, "parkland", 3], ["spielberg", 4318.0, "styria", 3]]:
 		var tr: BuiltTrack = by_id(String(gp[0]))
-		gp_ok = gp_ok and tr.closed and tr.laps == 2 and Surfaces.summary(tr) == "Asphalt" and not tr.open_edges and tr.theme == String(gp[2]) and \
+		gp_ok = gp_ok and tr.closed and tr.laps == 2 and Surfaces.summary(tr) == "Asphalt" and tr.open_edges == (tr.edges != null) and tr.theme == String(gp[2]) and \
 			not themes.has(tr.theme) and int(tr.def.difficulty) == int(gp[3]) and absf(tr.length / float(gp[1]) - 1.0) < 0.02
 		themes[tr.theme] = true
 		gp_lines.append("%s %.2f km (real %.2f)" % [tr.name, tr.length / 1000.0, float(gp[1]) / 1000.0])
-	t.check(gp_ok, "tracks 20-22 are the grand-prix circuits (v6.28): asphalt with walls, two laps, a theme each, at their real length: %s" % "; ".join(gp_lines))
-	# v6.33: Le Mans after them, the 24-hour circuit: one lap of its real 13.626 km (within 1 %), asphalt with
-	# walls, 14 m wide, a theme of its own; a lap is longer than the Grand Marathon (the longest sprint)
+	t.check(gp_ok, "tracks 20-22 are the grand-prix circuits (v6.28): asphalt, Monaco with walls, the others with run-off (v8.4), two laps, a theme each, at their real length: %s" % "; ".join(gp_lines))
+	# v6.33: Le Mans after them, the 24-hour circuit: one lap of its real 13.626 km (within 1 %), asphalt,
+	# 15 m wide at the start (v8.4), a theme of its own; a lap is longer than the Grand Marathon (the longest sprint)
 	var lm: BuiltTrack = by_id("le-mans")
-	var lm_ok: bool = Tracks.index_of("le-mans") == 22 and lm.closed and lm.laps == 1 and Surfaces.summary(lm) == "Asphalt" and not lm.open_edges and \
+	var lm_ok: bool = Tracks.index_of("le-mans") == 22 and lm.closed and lm.laps == 1 and Surfaces.summary(lm) == "Asphalt" and lm.open_edges == (lm.edges != null) and \
 		lm.theme == "sarthe" and not themes.has(lm.theme) and int(lm.def.difficulty) == 3 and absf(lm.length / 13626.0 - 1.0) < 0.01 and \
-		absf(2.0 * lm.hw[lm.start_idx] - 14.0) < 0.01 and lm.race_length() > by_id("grand-marathon").race_length() and lm.cp_samples.size() >= 30
-	t.check(lm_ok, "track 23 is Le Mans (v6.33): one lap of %.3f km (the real circuit 13.626), asphalt with walls, 14 m wide, theme sarthe, %d checkpoints" % [lm.length / 1000.0, lm.cp_samples.size()])
+		absf(2.0 * lm.hw[lm.start_idx] - 15.0) < 0.01 and lm.race_length() > by_id("grand-marathon").race_length() and lm.cp_samples.size() >= 30
+	t.check(lm_ok, "track 23 is Le Mans (v6.33): one lap of %.3f km (the real circuit 13.626), asphalt, run-off beside it (v8.4), 15 m wide at the start, theme sarthe, %d checkpoints" % [lm.length / 1000.0, lm.cp_samples.size()])
 
 	# the medal runs: every car finishes every stage; on the ice the fastest run of most cars is a
 	# clean one (leaning on the snow banks does not pay: the ice's wall factor)
@@ -1055,7 +1055,7 @@ func _surfaces() -> void:
 		var summary: String = Surfaces.summary(tr)
 		var legacy: String = Tracks.legacy_signature(tr.id)
 		var sig_ok: bool = ((tr.layout_signature() == legacy) != (V66_REWORKED.has(tr.id) or _anew(tr.id)) or (legacy == "" and (V64_TRACKS.has(tr.id) or V623_STAGES.has(tr.id) or V628_CIRCUITS.has(tr.id) or V633_LE_MANS.has(tr.id)))) and \
-			(tr.signature() == tr.layout_signature()) == (not tr.has_surfaces()) and Tracks.signature(tr.id) == tr.signature()
+			(tr.signature() == tr.layout_signature()) == (not tr.has_surfaces() and tr.edges == null) and Tracks.signature(tr.id) == tr.signature()
 		ok = ok and summary == String(want.get(tr.id, "Asphalt")) and sig_ok
 		if tr.has_surfaces():
 			var n: int = tr.N if tr.closed else tr.count

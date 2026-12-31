@@ -4,8 +4,9 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-30 (v8.3.0: release 2b of the 3D redesign, the 8 invented tracks with walls all the way on new roads in real land; see
-[The 3D redesign](#the-3d-redesign-v800-on). Next, without asking: release 3, Silverstone, Spielberg and Le Mans (docs/3d-circuits.md).
+_Last updated: 2026-12-31 (v8.4.0: release 3 of the 3D redesign, the last: Silverstone, Spielberg and Le Mans on their real roads in real land, with
+real run-off instead of walls; see [The 3D redesign](#the-3d-redesign-v800-on). All 23 tracks and nine cars have the new look; nothing else is asked for.
+v8.3.0: release 2b, the 8 invented tracks with walls all the way on new roads in real land.
 v8.2.0: release 2a, the 11 tracks with loose ground on new roads in real land, with the off-road rules.
 v8.1.0: release 1, all nine cars with new bodies, cockpits, three cameras and new upgrade pieces, and the new Monaco.
 v8.0.0: a sample on a branch, Monaco and the Racer.
@@ -145,7 +146,7 @@ contracts and who owns which file, is [docs/3d-redesign.md](docs/3d-redesign.md)
 - Changed tracks start fresh and pay again; money, cars and open tracks stay. Download up to about 400 MB.
 - **Order since 2026-12-29**: the sample (v8.0.0, done); **release 1, the cars** (v8.1.0, done; the new Monaco goes with it); **release 2a**, the 11
   tracks with loose ground reshaped, with the off-road rules above, life and weather there (v8.2.0, done); **release 2b**, the other 8 invented tracks ("same
-  idea, better road"; v8.3.0, done); **release 3**, Silverstone, Spielberg, Le Mans. Each goes to `main` with a Windows zip. The owner's words (2026-12-29): "do not ask
+  idea, better road"; v8.3.0, done); **release 3**, Silverstone, Spielberg, Le Mans (v8.4.0, done). Each went to `main` with a Windows zip. The owner's words (2026-12-29): "do not ask
   for permission or stop to ask if i have enough usage anymore moving forward", so go straight on from one to the next.
 
 What is there (step 1): a track whose definition has `site` is built by `world/real/real_track.gd` in layers (`land road trackside city
@@ -254,6 +255,29 @@ The plan and who built what: [docs/3d-walled.md](docs/3d-walled.md). Everything 
   included (the most calls at Technical Trial 1300 m and Seaside Stunts 800 m, the most triangles at Grand Marathon 200 m); graphics memory about 350 MB a track, given back when it is left.
 - **Checked**: all unit tests (`AI_ONLY=<part,part>` runs only some of the AI's, `SIM_PART=k/n` and `GAME_ONLY=` were there already), the real game's scenarios at 640x360 on Low, the exported game itself.
   Each window of the real game takes 6 to 7 GB of memory where there is no graphics card: not more than two at a time here.
+
+### Release 3, the real circuits (v8.4.0)
+
+The plan and who built what: [docs/3d-circuits.md](docs/3d-circuits.md). Silverstone, Spielberg and Le Mans; Monaco came with v8.0.0 and keeps its walls.
+
+- **The course** (`data/sites/<id>/road.json`): `tools/site/extract.py` (trims the big map files to `tools/site/raw/`, which is in git), `tools/site/circuits.py` (centre line, width, heights,
+  checkpoints), then `tools/gen_tracks.gd`. Metres from the origin in road.json, x east, z south, y above the sea minus `zero` (130, 660, 40).
+- **The land**: `tools/land/make.py <track>` as for the others, with `real.py` (heights, woods, fields, water, the real outlines) and `real_edges.py` (edges.json); `town_real.py` puts the stands, pits, camps,
+  car parks and landmarks on their outlines (`built.bin`, drawn by `world/wild/town_built.gd`). About 1 minute each, Le Mans 3.
+- **Run-off** (`sim/track_edges.gd`, `BuiltTrack.edges`, format in the brief): kerb, first ground, second ground and where the barrier stands, every 4 m on both sides. `t.open_edges` is true and
+  `t.edges` is not null there: neither the walls of the walled tracks nor the open land of the off-road ones. The rules off the road are v8.2's (the red penalty, put back where no barrier stands within 60 m).
+  The same in `native/` (library version 11), bit for bit: `tests/test_circuits.gd`.
+- **ground.bin, edges.json and solids.json are part of the track's signature.** Making the land again can move a stone or a log and so ask for new medals and opponents. A change of looks alone can be made in the
+  data by hand: the larches of Spielberg were toned green in `plants.json` that way (`plants.py` has the same change).
+- **Medals**: `tools/medals.gd -- --update --tracks=silverstone,spielberg,le-mans` takes about 27 min with 4 threads.
+- **Opponents**: `--train` for the 27 pairs, all under the author time at once. Three at Spielberg (apex, quadra, sarthe) then ran into the gravel at the slower levels' speeds, so `--tune --walls-cost=4
+  --patience=60 --tune-gens=160` for that track (about 45 minutes a car in one process) and `--missing`: every level within 2 % of its target. Beside gravel the braking margin plans with 9 % less speed than beside a wall.
+- **What a view costs**: Silverstone 5800 m 762 draw calls and 1.49 million triangles with the sun's shadows, Le Mans 800 m 709 and 1.2 million, Spielberg 480 m 543 and 0.82 million (before the crowd's cars, tents and
+  lorries got a plain shadow under them instead of one in the shadow map: 818 and 2.3 million at Silverstone); about 350 MB of graphics memory a circuit.
+- **No brands**: no sponsors, teams, makers or events; the bridge at Le Mans is half a tyre without a name, Spielberg's sculpture is an own shape.
+- **Checked**: every unit test file; in the real game (software drawing, Low) the time trial on all three (the medal autopilot's time to the last step, the ghost, the results), e2e `scenario=runoff` (over the
+  kerb, through the run-off into the barrier, Enter, on to the end: the red seconds and the results), a race against five AI cars at Spielberg, the money and shop run; the time trials once more with the exported pack.
+  Not seen: a frame rate on a real graphics card.
 
 ## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 
@@ -2554,7 +2578,7 @@ The order (the owner was told; each is pushed when done) and the defaults chosen
   `_app_endurance` (the car page's row, START, ten cars, pause / go on / restart, a finish by hand: the pay, nothing
   saved), `test_ui.gd` (23 tiles, the race length row at every window size, "Circuit · 1 lap" on the track panel),
   e2e `endurance` (10 checks, 10 laps of Rookie Oval at Pro in 17 minutes; shots `endurance_*.png`, two of them in
-  `docs/screenshots/endurance-*.png`), e2e `shots track=le-mans gfx=high train=0 at=95` (`docs/screenshots/le-mans.png`)
+  `docs/screenshots/endurance-*.png`), e2e `shots track=le-mans gfx=high train=0 at=95` (the picture was replaced in v8.4.0)
   and the e2e `menu` / `unlock` counts. `docs/screenshots/menu.png` is still the 22-tile shot of v6.28 (the README says so).
 
 ### Item 1: money for the author margin and the score (v6.30.0, done)

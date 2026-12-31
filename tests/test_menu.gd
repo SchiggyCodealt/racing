@@ -608,7 +608,7 @@ func _tracks(t) -> void:
 	_keys(menu, ["ArrowRight"])
 	t.check(menu.selected_track == 22, "right from the last track stays there")
 	for case: Array in [[2, "Circuit · 3 laps · %.2f km a lap · Asphalt, dirt" % (Tracks.build("ramp-rally").length / 1000.0)],
-			[7, "Sprint · %.2f km · Asphalt, dirt, packed snow" % (Tracks.build("mountain-pass").race_length() / 1000.0)], [22, "Circuit · 1 lap · 13.63 km a lap · Asphalt"]]:
+			[7, "Sprint · %.2f km · Asphalt, dirt, packed snow" % (Tracks.build("mountain-pass").race_length() / 1000.0)], [22, "Circuit · 1 lap · 13.59 km a lap · Asphalt"]]:
 		menu.select(case[0])
 		t.check(tp.stamp.text == case[1] and tp.stamp.number == UiFormat.track_number(case[0]), "track %d: %s" % [case[0] + 1, tp.stamp.text])
 	menu.select(15)

@@ -8,7 +8,7 @@ uniform sampler2D shape : filter_linear, repeat_disable;    // R sky, G flow, B 
 uniform sampler2D line : filter_linear, repeat_disable;     // m: the snow line
 uniform sampler2D cover : filter_linear, repeat_disable;    // R woods, G stones, B wet, A open
 uniform sampler2D lots : filter_linear, repeat_disable;     // (v8.3) R m into a lot (128 + 8 a m), G paving
-uniform float has_lots = 0.0;
+uniform float has_lots = 0.0;                               // (v8.4) 2: a real place's map (land_fields.bin): R as before, G kind (0 asphalt, 1 concrete, 2 bare earth, 8 + crop), B way of the rows, A tone
 uniform vec4 grid = vec4(0.0, 0.0, 4.0, 0.0); // x0, z0, step
 uniform vec2 grid_n = vec2(2.0);
 
@@ -59,7 +59,26 @@ Place here(vec3 wp, vec3 n, float d, float px) {
 	q.cover = texture(cover, uv);
 	q.lot = 0.0;
 	q.pave = 0.0;
-	if (has_lots > 0.0) {
+	q.field = 0.0;
+	q.crop = 0;
+	q.row = vec2(1.0, 0.0);
+	q.tone = 0.5;
+	if (has_lots > 1.5) {
+		float soft = 0.12 + px * 0.6;
+		float in_ = smoothstep(-soft, soft, (texture(lots, uv).r * 255.0 - 128.0) / 8.0 + (texture(noise_tex, p / 5.0).a - 0.5) * 0.35);
+		vec4 l = texelFetch(lots, ivec2(clamp(at + 0.5, vec2(0.0), grid_n - 1.0)), 0);
+		int kind = int(l.g * 255.0 + 0.5);
+		if (kind < 8) {
+			q.lot = in_;
+			q.pave = float(kind == 1) + 0.5 * float(kind == 2);
+		} else {
+			q.field = in_;
+			q.crop = kind - 8;
+			float w = l.b * 3.1293; // (as fields.png)
+			q.row = vec2(-sin(w), cos(w));
+			q.tone = l.a;
+		}
+	} else if (has_lots > 0.0) {
 		vec2 l = texture(lots, uv).rg;
 		float soft = 0.12 + px * 0.6;
 		q.lot = smoothstep(-soft, soft, (l.r * 255.0 - 128.0) / 8.0 + (texture(noise_tex, p / 5.0).a - 0.5) * 0.35);

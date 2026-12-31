@@ -44,7 +44,7 @@ const CORNERS := 24 # of a far piece
 const FADE := 9.0          # m over which one model gives way to the next, branch by branch
 const SHADE := 0.2         # shadows: from the light model up to this share of the way from near to far, then the far picture
 ## Places so thickly planted that less has to do: near: share of the distance up to which a tree is the full model; shade: instead of SHADE.
-const SPARE := {"vineyards": {"near": 0.72, "shade": -0.12}}
+const SPARE := {"vineyards": {"near": 0.72, "shade": -0.12}, "sarthe": {"near": 0.72, "shade": 0.06}, "styria": {"near": 0.8, "shade": 0.1}}
 
 static var _kit: Dictionary = {}
 static var _lock := Mutex.new()

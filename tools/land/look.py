@@ -23,6 +23,7 @@ import numpy as np
 from scipy import ndimage
 
 import lib
+import nature
 
 
 def sky_view(g):
@@ -101,12 +102,16 @@ def levels(a, n):
     return (np.round(np.clip(a, 0, 1) * n) * 255 / n + 0.5).astype("u1").tobytes()
 
 
-def snow_line(road, g, d):
+def snow_line(road, g, d, tid="", biome=""):
     """The height from which snow lies: where the road turns white; the road's own snow and what is beside it hold to that even where
     it dips or climbs a little; away from the road the first snow begins higher up. -> (every 8th grid point, far away)"""
     white = (road.surface == "snow") | (road.surface == "ice")
     k = slice(None, None, 8)
     shape = d[k, k].shape
+    import far
+    if biome in far.SNOW and far.at_home(tid):   # (v8.4: real mountains, their snow so high above the sea)
+        line = far.SNOW[biome] + far.over_sea(tid, g)
+        return np.full(shape, line), line
     if white.all() or not white.any():
         return np.full(shape, 1e4), 1e4
     turn = np.nonzero(white != np.roll(white, 1))[0]
@@ -134,6 +139,8 @@ LOTS = {
 
 def lots(tid, g, road, biome):
     path = lib.site(tid, "land_lots.bin")
+    if biome in nature.PLACES:
+        return nature.look(tid, g, road, biome)
     if biome not in LOTS:
         if os.path.exists(path):
             os.remove(path)
@@ -194,13 +201,14 @@ def build(tid):
     loose = np.where(q["d"] < 60, loose_s[i], 0)
     shape = np.stack([a[::2, ::2] for a in (sky_view(g), ndimage.maximum_filter(flow(g, rng), 2), crest(g))], -1)
     blob = d.astype("<f2").tobytes() + levels(np.stack([loose, wide], -1), 16) + levels(shape, 48) + tiles(g).tobytes()
-    line, far = snow_line(road, g, np.maximum(q["d"], 0))
+    biome = lib.read(lib.site(tid, "site.json")).get("biome", "alpine")
+    line, far = snow_line(road, g, np.maximum(q["d"], 0), tid, biome)
     blob += (np.round(line * 4) / 4).astype("<f2").tobytes()
     blob += struct.pack("<f", far)
     pack = zlib.compress(blob, 9)
     with open(lib.site(tid, "land_look.bin"), "wb") as f:
         f.write(struct.pack("<II", g.nx, g.nz) + pack)
-    more = lots(tid, g, road, lib.read(lib.site(tid, "site.json")).get("biome", "alpine"))
+    more = lots(tid, g, road, biome)
     return "%d KB" % (len(pack) // 1024) + more
 
 

@@ -200,8 +200,8 @@ func _loop(meta: Dictionary, make: Callable, req: Dictionary = {}) -> void:
 
 
 ## (v8.0) A real circuit's road, traced from map data: data/sites/<id>/road.json (points [x, z, y, bank, width]
-## in the site's own frame: x = east, z = south, y = metres above the sea; world/site.gd). meta.cps:
-## the checkpoints (m from the line); req.rules: design rules this road is excused from.
+## in the site's own frame: x = east, z = south, y = metres above the sea, or above its `zero`; world/site.gd). meta.cps
+## or its own `cps`: the checkpoints (m from the line); req.rules: design rules this road is excused from.
 func _traced(meta: Dictionary, req: Dictionary = {}) -> void:
 	designs.append({kind = "circuit", traced = true, meta = meta, make = Callable(), close = {}, req = req})
 
@@ -218,7 +218,7 @@ static func _trace(meta: Dictionary) -> Dictionary:
 		var b: Array = pts[i % pts.size()]
 		at.append(at[i - 1] + JsMath.hypot2(float(b[0]) - float(a[0]), float(b[1]) - float(a[1])))
 	var cps: Array = []
-	for s: float in meta.cps:
+	for s: float in meta.get("cps", d.get("cps", [])):
 		var best: int = 0
 		for i in pts.size():
 			if absf(at[i] - s) < absf(at[best] - s):
@@ -683,114 +683,27 @@ func _define() -> void:
 		{minLength = 3200, kickers = 0, width = [9.4, 13.0],
 		rules = {maxHeight = 50.0, clearance = 3.0, startStraight = 45.0, straightTol = 6.0, minCrestRadius = 250.0, finishStraight = 30.0}})
 
+	# (v8.4: Silverstone, Spielberg and Le Mans are the real roads too: true course, true size, true heights, laid
+	# out by tools/site/circuits.py from the map; run-off instead of walls: data/sites/<id>/edges.json.)
 	# 21 - Silverstone: the old airfield, two long straights and the fast sweepers.
-	_circuit({id = "silverstone", name = "Silverstone", difficulty = 3, width = 16, theme = "parkland",
+	_traced({id = "silverstone", name = "Silverstone", difficulty = 3, width = 14.5, theme = "parkland",
 		description = "The real airfield circuit: fast sweepers through Maggotts and Becketts, two long straights and the Loop.",
 		laps = 2},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 16, y = 3, yaw = deg_to_rad(145.0)})
-			.S(a, {y = 3})                           # the Hamilton Straight
-			.R(54, 47, {bank = 3})                   # Abbey
-			.R(10, 147).L(6, 388)
-			.L(40, 80, {bank = 2, y = 3})            # Farm
-			.S(187)
-			.R(18, 50).R(88, 22, {bank = 2}).R(5, 366, {y = 2})  # Village
-			.L(6, 70).L(130, 24, {bank = 3})         # the Loop
-			.L(27, 150).L(50, 36, {y = 2})           # Aintree
-			.S(b, {y = 5})                           # the Wellington Straight
-			.L(120, 45, {bank = 3})                  # Brooklands
-			.L(5, 297).R(193, 49, {bank = 4, y = 5}) # Luffield
-			.R(8, 684).R(58, 165, {bank = 3, y = 4}) # Woodcote
-			.S(342, {y = 4})                         # the National Straight
-			.R(82, 132, {bank = 4})                  # Copse
-			.R(13, 1456, {y = 6})
-			.L(27, 135, {bank = 4})                  # Maggotts
-			.R(49, 40, {bank = 4})                   # Becketts
-			.S(68).L(56, 51, {bank = 3})
-			.R(95, 95, {bank = 4})                   # Chapel
-			.S(42).L(32, 53, {y = 6})
-			.S(682, {y = 4})                         # the Hangar Straight
-			.R(127, 88, {bank = 5})                  # Stowe
-			.L(19, 276, {y = 3}).S(182)
-			.L(88, 16)                               # Vale
-			.R(82, 17).R(37, 146).R(47, 30, {bank = 2})  # Club
-			.S(50, {y = 3})),
-		{a0 = 368, b0 = 632, minA = 200, minB = 300},
-		{minLength = 5000, kickers = 0})
+		{minLength = 5850, maxLength = 5930, kickers = 0, width = [13, 15], rules = {maxHeight = 40.0, clearance = 10.0}})
 
-	# 22 - Spielberg: a short, fast lap up and down a hillside in Styria.
-	_circuit({id = "spielberg", name = "Spielberg", difficulty = 3, width = 15, theme = "styria",
+	# 22 - Spielberg: a short, fast lap up and down a hillside in Styria, 63 m from its lowest to its highest point.
+	_traced({id = "spielberg", name = "Spielberg", difficulty = 3, width = 12.5, theme = "styria",
 		description = "The real Austrian circuit on a Styrian hillside: a long climb to a tight hairpin, then fast sweepers down.",
 		laps = 2},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 15, y = 3, yaw = deg_to_rad(-75.0)})
-			.S(a, {y = 3})                           # the start straight
-			.R(77, 22, {bank = 3})                   # turn 1
-			.L(8, 113, {y = 5})
-			.S(57)
-			.R(11, 1916, {y = 11})                   # the climb
-			.L(20, 456, {y = 15})
-			.S(b, {y = 18})
-			.R(126, 16, {y = 18})                    # the hairpin at the top
-			.R(20, 720, {y = 17})
-			.L(8, 2776, {y = 15})
-			.R(119, 29, {bank = 4, y = 14})          # down the hill
-			.R(67, 163, {bank = 4, y = 11})
-			.S(132, {y = 10})
-			.L(125, 70, {bank = 5, y = 9})           # the two lefts
-			.L(5, 1026)
-			.L(104, 55, {bank = 5, y = 7})
-			.L(6, 145)
-			.R(50, 126, {bank = 4, y = 6})
-			.S(440, {y = 4})
-			.R(73, 51, {bank = 5})                   # the last two rights
-			.R(5, 900)
-			.R(75, 22, {bank = 3})
-			.R(13, 320, {y = 3})
-			.S(299, {y = 3})),
-		{a0 = 298, b0 = 166, minA = 150, minB = 80},
-		{minLength = 4000, kickers = 0})
+		{minLength = 4280, maxLength = 4340, minClimb = 55, kickers = 0, width = [12, 14.5], rules = {maxHeight = 90.0, clearance = 10.0}})
 
-	# v6.33 - 23 - Le Mans: the 24-hour circuit of the Sarthe, 13.6 km of closed public roads and
-	# race track, run clockwise. No map data could be read when it was made (the map services were
-	# out of reach), so it is laid out from the real circuit's corners in order, their directions and
-	# the real distances between them: the pit straight up to the long right under the bridge, a
-	# chicane, down through the esses to Tertre Rouge, the 6 km straight to Mulsanne with its two
-	# chicanes and the kink, the road back through the fast kinks to Indianapolis and Arnage, the
-	# esses through the woods and the two chicanes before the pits. The start heading puts the long
-	# straight running south-south-east, as on the real map. Heights are scaled into 0-18 m: the
-	# crest at the bridge is the highest point, Arnage the lowest. One lap a race (about 3.5 min).
-	_circuit({id = "le-mans", name = "Le Mans", difficulty = 3, width = 14, theme = "sarthe",
+	# 23 - Le Mans: the 24-hour circuit of the Sarthe, 13.6 km of race track and closed public roads: the pit
+	# straight, the long right under the footbridge, the esses, Tertre Rouge, 6 km of the Tours road with two
+	# chicanes, Mulsanne, Indianapolis, Arnage, the fast curves of the south and the last chicanes.
+	_traced({id = "le-mans", name = "Le Mans", difficulty = 3, width = 11.5, theme = "sarthe",
 		description = "The 24-hour circuit: a 6 km straight through the woods with two chicanes, Mulsanne and Arnage.",
 		laps = 1},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 14, y = 12, yaw = deg_to_rad(210.0)})
-			.S(a, {y = 16})                          # the pit straight, up towards the bridge
-			.R(90, 220, {bank = 3, y = 17})          # the long right under the bridge
-			.L(25, 50, {y = 18}).R(25, 50, {y = 18}) # the chicane at the top
-			.S(280, {y = 11})                        # down the hill
-			.L(50, 110, {bank = 2, y = 10}).S(60).R(50, 110, {bank = 2, y = 9})  # the esses
-			.S(320, {y = 8})
-			.R(100, 100, {bank = 3, y = 7})          # Tertre Rouge
-			.S(1700, {y = 8})                        # the long straight through the woods
-			.R(40, 30).L(80, 30).R(40, 30)           # its first chicane
-			.S(1700, {y = 9.5})
-			.L(40, 30).R(80, 30).L(40, 30)           # its second chicane
-			.S(1000, {y = 8})
-			.R(5, 1500)                              # the kink
-			.S(500, {y = 6})
-			.R(122, 28, {y = 5})                     # Mulsanne
-			.S(b, {y = 3})                           # the road back
-			.R(20, 400).S(300).L(25, 250)            # the fast kinks
-			.R(46, 45, {bank = 6, y = 2})            # Indianapolis
-			.S(420, {y = 1.5})
-			.R(67, 25, {y = 1})                      # Arnage
-			.S(300, {y = 3})
-			.R(30, 160, {bank = 3}).S(80).L(70, 110, {bank = 4, y = 6}).S(120).R(50, 140, {bank = 3, y = 8})  # the esses in the woods
-			.S(250, {y = 9})
-			.L(45, 100, {bank = 3, y = 10})
-			.S(420, {y = 11})
-			.L(45, 30).R(50, 30).S(70).L(35, 25)     # the two chicanes before the pits
-			.S(300, {y = 12})),
-		{a0 = 996, b0 = 2033, minA = 500, minB = 1000},
-		{minLength = 13000, kickers = 0})
+		{minLength = 13500, maxLength = 13700, kickers = 0, width = [11, 15], rules = {maxHeight = 60.0, clearance = 10.0}})
 
 
 ## A design turned into its track definition: {def, f (finish() result), turtle, req}, or {} on an error.

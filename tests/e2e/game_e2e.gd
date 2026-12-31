@@ -69,6 +69,9 @@ extends SceneTree
 ##             still after it, the camera is with the car, on the first track the results say what it cost; where
 ##             there are barriers it comes at a barrier's end from the road.
 ##             Shots: offroad_<track>_road, _out, _far, _back, _after, _barrier, offroad_results.
+##   runoff    (v8.4) the real circuits, tracks=<a,b,..> (default all three): the medal autopilot drives past the first checkpoint,
+##             then the car goes over the kerb and through the run-off until the barrier stops it; the red seconds, Enter back to
+##             the road, on to the finish, the results name the penalty. Shots: runoff_<track>_out, _barrier.
 ##   economy   money, points and the car shop (v6.5.0) from a new career: $0 and only the Racer;
 ##             a duel with the Pro AI on Rookie Oval (the medal autopilot of the author time, starting
 ##             a third of a second late: the AI car leads, then
@@ -250,6 +253,8 @@ func _main() -> void:
 			await endurance_race()
 		"offroad":
 			await offroad_run()
+		"runoff":
+			await runoff_run()
 		"cup":
 			await cup_run()
 		"garage":
@@ -584,7 +589,7 @@ func fast(on: bool) -> void:
 	app.max_frame = 1.0 if on else 0.1
 	# (v8.0: drawn=0 draws nothing while the race is run fast, for a track with a real town, a second a frame here)
 	RenderingServer.render_loop_enabled = not only_shots and (not on or str(opts.get("drawn", "1")) != "0")
-	if only_shots:
+	if only_shots or str(opts.get("drawn", "1")) == "0":
 		app.world.visible = not on # (see _drawn)
 
 
@@ -1777,6 +1782,75 @@ func _offroad_on(tid: String, to_the_end: bool) -> void:
 	await frames(10)
 
 
+## (v8.4) The real circuits: over the kerb and through the run-off to the barrier, back by Enter, on to the end.
+func runoff_run() -> void:
+	for tid: String in str(opts.get("tracks", "silverstone,spielberg,le-mans")).split(","):
+		var track := Tracks.build(tid)
+		var run: Dictionary = Medals.medal_times(track, "racer").get("run", {"aLat": 18.0, "lookK": 1.3})
+		await pick(tid, str(opts.get("cars", "racer")))
+		await start_race()
+		var m: Node = app.mode
+		if not check(m != app.menu_mode and track.edges != null and track.open_edges, "%s: a circuit with run-off beside the road" % tid):
+			return
+		_drawn(false)
+		await wait_until(func() -> bool: return m.get("phase") == "race", 60.0)
+		var car: Car = m.get("car")
+		var race: RaceState = m.get("race")
+		var hud: RaceHud = app.ui.hud
+		autopilot(float(run.aLat), float(run.lookK))
+		# to a place whose barrier stands 12 to 45 m off the road for the next 60 m
+		var side := [0.0, 0.0]
+		await wait_until(func() -> bool:
+			if race.time < float(opts.get("at", "7")) or race.splits.size() < 1 or car.speed < 22.0 or absf(car.lat) > 3.0:
+				return false
+			for s: float in [1.0, -1.0]:
+				var ok := true
+				for k in range(0, 60, 4):
+					var w: float = track.wall_at[2 * track.wrap(car.idx + k) + (0 if s > 0.0 else 1)]
+					ok = ok and w > 12.0 and w < 45.0
+				if ok:
+					side[0] = s
+					side[1] = track.heading(car.idx) + s * 0.6
+					return true
+			return false, 200.0)
+		if not check(side[0] != 0.0, "%s: a place with run-off and a barrier behind it" % tid):
+			return
+		var pen0 := race.penalty
+		var hits := car.wall_hits
+		var backs := car.put_backs
+		_head_for(car, func() -> float: return side[1])
+		var seen := [0.0, {}]
+		var look := func() -> void:
+			seen[0] = maxf(seen[0], absf(car.lat) - track.hw[car.idx])
+			seen[1][track.edges.at(track, car.idx, car.lat)] = true
+		await wait_until(func() -> bool:
+			look.call()
+			return race.penalty > pen0 + 0.45 or car.put_backs > backs, 60.0)
+		check(hud.clock.lines[3] == UiFormat.penalty(race.penalty) and hud.clock.lines[3] != "", "%s: beyond the kerb: \"%s\" beside the time" % [tid, hud.clock.lines[3]])
+		await _picture("runoff_%s_out" % tid)
+		await wait_until(func() -> bool:
+			look.call()
+			return car.wall_hits > hits or car.put_backs > backs, 60.0)
+		await _picture("runoff_%s_barrier" % tid)
+		check(car.wall_hits > hits and car.put_backs == backs and seen[0] > 8.0 and (seen[1] as Dictionary).size() > 1, "%s: the barrier stops it %.0f m beside the road, over %d kinds of ground" % [tid, seen[0], (seen[1] as Dictionary).size()])
+		stop_autopilot()
+		await key(KEY_ENTER)
+		var pen := race.penalty
+		check(absf(car.lat) < track.hw[car.idx] and hud.clock.lines[3] == UiFormat.penalty(pen) and pen > pen0, "%s: Enter: back on the road at the checkpoint, the clock keeps \"%s\"" % [tid, hud.clock.lines[3]])
+		autopilot(float(run.aLat), float(run.lookK))
+		fast(true)
+		_drawn(false)
+		var done := await wait_until(func() -> bool: return m.get("phase") == "finished", 600.0)
+		fast(false)
+		_drawn(false)
+		stop_autopilot()
+		var up := await results_up()
+		check(done and up and results_text().contains(UiFormat.penalty(race.penalty)), "%s: finished in %s, the results name the penalty" % [tid, RaceState.format_time(race.finish_time)])
+		_drawn(true)
+		await leave_race()
+		await frames(5)
+
+
 ## On to the next barrier with an open end, and along the edge of the road into it: it leads the car in.
 func _barrier_end(tid: String, track: BuiltTrack, car: Car) -> void:
 	var at := [-1, 0.0]
@@ -2171,9 +2245,10 @@ func economy() -> void:
 	await wait_until(func() -> bool: return (m.get("race") as RaceState).time >= 5.0 and gcar.prog > c.prog and \
 		Vector3(gcar.x - c.x, gcar.y - c.y, gcar.z - c.z).length() < 22.0 or (m.get("race") as RaceState).time >= 40.0, 120.0)
 	fast(false)
-	await frames(20)
+	var led := gcar.prog > c.prog # (now: where a frame takes a tenth of a second, the player is past it 20 frames later)
 	var gap := Vector3(gcar.x - c.x, gcar.y - c.y, gcar.z - c.z).length()
-	check(gcar.prog > c.prog and gap < 60.0 and (m.get("ghost_model") as CarModel).visible, "the Pro AI's car leads, %.0f m ahead: %s" % [gap, app.ui.hud.clock.lines[1]])
+	await frames(20)
+	check(led and gap < 60.0 and (m.get("ghost_model") as CarModel).visible, "the Pro AI's car leads, %.0f m ahead: %s" % [gap, app.ui.hud.clock.lines[1]])
 	await shot("economy_race")
 	fast(true)
 	await wait_until(func() -> bool: return m.get("phase") == "finished", 600.0)

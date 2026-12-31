@@ -8,6 +8,7 @@ render_mode cull_back;
 uniform vec3 red : source_color = vec3(0.72, 0.075, 0.06);
 uniform vec3 white : source_color = vec3(0.86, 0.85, 0.82);
 uniform float stripe = 1.2;
+uniform float beyond = 0.0;               // 1: it lies outside the white line (v8.4)
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -38,7 +39,7 @@ void fragment() {
 	a = mix(a, vec3(0.024), rub);
 	r = mix(r, 0.6, rub);
 	a = mix(a, dust.rgb, clamp(dust.a * 0.9 * blot, 0.0, 0.6));
-	float edge = smoothstep(line.w - 0.35, line.w, abs(road_uv.x));
+	float edge = smoothstep(line.w - 0.35, line.w, abs(road_uv.x)) * (1.0 - beyond);
 	a = mix(a, vec3(0.06, 0.052, 0.042), edge * 0.5);
 	vec2 n = g.n;
 	float s = 0.4;

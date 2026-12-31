@@ -473,12 +473,17 @@ func _bank_air() -> void:
 ## road is open on the car's side).
 func _clearance(car: Car) -> float:
 	var i: int = car.idx
-	if track.open_edges and (track.fenced[i] & (1 if car.lat > 0.0 else 2)) == 0:
+	var back: float = 0.0
+	if track.edges != null: # (v8.4: a barrier set back from the road)
+		back = track.wall_at[i * 2 + (0 if car.lat > 0.0 else 1)]
+		if back >= TrackBuilder.NO_WALL:
+			return INF
+	elif track.open_edges and (track.fenced[i] & (1 if car.lat > 0.0 else 2)) == 0:
 		return INF
 	var S: CarSpec = car.spec
 	var fn: float = sin(car.yaw) * track.nx[i] + cos(car.yaw) * track.nz[i] # heading across the road
 	var r: float = absf(car.lat) + absf(fn) * (S.half_length - S.radius) + S.radius
-	return track.hw[i] - r
+	return track.hw[i] + back - r
 
 
 func _on_gate(g: Dictionary) -> void:

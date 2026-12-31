@@ -195,7 +195,7 @@ func update(car: Car, track: BuiltTrack, dt: float, rev: float = -1.0) -> void:
 	var asphalt := 1.0
 	var dust := 0.0
 	var snow := 0.0
-	var loose := loose_at(track, car.idx)
+	var loose := loose_at(track, car.idx, car.lat)
 	dust = loose.x
 	snow = loose.y
 	asphalt = maxf(0.0, 1.0 - dust - snow)
@@ -324,8 +324,12 @@ func _set_loop(nm: String, v: float, pitch: float, dt: float) -> void:
 		p.call("play", randf() * maxf(0.0, len_s - 0.05))
 
 
-## The loose ground at sample `idx` of `track`: Vector2(dirt-like share, snow share).
-static func loose_at(track: BuiltTrack, idx: int) -> Vector2:
+## The loose ground at sample `idx` of `track`: Vector2(dirt-like share, snow share). (v8.4) Beside a real circuit's road, `lat` m
+## from its middle: gravel crunches, grass only rustles.
+static func loose_at(track: BuiltTrack, idx: int, lat: float = 0.0) -> Vector2:
+	if track != null and track.edges != null and idx >= 0:
+		var g := track.edges.loose(track, idx, lat)
+		return Vector2(g.x + 0.4 * g.y, 0.0)
 	if track == null or track.surf_w.is_empty() or idx < 0:
 		return Vector2.ZERO
 	var n := track.surf_n

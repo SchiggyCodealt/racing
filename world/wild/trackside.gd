@@ -31,6 +31,9 @@ static func build(node: Node3D, site: Site, c: RefCounted) -> void:
 	var root := RealTrack.root(node, "trackside")
 	RealTrack.root(node, "road")
 	var look := RoadLook.of(site, c)
+	if look.circuit:  # (v8.4)
+		load("res://world/wild/trackside_circuit.gd").build_for(node, root, look)
+		return
 	if look.walled:  # (v8.3)
 		load("res://world/wild/trackside_race.gd").build(root, look)
 		return

@@ -385,6 +385,24 @@ void FleetSim::set_track(const Dictionary &d) {
 	if (t.has_fences) {
 		read_grid(d, "fence", t.fence_grid);
 	}
+	// (v8.4) a real circuit's run-off
+	t.has_edges = d.has("edge_kerb");
+	t.edge_kerb = doubles(d.get("edge_kerb", Variant()));
+	t.edge_to = doubles(d.get("edge_to", Variant()));
+	t.edge_kind = ints(d.get("edge_kind", Variant()));
+	t.edge_kind2 = ints(d.get("edge_kind2", Variant()));
+	t.wall_at = doubles(d.get("wall_at", Variant()));
+	t.wall_from = doubles(d.get("wall_from", Variant()));
+	t.kind_grip = doubles(d.get("kind_grip", Variant()));
+	t.kind_loose = doubles(d.get("kind_loose", Variant()));
+	t.kind_roll = doubles(d.get("kind_roll", Variant()));
+	t.kind_slow = doubles(d.get("kind_slow", Variant()));
+	t.kind_fast = doubles(d.get("kind_fast", Variant()));
+	t.kind_stiff = doubles(d.get("kind_stiff", Variant()));
+	t.kind_esc = doubles(d.get("kind_esc", Variant()));
+	t.kind_brake = doubles(d.get("kind_brake", Variant()));
+	t.kind_abs = doubles(d.get("kind_abs", Variant()));
+	t.kind_wall = doubles(d.get("kind_wall", Variant()));
 	t.has_land = d.has("land_h");
 	Land &l = t.land;
 	l = Land();
@@ -437,6 +455,21 @@ void FleetSim::set_track(const Dictionary &d) {
 			(t.has_fences && !grid_ok(t.fence_grid)))) {
 		ERR_PRINT("FleetSim.set_track: the open edges' tables do not match");
 		have_track = false;
+	}
+	if (t.has_edges) {
+		const size_t K = t.kind_grip.size();
+		bool ok = t.open_edges && t.edge_kerb.size() == 2 * n && t.edge_to.size() == 2 * n && t.edge_kind.size() == 2 * n && t.edge_kind2.size() == 2 * n &&
+				t.wall_at.size() == 2 * n && t.wall_from.size() == 2 * n && K >= 1 && t.kind_loose.size() == K && t.kind_roll.size() == K &&
+				t.kind_slow.size() == K && t.kind_fast.size() == K && t.kind_stiff.size() == K && t.kind_esc.size() == K &&
+				t.kind_brake.size() == K && t.kind_abs.size() == K && t.kind_wall.size() == K;
+		for (size_t q = 0; ok && q < 2 * n; q++) {
+			ok = t.edge_kind[q] >= 0 && t.edge_kind[q] < (int32_t)K && t.edge_kind2[q] >= 0 && t.edge_kind2[q] < (int32_t)K;
+		}
+		if (!ok) {
+			ERR_PRINT("FleetSim.set_track: the run-off's tables do not match");
+			have_track = false;
+			t.has_edges = false;
+		}
 	}
 	if (t.has_land && (l.nx < 2 || l.nz < 2 || land_h.size() != (int64_t)l.nx * l.nz || (l.gnx > 0 && (int)l.start.size() != l.gnx * l.gnz + 1))) {
 		ERR_PRINT("FleetSim.set_track: the land's tables do not match");
@@ -1170,7 +1203,7 @@ PackedFloat64Array FleetSim::debug_drive(int start_idx, const PackedFloat64Array
 }
 
 String FleetSim::version() const {
-	return "trackrush-native 10";
+	return "trackrush-native 11";
 }
 
 void FleetSim::_bind_methods() {

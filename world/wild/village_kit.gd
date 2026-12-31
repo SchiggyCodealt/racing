@@ -43,6 +43,10 @@ const LOOKS := {
 	"city": {"snow": 0.0, "dust": Color(0.20, 0.20, 0.21, 0.3), "moss": 0.0, "lamps": 0.7, "power": 2.0},
 	"cliffs": {"snow": 0.0, "dust": Color(0.30, 0.27, 0.20, 0.35), "moss": 0.3, "lamps": 0.08, "power": 0.7},
 	"beach": {"snow": 0.0, "dust": Color(0.76, 0.66, 0.48, 0.35), "moss": 0.0, "lamps": 0.04, "power": 0.6},
+	# (v8.4) the real circuits
+	"parkland": {"snow": 0.0, "dust": Color(0.30, 0.25, 0.16, 0.3), "moss": 0.2, "lamps": 0.05, "power": 0.6},
+	"styria": {"snow": 0.0, "dust": Color(0.33, 0.28, 0.19, 0.3), "moss": 0.15, "lamps": 0.05, "power": 0.6},
+	"sarthe": {"snow": 0.0, "dust": Color(0.42, 0.34, 0.22, 0.35), "moss": 0.12, "lamps": 0.5, "power": 1.4},
 }
 static var _kits := {}
 static var _meshes := {}

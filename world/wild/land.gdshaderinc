@@ -47,7 +47,11 @@ uniform float laid_out = 1.0;    // 0: on the map itself, where real rows, hedge
 uniform float streets = 0.0;     // 1: the lanes between the fields are streets with pavements
 uniform float mown = 0.0;        // stripes of the mower along the road
 uniform vec4 tide = vec4(0.0);   // the sea: level m, sand up to so high over it m, wet up to m, on
+uniform float worn_edge = 1.0;   // the bare strip beside the road: 1 as wide as usual, 0 grass up to the road
 uniform float drills = 0.0;      // a quarry's faces: the halves of the blast holes
+
+uniform float valley = 0.0;      // (v8.4) 1: woods stand on the slopes, the valley's floor is fields
+uniform vec2 fields_top = vec2(1e6, 9.0); // (v8.4) fields only up to this height (m) and slope (m per m)
 
 uniform vec4 growth = vec4(0.4, 1e5, 60.0, 0.3); // where there is no cover map: share of woods, tree line m, its band m, rock
 
@@ -82,6 +86,10 @@ struct Place {
 	float line; // m: the snow line here
 	float lot;  // 0..1: a lot
 	float pave; // ... of 0 asphalt, 0.5 tilled earth, 1 paving
+	float field; // (v8.4) 0..1: a field of the real map (land_fields.bin) ...
+	int crop;    // ... which of the biome's crops
+	vec2 row;    // ... across its rows (or the mower's stripes)
+	float tone;  // ... 0..1, one field from the next
 };
 
 struct Look {
@@ -101,6 +109,7 @@ vec4 wild_cover(Place q) {
 	float woods = smoothstep(-0.10, 0.14, ragged + growth.x - 0.5 + q.flow * 0.25 - 0.05);
 	woods *= 1.0 - smoothstep(-0.8, 0.8, (q.p.y - growth.y) / growth.z + ragged * 1.6 + (0.4 - q.flow) * 0.8);
 	woods *= 1.0 - smoothstep(0.85, 1.25, slope + (b.a - 0.5) * 0.4);
+	woods *= mix(1.0, smoothstep(0.05, 0.14, slope + (b.a - 0.5) * 0.12 + (a.a - 0.5) * 0.10), valley);
 	float rock = smoothstep(0.35, 0.65, growth.w - 0.3 + (b.b - 0.5) * 0.8 + (q.crest - 0.5) * 0.9 + slope * 0.35);
 	return vec4(woods, rock * (1.0 - woods), 0.0, (1.0 - woods) * (1.0 - rock));
 }
@@ -291,6 +300,7 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 		float kind;
 		field_at(p, crop, edge, row, kind);
 		in_field = fields.y * smoothstep(fields.z, fields.z * 1.7, q.d + rag * fields.z * 0.5);
+		in_field *= (1.0 - smoothstep(fields_top.x - 60.0, fields_top.x + 60.0, q.p.y)) * (1.0 - smoothstep(fields_top.y * 0.75, fields_top.y * 1.25, slope));
 		crop_role = int(crop_b[crop].w + 0.5);
 		crop_lush = crop_a[crop].rgb;
 		crop_dry = crop_b[crop].rgb;
@@ -360,6 +370,28 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 			hedge = (1.0 - smoothstep(fields.w - soft, fields.w + soft, edge + rag * 1.5 + (n1.b - 0.5) * 3.0)) * step(0.5, kind) * smoothstep(0.25, 0.6, q.px) * in_field;
 		}
 	}
+	if (q.field > 0.0) { // a field of the real map: its own crop, rows and tone
+		crop = q.crop;
+		in_field = q.field;
+		crop_role = int(crop_b[crop].w + 0.5);
+		crop_lush = crop_a[crop].rgb * (0.86 + 0.28 * q.tone);
+		crop_dry = crop_b[crop].rgb * (0.86 + 0.28 * q.tone);
+		w[PATCH] *= 1.0 - in_field;
+		w[OPEN] *= 1.0 - in_field;
+		w[crop_role] += in_field;
+		vec4 c = crop_c[crop];
+		float x = dot(p, q.row);
+		stripe = smoothstep(-0.10, 0.10, abs(fract((x + (n3.a - 0.5) * 0.5) / 13.0) - 0.5) - 0.25) - 0.5;
+		if (c.x > 0.0) {
+			x += (n3.a - 0.5) * 0.35 * c.x;
+			float v = abs(fract(x / c.x) - 0.5) * 2.0;
+			v = smoothstep(c.z - 0.22, c.z + 0.22, v + (n3.a - 0.5) * 0.5 * near + tuft * 0.6);
+			v = mix(v, 1.0 - c.z, smoothstep(0.22, 0.55, q.px / c.x));
+			rows = mix(1.0, v, c.y);
+			v = abs(fract(x / (c.x * 9.0)) - 0.5) * 2.0;
+			rows *= 1.0 - c.y * 0.55 * smoothstep(0.80, 0.92, v) * (1.0 - smoothstep(0.18, 0.5, q.px / (c.x * 9.0)));
+		}
+	}
 	float wood = smoothstep(0.25, 0.70, q.cover.r + rag * 0.5);
 	w[WOODS] = wood;
 	w[OPEN] *= 1.0 - wood;
@@ -377,8 +409,8 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	w[LOT] *= 1.0 - t;
 	w[PAVE] *= 1.0 - t;
 	float wet = smoothstep(0.35, 0.60, q.cover.b + rag * 0.25);
-	float worn = 0.5 + 1.3 * q.loose + 3.4 * q.wide;
-	float verge = 1.0 - smoothstep(worn * 0.5, worn * 1.5 + 0.7, q.d + rag * (1.0 + worn * 0.9));
+	float worn = (0.5 + 1.3 * q.loose + 3.4 * q.wide) * worn_edge;
+	float verge = (1.0 - smoothstep(worn * 0.5, worn * 1.5 + 0.7, q.d + rag * (1.0 + worn * 0.9))) * min(1.0, worn_edge * 4.0);
 	t = verge;
 	w[VERGE] = w[VERGE] * (1.0 - t) + t;
 	for (int i = 0; i < VERGE; i++) {
@@ -540,7 +572,7 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 		}
 		if (mown > 0.0 && r == OPEN && q.d < 60.0) { // the mower went along the road, there and back
 			float v = smoothstep(-0.05, 0.05, abs(fract(q.d / 5.6) - 0.5) - 0.25) - 0.5;
-			a *= 1.0 + v * mown * (1.0 - smoothstep(0.6, 1.6, q.px)) * (1.0 - smoothstep(35.0, 60.0, q.d + rag * 20.0));
+			a *= 1.0 + v * mown * (1.0 - in_field) * (1.0 - smoothstep(0.6, 1.6, q.px)) * (1.0 - smoothstep(35.0, 60.0, q.d + rag * 20.0));
 		}
 		if (r == CLIFF && drills > 0.0) { // blasted faces: half a bore hole every other metre, dust below
 			float v = abs(fract((abs(q.n.x) > abs(q.n.z) ? q.p.z : q.p.x) / 1.7 + (n1.a - 0.5) * 0.12) - 0.5);

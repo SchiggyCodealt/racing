@@ -111,6 +111,12 @@ struct Track {
 	Land land;
 	WallGrid fence_grid;
 	std::vector<int32_t> fenced, fence_near;
+	// (v8.4) a real circuit's run-off (sim/track_edges.gd; 2 a sample): the kerbs' widths, where the first kind ends, the
+	// kinds; the barriers' distances (TrackBuilder wall_at, wall_from); the kinds' numbers (TrackEdges.DEFS' columns)
+	bool has_edges = false;
+	std::vector<double> edge_kerb, edge_to, wall_at, wall_from;
+	std::vector<int32_t> edge_kind, edge_kind2;
+	std::vector<double> kind_grip, kind_loose, kind_roll, kind_slow, kind_fast, kind_stiff, kind_esc, kind_brake, kind_abs, kind_wall;
 	// the road's edges: what the sensors see, and the walls of a track without open edges
 	WallGrid grid;
 	// gates for the training laps (TrackBuilder.get_gates): progress and kind (0 cp, 1 lap, 2 finish)

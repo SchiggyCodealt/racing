@@ -48,6 +48,12 @@ const FENCE_MIN: float = 60.0
 const FENCE_GAP: float = 8.0
 const FENCE_LEAD: float = 24.0
 const FENCE_FLARE: float = 5.0
+## (v8.4) barriers set back from the road (BuiltTrack.edges): one nearer than this stands at the road's edge
+## (BuiltTrack.fenced); the samples either side of a place where the car looks for one.
+const EDGE_WALL: float = 1.5
+const EDGE_LOOK: int = 5
+## no barrier here (BuiltTrack.wall_at)
+const NO_WALL: float = 999.0
 const DEG: float = PI / 180.0
 const DIV: int = 48 # arc-length table resolution per spline piece
 
@@ -186,8 +192,12 @@ static func build_track(def: Dictionary) -> BuiltTrack:
 	t.start_line = 0 if closed else maxi(0, t.start_idx - 6)
 	t.kickers = find_kickers(t)
 	t.grid = Collision.build_wall_grid(t)
+	t.edges = TrackEdges.of(t, def)
 	_build_edges(t, def)
-	if t.open_edges: # (behind walls the land is only for the eye: world/site.gd)
+	if t.edges != null: # (v8.4: a real circuit's run-off)
+		t.land = Land.of(String(def.get("site", "")))
+		_build_set_back(t)
+	elif t.open_edges: # (behind walls the land is only for the eye: world/site.gd)
 		t.land = Land.of(String(def.get("site", "")))
 		_build_fences(t, def)
 		_build_walls(t)
@@ -207,7 +217,7 @@ static func _build_edges(t: BuiltTrack, def: Dictionary) -> void:
 	# blurred with the same radius (so never above the road), 0.35 m under it
 	# (open edges: radius 4 samples, 0.25 m under, so the ground hugs the road and the run-off is no
 	# ditch; behind barriers 30 samples, 0.35 m, as since v1)
-	t.open_edges = t.has_surfaces() and String(def.get("edges", "cones")) != "walls"
+	t.open_edges = (t.has_surfaces() and String(def.get("edges", "cones")) != "walls") or t.edges != null
 	var low := PackedFloat32Array()
 	low.resize(n)
 	for i in n:
@@ -218,6 +228,10 @@ static func _build_edges(t: BuiltTrack, def: Dictionary) -> void:
 		g[i] -= 0.25 if t.open_edges else 0.35
 	t.side_y = g
 	if not t.open_edges:
+		return
+	if t.edges != null: # (its run-off is in the edges)
+		t.verge = Surfaces.ASPHALT
+		_build_runoff(t)
 		return
 	# the run-off's surface: the commonest loose surface of the road
 	var tally := PackedInt32Array()
@@ -355,6 +369,71 @@ static func _build_walls(t: BuiltTrack) -> void:
 		for i in range(int(f.from) - reach, int(f.to) + reach + 1):
 			if t.closed or (i >= 0 and i < t.count):
 				t.fence_near[t.wrap(i)] |= bit
+
+
+## (v8.4) The barriers of a real circuit, set back from the road (t.edges.wall), as lines (t.fences) and walls (t.fence_grid):
+## where one ends in the open, it leads FENCE_FLARE m further out over FENCE_LEAD m, like those at the road's edge.
+static func _build_set_back(t: BuiltTrack) -> void:
+	var n: int = t.count
+	t.fenced.resize(n)
+	t.fence_near.resize(n)
+	t.wall_at.resize(n * 2)
+	t.wall_at.fill(NO_WALL)
+	var line := t.wall_at.duplicate() # with the leads
+	var lead: int = roundi(FENCE_LEAD / t.seg_len)
+	for o in 2:
+		var bit: int = 1 << o
+		var side: float = 1.0 if o == 0 else -1.0
+		for i in n:
+			var w: float = t.edges.wall[i * 2 + o]
+			# (further out than a car gets, half way to another road or past the middle of a bend, there is no line to draw)
+			if w >= 0.0 and w <= t.runoff[i * 2 + o] + 1.0:
+				t.wall_at[i * 2 + o] = w
+				line[i * 2 + o] = w
+				if w <= EDGE_WALL:
+					t.fenced[i] |= bit
+		var i0: int = 0
+		while i0 < n and t.wall_at[i0 * 2 + o] < NO_WALL:
+			i0 += 1
+		var whole: bool = t.closed and i0 == n
+		if not t.closed or whole:
+			i0 = 0
+		var k: int = 0
+		while k < n:
+			if t.wall_at[t.wrap(i0 + k) * 2 + o] >= NO_WALL:
+				k += 1
+				continue
+			var a: int = k
+			while k < n and t.wall_at[t.wrap(i0 + k) * 2 + o] < NO_WALL:
+				k += 1
+			var b: int = k - 1
+			var pts := PackedFloat32Array()
+			for m in range(a - (0 if whole else lead), b + (0 if whole else lead) + 1):
+				if not t.closed and (m < 0 or m >= n):
+					continue
+				var j: int = t.wrap(i0 + m)
+				var out: int = maxi(maxi(a - m, m - b), 0)
+				var u: float = float(out) / maxi(lead, 1)
+				var w: float = t.wall_at[t.wrap(i0 + clampi(m, a, b)) * 2 + o] + FENCE_FLARE * u * u
+				if out > 0 and w > t.runoff[j * 2 + o] + 1.0:
+					continue
+				line[j * 2 + o] = minf(line[j * 2 + o], w)
+				var lat: float = side * (t.hw[j] + w)
+				pts.append(t.px[j] + t.nx[j] * lat)
+				pts.append(t.pz[j] + t.nz[j] * lat)
+			if pts.size() >= 4:
+				t.fences.append({side = side, from = i0 + a, to = i0 + b, closed = whole, pts = pts})
+	t.wall_from.resize(n * 2)
+	for i in n:
+		for o in 2:
+			var m: float = NO_WALL
+			for k in range(-EDGE_LOOK, EDGE_LOOK + 1):
+				if t.closed or (i + k >= 0 and i + k < n):
+					m = minf(m, line[t.wrap(i + k) * 2 + o])
+			t.wall_from[i * 2 + o] = m
+			if m <= EDGE_WALL:
+				t.fence_near[i] |= 1 << o
+	t.fence_grid = Collision.build_fence_grid(t)
 
 
 ## One barrier's line: the road's edge from sample a to b, and at its open ends the lead away from the road.

@@ -9,7 +9,8 @@
 ## Boxes stand on their foot's middle. Everything is safe on a worker thread.
 extends RefCounted
 
-enum { STEEL, CONCRETE, WOOD, GLASS, LAMP, CLOTH, SIGN, SEATS, SHEET, TILES, PLASTER, STONE, PAVING, WINDOWS, ASPHALT, CHROME, PEOPLE, NUMBERS }
+enum { STEEL, CONCRETE, WOOD, GLASS, LAMP, CLOTH, SIGN, SEATS, SHEET, TILES, PLASTER, STONE, PAVING, WINDOWS, ASPHALT, CHROME, PEOPLE, NUMBERS,
+	RUST, SEAM, BRICKWIN, SLATS }   # (the last four: v8.4, only baked parts have them: tools/real/town/geo.py)
 const UP := Vector3.UP
 const TEX := "res://assets/real/tex/"
 ## The signs' picture (tools/real/town/signs.py): 4 x 4 posters 2:1, 4 x 4 neon words 4:1, 16 upright signs 1:4 (all in 0..1).
@@ -23,18 +24,25 @@ static func lin(hex: int) -> Color:
 	return Color.hex((hex << 8) | 255).srgb_to_linear()
 
 
+## id: day, dusk, night: the parts by that light; day_real ...: the same on the real circuits, where undersides get the light of pale asphalt.
 static func mat(id: String) -> ShaderMaterial:
 	_lock.lock()
 	var m: ShaderMaterial = _mats.get(id)
 	if m == null:
 		m = ShaderMaterial.new()
-		m.shader = load("res://world/wild/town_%s.gdshader" % {"day": "parts", "night": "parts", "dusk": "parts"}.get(id, id))
-		if id in ["day", "night", "dusk"]:
+		m.shader = load("res://world/wild/town_%s.gdshader" % ("house" if id.begins_with("house_") else {"day": "parts", "night": "parts", "dusk": "parts"}.get(id.trim_suffix("_real"), id)))
+		if id.trim_suffix("_real") in ["day", "night", "dusk"]:
 			m.set_shader_parameter("tex_alb", load(TEX + "tr_city/albedo.webp"))
 			m.set_shader_parameter("tex_det", load(TEX + "tr_city/detail.webp"))
 			m.set_shader_parameter("tex_noise", load(TEX + "tr_city/noise.png"))
 			m.set_shader_parameter("tex_sign", load(TEX + "tr_town/signs.png"))
-			m.set_shader_parameter("night", {"day": 0.0, "dusk": 0.6, "night": 1.0}[id])
+			m.set_shader_parameter("night", {"day": 0.0, "dusk": 0.6, "night": 1.0}[id.trim_suffix("_real")])
+			m.set_shader_parameter("under", 1.0 if id.ends_with("_real") else 0.0)
+		elif id.begins_with("house_"):
+			m.set_shader_parameter("tex_alb", load(TEX + "tr_city/albedo.webp"))
+			m.set_shader_parameter("tex_det", load(TEX + "tr_city/detail.webp"))
+			m.set_shader_parameter("tex_noise", load(TEX + "tr_city/noise.png"))
+			m.set_shader_parameter("night", {"house_day": 0.0, "house_dusk": 0.6, "house_night": 1.0}[id])
 		elif id == "tower":
 			m.set_shader_parameter("tex_noise", load(TEX + "tr_city/noise.png"))
 		_mats[id] = m

@@ -29,6 +29,7 @@ extends RefCounted
 ##                smoothed across borders; empty when the track is all asphalt (v6.3)
 ##   open_edges   (v6.27) no barriers along the road (every track with loose surfaces, or def
 ##                edges = "cones"): cones on the edges (sim/cones.gd) and a run-off beside the road
+##                (v8.4: or a real circuit's run-off, see edges)
 ##   side_y       (v6.27) the ground level beside the road at every sample (the terrain's level:
 ##                world/track_ctx.gd's G); the run-off slopes down to it from the road edge
 ##   runoff       (v6.27) open edges: how far beyond the edge a car may go, 2 per sample (left at
@@ -44,6 +45,13 @@ extends RefCounted
 ##   fence_grid   (v8.2) open edges: the walls a car hits, those barriers and the ends of a sprint
 ##                (Collision.WallGrid; null: none); `grid` stays the road's edges, what the AI senses
 ##   fence_near   (v8.2) the samples where such a barrier is near (bits as in fenced)
+##   edges        (v8.4) the real circuits: kerbs, run-off and barriers set back from the road (sim/track_edges.gd), null
+##                on every other track. Such a track has open_edges (no walls at the road's edge) though its road is all
+##                asphalt; `verge` is asphalt, `fences` are the barriers where they stand (their from / to: samples), and
+##                fenced / fence_near mark only those at the road's very edge (within TrackBuilder.EDGE_WALL m)
+##   wall_at      (v8.4) with edges: metres from the road's edge to the barrier a car can hit, 2 per sample (999: none,
+##                also where edges.wall lies further out than the car gets, runoff)
+##   wall_from    (v8.4) with edges: the least of them near each sample, the barriers' leads counted: where the car looks for them
 ##
 ## The per-sample arrays are PackedFloat32Array like the JS Float32Arrays, so
 ## every value is exactly the JS value (float32), read as a 64-bit float.
@@ -96,6 +104,10 @@ var fenced: PackedByteArray = PackedByteArray()
 var fences: Array[Dictionary] = []
 var fence_grid: Collision.WallGrid = null
 var fence_near: PackedByteArray = PackedByteArray()
+## (v8.4) see the header
+var edges: TrackEdges = null
+var wall_at: PackedFloat32Array = PackedFloat32Array()
+var wall_from: PackedFloat32Array = PackedFloat32Array()
 
 
 ## (v6.27) Open edges: how far beyond the road edge a car may go at sample i + t on the left
@@ -130,7 +142,8 @@ func race_length(n_laps: int = -1) -> float:
 ## An all-asphalt track keeps the signature it had before surfaces existed (v6.2).
 func signature() -> String:
 	var runs: PackedStringArray = surface_runs()
-	return layout_signature() + ("" if runs.is_empty() else "|" + ",".join(runs)) + ("" if land == null else "|land" + land.sig)
+	return layout_signature() + ("" if runs.is_empty() else "|" + ",".join(runs)) + ("" if land == null else "|land" + land.sig) + \
+		("" if edges == null else "|edges" + edges.sig)
 
 
 ## The layout part of the signature alone ("count:length", what v6.0-6.2 used).

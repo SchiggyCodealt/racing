@@ -60,7 +60,10 @@ func _init(p_k: RefCounted) -> void:
 	_over()
 	_kerbs()
 	for side: float in [1.0, -1.0]:
-		_wall(side)
+		if k.circuit:
+			_set_back(side)
+		else:
+			_wall(side)
 	_lamps()
 	k = null
 
@@ -317,7 +320,7 @@ func _jump_free(i: int) -> bool:
 
 
 func _kerbs() -> void:
-	if not place.has("kerbs"):
+	if k.circuit or not place.has("kerbs"):  # (a real circuit's are in its edges: road_circuit.gd)
 		return
 	for q: Dictionary in corners:
 		if absf(q.turn) < 0.42 or q.radius > float(place.get("kerb_radius", 125.0)):
@@ -424,6 +427,83 @@ func _wall(side: float) -> void:
 		fence[e] = 1 if with.has(kind[e]) or (with.has("outer") and outer) or (with.has("start") and to_line(e * sl) < 110.0) else 0
 		if in_tunnel[e] != 0:
 			fence[e] = 0
+	_walls[side] = kind
+	_fences[side] = fence
+
+
+## (v8.4) A real circuit's barriers, set back from the road (BuiltTrack.edges): "" where none stands. place.walls: {base, near: kinds that
+## take turns, near those within 4 m of the road; ranges: [[from, to (shares of the lap), kind]]; outside: where cars run off into them;
+## start; fence: as above, and "folk": where people stand close behind}
+func _set_back(side: float) -> void:
+	var w: Dictionary = place.walls
+	var far: PackedFloat32Array = k.edges.wall
+	var o := 0 if side > 0.0 else 1
+	var kind := PackedStringArray()
+	var fence := PackedByteArray()
+	kind.resize(n)
+	fence.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = c.seed + (11 if side > 0.0 else 12)
+	var base: Array = w.base
+	var near: Array = w.get("near", w.base)
+	var i := 0
+	var q := rng.randi_range(0, 7)
+	while i < n:
+		var j := mini(n, i + roundi(rng.randf_range(180.0, 420.0) / sl))
+		for m in range(i, j):
+			kind[m] = near[q % near.size()] if far[m * 2 + o] < 4.0 else base[q % base.size()]
+		i = j
+		q += 1
+	for r: Array in w.get("ranges", []):
+		for m in range(roundi(float(r[0]) * n), roundi(float(r[1]) * n)):
+			kind[c.wrap(m)] = r[2]
+	# where cars run into them: outside the corners, from before the apex to well past the end
+	for a: Dictionary in corners:
+		if signf(a.turn) == side or absf(a.turn) < 0.45:
+			continue
+		var i0 := int(a.from) + roundi((int(a.apex) - int(a.from)) * 0.3)
+		var i1 := int(a.to) + roundi(clampf(float(a.radius) * 0.7, 20.0, 90.0) / sl)
+		for m in range(i0, i1):
+			if far[c.wrap(m) * 2 + o] > (4.0 if a.radius < 60.0 else 7.0):
+				kind[c.wrap(m)] = w.outside
+	var with: Array = w.get("fence", [])
+	var folk: Array = []
+	for s: Dictionary in site.json("spots"):
+		if String(s.kind).contains("stand") or s.kind == "lookout" or String(s.kind).contains("pits") or s.kind == "start":
+			folk.append(Vector3(float(s.x), float(s.r) + 14.0, float(s.z)))
+	for m in n:
+		var s := m * sl
+		if to_line(s) < 260.0 and w.has("start"):
+			kind[m] = w.start
+		if on_bridge[m] != 0 and w.has("bridge"):
+			kind[m] = w.bridge
+		if far[m * 2 + o] < 0.0:
+			kind[m] = ""
+			continue
+		var f := with.has(kind[m]) or (with.has("start") and to_line(s) < 330.0)
+		if not f and with.has("folk"):
+			var d := side * (t.hw[m] + far[m * 2 + o])
+			var x := t.px[m] + t.nx[m] * d
+			var z := t.pz[m] + t.nz[m] * d
+			for v: Vector3 in folk:
+				if Vector2(v.x - x, v.z - z).length_squared() < v.y * v.y:
+					f = true
+					break
+		fence[m] = 1 if f else 0
+	# holes of the fence under 30 m are closed
+	for r: Array in _runs(fence, 2.0, 30.0):
+		for m in range(roundi(float(r[0]) / sl), roundi(float(r[1]) / sl)):
+			fence[c.wrap(m)] = 1 if kind[c.wrap(m)] != "" else 0
+	# no run of a kind shorter than 12 m
+	i = 0
+	while i < n:
+		var j := i
+		while j < n and kind[j] == kind[i]:
+			j += 1
+		if (j - i) * sl < 12.0 and i > 0 and kind[i] != "" and kind[i - 1] != "":
+			for m in range(i, j):
+				kind[m] = kind[i - 1]
+		i = j
 	_walls[side] = kind
 	_fences[side] = fence
 

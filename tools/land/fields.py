@@ -145,14 +145,14 @@ def runs(ok):
     return zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0])
 
 
-def fill(s, P, id, turn):
-    """the plot P full of the crop id: small pieces where the road is near, large ones beyond FAR"""
+def fill(s, P, id, turn, within=None):
+    """the plot P full of the crop id: small pieces where the road is near, large ones beyond FAR; within(x, z, inset): instead of the convex P"""
     d = s.at(s.d, P[:, 0], P[:, 1])
     look = s.rng.uniform(.38, .62), s.rng.uniform(.25, .75)
-    return sum(filled(s, P, id, turn, far, *look) for far in (False, True) if (d.max() > FAR if far else d.min() < FAR + 60))
+    return sum(filled(s, P, id, turn, far, *look, within or (lambda x, z, inset: inside(P, x, z, inset))) for far in (False, True) if (d.max() > FAR if far else d.min() < FAR + 60))
 
 
-def filled(s, P, id, turn, far, tint, hue):
+def filled(s, P, id, turn, far, tint, hue, within):
     c = CROPS[id]
     t = -turn / 256 * 2 * np.pi
     e, f = np.array([np.cos(t), np.sin(t)]), np.array([-np.sin(t), np.cos(t)])
@@ -161,7 +161,7 @@ def filled(s, P, id, turn, far, tint, hue):
 
     def ok(u, v):
         x, z = m[0] + e[0] * u + f[0] * v, m[1] + e[1] * u + f[1] * v
-        return free(s, x, z, c["near"], c["steep"]) & inside(P, x, z, c["inset"]) & ((s.at(s.d, x, z) > FAR) == far)
+        return free(s, x, z, c["near"], c["steep"]) & within(x, z, c["inset"]) & ((s.at(s.d, x, z) > FAR) == far)
     n = 0
     if c["fill"] == "tile":
         S = 16.0 if far else 8.0
@@ -385,7 +385,8 @@ def avenue(s, add, q):
         i = np.arange(int(s.rng.integers(step)), r.count, step)
         noise = np.interp((r.s(i) / q.get("wave", 420) * 2) % 64, np.arange(65), np.r_[s.rng.random(64), .5])
         keep = noise < q.get("share", .6)
-        x, z = r.point(i, side * (r.hw[i] + q["d"]))
+        d = q["d"] + (s.real.wall[0 if side > 0 else 1][i] if getattr(s, "real", None) and s.real.wall else 0.0)   # (v8.4: m behind the barrier)
+        x, z = r.point(i, side * (r.hw[i] + d))
         if q.get("side", "both") in ("sea", "land"):
             if sea is None:
                 keep &= side > 0 if q["side"] == "sea" else side < 0
@@ -395,6 +396,8 @@ def avenue(s, add, q):
         elif q.get("side") in ("in", "out") and r.closed:
             keep &= (s.at(s.inside.astype(float), x, z) > .5) == (q["side"] == "in")
         keep &= s.at(s.d, x, z) > q["d"] * .85
+        if getattr(s, "real", None):
+            keep &= (d < 14) & (s.at(s.woods, x, z) < .5)
         keep &= np.abs(s.at(s.g.h, x, z) - r.py[i]) < q.get("level", 2.5)
         keep &= s.at(s.block, x, z) < .5
         out += add(s, x[keep], z[keep], q["of"], gap=.25, room=1.0)

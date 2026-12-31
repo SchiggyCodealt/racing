@@ -5,14 +5,15 @@ neuroevolution and can watch learn in real time. Pick one of 9 cars, chase the m
 23 tracks, fire the nitro, score points for clean driving, race the ghost of your own best run,
 and play with a keyboard or a gamepad.
 
-**Version 8.3.0 has eight more new tracks**: the invented circuits with walls all the way lie in real land now too, on roads laid out anew: a
-farmland oval, a superspeedway at dusk, a stone quarry, a wine country, a harbour town at sunset, a big city at night, Atlantic cliffs and a
-seaside resort (see [Tracks](#tracks)). Version 8.2.0 did the same for the eleven tracks with dirt, snow, gravel, sand, ice or mud, where you can
-also leave the road (see [Off the road](#off-the-road)). Version 8.1.0 brought the new cars, all nine with a realistic body, a cockpit with
-working instruments and new upgrade pieces, seen from behind, from the bonnet or from the driver's seat (**V**), and Monaco as it really is (its
-road, hills, houses, Casino, tunnel, harbour, crowds). Three tracks still look as before and are next: Silverstone, Spielberg and Le Mans (see
-[HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on), [docs/3d-redesign.md](docs/3d-redesign.md), [docs/3d-offroad.md](docs/3d-offroad.md) and
-[docs/3d-walled.md](docs/3d-walled.md)).
+**With version 8.4.0 the whole game has its new look.** The last three tracks are the real circuits as they are: Silverstone, Spielberg and Le Mans
+on their real roads, in real hills and between their real buildings, stands and woods, and with **real run-off**: beyond the kerbs lie asphalt,
+gravel and grass, and the barriers stand where they really stand (see [The real circuits](#the-real-circuits-version-840)). Before that, version
+8.3.0 built the eight invented circuits with walls anew (a farmland oval, a superspeedway at dusk, a stone quarry, a wine country, a harbour town
+at sunset, a big city at night, Atlantic cliffs, a seaside resort; see [Tracks](#tracks)), version 8.2.0 the eleven tracks with dirt, snow, gravel,
+sand, ice or mud, where you can also leave the road (see [Off the road](#off-the-road)), and version 8.1.0 all nine cars, with a realistic body, a
+cockpit with working instruments and new upgrade pieces, seen from behind, from the bonnet or from the driver's seat (**V**), and Monaco. How it
+is made: [HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on), [docs/3d-redesign.md](docs/3d-redesign.md), [docs/3d-offroad.md](docs/3d-offroad.md),
+[docs/3d-walled.md](docs/3d-walled.md) and [docs/3d-circuits.md](docs/3d-circuits.md).
 
 | Coastal GP | Night Highway |
 | --- | --- |
@@ -152,7 +153,7 @@ lengths: **Monaco** (3.35 km, between walls through a pastel harbour town, up to
 hairpin in the game), **Silverstone** (5.85 km, the fast airfield circuit in English fields) and **Spielberg** (4.28 km,
 the Austrian circuit on a Styrian hillside). Each has a scenery of its own, two laps, medal times and AI opponents for
 every car, and together they make a seventh championship, the **Grand Prix Cup** (see
-[The grand-prix circuits](#the-grand-prix-circuits-version-6280)).
+[The real circuits](#the-real-circuits-version-840)).
 
 Version 6.29.0 adds a ninth car, the **Sarthe**: a closed-cockpit Le Mans prototype in the style of the hybrid
 endurance cars, with a name of its own (the region of the 24-hour race) and no badges of a real make. It has the
@@ -172,7 +173,7 @@ panel; the **Records** screen shows each track's four lists (see
 Version 6.33.0 adds **Le Mans**, the 24-hour circuit at its real length (13.63 km a lap, with the 6 km Mulsanne straight
 and its two chicanes), as track 23, and **endurance races**: on any circuit, Race the field can be ten cars (you and
 nine AI drivers) for **10, 20, 30 or 40 laps**, with a chequered flag that ends everyone's race when the leader finishes
-(lapped cars finish a lap or more short), a pause on Esc and pay by place (see [Le Mans](#le-mans-version-6330) and
+(lapped cars finish a lap or more short), a pause on Esc and pay by place (see [The real circuits](#the-real-circuits-version-840) and
 [Endurance races](#endurance-races-version-6330)).
 
 Versions 6.34.0 to 6.43.0 add six more [upgrades](#upgrades) (the supercharger, the aero tune, the brakes, the
@@ -671,9 +672,9 @@ example the Racer's Rookie Oval medals are 2:01.100, 2:09, 2:26 and 2:38). Autho
 | Frozen Lake | 1:49.383 | 1:45.650 | 2:01.817 | 1:50.717 | 1:44.067 | 2:02.650 | 1:57.567 | 1:38.967 | 1:59.633 |
 | Monsoon Trail | 1:43.750 | 1:42.300 | 1:52.733 | 1:46.267 | 1:42.183 | 1:54.950 | 1:50.683 | 1:45.400 | 1:50.567 |
 | Monaco | 3:22.317 | 3:20.467 | 3:26.700 | 3:22.233 | 3:25.383 | 3:12.133 | 3:08.083 | 3:23.717 | 3:06.050 |
-| Silverstone | 4:25.533 | 4:26.683 | 4:26.300 | 4:27.033 | 4:34.983 | 4:05.133 | 3:48.633 | 4:28.867 | 3:46.300 |
-| Spielberg | 3:11.667 | 3:14.317 | 3:12.367 | 3:12.633 | 3:20.033 | 2:56.000 | 2:52.550 | 3:12.733 | 2:47.950 |
-| Le Mans | 4:03.733 | 4:15.883 | 3:54.533 | 4:06.533 | 4:24.967 | 3:34.100 | 3:35.767 | 4:09.633 | 3:23.483 |
+| Silverstone | 4:28.650 | 4:29.867 | 4:38.300 | 4:33.483 | 4:43.600 | 4:14.017 | 4:01.367 | 4:42.083 | 4:04.850 |
+| Spielberg | 3:15.700 | 3:16.717 | 3:15.467 | 3:13.400 | 3:22.583 | 2:56.367 | 2:53.017 | 3:18.200 | 2:51.283 |
+| Le Mans | 4:17.717 | 4:28.900 | 4:15.317 | 4:19.517 | 4:38.900 | 3:49.683 | 3:47.017 | 4:29.683 | 3:41.000 |
 
 <!-- end -->
 
@@ -682,9 +683,9 @@ nitro tank. The author time is the fastest of 50 runs of a simple autopilot with
 settings, driving each car with the same physics as you: it burns nitro on the straights and its points
 refill the tank as yours do (`tools/medals.gd`, see [Tests and tools](#tests-and-tools)). The autopilot only
 follows the centre line and uses nitro simply, so a driver with a real racing line and good nitro timing can beat
-even the author time. A medal counts to the millisecond the race display shows. (Silverstone, Spielberg and Le Mans have the times
-of the versions they came with. The eleven tracks with loose ground have new roads and new times since version 8.2.0, the eight others with
-invented roads since 8.3.0, Monaco since 8.1.0.)
+even the author time. A medal counts to the millisecond the race display shows. (Every track has a new
+road and new times since the 3D redesign: Monaco since version 8.1.0, the eleven with loose ground since 8.2.0, the eight others with invented roads
+since 8.3.0, Silverstone, Spielberg and Le Mans since 8.4.0.)
 
 **The faster bronze (version 6.9.0).** Until version 6.8.0 bronze was 1.5 × the author time; it is 1.3 × now, 13 to
 54 s faster depending on the track and car. The medals your best times hold are worked out from the times when they
@@ -1529,9 +1530,9 @@ Valley, Ramp Rally, Mountain Pass, Canyon Run, Forest Rally, Northern Lights, Su
 | 18 | Frozen Lake | Sprint | 3.68 km | 24 m | a frozen lake and its shore | ice 51 %, packed snow 39 %, asphalt 10 % | ★★★★ | Bare ice out on the lake and packed snow along the shore: brake early and steer with the throttle. |
 | 19 | Monsoon Trail | Sprint | 3.58 km | 89 m | jungle hills in the rains | mud 69 %, gravel 19 %, asphalt 12 % | ★★★★★ | A narrow jungle track in the rains: deep mud, switchbacks up a gravel climb and a drop off the ridge. |
 | 20 | Monaco | 2 laps | 3.31 km/lap | 42 m | Monaco | asphalt | ★★★★★ | The real harbour street circuit: walls on both sides, the Casino climb, the tightest hairpin, the quayside. |
-| 21 | Silverstone | 2 laps | 5.85 km/lap | 4 m | English fields | asphalt | ★★★ | The real airfield circuit: fast sweepers through Maggotts and Becketts, two long straights and the Loop. |
-| 22 | Spielberg | 2 laps | 4.28 km/lap | 15 m | Styrian hills | asphalt | ★★★ | The real Austrian circuit on a Styrian hillside: a long climb to a tight hairpin, then fast sweepers down. |
-| 23 | Le Mans | 1 lap | 13.63 km/lap | 17 m | woods and farmland, evening | asphalt | ★★★ | The 24-hour circuit: a 6 km straight through the woods with two chicanes, Mulsanne and Arnage. |
+| 21 | Silverstone | 2 laps | 5.89 km/lap | 13 m | English fields | asphalt | ★★★ | The real airfield circuit: fast sweepers through Maggotts and Becketts, two long straights and the Loop. |
+| 22 | Spielberg | 2 laps | 4.31 km/lap | 62 m | Styrian hills | asphalt | ★★★ | The real Austrian circuit on a Styrian hillside: a long climb to a tight hairpin, then fast sweepers down. |
+| 23 | Le Mans | 1 lap | 13.59 km/lap | 37 m | woods and farmland, evening | asphalt | ★★★ | The 24-hour circuit: a 6 km straight through the woods with two chicanes, Mulsanne and Arnage. |
 
 <!-- end -->
 
@@ -1567,45 +1568,37 @@ the eleven, your records, ghosts and medals of the old roads are put away and th
 | --- | --- |
 | ![Lighthouse Bay: a car in a bend with red and white kerbs, the lighthouse on its headland and the sea ahead](docs/screenshots/lighthouse-bay.jpg) | ![Seaside Stunts: a car between red and white blocks along a beach full of parasols, palms and a turquoise sea](docs/screenshots/seaside-stunts.jpg) |
 
-#### The grand-prix circuits (version 6.28.0)
+#### The real circuits (version 8.4.0)
 
-Monaco, Silverstone and Spielberg (the circuit called the Red Bull Ring; the game names it by its town, as it keeps
-sponsors' names and logos out) are the real circuits. Their shapes are traced from the centre lines of the
-[bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) data set (MIT licence, © Tomislav Bacinger): each line
-was split into straights and turns, and the lengths and radii were fitted until the track sits within about 10 m of the
-real one on average (Monaco 9 m, Silverstone 7 m, Spielberg 3 m); `tools/gen_tracks.gd` has the result as turtle
-programs, like every other track. The laps are the real length (3.35, 5.85 and 4.28 km against 3.34, 5.89 and
-4.32 km) and start on the real start straight in the real direction, so north is up on the minimap. The physics allows
-heights of 0-18 m only, so the climbs are lower than the real ones: Monaco rises 15 m from Sainte Devote to the
-Casino, Spielberg 15 m from turn 1 to the hairpin. The corners are the real ones too, which makes Monaco the tightest
-track in the game: 12 m between the walls and a hairpin of 10.5 m.
+Monaco, Silverstone, Spielberg (the circuit called the Red Bull Ring; the game names it by its town, as it keeps sponsors' names and logos out)
+and Le Mans are the real circuits, on their real roads: the shapes come from maps, the heights from height surveys, the houses from the outlines on
+the map. They came into the game in versions 6.28.0 and 6.33.0 with roads fitted by hand on nearly flat ground; Monaco is as it is now since version
+8.1.0, the other three since 8.4.0.
 
-Each has a scenery of its own: Monaco a pastel town that lines both sides of the streets (the houses are boxes drawn
-with windows, shutters and shop fronts, `world/shaders/town.gdshader`), the sea to the south-east with boats, and palms;
-Silverstone flat green English fields with copses and fair-weather clouds; Spielberg green hills with spruce woods and
-the Alps behind. Real laps are long (the medal autopilot takes about 1:40 a lap at Monaco and 2:13 at Silverstone), so
-the three run two laps each. They come after Monsoon Trail, open one after the other with a bronze as usual, and make
-the seventh championship, the **Grand Prix Cup** (Silverstone, Spielberg, then Monaco).
+| | Lap | From the lowest to the highest point | The place |
+| --- | --- | --- | --- |
+| **Monaco** | 3.31 km | 42 m | the town: houses, Casino, tunnel, harbour, stands; barriers at the road's edge |
+| **Silverstone** | 5.89 km | 13 m | an old airfield among English fields: the long white pit building with its folded roof, the old pits, stands at every fast corner, wide painted run-off |
+| **Spielberg** | 4.31 km | 62 m | a meadow bowl in the hills of Styria: the climb to the hairpin, gravel and grass, a rusty steel sculpture, spruce woods, farms, the Alps behind |
+| **Le Mans** | 13.59 km | 37 m | half racetrack, half country road, on a June evening: the pits with stands on their roof, the bridge like half a tyre, the funfair with its big wheel, 6 km of straight between trees, crash barriers and houses, the banks of pines at Indianapolis |
 
-| Monaco | Silverstone | Spielberg |
-| --- | --- | --- |
-| ![Monaco: the red Racer climbing a curving street between barriers with red and white kerb boards, pastel houses with rows of windows on both sides](docs/screenshots/monaco.png) | ![Silverstone: the Racer on a wide, flat straight between barriers with blue boards, green fields and copses on both sides](docs/screenshots/silverstone.png) | ![Spielberg: the Racer on the start straight between barriers, spruce woods and green hills, snowy Alps behind](docs/screenshots/spielberg.png) |
+On Silverstone, Spielberg and Le Mans **no wall stands at the road's edge**. Beyond the white line come the kerb, then asphalt, painted asphalt, grass
+or gravel, and the barrier stands where it really does: 10 to 60 m out at fast corners, close by along the country road at Le Mans and at the pit walls.
+The rules are those of the other tracks without walls ([Off the road](#off-the-road)): nothing stops you at the line, but while the whole car is beyond
+it the red **+** by the clock counts up, one second a second (the first 0.3 s are free). Asphalt run-off grips nearly like the road, grass slides, gravel
+slows a car hard but lets it drive out again; at the barrier it is a wall like any other. The AI drivers keep to the road.
 
-#### Le Mans (version 6.33.0)
+Monaco, Silverstone and Spielberg run two laps and make the **Grand Prix Cup**; Le Mans runs one lap, is in no championship and is the place for the
+[endurance races](#endurance-races-version-6330). They come last, each opened with a bronze on the one before. As on the other new roads your old
+records, ghosts and medals of Silverstone, Spielberg and Le Mans are put away and the medals pay again; money, cars, upgrades and open tracks stay.
 
-Le Mans is the Circuit de la Sarthe, the circuit of the 24-hour race, at its real length: one lap is 13.63 km (the real
-one 13.626 km), more than twice a lap of Silverstone and longer than the Grand Marathon. No traced outline of it was at
-hand (the grand-prix circuits' data set has no Le Mans, and the map services were out of reach where it was built), so
-it is laid out by hand from its known corners and their lengths: the pit straight up to the Dunlop curve and the chicane
-under the bridge, the esses down the hill, Tertre Rouge, the Mulsanne straight through the woods (6 km with its two
-chicanes and the kink), the Mulsanne corner, the fast road back with its kinks, Indianapolis and Arnage, the Porsche
-curves through the woods and the two chicanes before the pits. It looks like the real one on the minimap, though not to
-the metre. It is 14 m wide between walls, runs one lap a race (the medal autopilot takes 3:23 with the Sarthe and 4:25
-with the Dune) and opens with a bronze on Spielberg. Its scenery (sarthe) is a June evening: a low golden sun and long
-shadows, pine and oak woods close along the straights and farmland beyond, with the headlights just starting to matter.
-It is in no championship; its long lap is the place for the [endurance races](#endurance-races-version-6330).
+| Monaco | Silverstone |
+| --- | --- |
+| ![Monaco: the red Racer climbing a curving street between barriers with red and white kerb boards, pastel houses with rows of windows on both sides](docs/screenshots/monaco.png) | ![Silverstone: a white and red single-seater on the grid boxes, on the right the long white pit building with its folded roof behind the pit wall, on the left gravel and the old pits](docs/screenshots/silverstone.jpg) |
 
-![Le Mans: the red Racer on nitro at 239 km/h down the long straight between barriers, the road running dead straight to the horizon past pines and oaks and open fields, the map of the whole circuit at the bottom left](docs/screenshots/le-mans.png)
+| Spielberg | Le Mans |
+| --- | --- |
+| ![Spielberg: a fast right-hander between red and white kerbs, spectators on the grass bank, a wide gravel bed on the right, wooded hills with larches behind](docs/screenshots/spielberg.jpg) | ![Le Mans: evening light, blue and yellow kerbs and gravel beds, the track runs through an arch shaped like half a tyre, a grandstand on the left](docs/screenshots/le-mans.jpg) |
 
 ## Training the AI
 
@@ -2139,5 +2132,6 @@ the originals. The sound effects and music in `assets/audio/` and the engine sou
 (`tools/gen_sounds.py`, `audio/engine_voice.gd`): no third-party audio ([assets/audio/CREDITS.md](assets/audio/CREDITS.md)).
 The browser version in `web/` includes Three.js, © three.js authors, MIT licence
 ([web/vendor/three.LICENSE](web/vendor/three.LICENSE)). FleetSim (`native/`) is built with godot-cpp, MIT licence.
-The shapes of Monaco, Silverstone and Spielberg are traced from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits),
-© 2019-2025 Tomislav Bacinger, MIT licence ([data/CREDITS.md](data/CREDITS.md)).
+The roads, houses, woods and heights of the four real circuits come from open data: OpenStreetMap contributors (ODbL), Overture Maps, public height
+surveys, and centre lines from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), © 2019-2025 Tomislav Bacinger, MIT licence
+([data/CREDITS.md](data/CREDITS.md), [assets/real/CREDITS.map.md](assets/real/CREDITS.map.md)).

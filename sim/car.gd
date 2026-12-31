@@ -35,6 +35,8 @@ extends RefCounted
 ##     and runs against slopes too steep to climb; trees, rocks and houses stop it like a wall. Past
 ##     the land's limit (track.runoff), behind a barrier, past a sprint's ends or by a short cut across
 ##     country the car is put back on the road where it left it (_beside_the_road).
+##  6d. Run-off (v8.4, the real circuits, track.edges, sim/track_edges.gd): beyond the kerb lie asphalt, grass or gravel:
+##     _edge_mix reads what is under the wheels of both sides of both axles; the barriers stand set back from the road.
 ##  7. Nitro: ctrl.nitro (0..1) burns the tank on the ground in a forward gear,
 ##     not braking, no handbrake; opens the throttle at least that far and adds
 ##     min(nitro_force, nitro_power / speed) of push, fading out below nitro_top.
@@ -102,6 +104,12 @@ const FENCE_OVER: float = 12.0
 const CUT_MAX: float = 25.0
 ## (v8.2) a car that moves away from a barrier faster than this (m/s) comes from behind it, or is leaving it
 const FENCE_AWAY: float = 1.2
+## (v8.4) run-off beside a real circuit: its numbers take over across EDGE_BLEND m from the kerb's outer side; the wheels
+## roll WHEEL_OUT of the body's half width beside its middle
+const EDGE_BLEND: float = 0.4
+const WHEEL_OUT: float = 0.8
+## ... and a car flies over a barrier there only from this high above the ground (m): a catch fence stands on or behind it
+const CATCH_HEIGHT: float = 4.0
 
 ## The JS names of the car state, in createCar's order (to_state / from_state).
 const STATE_KEYS: PackedStringArray = [
@@ -572,6 +580,8 @@ static var _S_WALL: PackedFloat64Array = Surfaces.column("wall")
 func _surface_mix(P: CarSpec, track: BuiltTrack) -> void:
 	_env_loose = false
 	if track.surf_w.is_empty():
+		if track.edges != null:
+			_edge_mix(P, track)
 		return
 	var cos_t: float = sin(yaw) * -_nz + cos(yaw) * _nx # heading against the road's tangent
 	var p0: float = idx + _t
@@ -602,6 +612,108 @@ func _surface_mix(P: CarSpec, track: BuiltTrack) -> void:
 	_env_bk = (bk_f + _mx_b) * 0.5
 	_env_abs = (abs_f + _mx_a) * 0.5
 	_env_wall = (wall_f + _mx_w) * 0.5
+
+
+static var _E_GRIP: PackedFloat64Array = TrackEdges.column("grip")
+static var _E_LOOSE: PackedFloat64Array = TrackEdges.column("loose")
+static var _E_ROLL: PackedFloat64Array = TrackEdges.column("roll")
+static var _E_SLOW: PackedFloat64Array = TrackEdges.column("slow")
+static var _E_FAST: PackedFloat64Array = TrackEdges.column("fast")
+static var _E_STIFF: PackedFloat64Array = TrackEdges.column("stiffness")
+static var _E_ESC: PackedFloat64Array = TrackEdges.column("esc")
+static var _E_BRAKE: PackedFloat64Array = TrackEdges.column("brake")
+static var _E_ABS: PackedFloat64Array = TrackEdges.column("abs")
+static var _E_WALL: PackedFloat64Array = TrackEdges.column("wall")
+
+
+## (v8.4) The run-off of a real circuit under the car (track.edges): both axles, each the mean of its two wheels. On the
+## road and on the kerbs nothing changes (_env_loose stays off).
+func _edge_mix(P: CarSpec, track: BuiltTrack) -> void:
+	var side: float = 1.0 if lat > 0.0 else -1.0
+	var e: float = lat * side - _hw
+	if e < -(P.half_length + P.radius):
+		return
+	var fx: float = sin(yaw)
+	var fz: float = cos(yaw)
+	var cos_t: float = fx * -_nz + fz * _nx # heading along the road, and out of it
+	var out: float = (fx * _nx + fz * _nz) * side
+	var w: float = WHEEL_OUT * P.radius * (cos_t if cos_t > 0.0 else -cos_t)
+	var o: int = 0 if lat > 0.0 else 1
+	var p0: float = idx + _t
+	_edge_axle(P, track, p0 + (P.cg_to_front * cos_t) / track.seg_len, e + P.cg_to_front * out, w, o)
+	var pure_f: bool = _mx_pure
+	_env_gf = _mx_g
+	_env_kf = _mx_k
+	_env_rf = _mx_r
+	var esc_f: float = _mx_e
+	var bk_f: float = _mx_b
+	var abs_f: float = _mx_a
+	var wall_f: float = _mx_w
+	_edge_axle(P, track, p0 - (P.cg_to_rear * cos_t) / track.seg_len, e - P.cg_to_rear * out, w, o)
+	if pure_f and _mx_pure:
+		return
+	_env_loose = true
+	_env_gr = _mx_g
+	_env_kr = _mx_k
+	_env_rr = _mx_r
+	_env_sesc = (esc_f + _mx_e) * 0.5
+	_env_pk = atan((P.peak_slip / _env_kf) * P.steer_slip_gain)
+	_env_bk = (bk_f + _mx_b) * 0.5
+	_env_abs = (abs_f + _mx_a) * 0.5
+	_env_wall = (wall_f + _mx_w) * 0.5
+
+
+## One axle at fractional sample p, e m beyond the road's edge with its wheels w m either side, on side o (into _mx_*).
+func _edge_axle(P: CarSpec, track: BuiltTrack, p: float, e: float, w: float, o: int) -> void:
+	var k: int = int(floorf(p + 0.5))
+	var n: int = track.count
+	if track.closed:
+		k = posmod(k, n)
+	else:
+		k = 0 if k < 0 else (n - 1 if k > n - 1 else k)
+	var q: int = k * 2 + o
+	var ed: TrackEdges = track.edges
+	var kerb: float = ed.kerb[q]
+	var to: float = ed.to[q]
+	# the shares of the first and the second kind, both wheels
+	var u: float = (e + w - kerb) / EDGE_BLEND
+	u = 0.0 if u < 0.0 else (1.0 if u > 1.0 else u)
+	var v: float = (e + w - to) / EDGE_BLEND
+	v = 0.0 if v < 0.0 else (1.0 if v > 1.0 else v)
+	var u2: float = (e - w - kerb) / EDGE_BLEND
+	u2 = 0.0 if u2 < 0.0 else (1.0 if u2 > 1.0 else u2)
+	var v2: float = (e - w - to) / EDGE_BLEND
+	v2 = 0.0 if v2 < 0.0 else (1.0 if v2 > 1.0 else v2)
+	var wb: float = (u * v + u2 * v2) * 0.5
+	var wa: float = (u + u2) * 0.5 - wb
+	var wr: float = 1.0 - wa - wb
+	_mx_pure = u == 0.0 and u2 == 0.0
+	_mx_g = wr
+	_mx_k = wr
+	_mx_r = wr
+	_mx_e = wr
+	_mx_b = wr
+	_mx_a = wr * 0.97
+	_mx_w = wr
+	_edge_add(P, ed.kind[q], wa)
+	_edge_add(P, ed.kind2[q], wb)
+
+
+func _edge_add(P: CarSpec, kind: int, w: float) -> void:
+	if w <= 0.0:
+		return
+	var g: float = _E_GRIP[kind]
+	if _E_LOOSE[kind] > 0.0:
+		g = minf(0.95, g * P.surface_grip[1] / TrackEdges.DIRT)
+	var s: float = speed / _E_FAST[kind] # (the speed of the last step)
+	s = 1.0 if s > 1.0 else s
+	_mx_g += w * g
+	_mx_k += w * _E_STIFF[kind]
+	_mx_r += w * (_E_SLOW[kind] + (_E_ROLL[kind] - _E_SLOW[kind]) * s)
+	_mx_e += w * _E_ESC[kind]
+	_mx_b += w * _E_BRAKE[kind]
+	_mx_a += w * _E_ABS[kind]
+	_mx_w += w * _E_WALL[kind]
 
 
 ## Blend of the surfaces at fractional sample p (into _mx_*): the car's grip share, stiffness,
@@ -1266,7 +1378,11 @@ func _open_walls(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, near_end: bo
 	var e: float = absf(loc.lat) - loc.hw
 	var reach: float = P.half_length + 1.5
 	var fences: bool = near_end or (e > -reach and e < TrackBuilder.FENCE_FLARE + reach and (track.fence_near[loc.idx] & (1 if loc.lat > 0.0 else 2)) != 0)
-	if track.fence_grid == null or (not grounded and y - loc.ground_y > P.wall_height):
+	var high: float = P.wall_height
+	if track.edges != null: # (v8.4: set back from the road)
+		fences = near_end or e > track.wall_from[loc.idx * 2 + (0 if loc.lat > 0.0 else 1)] - reach
+		high = CATCH_HEIGHT
+	if track.fence_grid == null or (not grounded and y - loc.ground_y > high):
 		fences = false
 	var solids: bool = track.land != null and e > Land.CLEAR - 2.0 * reach
 	if not fences and not solids:
@@ -1368,13 +1484,20 @@ func _beside_the_road(P: CarSpec, track: BuiltTrack, loc: Collision.Loc, prev_pr
 	if grounded:
 		# the outline's reach across the road, from the car's middle
 		var across: float = absf(fx * _nx + fz * _nz) * P.half_length + absf(fz * _nx - fx * _nz) * P.radius
-		off_road = e > across
+		var kerb: float = 0.0
+		if track.edges != null: # (v8.4: a kerb is part of the road)
+			kerb = track.edges.kerb[idx * 2 + (0 if lat > 0.0 else 1)]
+		off_road = e - kerb > across
 	_cut += (prog - prev_prog) * track.seg_len - sqrt(vx * vx + vz * vz) * dt
 	if _cut < 0.0:
 		_cut = 0.0
 	var side: float = 1.0 if lat > 0.0 else -1.0
 	var lim: float = track.runoff_at(idx, _t, side)
-	if (track.fenced[idx] & (1 if lat > 0.0 else 2)) != 0:
+	if track.edges != null: # (v8.4: behind a barrier set back from the road)
+		var o: int = 0 if lat > 0.0 else 1
+		var j: int = (idx + 1) % track.N if track.closed else mini(idx + 1, track.count - 1)
+		lim = minf(lim, maxf(track.wall_at[idx * 2 + o], track.wall_at[j * 2 + o]) + (FENCE_BEHIND if grounded else FENCE_OVER))
+	elif (track.fenced[idx] & (1 if lat > 0.0 else 2)) != 0:
 		lim = minf(lim, FENCE_BEHIND if grounded else FENCE_OVER)
 	var past_end: float = maxf(-loc.t_raw, loc.t_raw - 1.0) if not track.closed else 0.0
 	if not give_up and e <= lim and _cut <= CUT_MAX and past_end * track.seg_len <= FENCE_BEHIND:

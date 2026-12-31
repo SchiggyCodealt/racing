@@ -1,4 +1,4 @@
-Track Rush 8.3.0 for Windows (64-bit)
+Track Rush 8.4.0 for Windows (64-bit)
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (eleven of them
@@ -10,21 +10,25 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 8.3.0: eight more new tracks. The invented circuits with walls all
-the way have new roads on real hills, in places of their own: a farmland
-oval, a superspeedway at dusk with full stands, an old stone quarry, a wine
-country with villages and a castle, a harbour town at sunset, a big city at
-night with wet roads and traffic, Atlantic cliffs with a lighthouse, and a
-seaside resort with a beach, a pier and a funfair. The walls are where they
-were: you hit them, as before.
+New in 8.4.0: the real circuits as they are. Silverstone, Spielberg and Le
+Mans have their real roads, real hills and heights, and their real buildings,
+stands and woods around them. No wall stands at the road's edge there any
+more: beyond the kerbs lie asphalt, gravel and grass, and the barriers stand
+where they really stand. While the whole car is beyond the white line, a red
+number beside the time counts up, one second a second. Gravel slows a car
+hard, but you can always drive out again. With these three every track and
+every car has its new look.
 
-These eight tracks start fresh: your old times there are put away, their
-medals pay again, and their AI drivers are trained anew. Your money, cars,
-upgrades and open tracks stay. Silverstone, Spielberg and Le Mans look as
-before: they are next. If the game is slow, go down a level in Settings,
-Display: the towns and the vineyards are the heaviest of the new places.
+The three start fresh: your old times there are put away, their medals pay
+again, and their AI drivers are trained anew. Your money, cars, upgrades and
+open tracks stay. If the game is slow, go down a level in Settings, Display.
 
 Earlier versions, newest first:
+8.3.0   eight more new tracks: the invented circuits with walls all the way
+        have new roads on real hills, in places of their own: a farmland
+        oval, a superspeedway at dusk, an old stone quarry, a wine country,
+        a harbour town at sunset, a big city at night, Atlantic cliffs and a
+        seaside resort.
 8.2.0   eleven new tracks: every track with dirt, snow, gravel, sand, ice or
         mud, on new roads in real land without walls. You can drive up to
         60 m out into the open; further out, the car is put back on the

@@ -24,8 +24,10 @@
 ##   crops   up to six of [share, role whose photo it takes, colour, dry colour, rows m apart (0: none), how strong 0..1, share of bare
 ##           ground between them, stripes of the mower 0..1]; on the map itself (land.gd: laid_out) only their colours, softly, since
 ##           plants.py and town.py lay out the real ones there;  soil: the colour between the rows;  streets: the lanes are a town's streets
-##   mown    0..1: stripes along the road;  drills 0..1: halves of blast holes on the rock
+##   worn    how wide the bare strip beside the road is (1 = usual; 0 = grass up to it, as on a circuit);  mown    0..1: stripes along the road;  drills 0..1: halves of blast holes on the rock
 ##   shore   [sand up to so many m over the sea, wet up to m];  sea: see apply_sea();  lights 0..1: lamps in the land far away, and in the water
+##   (v8.4) tree_line  m over the lowest ground of the grid, instead of growth's share;  valley 0..1: beyond the map woods stand on the slopes only;
+##   fields_top  [m over the lowest ground, slope]: no patchwork above and on steeper land
 ##   steep  [from, to]: slopes (m per m) where the soil ends and rock begins;  patchy 0..1: how much "patch" there is
 extends RefCounted
 
@@ -224,6 +226,45 @@ const TABLE := {
 			[0.34, "lot", 0x4c4c49, 0x5d5c58, 0.0, 0.0, 0.0, 0.0], [0.36, "pave", 0x74706a, 0x88837b, 0.0, 0.0, 0.0, 0.0],
 			[0.30, "open", 0x3f4c27, 0x525a33, 0.0, 0.0, 0.0, 0.1]],
 	},
+	# (v8.4) the real circuits (docs/3d-circuits.md); their fields on the map itself are the real ones (tools/land/nature.py), its crops the ones of the
+	# patchwork beyond: 0 pasture, 1 mown in stripes, 2 wheat, 3 rape or maize, 4 cut hay or stubble, 5 the young or bare field
+	"parkland": {
+		"open": ["turf", 1.5, 0x475d32, 0x616d40, 0.9, 0.95], "patch": ["grass", 2.6, 0x566634, 0x777648, 1.0, 0.95],
+		"woods": ["litter", 2.9, 0x3b3421, 0x4c412b, 1.0, 0.95], "stones": ["scree", 3.1, 0x6a675c, 0x827d70, 1.0, 0.9],
+		"cliff": ["rock", 6.0, 0x57523f, 0x726a55, 1.1, 0.85], "verge": ["earth", 3.0, 0x6d5d43, 0x867354, 1.0, 0.95],
+		"wet": ["mud", 2.2, 0x40361f, 0x574a2f, 1.0, 0.45], "cap": BEACH, "canopy": OAKS, "tufts": 0.12, "mown": 0.40, "worn": 0.0,
+		"lot": ["asphalt", 3.4, 0x5b5b57, 0x6e6d68, 0.8, 0.88], "pave": ["asphalt", 5.5, 0x85827a, 0x9b978c, 0.9, 0.9],
+		"growth": [0.20, 9.0, 0.0], "water": [0x26322a, 0x565a3c, 1.1], "steep": [0.8, 1.2], "patchy": 0.22, "moor": 0.08,
+		"fields": [2300.0, 1.0, 34.0, 2.6], "soil": 0x7a6143, "crops": [
+			[0.26, "open", 0x56702e, 0x727c3d, 0.0, 0.0, 0.0, 0.0], [0.12, "open", 0x55722d, 0x6f7f3c, 0.0, 0.0, 0.0, 0.30],
+			[0.27, "patch", 0xa08d4c, 0xb9a35e, 2.0, 0.16, 0.30, 0.0], [0.13, "patch", 0x7f8a3a, 0x9c9a48, 0.0, 0.0, 0.0, 0.0],
+			[0.10, "patch", 0xab9a5e, 0xc0af74, 0.0, 0.0, 0.0, 0.16], [0.12, "open", 0x4a702c, 0x5f8038, 0.8, 0.75, 0.42, 0.0]],
+	},
+	"styria": {
+		"open": ["turf", 1.5, 0x4b6230, 0x697440, 1.0, 0.92], "patch": ["grass", 2.6, 0x586a34, 0x747642, 1.0, 0.93],
+		"woods": ["litter", 2.9, 0x382f1e, 0x483d29, 1.0, 0.95], "stones": ["scree", 3.1, 0x66645d, 0x7f7b71, 1.0, 0.9],
+		"cliff": ["rock", 7.0, 0x57544d, 0x7a756b, 1.3, 0.85], "verge": ["earth", 3.0, 0x64543c, 0x7d6b50, 1.0, 0.93],
+		"wet": ["mud", 2.2, 0x3b321f, 0x52452d, 1.0, 0.4], "cap": SNOW, "canopy": ["spruce", 54.0, 0x24331c, 0x3a4a28, 1.0, 1.0],
+		"lot": ["asphalt", 3.4, 0x575754, 0x6b6a66, 0.8, 0.82], "pave": ["scree", 4.2, 0x8a867b, 0xa09b8e, 0.7, 0.9],
+		"snow": {"line": true, "band": 260.0, "slope": 1.05, "drift": 0.92, "amount": 0.92}, "moor": 0.12, "tufts": 0.14, "mown": 0.44, "worn": 0.0,
+		"growth": [0.92, 4.0, 0.34], "tree_line": 1130.0, "valley": 1.0, "water": [0x24403a, 0x5d7560, 1.5], "steep": [0.80, 1.20], "patchy": 0.25,
+		"fields": [1700.0, 1.0, 34.0, 1.6], "fields_top": [420.0, 0.30], "soil": 0x6f5a40, "crops": [
+			[0.42, "open", 0x4f6931, 0x6c773f, 0.0, 0.0, 0.0, 0.0], [0.16, "open", 0x506e31, 0x6a7c3e, 0.0, 0.0, 0.0, 0.36],
+			[0.14, "patch", 0xa59250, 0xbca763, 2.0, 0.16, 0.30, 0.0], [0.14, "open", 0x456b29, 0x5a7c35, 0.8, 0.7, 0.42, 0.0],
+			[0.10, "patch", 0x8f9a4e, 0xaaa95e, 0.0, 0.0, 0.0, 0.22], [0.04, "verge", 0x6a553c, 0x7e694c, 0.9, 0.25, 0.5, 0.0]],
+	},
+	"sarthe": {
+		"open": ["grass", 2.6, 0x59652f, 0x80794a, 1.0, 0.95], "patch": ["straw", 2.8, 0x776d43, 0x948457, 0.9, 0.95],
+		"woods": ["litter", 2.9, 0x47392a, 0x5d4b35, 1.0, 0.95], "stones": ["scree", 3.1, 0x7a725f, 0x938a75, 1.0, 0.9],
+		"cliff": ["rock", 6.0, 0x7a6a4e, 0x938265, 1.1, 0.85], "verge": ["earth", 2.8, 0x83704f, 0x9f8a66, 0.9, 0.95],
+		"wet": ["mud", 2.2, 0x453a26, 0x5e5036, 1.0, 0.45], "cap": BEACH, "canopy": ["crowns", 60.0, 0x2c381c, 0x4b5429, 1.0, 1.0],
+		"lot": ["asphalt", 3.4, 0x5c5a55, 0x716e67, 0.8, 0.88], "pave": ["sand", 2.8, 0xa0906e, 0xb8a785, 0.8, 0.95],
+		"moor": 0.12, "tufts": 0.20, "mown": 0.20, "worn": 0.25, "growth": [0.60, 9.0, 0.0], "water": [0x26302a, 0x5c5a3e, 1.1], "steep": [0.8, 1.2], "patchy": 0.42,
+		"fields": [2000.0, 1.0, 34.0, 2.4], "soil": 0x8f7a56, "crops": [
+			[0.36, "open", 0x5e6c33, 0x807d47, 0.0, 0.0, 0.0, 0.0], [0.08, "open", 0x5a7031, 0x777d42, 0.0, 0.0, 0.0, 0.24],
+			[0.18, "patch", 0xa89250, 0xbfa863, 2.0, 0.18, 0.32, 0.0], [0.22, "open", 0x4a6a2c, 0x5f7a36, 0.8, 0.75, 0.42, 0.0],
+			[0.10, "patch", 0xa3935a, 0xb9a76c, 0.0, 0.0, 0.0, 0.14], [0.06, "verge", 0x8b7450, 0xa38b64, 0.9, 0.25, 0.5, 0.0]],
+	},
 }
 
 
@@ -282,7 +323,11 @@ static func apply(m: ShaderMaterial, name: String, y0: float, y1: float, snow_li
 	m.set_shader_parameter("patchy", b.get("patchy", 0.4))
 	m.set_shader_parameter("tufts", b.get("tufts", 0.0))
 	var gr: Array = b.get("growth", [0.4, 9.0, 0.3])
-	m.set_shader_parameter("growth", Vector4(gr[0], y0 + (y1 - y0) * float(gr[1]), maxf(40.0, (y1 - y0) * 0.15), gr[2]))
+	m.set_shader_parameter("growth", Vector4(gr[0], y0 + float(b.get("tree_line", (y1 - y0) * float(gr[1]))), 130.0 if b.has("tree_line") else maxf(40.0, (y1 - y0) * 0.15), gr[2]))
+	m.set_shader_parameter("valley", b.get("valley", 0.0))
+	var ft: Array = b.get("fields_top", [])
+	if not ft.is_empty():
+		m.set_shader_parameter("fields_top", Vector2(y0 + float(ft[0]), ft[1]))
 	var st: Array = b.get("strata", [4.0, 0.0])
 	var sl: Array = b.get("steep", [0.65, 1.0])
 	m.set_shader_parameter("strata", Vector2(st[0], st[1]))
@@ -291,6 +336,7 @@ static func apply(m: ShaderMaterial, name: String, y0: float, y1: float, snow_li
 
 static func _apply_fields(m: ShaderMaterial, b: Dictionary) -> void:
 	m.set_shader_parameter("mown", b.get("mown", 0.0))
+	m.set_shader_parameter("worn_edge", b.get("worn", 1.0))
 	m.set_shader_parameter("drills", b.get("drills", 0.0))
 	m.set_shader_parameter("lights", b.get("lights", 0.0))
 	if not b.has("fields"):

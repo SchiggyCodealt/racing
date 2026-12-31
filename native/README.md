@@ -88,7 +88,7 @@ fs.get_fitness(); fs.get_reasons(); fs.get_deaths(); fs.get_best_lap(); fs.get_b
 fs.get_any_gate()                                # an agent passed a gate this run (the best-times entry)
 fs.get_view_states()                             # every car's pose and effect fields (view_stride() each)
 fs.get_inputs(k); fs.get_rays(k); fs.get_acts(k); fs.get_car_state(k)
-fs.get_spec(); fs.version()                      # the spec as set (tests), "trackrush-native 10"
+fs.get_spec(); fs.version()                      # the spec as set (tests), "trackrush-native 11"
 fs.debug_drive(start_idx, tape, 1.0 / 60.0, from) # one car driven by a control tape (tests): its states
 ```
 
@@ -124,6 +124,11 @@ heights as one packed array, shared by all cars, never copied; the solids and th
 `Trainer.track_data` hands them over; without them a track with open edges has flat ground and no barriers.
 An agent has the race's clock for being off the road (`off_cost` a second, `RaceState`), and a new reason,
 "off the road" (8): walls "crash" ends a run at a tree or at being put back too.
+
+Version 11 (v8.4.0): the run-off of a real circuit. `set_track` takes `edge_*` (kerb widths, the two kinds of ground
+beside them and where the first ends, 2 numbers a sample), `wall_at` and `wall_from` (how far beyond the road's edge the
+barriers stand) and `kind_*` (the numbers of `TrackEdges.DEFS`): `Car._edge_mix` and what `Car._open_walls` and
+`Car._beside_the_road` do on a track with `edges`. Without them nothing changes.
 
 `ai/trainer.gd` does all of this; the game never calls FleetSim directly. Threads: the steps
 of a call run in chunks of 60, each thread stepping every T-th car; the run's shared numbers

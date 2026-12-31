@@ -1,7 +1,7 @@
 """A theme's sky picture from a Poly Haven sky HDRI (CC0), for world/shaders/sky_real.gdshader (v8.0).
    python3 tools/real/sky/make_sky.py <hdri id> <name> [res=4k] [cache folder=/tmp/hdri] [size=4096x1024] [squeeze=1] [sun=degrees]
        -> assets/real/sky/<name>.hdr + .import
-   python3 tools/real/sky/make_sky.py all     the skies of the off-road places (v8.2) and of the walled tracks (v8.3): PLACES below, or those named
+   python3 tools/real/sky/make_sky.py all     the skies of the off-road places (v8.2) and of the walled tracks (v8.3) and the real circuits (v8.4): PLACES below, or those named
 
 What it does with the HDRI:
   - keeps the upper half only (the shader hazes the horizon and draws what is below it): v 0 = zenith, 1 = horizon;
@@ -41,6 +41,10 @@ PLACES={
     'cliffs':('table_mountain_1_puresky','2048x512',22),
     'beach':('kloppenheim_05_puresky','2048x512',62),
     'city':('kloppenheim_02_puresky','1024x256',17),
+    # (v8.4) the real circuits
+    'parkland':('sunflowers_puresky','2048x512',46),
+    'styria':('kloofendal_48d_partly_cloudy_puresky','2560x512',44),
+    'sarthe':('wasteland_clouds_puresky','1536x384',11),
 }
 # (v8.3) A big city's lamps on the air over it: how much light, how high it reaches (sine), its colour, and where it is strongest (turns from the sun).
 DOME={'city':(7.0,0.11,(1.0,.62,.36),0.45)}

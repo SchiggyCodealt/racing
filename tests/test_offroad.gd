@@ -17,7 +17,7 @@ func run(checker: Variant) -> bool:
 	t = checker
 	for id: String in Tracks.ids():
 		var tr := Tracks.build(id)
-		if tr.open_edges:
+		if tr.open_edges and tr.edges == null: # (the real circuits' run-off: tests/test_circuits.gd)
 			tracks.append(tr)
 	_limits()
 	_ground()
@@ -803,12 +803,12 @@ func _old_save() -> void:
 	var tops := {}
 	for id: String in Tracks.ids():
 		var tr := Tracks.build(id)
-		var sig: String = "81:81" if tr.open_edges else Tracks.signature(id)
+		var sig: String = "81:81" if tr.has_surfaces() else Tracks.signature(id)
 		records[id] = {racer = {time = 100.0, splits = [], physics = pv, sig = sig}}
 		ghosts[id] = {racer = {format = 3, sig = sig, physics = pv}}
 		tops[id] = {sig = sig, physics = pv, laps = [{time = 50.0, car = "racer", up = [], date = ""}], sectors = [[], [], []]}
 		paid[id] = {racer = ["bronze", "silver"]}
-		if Tracks.rebuilt(id) and not tr.open_edges:
+		if Tracks.rebuilt(id) and not tr.has_surfaces():
 			fresh[id] = sig
 	var f := FileAccess.open(p, FileAccess.WRITE)
 	f.store_string(JSON.stringify({version = 5, records = records, ghosts = ghosts, tops = tops, tops_seeded = true, career = {money = 4321, points = 700, cars = ["racer", "dune", "apex"], paid = paid, fresh = fresh,
@@ -821,7 +821,7 @@ func _old_save() -> void:
 	for id: String in Tracks.ids():
 		keeps = keeps and Unlocks.is_open(id)
 		var none: bool = SaveData.get_record(id).is_empty() and SaveData.load_ghost(id) == null and SaveData.paid_rewards(id, "racer").is_empty() and (SaveData.get_tops(id).laps as Array).is_empty()
-		if Tracks.build(id).open_edges:
+		if Tracks.build(id).has_surfaces():
 			empty = empty and none and float(SaveData.get_archived("records", id, "racer")["81:81"].time) == 100.0
 		else:
 			others = others and SaveData.get_record(id).time == 100.0 and SaveData.paid_rewards(id, "racer").size() == 2 and (SaveData.get_tops(id).laps as Array).size() == 1

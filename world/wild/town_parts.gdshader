@@ -10,6 +10,7 @@ uniform sampler2DArray tex_alb : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2DArray tex_det : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_sign : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float under = 0.0;      // 1: what looks down is lit by the pale ground under it (the real circuits)
 uniform float night = 0.0;      // 0 day .. 1 night: windows and signs are lit
 
 varying flat vec4 c0;
@@ -238,6 +239,57 @@ void fragment() {
 			grime = 0.0;
 		}
 		break;
+	case 18: // steel left to rust
+		{
+			float a = texture(tex_noise, p * 0.11).r;
+			float b = texture(tex_noise, vec2(p.x * 0.9, p.y * 0.07) + 0.3).g;
+			alb = mix(vec3(0.115, 0.036, 0.016), vec3(0.33, 0.125, 0.043), clamp(a * 0.9 + b * 0.55 - 0.2, 0.0, 1.0));
+			alb = mix(alb, vec3(0.05, 0.022, 0.014), smoothstep(0.62, 0.9, b) * 0.6);
+			ro = 0.86;
+			sp = 0.25;
+			grime = 0.3;
+		}
+		break;
+	case 19: // sheet metal in panels c0.z wide, standing seams along p.y
+		{
+			float s = max(c0.z, 0.3);
+			float far = smoothstep(0.1, 0.5, w.x / s);
+			float e = abs(fract(p.x / s) - 0.5) * s;
+			float seam = inside(e, s * 0.5 - 0.03, s, w.x) * (1.0 - far);
+			alb *= mix(1.0, 0.68, seam) * (0.95 + 0.08 * hash(vec2(floor(p.x / s), floor(p.y / 7.0))));
+			ro = 0.33 + 0.16 * big.r;
+			me = 0.12;
+			sp = 0.6;
+			grime = 0.8;
+		}
+		break;
+	case 20: // brick with windows: a bay every c0.z m, a storey every c0.w m
+		{
+			float row = floor(p.y / 0.075);
+			vec2 q0 = vec2(p.x / 0.225 + mod(row, 2.0) * 0.5, p.y / 0.075);
+			float far = smoothstep(0.12, 0.6, w.y / 0.075);
+			float mo = inside(fract(q0.x), 0.03, 0.97, w.x / 0.225) * inside(fract(q0.y), 0.08, 0.92, w.y / 0.075);
+			alb = mix(mix(vec3(0.42, 0.39, 0.34), alb * (0.72 + 0.5 * hash(floor(q0))), mo), alb, far);
+			vec2 cell = vec2(max(c0.z, 1.0), max(c0.w, 1.0));
+			vec2 q = (fract(p / cell) - vec2(0.5, 0.5)) * cell;
+			vec2 hs = vec2(cell.x * 0.32, cell.y * 0.24) * step(0.5, c0.z);
+			float win = inside(q.x, -hs.x, hs.x, w.x) * inside(q.y, -hs.y, hs.y, w.y);
+			float rim = inside(q.x, -hs.x - 0.1, hs.x + 0.1, w.x) * inside(q.y, -hs.y - 0.1, hs.y + 0.1, w.y);
+			alb = mix(alb, vec3(0.62), rim);
+			alb = mix(alb, vec3(0.025, 0.03, 0.035), win);
+			ro = mix(0.85, 0.08, win);
+			sp = mix(0.3, 0.8, win);
+		}
+		break;
+	case 21: // slats, c0.z apart, with the dark between them (screens, the backs of stands, pallets)
+		{
+			float s = max(c0.z, 0.1);
+			float far = smoothstep(0.2, 0.8, w.y / s);
+			float k = inside(fract(p.y / s), 0.12, 0.88, w.y / s);
+			alb *= mix(mix(0.12, 1.0, k), 0.72, far);
+			ro = 0.5;
+		}
+		break;
 	default:
 		break;
 	}
@@ -245,6 +297,10 @@ void fragment() {
 		float d = clamp(old * grime * (0.35 * smoothstep(0.45, 0.8, run.r) + 0.4 * smoothstep(0.4, 0.75, big.g)), 0.0, 0.8);
 		alb = mix(alb, alb * vec3(0.52, 0.48, 0.42), d);
 	}
+	// (v8.4) what looks down is lit by the pale asphalt and concrete under it, not by the meadows in the sky's lower half
+	float down = clamp(-(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 1.4 - 0.2, 0.0, 1.0) * under;
+	AO = 1.0 - 0.72 * down;
+	em += alb * vec3(0.96, 1.0, 1.04) * 0.24 * down * (1.0 - night);
 	ALBEDO = alb;
 	NORMAL = normalize(TANGENT * nm.x + BINORMAL * nm.y + NORMAL * nm.z);
 	ROUGHNESS = ro;
