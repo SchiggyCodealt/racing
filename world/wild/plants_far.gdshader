@@ -55,7 +55,16 @@ void vertex() {
 	if (to > 0.0 && d > to - fade) { v_fade = 1.0 - smoothstep(to - fade, to, d); }
 	int which = int(INSTANCE_CUSTOM.a * 255.0 + 0.5);
 	vec4 m = model[which];
-	if ((first > 0.0 && d < first - fade) || (to > 0.0 && d > to) || m.x <= 0.0) {
+	bool idle = false;
+	if (ortho) { // (v8.3: with the sun low, all the woods on its side of the land lie in each of its four maps, one behind the other. Drawn is only
+		// what can reach the piece of ground that this map is for, by its height and the sun's, + a little for ground that falls away; from
+		// 100 m on only the tips of a sunset's longest shadows are lost, and that far from the car)
+		vec3 sun = INV_VIEW_MATRIX[2].xyz;
+		float slant = length(sun.xz) / max(sun.y, 0.01);
+		float tall = m.y * length(MODEL_MATRIX[1].xyz);
+		idle = d > 1.2 / PROJECTION_MATRIX[0][0] + min((max(at.y + tall - MAIN_CAM_INV_VIEW_MATRIX[3].y, tall) + 15.0) * slant, 100.0);
+	}
+	if ((first > 0.0 && d < first - fade) || (to > 0.0 && d > to) || m.x <= 0.0 || idle) {
 		VERTEX = vec3(0.0);
 	} else {
 		vec3 face = ortho ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - at;

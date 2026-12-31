@@ -238,6 +238,9 @@ The plan and who built what: [docs/3d-walled.md](docs/3d-walled.md). Everything 
   makes medals and opponents due again; the look can change freely. `t.fences` runs along both sides the whole way, for the look (`world/wild/road_race.gd`, `trackside_race.gd`).
 - **New in the kit**: the sea (`land_sea.gd`, `site.json` `water` kind "sea"), towns (`world/wild/town*.gd`, data `town.json` / `city.bin` by `tools/land/town.py`: stands, pits, the night city with its
   traffic and train, harbour, pier, funfair), fields in rows (`tools/land/fields.py`, class "crop" in `plants.gd`), bridges, a tunnel and stunt ramps (`road_works.gd`).
+- **Trees in a sunset's shadow maps**: counts of calls and triangles don't show what is drawn on top of each other. `tests/visual/frame_cost.gd` (pictures timed beside Monaco's)
+  found Banked Speedway (sun at 5 degrees) at twice Monaco's dearest view: every wood on the sun's side lay in each of the four shadow maps, one tree behind the other. `plants_far.gdshader`
+  now draws in a map only trees whose shadow can reach its piece of ground (at most 100 m further): 8.2 to 2.5 s here at 30 m, 7.7 to 4.5 s at 800 m (Monaco 840 m: 4.3 s), the same picture.
 - **What a view costs**: `tests/visual/what_costs.gd -- track=<id> at=<m,m> by=calls` says in seconds, without drawing, which parts are in sight and in the sun's shadow maps. Draw calls went down by
   `world/wild/shade.gd`: what stands still throws its shadow as one plain mesh a patch, whatever its kind. `village_kit.gd` `many(..., shades)` gathers houses by their simple shapes and small things
   (up to PLAIN triangles) as they are; roads throw shadows only at ramps.
