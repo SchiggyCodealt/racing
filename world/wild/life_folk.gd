@@ -14,9 +14,11 @@ const SETS := {
 	"cool": ["j_man", "j_woman", "j_cap", "m_shirt", "j_man", "j_woman", "f_bob", "m_jeans", "f_tail"],
 	"warm": ["m_cap", "m_jeans", "f_tail", "m_shirt", "f_bun", "m_belly", "m_asian", "f_bob", "m_panama", "child"],
 	"sand": ["r_thobe", "r_turban", "r_veil", "r_elder", "r_thobe", "r_turban", "r_veil2", "m_panama", "f_tail", "m_jeans"],
+	"beach": ["m_tank", "f_tank", "f_dress", "m_panama", "child", "m_cap", "f_tail", "m_belly", "f_tank", "m_shirt"],
 	"rain": ["p_cape", "p_cap", "p_fcape", "p_cape", "p_fcape", "p_child", "m_asian", "f_tail", "p_straw"],
 }
-const WEATHER := {"alpine": "cool", "pass": "cool", "highland": "cool", "autumn": "cool", "arctic": "cold", "frozen": "cold", "dunes": "sand", "jungle": "rain"}
+const WEATHER := {"alpine": "cool", "pass": "cool", "highland": "cool", "autumn": "cool", "arctic": "cold", "frozen": "cold", "dunes": "sand", "jungle": "rain",
+	"cliffs": "cool", "city": "cool", "beach": "beach"}
 const TEAMS := [48, 50, 51, 53, 55, 57]
 ## Rows of colours.png a jacket, a raincoat, a robe is made of.
 const JACKETS := [17, 18, 20, 21, 22, 12, 13, 14, 11, 7, 9, 25, 26, 29, 33, 35, 42, 44, 45, 38]
@@ -73,8 +75,10 @@ func person(p: Vector2, yaw: float, act: String, up := 0.0) -> void:
 		look = "marshal_f"
 	if s == "cold" and look in ["marshal", "photo"]:
 		look = "c_" + look
+	if act == "bathe":
+		look = ["m_tank", "f_tank", "f_tank", "m_tank", "child", "f_dress"][rng.randi() % 6]
 	if act == "work":
-		look = {"rain": ["p_straw", "p_fstraw"][rng.randi() % 2], "sand": "r_turban", "cold": "c_old", "cool": "j_cap", "warm": "m_panama"}[s]
+		look = {"beach": "m_panama", "rain": ["p_straw", "p_fstraw"][rng.randi() % 2], "sand": "r_turban", "cold": "c_old", "cool": "j_cap", "warm": "m_panama"}[s]
 	if look == "":
 		var l: Array = SETS[s]
 		look = l[rng.randi_range(0, l.size() - 1)]
@@ -85,7 +89,10 @@ func person(p: Vector2, yaw: float, act: String, up := 0.0) -> void:
 	var clip: String = "stand"
 	var up_clip: String = "stand_cheer"
 	match act:
-		"fan", "stand":
+		"bathe":
+			clip = ["stand", "stand_hips", "stand_talk", "stand_folded"][rng.randi() % 4]
+			up_clip = ["stand_cheer", clip, "stand_clap"][rng.randi() % 3]
+		"fan", "stand", "roof":
 			clip = ["stand", "stand", "stand_folded", "stand_hips", "stand", "stand_talk"][rng.randi() % 6]
 			up_clip = ["stand_cheer", "stand_cheer", "stand_clap", "stand_clap", "stand_film", "stand_cheer"][rng.randi() % 6]
 			if rng.randf() < 0.12:
@@ -168,13 +175,15 @@ func clothes(look: String, s: String) -> Array:
 		bottom = {48: 24, 50: 25, 51: 26, 53: 28, 55: 31, 57: 27}[top]
 	elif look in ["photo", "c_photo"]:
 		top = [7, 8, 9, 38, 10][rng.randi() % 5]
-	return [top, bottom, hat, hair, skin, 1 if rng.randf() < (0.4 if s in ["warm", "sand"] else 0.12) else 0]
+	return [top, bottom, hat, hair, skin, 1 if rng.randf() < (0.4 if s in ["warm", "sand", "beach"] else 0.12) else 0]
 
 
 ## People who walk to and fro on the ways of the village: where 12 m of it are straight, even and away from the road.
 func _walkers(d: Dictionary) -> int:
 	var n := 0
 	var taken := []
+	var off := 12.5 if site.track.open_edges else 2.4        # (v8.3) behind a wall they stroll nearer to the road
+	var most := 26 if site.track.open_edges else 70
 	for path: Array in d.get("paths", []):
 		var pts: Array = path[2]
 		for i in pts.size() - 1:
@@ -182,13 +191,13 @@ func _walkers(d: Dictionary) -> int:
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			var long := a.distance_to(b)
 			var k := 0.0
-			while k + Crowd.WAY <= long and n < 26:
+			while k + Crowd.WAY <= long and n < most:
 				var v := (b - a) / long
 				var side := Vector2(-v.y, v.x) * float(path[1]) * rng.randf_range(-0.3, 0.3)
 				var p := a + v * (k + rng.randf_range(0.0, 1.0)) + side
 				k += rng.randf_range(16.0, 34.0)
 				var e := p + v * Crowd.WAY
-				if site.near(p.x, p.y).d < 12.5 or site.near(e.x, e.y).d < 12.5 or taken.any(func(o: Vector2) -> bool: return o.distance_to(p) < 9.0):
+				if site.near(p.x, p.y).d < off or site.near(e.x, e.y).d < off or taken.any(func(o: Vector2) -> bool: return o.distance_to(p) < 9.0):
 					continue
 				var h0 := site.height(p.x, p.y)
 				var h1 := site.height(e.x, e.y)

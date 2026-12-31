@@ -24,6 +24,8 @@ static func build(site: Site, paths: Array, look: Dictionary) -> Node3D:
 	m.render_priority = -8
 	var chunks := {}
 	for p: Array in paths:
+		if p[0] == "walk":                                     # (v8.3) only where people stroll (life_folk.gd), on a paving that is there already
+			continue
 		var c := Curve2D.new()
 		var pts: Array = p[2]
 		for i in pts.size():

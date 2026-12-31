@@ -8,6 +8,7 @@ render_mode world_vertex_coords;
 uniform sampler2D cover : filter_linear, repeat_disable;
 uniform vec4 grid = vec4(0.0, 0.0, 4.0, 0.0); // x0, z0, step
 uniform vec2 grid_n = vec2(2.0);
+uniform float lights = 0.0; // (v8.3) a town's street lamps
 uniform vec3 lake : source_color = vec3(0.05, 0.09, 0.10);
 
 varying vec3 wp;
@@ -40,6 +41,8 @@ void fragment() {
 	q.loose = 0.0;
 	q.wide = 0.0;
 	q.line = snow.x;
+	q.lot = 0.0;
+	q.pave = 0.0;
 	// the grid's own cover goes on beyond its edge as in a mirror, and turns into the rule for all the rest
 	vec2 at = (wp.xz - grid.xy) / grid.z;
 	vec2 mirror = grid_n - 1.0 - abs(grid_n - 1.0 - abs(at));
@@ -61,6 +64,15 @@ void fragment() {
 		ALBEDO = o.a;
 		ROUGHNESS = o.rough;
 		SPECULAR = o.spec * 0.6;
+		if (lights > 0.5 && streets > 0.5) {
+			int crop;
+			float edge;
+			vec2 row;
+			float kind;
+			field_at(wp.xz, crop, edge, row, kind);
+			float near_ = smoothstep(16.0 + q.px, 2.0, edge) * step(0.5, kind) * (0.25 + 1.5 * smoothstep(0.5, 0.8, texture(noise_tex, wp.xz / 71.0).a));
+			EMISSION = vec3(1.0, 0.58, 0.26) * near_ * lights * 0.16;
+		}
 		AO = o.ao;
 		NORMAL = normalize((VIEW_MATRIX * vec4(o.n, 0.0)).xyz);
 	}

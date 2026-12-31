@@ -109,7 +109,7 @@ func _fly(d: Dictionary) -> void:
 
 # ---- tractors, sledges, boats --------------------------------------------------------------
 
-## m: [kind, speed, [[x, z], ...] a closed course, height of the water or null]
+## m: [kind, speed, [[x, z], ...] a closed course, height of the water or null, (v8.3) where on it it starts (0 .. 1), its paint]
 func _mover(m: Array) -> void:
 	var mesh := Kit.mesh(m[0])
 	if mesh == null:
@@ -137,8 +137,9 @@ func _mover(m: Array) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = part
 		kit.dress(mi, part)
-		mi.set_instance_shader_parameter("own_paint", Color("b3402e" if m[0] == "tractor" else "3a5f84").srgb_to_linear())
-		mi.visibility_range_end = 120.0 if level == "near" else 700.0
+		var own: String = m[5] if m.size() > 5 and m[5] != "" else ("b3402e" if m[0] == "tractor" else "3a5f84")
+		mi.set_instance_shader_parameter("own_paint", Color(own).srgb_to_linear())
+		mi.visibility_range_end = 120.0 if level == "near" else (1800.0 if String(m[0]).begins_with("yacht") else 700.0)
 		n.add_child(mi)
 	var man := MeshInstance3D.new()
 	man.mesh = load(LIFE + "skipper.res")
@@ -147,8 +148,8 @@ func _mover(m: Array) -> void:
 	man.material_override = sm
 	man.rotation.y = -PI / 2.0
 	man.visibility_range_end = 220.0
-	if m[0] in ["longboat", "rowboat"]:
-		man.position = Vector3(-2.6 if m[0] == "longboat" else -0.4, 0.18, 0.0)
+	if m[0] in ["longboat", "rowboat", "coble", "dinghy_b"]:
+		man.position = Vector3({"longboat": -2.6, "coble": -1.4, "dinghy_b": -0.7}.get(m[0], -0.4), 0.30 if m[0] == "coble" else 0.18, 0.0)
 		n.add_child(man)
 	elif m[0] == "snowmobile":
 		man.position = Vector3(-0.45, 0.12, 0.0)
@@ -156,7 +157,7 @@ func _mover(m: Array) -> void:
 	else:
 		man.free()
 	add_child(n)
-	_movers.append({"node": n, "way": way, "long": long, "v": float(m[1]), "at": 0.0, "y": m[3], "mid": c.sample_baked(long * 0.5)})
+	_movers.append({"node": n, "way": way, "long": long, "v": float(m[1]), "at": long * (float(m[4]) if m.size() > 4 else 0.0), "y": m[3], "mid": c.sample_baked(long * 0.5)})
 
 
 func _on(b: Dictionary, s: float) -> Vector2:

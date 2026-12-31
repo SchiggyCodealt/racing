@@ -1,7 +1,7 @@
 """wild_leaves.py (v8.2): the texture array of the wild plants (world/wild/plants.gd): bark, branches, leaves, fronds, grass, dead wood.
   python3 tools/real/plants/fetch.py ; python3 tools/real/plants/wild_fetch.py
   /opt/bpyenv/bin/python tools/real/plants/wild_leaves.py [layer ...: only these new] [preview=/tmp/x.jpg]
--> assets/real/models/plants/wild/leaves_albedo.png (RGB, A = cut-out), leaves_normal.png (RGB = normal, OpenGL, A = shade), a 6 x 6
+-> assets/real/models/plants/wild/leaves_albedo.png (RGB, A = cut-out), leaves_normal.png (RGB = normal, OpenGL, A = shade), a 6 x 8
 grid of 512 px layers (normals 256), imported as Texture2DArrays. LAYERS is the order; wild_trees.py uses the names.
 
 Every branch is built in 3D out of single leaves, needles and twigs (photographed ones of leaves.py, or drawn here) and
@@ -23,13 +23,15 @@ SRC = "/tmp/plants_src/"
 PH = "/tmp/plants/ph/"
 OUT = "assets/real/models/plants/wild"
 PX = 512
-GRID = (6, 6)
+GRID = (6, 8)
 LAYERS = ["bark_spruce", "bark_scots", "bark_beech", "bark_birch", "bark_oak", "bark_jungle",
           "bark_dry", "bark_palm", "spruce", "spruce_snow", "larch", "pine",
           "beech", "maple", "oak", "birch", "twigs", "leafy",
           "dark", "scrub", "juniper", "feather", "frond_date", "frond_fern",
           "banana", "bamboo", "grass", "grass_dry", "heather", "gorse",
-          "flowers", "blade", "liana", "wood_a", "wood_b", "wood_c"]
+          "flowers", "blade", "liana", "wood_a", "wood_b", "wood_c",
+          "cypress", "olive", "plane", "fan", "oleander", "bougain",          # (v8.3: wild_crops.py)
+          "bark_plane", "hedge", "vine", "grain", "blooms", "flowers2"]
 
 
 # ---- single leaves --------------------------------------------------------------------------------
@@ -998,6 +1000,9 @@ def fronds_date():
 
 
 def make(name):
+    import wild_crops
+    if name in wild_crops.PICTURES:
+        return wild_crops.PICTURES[name]()
     A = lambda k, c, e, rust=.45, n=3: [drawn(k, i, c, e, rust) for i in range(n)]   # noqa: E731
     return {
         "bark_spruce": lambda: bark("bark_brown", sat=.8, mean=(.150, .115, .088)),

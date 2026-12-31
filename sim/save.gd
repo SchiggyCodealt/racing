@@ -332,6 +332,9 @@ static func _start_career(d: Dictionary) -> void:
 			if not (c.paid.get(tid) is Dictionary):
 				c.paid[tid] = {}
 			c.paid[tid][cid] = ids
+			if not (c.get("fresh") is Dictionary):
+				c.fresh = {}
+			c.fresh[tid] = Tracks.signature(tid) # (won on the road as it is now: _start_fresh leaves it alone)
 			c.money += int(p.money)
 			c.points += int(p.points)
 			medals += ids.size()

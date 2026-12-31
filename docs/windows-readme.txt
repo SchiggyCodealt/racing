@@ -1,4 +1,4 @@
-Track Rush 8.2.0 for Windows (64-bit)
+Track Rush 8.3.0 for Windows (64-bit)
 =====================================
 
 A Trackmania-style racer with nine cars, twenty-three tracks (eleven of them
@@ -10,26 +10,27 @@ and upgrades. The tracks open one at a time: you start with Rookie Oval, and
 a bronze medal or better on a track, with any car, opens the next one for
 good.
 
-New in 8.2.0: eleven new tracks. Every track with dirt, snow, gravel, sand,
-ice or mud has a new road on real hills, in real land that goes on to the
-horizon: woods, fields, cliffs, dunes, lakes, villages, people, animals,
-each with its own light and weather (the weather never changes the grip).
+New in 8.3.0: eight more new tracks. The invented circuits with walls all
+the way have new roads on real hills, in places of their own: a farmland
+oval, a superspeedway at dusk with full stands, an old stone quarry, a wine
+country with villages and a castle, a harbour town at sunset, a big city at
+night with wet roads and traffic, Atlantic cliffs with a lighthouse, and a
+seaside resort with a beach, a pier and a funfair. The walls are where they
+were: you hit them, as before.
 
-The road has no walls there any more. You can drive up to 60 m out into the
-open; further out, the car is put back on the road. While the whole car is
-off the road, a red number beside the time counts up, one second for every
-second (the first 0.3 s are free, jumps don't count). Cones stand only at
-sharp corners and cost nothing. Barriers stand along the asphalt stretches.
-Big trees, rocks and houses stop a car. All loose ground is clearly less
-slippery than before.
-
-These eleven tracks start fresh: your old times there are put away, their
+These eight tracks start fresh: your old times there are put away, their
 medals pay again, and their AI drivers are trained anew. Your money, cars,
-upgrades and open tracks stay. The other eight invented tracks look as before:
-they are next. If the game is slow, go down a level in Settings, Display:
-the woods are the heaviest places.
+upgrades and open tracks stay. Silverstone, Spielberg and Le Mans look as
+before: they are next. If the game is slow, go down a level in Settings,
+Display: the towns and the vineyards are the heaviest of the new places.
 
 Earlier versions, newest first:
+8.2.0   eleven new tracks: every track with dirt, snow, gravel, sand, ice or
+        mud, on new roads in real land without walls. You can drive up to
+        60 m out into the open; further out, the car is put back on the
+        road. While the whole car is off the road, a red number beside the
+        time counts up. Cones cost nothing; big trees, rocks and houses stop
+        a car. All loose ground is clearly less slippery.
 8.1.0   the new cars, and the real Monaco. All nine cars have a new,
         realistic body and a cockpit with a wheel, hands and displays that
         work; V (LB on a gamepad) steps from behind the car to the bonnet

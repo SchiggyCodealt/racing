@@ -12,20 +12,21 @@ import struct
 import zlib
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+import fields
 import lib
 import seen
 from lib import fbm, smoothstep
 
 KIT = lib.read(os.path.join(lib.ROOT, "assets/real/models/plants/wild/kit.json"), {})
 REACH = lib.LIMIT + 25.0   # solids are only needed as far as a car can get
-CLASSES = ["tree", "bush", "low", "rock", "pebble"]          # as world/wild/plants.gd: ORDER, CLASSES.cell
-CELL = {"tree": 32.0, "bush": 24.0, "low": 20.0, "rock": 64.0, "pebble": 20.0}
-LOW = {"heather", "rushes", "marram", "tall_grass", "tall_dry", "fern", "bracken", "taro", "branch", "log", "stump", "tumbleweed"}
-BUSH = {"mugo", "hazel", "maple_bush", "gorse", "sage", "drybush", "jungle_bush", "beech_young", "birch_young", "spruce_young", "spruce_snow_young", "banana"}
+CLASSES = ["tree", "bush", "low", "rock", "pebble", "crop"]  # as world/wild/plants.gd: ORDER, CLASSES.cell
+CELL = {"tree": 32.0, "bush": 24.0, "low": 20.0, "rock": 64.0, "pebble": 20.0, "crop": 32.0}
+LOW = {"heather", "rushes", "marram", "tall_grass", "tall_dry", "fern", "bracken", "taro", "branch", "log", "stump", "tumbleweed", "thrift", "poppies", "cow_parsley", "willowherb"}
+BUSH = {"mugo", "hazel", "maple_bush", "gorse", "sage", "drybush", "jungle_bush", "beech_young", "birch_young", "spruce_young", "spruce_snow_young", "banana", "oleander", "bougain"}
 
 
 def S(id, w=1.0, **o):
@@ -42,7 +43,9 @@ def linear(h):
 TOP, LOW_ = (.0, .008, 1., .497), (.0, .508, 1., .997)
 PIC = {"meadow": (26, TOP, (.114, .127, .049)), "tall": (26, LOW_, (.159, .155, .069)), "marram": (27, TOP, (.233, .209, .126)), "moor": (27, LOW_, (.223, .190, .103)),
        "heath": (28, TOP, (.076, .055, .044)), "rushes": (28, LOW_, (.102, .116, .048)), "blue": (30, (.01, .012, .49, .497), (.095, .126, .054)),
-       "white": (30, (.51, .012, .99, .497), (.132, .153, .068)), "yellow": (30, (.01, .512, .49, .997), (.102, .127, .037)), "berry": (30, (.51, .512, .99, .997), (.072, .096, .030))}
+       "white": (30, (.51, .012, .99, .497), (.132, .153, .068)), "yellow": (30, (.01, .512, .49, .997), (.102, .127, .037)), "berry": (30, (.51, .512, .99, .997), (.072, .096, .030)),
+       "thrift": (47, (.01, .012, .49, .497), (.136, .107, .078)), "poppy": (47, (.51, .012, .99, .497), (.155, .114, .038)), "parsley": (47, (.01, .512, .49, .997), (.160, .201, .107)),
+       "willowherb": (47, (.51, .512, .99, .997), (.202, .113, .119))}
 
 
 def G(pic, h, lush, dry, own=.55, wave=16.0, w=.95, lean=1.0):
@@ -59,7 +62,8 @@ def F(pic, h=.38, own=.8, wave=9.0, w=.5):
 
 
 # mean colours (linear) of the leaves' pictures, as wild_leaves.py prints them
-LEAF = {"beech": (.297, .148, .029), "maple": (.411, .147, .026), "oak": (.201, .119, .030), "birch": (.398, .257, .032), "leafy": (.117, .181, .035), "dark": (.065, .111, .026), "scrub": (.219, .214, .133), "juniper": (.057, .067, .030), "gorse": (.282, .207, .024), "fern": (.168, .143, .039)}
+LEAF = {"beech": (.297, .148, .029), "maple": (.411, .147, .026), "oak": (.201, .119, .030), "birch": (.398, .257, .032), "leafy": (.117, .181, .035), "dark": (.065, .111, .026), "scrub": (.219, .214, .133), "juniper": (.057, .067, .030), "gorse": (.282, .207, .024), "fern": (.168, .143, .039),
+        "olive": (.138, .162, .068), "plane": (.108, .177, .035), "cypress": (.045, .086, .016), "vine": (.155, .189, .033)}
 
 
 def leaf(of, a, m, b):
@@ -104,91 +108,35 @@ LOOK = {
     "heather_brown": dict(a=[.85, 1.05, .80], b=[1.15, 1.10, .80], sway=.5, glow=.15, leaf=[.25, .15, .10]),
     "marram": dict(a=[.95, 1.0, .85], b=[1.15, 1.05, .85], sway=1.2, glow=.4),
     "snag": dict(a=[1, 1, 1], b=[1, 1, 1], bark=[1.05, 1.05, 1.08], sway=.1, glow=0.),
+    # (v8.3) summer in farmland, gardens and by the sea
+    "oak_green": dict(leaf("oak", 0x42552a, 0x55662f, 0x72743a), vary=.40, vout=.25, sway=.6, glow=.5, leaf=[.14, .18, .04]),
+    "maple_green": dict(leaf("maple", 0x44602c, 0x587033, 0x757e3c), vary=.35, vout=.25, sway=.7, glow=.6, leaf=[.16, .24, .04]),
+    "beech_summer": dict(leaf("beech", 0x40582a, 0x526a30, 0x6c783a), vary=.40, vout=.25, sway=.7, glow=.6, leaf=[.16, .22, .03]),
+    "poplar": dict(leaf("leafy", 0x46602f, 0x5a7236, 0x788544), vary=.35, sway=.9, glow=.6, leaf=[.14, .24, .04]),
+    "olive": dict(leaf("olive", 0x525e3a, 0x656e4a, 0x7a7d58), vary=.40, vout=.30, bark=[.85, .88, .92], sway=.6, glow=.35, leaf=[.20, .22, .13]),
+    "plane": dict(leaf("plane", 0x466229, 0x5b7633, 0x7e8740), vary=.35, vout=.25, bark=[1.35, 1.45, 1.40], sway=.6, glow=.55, leaf=[.16, .24, .05]),
+    "cypress": dict(leaf("cypress", 0x2c3d23, 0x384a28, 0x4a5630), vary=.30, vout=.2, sway=.35, glow=.12, leaf=[.05, .08, .02]),
+    "umbrella_pine": dict(a=[.75, .92, .85], b=[1.10, 1.08, .80], bark=[.62, .70, .85], bark_top=[1.0, .95, .92], bark_at=[.2, .6], sway=.4, glow=.2),
+    "palm": dict(a=[.85, 1.0, .95], b=[1.15, 1.08, .8], sway=1.0, glow=.35),
+    "fan_palm": dict(a=[.8, .92, .9], b=[1.15, 1.05, .8], sway=.8, glow=.3),
+    "oleander": dict(a=[.85, .95, .95], b=[1.1, 1.05, .9], sway=.6, glow=.4, leaf=[.6, .2, .3]),
+    "bougain": dict(a=[.62, .85, .62], b=[.90, 1.0, .85], sway=.5, glow=.5, leaf=[.6, .03, .3]),
+    "hedge": dict(leaf("leafy", 0x42572b, 0x526432, 0x6c713a), vary=.45, vout=.2, bark=[1.25, .92, 2.8], sway=.35, glow=.35, leaf=[.12, .20, .03]),
+    "hedge_clipped": dict(leaf("dark", 0x33482a, 0x42582d, 0x56682f), vary=.35, bark=[.95, .82, 2.2], sway=.1, glow=.2),
+    # far: the colours of the plain ridge or slab a field is far away: on top, at its sides (linear)
+    "vine": dict(leaf("vine", 0x4c6428, 0x65762d, 0x8a8233), vary=.45, vout=.2, sway=.5, glow=.55, leaf=[.2, .26, .04]),
+    "lavender": dict(a=[.95, .92, 1.0], b=[1.1, 1.05, 1.0], vary=.2, sway=.8, glow=.35, leaf=[.18, .11, .36]),
+    "wheat": dict(a=[.74, .71, .60], b=[.90, .83, .68], vary=.25, sway=1.0, glow=.45),
+    "maize": dict(a=[.85, .95, .90], b=[1.25, 1.1, .85], vary=.25, sway=.6, glow=.45),
+    "sunflower": dict(a=[.95, .97, .95], b=[1.08, 1.02, .9], vary=.2, sway=.5, glow=.4),
 }
+FAR = {"vine": ([.105, .150, .034], [.048, .070, .020]), "lavender": ([.135, .095, .240], [.085, .088, .090]), "wheat": ([.310, .228, .082], [.225, .160, .060]), "maize": ([.095, .125, .038], [.050, .080, .020]),
+       "sunflower": ([.185, .150, .026], [.055, .085, .020]), "hedge": ([.060, .090, .026], [.030, .046, .014]), "hedge_clipped": ([.040, .070, .018], [.022, .038, .012])}
 SAME = {"spruce_tall": "spruce", "spruce_young": "spruce", "spruce_snow_young": "spruce_snow", "scots_pine_low": "scots_pine", "beech_young": "beech", "maple_bush": "maple",
         "birch_young": "birch", "beech_bare": "bare", "birch_bare": "bare", "jungle_giant": "jungle", "jungle_tree": "jungle", "jungle_bush": "jungle", "bamboo": "jungle",
         "banana": "jungle", "taro": "jungle", "tree_fern": "fern", "rushes": "marram", "tall_grass": "marram", "tall_dry": "marram", "tumbleweed": "drybush",
-        "branch": "snag", "log": "snag", "stump": "snag"}
-
-# rock: a layer of wild_rocks.py and its tones; cover: what lies on top of it, earth: at its foot (linear colours)
-GREY = dict(layer=0, tile=2.4, tone_a=[.80, .82, .86], tone_b=[1.12, 1.08, 1.02], cover=[.075, .080, .040], covered=.30, earth=[.10, .085, .060])
-DARK = dict(layer=3, tile=2.0, tone_a=[.75, .78, .75], tone_b=[1.10, 1.08, 1.0], cover=[.045, .065, .018], covered=.55, earth=[.055, .045, .028])
-RED = dict(layer=1, tile=2.6, tone_a=[.88, .82, .78], tone_b=[1.15, 1.08, 1.0], cover=[.36, .20, .115], covered=.40, earth=[.33, .19, .11], strata=.12)
-PALE = dict(layer=2, tile=2.6, tone_a=[.80, .72, .62], tone_b=[1.02, .92, .80], cover=[.50, .37, .23], covered=.55, earth=[.46, .34, .21], strata=.10)
-
-FIRST, NEXT, REST = (10.5, 120.0), (120.0, 300.0), (300.0, 690.0)
-DEAD = [S("log", 1.0, v=[1, .8]), S("stump", .8), S("branch", 1.2)]
-# woods: the trees where cover.png has woods, spacing m in the three zones above; open: trees standing on their own or in groups, how many a hectare;
-# bank: beside water; under: bushes and young trees in the woods and at their edge; scrub: bushes in the open; low: ferns, heath ...; dead: dead wood a hectare;
-# stones: how rich the land is in rocks (1 = usual); grass: the kinds (the first grows everywhere, the second in its own places, the others flowers),
-# thick: how thick it is in the open and in the woods, second: its share there, flowers: theirs
-BIOMES = {
-    "alpine": dict(
-        woods=[S("larch", 1.5, v=[1, .8], s=(.75, 1.15), patch=.6), S("spruce", 1.3, v=[1, 1, .8], s=(.7, 1.12), patch=.6), S("stone_pine", .5, s=(.7, 1.1), line=(-15, 200, 25)),
-               S("snag", .035)],
-        spacing=(6.2, 8.2, 11.0), open=[S("larch", 1.0, s=(.7, 1.15)), S("spruce", .8, v=[1, .8, .3], s=(.6, 1.1)), S("stone_pine", .5, s=(.7, 1.1), line=(-15, 200, 25))], lone=2.2,
-        bank=[S("birch", 1, s=(.6, .9)), S("spruce", .5, v=[0, 1, 0])],
-        under=[S("spruce_young", 1.0, s=(.5, 1.2)), S("mugo", .5, s=(.6, 1.1)), S("juniper", .5, v=[0, 0, 1], s=(.6, 1.2))], under_=.7,
-        scrub=[S("mugo", 1.0, s=(.5, 1.2), line=(-30, 200, 25), patch=.7), S("juniper", .8, v=[0, 0, 1], s=(.5, 1.3), patch=.5), S("spruce_young", .35, s=(.4, 1.1))], scrub_=.5,
-        low=[S("heather", .7, look="heather_brown", s=(.6, 1.1), patch=.9), S("tall_dry", .6, s=(.5, .9))], low_=.35, dead=7, stones=1.2, rock=GREY,
-        grass=[G("meadow", .40, 0x4f5a30, 0x8a7c50), G("moor", .52, 0x6a6640, 0x9a875a, .5, 24), F("yellow"), F("white", .42)], thick=(.80, .35), second=(.45, .1), flowers=.12),
-    "pass": dict(
-        woods=[S("spruce", 1.5, v=[1, .8, 1], s=(.75, 1.15), line=(-900, 5, 40)), S("spruce_tall", .8, s=(.8, 1.1), edge=-1, line=(-900, -30, 30)), S("larch", .35, s=(.7, 1.05), patch=.8),
-               S("stone_pine", 1.2, s=(.6, 1.05), line=(-45, 200, 30)), S("snag", .05)],
-        spacing=(5.6, 7.6, 10.5), open=[S("spruce", 1.0, v=[.6, 1, .2], s=(.55, 1.05)), S("stone_pine", .8, s=(.6, 1.05), line=(-45, 200, 30)), S("larch", .4, s=(.6, 1.05))], lone=2.0,
-        bank=[S("birch", 1, s=(.6, .9)), S("spruce", 1, v=[0, 1, 0])],
-        under=[S("spruce_young", 1.0, s=(.5, 1.2)), S("juniper", .4, v=[0, 0, 1], s=(.6, 1.1)), S("mugo", .3, s=(.6, 1.1))], under_=.7,
-        scrub=[S("mugo", 1.0, s=(.5, 1.2), line=(-45, 200, 30), patch=.7), S("juniper", .8, v=[0, 0, 1], s=(.5, 1.3), patch=.5), S("spruce_young", .4, s=(.4, 1.1), line=(-900, -10, 30))], scrub_=.5,
-        low=[S("heather", .7, look="heather_brown", s=(.6, 1.1), patch=.9), S("fern", .5, s=(.8, 1.2), edge=-.5, line=(-900, -40, 30)), S("tall_dry", .6, s=(.5, .9))], low_=.35, dead=9, stones=2.0, rock=GREY,
-        grass=[G("meadow", .40, 0x4c5630, 0x82764e), G("moor", .50, 0x66623e, 0x93825a, .5, 24), F("yellow"), F("blue")], thick=(.68, .35), second=(.45, .1), flowers=.10),
-    "highland": dict(
-        woods=[S("scots_pine", 1.3, v=[.8, 1, .4], e=[.4, 1, .1], s=(.7, 1.0), patch=.7), S("spruce", 1.0, v=[1, .7, .8], s=(.75, 1.05), patch=1.0, edge=-.5), S("birch", .55, look="birch", s=(.65, .95), edge=1),
-               S("scots_pine_low", .3, s=(.8, 1.15), edge=1), S("snag", .04)],
-        spacing=(6.0, 8.0, 11.0), open=[S("scots_pine_low", 1.0, s=(.7, 1.15)), S("birch", .7, s=(.55, .9)), S("scots_pine", .5, v=[0, 1, 0], s=(.7, 1.0)), S("oak", .25, v=[1, 0], s=(.6, .85), look="beech_green", line=(-900, -60, 20))], lone=1.3,
-        bank=[S("birch", 1, s=(.5, .9))],
-        under=[S("spruce_young", .6, s=(.5, 1.2)), S("birch_young", .8, s=(.6, 1.2)), S("gorse", .5, s=(.6, 1.3), edge=1)], under_=.6,
-        scrub=[S("gorse", 1.0, s=(.5, 1.4), patch=1.0, line=(-900, -35, 30)), S("juniper", .6, v=[0, 0, 1], s=(.5, 1.2), patch=.6), S("birch_young", .25, s=(.5, 1.1))], scrub_=.7,
-        low=[S("heather", 1.2, s=(.7, 1.3), patch=1.0), S("bracken", .9, s=(.7, 1.15), patch=.9, line=(-900, -30, 30)), S("rushes", .5, s=(.7, 1.1), wet=1), S("tall_dry", .5, s=(.5, 1.0))], low_=.75, dead=5, stones=1.5, rock=DARK,
-        grass=[G("moor", .46, 0x55602f, 0x8c7c4c, .45), G("heath", .46, 0x4c3a38, 0x4d3d33, .85, 15, .85, .4), F("yellow"), F("white", .40)], thick=(.92, .40), second=(.42, .15), flowers=.08),
-    "arctic": dict(
-        woods=[S("spruce_snow", 1.6, v=[1, 1, .7], s=(.6, 1.05), patch=.5), S("birch_bare", .9, s=(.6, 1.05), patch=.9, edge=1), S("spruce_snow_young", .35, s=(.7, 1.3)), S("snag", .05)],
-        spacing=(6.0, 8.2, 11.5), open=[S("birch_bare", 1.0, v=[.6, 1], s=(.6, 1.0)), S("spruce_snow", 1.0, v=[.3, 1, .1], s=(.45, 1.0))], lone=3.0,
-        bank=[S("birch_bare", 1, v=[.3, 1], s=(.6, .95))],
-        under=[S("spruce_snow_young", 1.0, s=(.5, 1.25)), S("birch_bare", .4, v=[0, 1], s=(.3, .5))], under_=.55,
-        scrub=[S("spruce_snow_young", 1.0, s=(.4, 1.1), patch=.6), S("drybush", .6, s=(.6, 1.2), look="bare")], scrub_=.28,
-        low=[S("tall_dry", 1.0, s=(.5, .9), patch=.5)], low_=.18, dead=2, stones=.9, rock=GREY,
-        grass=[G("moor", .55, 0x857857, 0x9d8d68, 1.0), G("marram", .45, 0x7f7250, 0x978661, 1.0)], thick=(.16, .10), second=(.4, .4), flowers=0),
-    "frozen": dict(
-        woods=[S("spruce_snow", 1.6, v=[1, 1, .8], s=(.65, 1.1), patch=.5), S("birch_bare", .6, s=(.7, 1.1), patch=.9, edge=1), S("scots_pine", .5, v=[1, .8, .5], s=(.7, 1.0), patch=.9), S("spruce_snow_young", .3, s=(.7, 1.3)), S("snag", .04)],
-        spacing=(5.8, 7.8, 10.8), open=[S("spruce_snow", 1.0, v=[.6, 1, .2], s=(.5, 1.0)), S("birch_bare", .8, s=(.6, 1.05)), S("scots_pine_low", .4, s=(.8, 1.1))], lone=3.0,
-        bank=[S("birch_bare", 1, v=[.6, 1], s=(.6, 1.0)), S("spruce_snow", .7, v=[0, 1, 0], s=(.5, .9))],
-        under=[S("spruce_snow_young", 1.0, s=(.5, 1.25)), S("birch_bare", .4, v=[0, 1], s=(.3, .5))], under_=.6,
-        scrub=[S("spruce_snow_young", 1.0, s=(.4, 1.1), patch=.6), S("drybush", .7, s=(.6, 1.2), look="bare")], scrub_=.3,
-        low=[S("rushes", 1.0, s=(.8, 1.3), wet=1), S("tall_dry", .5, s=(.6, 1.0), patch=.5)], low_=.3, dead=3, stones=1.2, rock=GREY,
-        grass=[G("moor", .55, 0x857857, 0x9d8d68, 1.0), G("rushes", .95, 0x9a8660, 0xab9468, 1.0)], thick=(.16, .10), second=(.3, .1), flowers=0),
-    "autumn": dict(
-        woods=[S("beech", 1.6, v=[1, .1, 1], e=[.35, 1, .05], s=(.75, 1.12), patch=.8), S("beech", .7, v=[1, .1, 1], e=[.35, 1, .05], s=(.75, 1.1), look="beech_green", patch=1.0),
-               S("maple", .7, v=[1, .2], e=[.3, 1], s=(.75, 1.12), patch=.9, edge=.5), S("oak", .55, v=[.2, 1], e=[1, .4], s=(.7, 1.05), patch=.8), S("birch", .45, s=(.75, 1.05), edge=.8, patch=.8),
-               S("spruce", .22, v=[1, .7, .6], s=(.8, 1.05), patch=1.0), S("beech_bare", .10, v=[1, .2], s=(.8, 1.0)), S("snag", .03)],
-        spacing=(6.8, 8.8, 11.5), open=[S("oak", 1.0, v=[1, .1], s=(.75, 1.15)), S("beech", .5, v=[0, 1, 0], s=(.8, 1.1)), S("maple", .7, v=[.1, 1], s=(.75, 1.1)), S("birch", .5, s=(.7, 1.05))], lone=1.6,
-        bank=[S("birch", 1, s=(.7, 1.0)), S("maple", .5, v=[0, 1], s=(.6, .9)), S("beech", .4, look="beech_green", v=[0, 1, 0], s=(.6, .8))],
-        under=[S("beech_young", 1.3, s=(.5, 1.25)), S("beech_young", .6, s=(.5, 1.2), look="beech_green"), S("hazel", 1.0, s=(.6, 1.15), edge=1), S("maple_bush", .45, s=(.6, 1.3), edge=.5), S("spruce_young", .2, s=(.6, 1.1))], under_=1.0,
-        scrub=[S("hazel", 1.0, s=(.5, 1.1), patch=.8), S("maple_bush", .25, s=(.6, 1.2), patch=.6), S("birch_young", .3, s=(.6, 1.1))], scrub_=.4,
-        low=[S("bracken", 1.2, s=(.7, 1.2), patch=.8, edge=-.3), S("fern", .8, s=(.8, 1.3), patch=.6, edge=-.5, wet=.5), S("tall_dry", .4, s=(.6, 1.0), edge=1)], low_=.75, dead=14, stones=.8, rock=DARK,
-        grass=[G("meadow", .42, 0x505c2e, 0x7f7748), G("tall", .66, 0x5a6236, 0x9a8857, .5, 20), F("white", .42), F("yellow")], thick=(.95, .26), second=(.42, .15), flowers=.12),
-    "jungle": dict(leaf("dark", 0x27401f, 0x35502a, 0x4a5c2f), vary=.4, sway=.6, glow=.45, leaf=[.05, .12, .02]),
-    "fern": dict(a=[.80, .95, .9], b=[1.1, 1.05, .8], sway=.8, glow=.5, leaf=[.12, .20, .04]),
-    "bracken": dict(a=[.75, .85, .9], b=[1.05, 1.0, .9], sway=.8, glow=.4, leaf=[.35, .18, .06]),
-    "bracken_green": dict(leaf("fern", 0x44572c, 0x56652f, 0x7a7436), sway=.8, glow=.4, leaf=[.12, .20, .04]),
-    "heather": dict(a=[1.0, .95, 1.0], b=[1.05, 1.0, .85], sway=.5, glow=.2, leaf=[.30, .10, .22]),
-    "heather_brown": dict(a=[.85, 1.05, .80], b=[1.15, 1.10, .80], sway=.5, glow=.15, leaf=[.25, .15, .10]),
-    "marram": dict(a=[.95, 1.0, .85], b=[1.15, 1.05, .85], sway=1.2, glow=.4),
-    "snag": dict(a=[1, 1, 1], b=[1, 1, 1], bark=[1.05, 1.05, 1.08], sway=.1, glow=0.),
-}
-SAME = {"spruce_tall": "spruce", "spruce_young": "spruce", "spruce_snow_young": "spruce_snow", "scots_pine_low": "scots_pine", "beech_young": "beech", "maple_bush": "maple",
-        "birch_young": "birch", "beech_bare": "bare", "birch_bare": "bare", "jungle_giant": "jungle", "jungle_tree": "jungle", "jungle_bush": "jungle", "bamboo": "jungle",
-        "banana": "jungle", "taro": "jungle", "tree_fern": "fern", "rushes": "marram", "tall_grass": "marram", "tall_dry": "marram", "tumbleweed": "drybush",
-        "branch": "snag", "log": "snag", "stump": "snag"}
+        "branch": "snag", "log": "snag", "stump": "snag",
+        "palm_slim": "palm", "thrift": "", "poppies": "", "cow_parsley": "", "willowherb": ""}
 
 # rock: a layer of wild_rocks.py and its tones; cover: what lies on top of it, earth: at its foot (linear colours)
 GREY = dict(layer=0, tile=2.4, tone_a=[.80, .82, .86], tone_b=[1.12, 1.08, 1.02], cover=[.075, .080, .040], covered=.30, earth=[.10, .085, .060])
@@ -297,6 +245,96 @@ BIOMES = {
         low=[S("marram", 1.6, s=(.6, 1.3), patch=1.0), S("tumbleweed", .10, s=(.7, 1.3))], low_=.42, dead=.2, stones=.30, rock=PALE,
         grass=[G("marram", .56, 0x7d7a4a, 0xa89064, .85, 16, .85, 1.3), G("tall", .80, 0x54643a, 0x7f7c48, .9, 12)], thick=(.16, .16), second=(0, 0), flowers=0,
         groves=[dict(spot="mark:oasis", r=(20, 58), spacing=5.5, of=[S("date_palm", 1.0, v=[1, 1, .25], s=(.75, 1.15)), S("tamarisk", .15, s=(.7, 1.1))], lush=.9)]),
+    # ---- (v8.3) the walled tracks' places; fields, borders, rows: fields.py
+    # rolling green farmland: hedges round every field, big oaks standing in them, copses, meadows; early summer
+    "farmland": dict(
+        woods=[S("oak", 1.2, look="oak_green", v=[.5, 1], e=[1, .3], s=(.7, 1.1), patch=.5), S("beech", 1.0, look="beech_summer", v=[1, .1, .6], e=[.2, 1, 0], s=(.72, 1.05), patch=.8), S("maple", .7, look="maple_green", v=[1, .3], e=[.3, 1], s=(.7, 1.05), patch=.7),
+               S("birch", .3, look="birch_green", s=(.7, 1.0), edge=1)],
+        spacing=(6.8, 8.8, 11.5), open=[S("oak", 1.0, look="oak_green", v=[1, 0], s=(.85, 1.25)), S("maple", .4, look="maple_green", v=[0, 1], s=(.8, 1.15))], lone=.55,
+        bank=[S("poplar", .5, v=[.4, 1], s=(.6, .9)), S("birch", .7, look="birch_green", s=(.6, .9)), S("hazel", 1.2, look="hazel_green", s=(.8, 1.3))],
+        under=[S("hazel", 1.2, look="hazel_green", s=(.6, 1.15), edge=1), S("beech_young", .7, look="beech_summer", s=(.6, 1.2)), S("birch_young", .3, look="birch_green", s=(.6, 1.2))], under_=1.0,
+        scrub=[S("hazel", 1.0, look="hazel_green", s=(.4, 1.0), patch=.8), S("gorse", .3, s=(.4, .9), patch=1.0)], scrub_=.10,
+        low=[S("cow_parsley", 1.0, s=(.7, 1.15), patch=.7), S("tall_grass", 1.0, s=(.6, 1.0)), S("bracken", .3, look="bracken_green", s=(.6, 1.0), patch=1.0, edge=.5)], low_=.22, dead=4, stones=.10, rock=DARK,
+        grass=[G("meadow", .40, 0x54782c, 0x74863a), G("tall", .60, 0x648034, 0x979a50, .55, 20), F("white", .42), F("yellow"), F("poppy", .5, .7, 13), F("parsley", .85, .8, 14, .8)], thick=(1.0, .35), second=(.30, .15), flowers=.20,
+        fields=dict(size=(110, 230), crops=[("meadow", 1.5), ("wheat", .55), ("maize", .28)]),
+        borders=[dict(w=5, hedge="hedge", v=[0, 0, 2], trees=[S("oak", 1, look="oak_green", v=[1, 0], s=(.75, 1.2)), S("maple", .5, look="maple_green", v=[0, 1], s=(.75, 1.1))], every=(28, 95)),
+                 dict(w=1.6, hedge="hedge", v=[2], trees=[S("hazel", 1, look="hazel_green", s=(.8, 1.3)), S("oak", .6, look="oak_green", v=[1, 0], s=(.6, 1.0))], every=(12, 40)), dict(w=1.0)]),
+    # vines on the slopes, stone villages, cypresses and olives, sunflowers and lavender; oak and pine on the tops; late summer
+    "vineyards": dict(
+        woods=[S("oak", 1.3, look="oak_green", s=(.55, .85), patch=.6), S("scots_pine", .5, v=[.4, 1, 0], s=(.65, .95), patch=1.0), S("umbrella_pine", .35, s=(.8, 1.1), edge=.5, patch=.6), S("maple", .3, look="maple_green", v=[.3, 1], s=(.6, .85)), S("cypress", .12, s=(.8, 1.3), edge=1)],
+        spacing=(6.0, 8.2, 11.0), open=[S("oak", .8, look="oak_green", v=[1, 0], s=(.6, .95)), S("cypress", .7, s=(.8, 1.35)), S("umbrella_pine", .7, s=(.85, 1.15)), S("olive", .8, s=(.85, 1.3))], lone=1.1,
+        bank=[S("poplar", 1.4, s=(.7, 1.05)), S("hazel", 1.0, look="hazel_green", s=(.8, 1.3))],
+        under=[S("hazel", 1.0, look="hazel_green", s=(.5, 1.0), edge=1), S("juniper", .6, v=[0, 0, 1], s=(.6, 1.2)), S("gorse", .4, s=(.5, 1.0), edge=1)], under_=.8,
+        scrub=[S("juniper", .7, v=[.15, 0, 1], s=(.45, 1.0), patch=.5), S("gorse", .5, s=(.5, 1.1), patch=.8), S("sage", 1.0, s=(.7, 1.4), patch=.5), S("hazel", .4, look="hazel_green", s=(.4, .8))], scrub_=.28,
+        low=[S("tall_dry", 1.0, s=(.6, 1.0)), S("poppies", .5, s=(.7, 1.1), patch=.9), S("cow_parsley", .25, s=(.6, .9), patch=.9)], low_=.30, dead=3, stones=.5, rock=PALE,
+        grass=[G("meadow", .36, 0x5d6632, 0x8c8049), G("tall", .60, 0x6c6c38, 0xa3925a, .6, 20), F("poppy", .52, .9, 13), F("yellow"), F("white", .40)], thick=(.80, .30), second=(.45, .15), flowers=.12,
+        fields=dict(size=(75, 170), crops=[("vine", 6.5), ("sunflower", 1.0), ("lavender", 1.1), ("olive", 1.0), ("wheat", .7), ("meadow", 1.0)], reach=560),
+        grove=dict(every=6.8, of=[S("olive", 1, s=(.8, 1.15))]),
+        borders=[dict(w=4), dict(w=1.0, trees=[S("cypress", 1, s=(.85, 1.35))], every=(3.6, 5.0), gap=.3), dict(w=.7, trees=[S("olive", 1, s=(.8, 1.1)), S("oak", .5, look="oak_green", v=[1, 0], s=(.5, .75))], every=(9, 30)), dict(w=.5, hedge="hedge", v=[0, 2])],
+        rows=[dict(of=[S("cypress", 1, v=[1, .3], s=(.85, 1.2))], d=4.6, every=7.0, share=.13, wave=260), dict(of=[S("plane", 1, v=[.3, 1], s=(.85, 1.1))], d=6.6, every=12.0, share=.12, wave=310)],
+        lane_trees=dict(of=[S("cypress", 1, s=(.8, 1.25))], d=1.7, every=5.5, share=.9)),
+    # flat country, tall pine woods all round the bowl; mown grass inside it
+    "speedway": dict(
+        woods=[S("scots_pine", 2.4, v=[1, .3, 1], e=[.7, 1, .4], s=(.85, 1.18)), S("oak", .22, look="oak_green", v=[.3, 1], s=(.6, .85), patch=1.0, edge=.6), S("birch", .12, look="birch_green", s=(.75, 1.0), edge=1, patch=.8), S("scots_pine_low", .12, s=(.8, 1.2), edge=1)],
+        spacing=(5.6, 7.4, 10.5), open=[S("scots_pine", .35, v=[0, 1, 0], s=(.75, 1.0)), S("oak", 1.0, look="oak_green", v=[1, 0], s=(.7, 1.1)), S("birch", .35, look="birch_green", v=[1, .5], s=(.7, 1.0))], lone=1.5,
+        bank=[S("hazel", 1, look="hazel_green", s=(.6, 1.1)), S("birch", .6, look="birch_green", s=(.6, .9))],
+        under=[S("hazel", .8, look="hazel_green", s=(.5, 1.0), edge=1), S("scots_pine_low", .10, s=(.4, .6), edge=1), S("birch_young", .4, look="birch_green", s=(.6, 1.1), edge=.8), S("juniper", .3, v=[0, 0, 1], s=(.6, 1.1))], under_=.7,
+        scrub=[S("hazel", .7, look="hazel_green", s=(.4, .8), patch=.6), S("birch_young", .4, look="birch_green", s=(.5, 1.0), patch=.6)], scrub_=.10,
+        low=[S("bracken", 1.0, look="bracken_green", s=(.7, 1.1), patch=.8), S("tall_dry", .7, s=(.6, 1.0)), S("fern", .4, s=(.8, 1.3), edge=-.5)], low_=.35, dead=8, stones=.05, rock=GREY,
+        grass=[G("meadow", .36, 0x4c662b, 0x6e783c), G("meadow", .13, 0x4d6a2b, 0x5f7434, .5, 40), F("yellow", .30), F("white", .34)], thick=(.85, .35), second=(.10, .05), flowers=.06, mown="in",
+        fields=dict(out=1, size=(170, 320), crops=[("meadow", 1.2), ("maize", .8), ("wheat", .5)]),
+        borders=[dict(w=2), dict(w=1, trees=[S("oak", 1, look="oak_green", v=[1, 0], s=(.7, 1.05)), S("hazel", .8, look="hazel_green", s=(.7, 1.2)), S("birch", .4, look="birch_green", s=(.7, 1.0))], every=(8, 26))]),
+    # a quarry left alone: young birches, willowherb and thorn on the benches, pines on the rim
+    "quarry": dict(
+        woods=[S("scots_pine", 1.0, v=[.4, 1, .2], s=(.6, .95), patch=.7), S("birch", 1.0, look="birch_green", s=(.6, .95), edge=.5), S("oak", .5, look="oak_green", s=(.5, .8)), S("scots_pine_low", .5, s=(.7, 1.1), edge=1)],
+        spacing=(6.2, 8.4, 11.5), open=[S("birch", 1.2, look="birch_green", v=[.3, 1], s=(.45, .85)), S("scots_pine_low", 1.0, s=(.5, 1.1)), S("umbrella_pine", .15, v=[0, 1], s=(.7, .95))], lone=3.2,
+        bank=[S("birch", 1, look="birch_green", v=[.2, 1], s=(.5, .8)), S("tamarisk", .7, s=(.6, 1.1))],
+        under=[S("birch_young", 1.2, look="birch_green", s=(.6, 1.2)), S("hazel", .8, look="hazel_green", s=(.5, 1.0)), S("gorse", .5, s=(.5, 1.1), edge=1)], under_=1.0,
+        scrub=[S("birch_young", 1.2, look="birch_green", s=(.45, 1.15), patch=.6), S("gorse", .9, s=(.5, 1.2), patch=.8), S("sage", .8, s=(.6, 1.4), patch=.5), S("drybush", .5, s=(.5, 1.2)), S("juniper", .4, v=[0, 0, 1], s=(.5, 1.0)), S("hazel", .4, look="hazel_green", s=(.4, .8))], scrub_=.85,
+        low=[S("willowherb", 1.3, s=(.6, 1.1), patch=.9), S("tall_dry", 1.2, s=(.5, .95), patch=.4), S("marram", .5, s=(.5, .9), patch=.6)], low_=.55, dead=1.5, stones=1.3, rock=PALE,
+        grass=[G("tall", .46, 0x667038, 0x948a54, .7, 18), G("marram", .38, 0x82794c, 0xa8946a, .75, 16, .7), F("willowherb", .80, .9, 12), F("yellow")], thick=(.55, .50), second=(.45, .3), flowers=.10),
+    # the harbour town's hillside: umbrella pines, cypresses, olives; palms, oleander and bougainvillea by the road and the houses
+    "bay": dict(
+        woods=[S("umbrella_pine", 1.6, s=(.75, 1.15)), S("oak", .5, look="oak_green", s=(.45, .7), patch=.7), S("cypress", .35, s=(.8, 1.3), edge=.7), S("scots_pine", .3, v=[0, 1, 0], s=(.6, .85), patch=.8), S("olive", .3, s=(.8, 1.2), edge=1)],
+        spacing=(6.4, 8.4, 11.0), open=[S("umbrella_pine", 1.0, s=(.75, 1.15)), S("cypress", 1.0, s=(.75, 1.3)), S("olive", 1.0, s=(.8, 1.25)), S("fan_palm", .3, s=(.7, 1.0)), S("date_palm", .25, v=[1, 1, .2], s=(.7, 1.0))], lone=3.2,
+        bank=[], under=[S("juniper", .8, v=[.2, 0, 1], s=(.5, 1.0)), S("jungle_bush", .8, s=(.5, 1.0)), S("oleander", .3, s=(.7, 1.1), edge=1)], under_=.8,
+        scrub=[S("juniper", .7, v=[.1, 0, 1], s=(.45, 1.0), patch=.5), S("oleander", .6, s=(.6, 1.15), patch=.6), S("bougain", .25, s=(.5, 1.0), patch=.6), S("sage", .8, s=(.7, 1.4), patch=.5), S("gorse", .4, s=(.5, 1.0), patch=.8), S("jungle_bush", .5, s=(.4, .9))], scrub_=.50,
+        low=[S("tall_dry", 1.0, s=(.5, .9)), S("marram", .5, s=(.5, 1.0)), S("poppies", .15, s=(.6, 1.0), patch=1.0)], low_=.28, dead=1, stones=.9, rock=PALE,
+        grass=[G("tall", .40, 0x6d6d3a, 0xa08f58, .65, 18), G("meadow", .14, 0x4c682a, 0x5f7434, .5, 40), F("yellow", .34), F("poppy", .44)], thick=(.42, .22), second=(.12, .05), flowers=.08,
+        fields=dict(size=(45, 100), crops=[("meadow", 2.6), ("olive", 1.4), ("vine", .8), ("lavender", .15)], reach=460), grove=dict(every=7.0, of=[S("olive", 1, s=(.75, 1.15))], steep=.7),
+        borders=[dict(w=4), dict(w=1.0, trees=[S("cypress", 1, s=(.7, 1.2))], every=(4, 9))],
+        rows=[dict(of=[S("date_palm", 1, v=[1, .5, 0], s=(.85, 1.05))], d=4.6, every=11.0, share=.75, side="sea", wave=500), dict(of=[S("fan_palm", 1, v=[1, 0], s=(.8, 1.05)), S("palm_slim", .5, s=(.75, 1.0))], d=4.2, every=9.0, share=.30, side="land"),
+              dict(of=[S("oleander", 1, v=[.5, 1], s=(.7, 1.0))], d=3.0, every=3.6, share=.28, side="land", wave=170)],
+        lane_trees=dict(of=[S("cypress", .7, s=(.6, 1.0)), S("oleander", 1, s=(.7, 1.0)), S("bougain", .5, s=(.6, .9))], d=1.6, every=6.0, share=.7)),
+    # grass on the cliffs, thrift at their edge, gorse and heather; the wind lets hardly a tree stand
+    "cliffs": dict(
+        woods=[S("scots_pine_low", 1.0, s=(.5, .85)), S("hazel", 1.0, look="hazel_green", s=(.8, 1.4)), S("birch", .4, look="birch_green", v=[0, 1], s=(.4, .6))],
+        spacing=(5.6, 7.6, 10.5), open=[S("scots_pine_low", .7, s=(.4, .75)), S("hazel", 1.0, look="hazel_green", v=[1, 0], s=(.7, 1.2))], lone=.5,
+        bank=[S("hazel", 1, look="hazel_green", s=(.6, 1.0))], under=[S("gorse", 1.0, s=(.6, 1.3)), S("hazel", .7, look="hazel_green", s=(.5, 1.0))], under_=.8,
+        scrub=[S("gorse", 1.5, s=(.45, 1.35), patch=.9), S("hazel", .15, look="hazel_green", s=(.3, .6)), S("juniper", .3, v=[0, 0, 1], s=(.5, 1.0), patch=.8)], scrub_=.55,
+        low=[S("heather", 1.0, s=(.6, 1.1), patch=1.0), S("bracken", .8, look="bracken_green", s=(.6, 1.0), patch=1.0), S("thrift", .9, s=(.8, 1.3), patch=.5), S("tall_grass", .5, s=(.4, .8))], low_=.50, dead=.3, stones=.9, rock=DARK,
+        grass=[G("meadow", .26, 0x46682a, 0x68773a, .5, 20), G("tall", .44, 0x597033, 0x80854a, .55, 24), F("thrift", .30, .9, 8), F("white", .34), F("yellow", .32)], thick=(1.0, .4), second=(.28, .1), flowers=.10, brink="thrift",
+        fields=dict(size=(90, 190), crops=[("meadow", 8), ("wheat", .22)]),
+        borders=[dict(w=4), dict(w=.6, hedge="hedge", v=[2]), dict(w=.5, trees=[S("gorse", 1, s=(.7, 1.2))], every=(2.5, 7), gap=.4)]),
+    # dunes with marram behind the sand, tamarisk and umbrella pines behind them, palms along the front
+    "beach": dict(
+        woods=[S("umbrella_pine", 2.0, s=(.65, 1.05)), S("scots_pine", .4, v=[0, 1, 0], s=(.6, .85), patch=.8), S("scots_pine_low", .4, s=(.7, 1.1), edge=1)],
+        spacing=(6.0, 8.0, 11.0), open=[S("umbrella_pine", 1.0, v=[.4, 1], s=(.6, 1.0)), S("tamarisk", 1.3, s=(.7, 1.3)), S("palm_slim", .3, s=(.7, 1.0))], lone=2.0,
+        bank=[], under=[S("juniper", .8, v=[.1, 0, 1], s=(.5, 1.0)), S("tamarisk", .5, s=(.5, .9), edge=1), S("jungle_bush", .4, s=(.4, .8))], under_=.7,
+        scrub=[S("tamarisk", .8, s=(.35, .9), patch=.7), S("sage", 1.0, s=(.6, 1.4), patch=.5), S("juniper", .4, v=[0, 0, 1], s=(.5, 1.0), patch=.6), S("oleander", .15, s=(.6, 1.0), patch=.8)], scrub_=.52,
+        low=[S("marram", 2.0, s=(.7, 1.35), patch=.5), S("tall_dry", .5, s=(.5, .9), patch=.7)], low_=.85, dead=.8, stones=.10, rock=PALE,
+        grass=[G("marram", .58, 0x7f7f4b, 0xa89a66, .85, 14, .8, 1.2), G("meadow", .13, 0x4c682a, 0x5f7434, .5, 40), F("yellow", .34), F("white", .34)], thick=(.64, .25), second=(.0, .0), flowers=.05, sand=1,
+        rows=[dict(of=[S("palm_slim", 1, s=(.8, 1.1)), S("fan_palm", .6, v=[1, 0], s=(.85, 1.1))], d=4.4, every=10.0, share=.72, side="land", wave=520), dict(of=[S("date_palm", 1, v=[1, .6, 0], s=(.8, 1.0))], d=4.8, every=14.0, share=.30, side="sea", wave=380)],
+        lane_trees=dict(of=[S("tamarisk", 1, s=(.7, 1.1)), S("oleander", 1, s=(.7, 1.0))], d=1.5, every=6.0, share=.6)),
+    # a big city at night: planes in rows along the road and the streets, parks with lawns and old trees
+    "city": dict(
+        woods=[S("plane", 1.4, s=(.75, 1.15)), S("maple", .9, look="maple_green", v=[1, .5], s=(.65, 1.0), patch=.6), S("oak", .5, look="oak_green", v=[1, .5], s=(.6, .9), patch=.6), S("birch", .3, look="birch_green", s=(.7, .95), patch=.8)],
+        spacing=(9.5, 11.5, 14.0), open=[S("plane", 1.0, v=[.2, 1], s=(.75, 1.05)), S("maple", .5, look="maple_green", v=[0, 1], s=(.55, .8))], lone=1.2,
+        bank=[S("plane", 1, v=[0, 1], s=(.8, 1.05))], under=[S("jungle_bush", 1, s=(.4, .8)), S("hazel", .7, look="hazel_green", s=(.4, .7))], under_=.35,
+        scrub=[S("jungle_bush", 1, s=(.35, .65), patch=.8)], scrub_=.05, low=[S("tall_grass", 1, s=(.4, .6))], low_=.03, dead=0, stones=0, rock=GREY,
+        grass=[G("meadow", .14, 0x466026, 0x5c7032, .5, 40), G("meadow", .30, 0x4c5e2c, 0x6f743c), F("white", .30)], thick=(.10, .95), second=(.05, .05), flowers=.03, lawn=1,
+        rows=[dict(of=[S("plane", 1, v=[0, 1], s=(.85, 1.0))], d=5.2, every=11.0, share=.62, wave=330, level=1.6)],
+        lane_trees=dict(of=[S("plane", 1, v=[0, 1], s=(.7, .9))], d=1.4, every=10.0, share=.85)),
 }
 # in and round every village and farm: old trees between the houses
 GARDENS = {"alpine": [S("maple", 1, v=[0, 1], look="oak", s=(.6, .9)), S("birch", .6, s=(.6, .9)), S("spruce", .4, s=(.6, .9))],
@@ -307,7 +345,15 @@ GARDENS = {"alpine": [S("maple", 1, v=[0, 1], look="oak", s=(.6, .9)), S("birch"
            "arctic": [S("birch_bare", 1, s=(.6, 1.0)), S("spruce_snow", .8, v=[.3, 1, 0], s=(.5, .9))],
            "frozen": [S("birch_bare", 1, s=(.6, 1.0)), S("spruce_snow", .8, v=[.3, 1, 0], s=(.5, .9))],
            "jungle": [S("date_palm", 1, v=[1, 1, .2], s=(.8, 1.1)), S("banana", 1.2, s=(.8, 1.2)), S("bamboo", .5)],
-           "desert": [S("acacia", 1, s=(.6, 1.0)), S("saguaro", .4, s=(.6, 1.0))], "canyon": [S("juniper", 1, v=[1, 1, 0], s=(.7, 1.1)), S("acacia", .5, s=(.6, 1.0))]}
+           "desert": [S("acacia", 1, s=(.6, 1.0)), S("saguaro", .4, s=(.6, 1.0))], "canyon": [S("juniper", 1, v=[1, 1, 0], s=(.7, 1.1)), S("acacia", .5, s=(.6, 1.0))],
+           "farmland": [S("oak", 1, look="oak_green", v=[1, 0], s=(.6, .95)), S("maple", 1, look="maple_green", v=[0, 1], s=(.6, .95)), S("birch", .4, look="birch_green", s=(.6, .9)), S("hazel", 1.0, look="hazel_green", s=(.6, 1.0))],
+           "vineyards": [S("cypress", 1.2, s=(.8, 1.25)), S("plane", .5, v=[0, 1], s=(.7, .95)), S("umbrella_pine", .5, s=(.8, 1.05)), S("olive", 1, s=(.8, 1.1)), S("oleander", .8, s=(.7, 1.1)), S("bougain", .3, s=(.6, 1.0))],
+           "speedway": [S("oak", 1, look="oak_green", v=[1, 0], s=(.6, .9)), S("scots_pine", 1, v=[0, 1, 0], s=(.7, 1.0))],
+           "quarry": [S("birch", 1, look="birch_green", s=(.6, .9)), S("scots_pine_low", 1, s=(.7, 1.0))],
+           "bay": [S("cypress", 1, s=(.7, 1.1)), S("olive", .7, s=(.7, 1.0)), S("fan_palm", .6, s=(.7, 1.0)), S("oleander", 1.3, s=(.7, 1.1)), S("bougain", .9, s=(.6, 1.1)), S("umbrella_pine", .4, s=(.7, 1.0))],
+           "cliffs": [S("hazel", 1, look="hazel_green", v=[1, 0], s=(.6, 1.0)), S("maple", .5, look="maple_green", v=[0, 1], s=(.4, .6)), S("scots_pine_low", .4, s=(.5, .8))],
+           "beach": [S("umbrella_pine", 1, s=(.7, 1.0)), S("palm_slim", .7, s=(.8, 1.05)), S("oleander", 1.2, s=(.7, 1.1)), S("tamarisk", .8, s=(.7, 1.1))],
+           "city": [S("plane", 1, v=[0, 1], s=(.7, 1.0))]}
 
 
 class Scene:
@@ -322,8 +368,9 @@ class Scene:
         s.b = BIOMES[s.biome]
         s.sd = lib.seed(tid, "plants")
         s.rng = np.random.default_rng(s.sd)
+        s.walled = tid not in lib.WILD   # (walls all the way: nothing has to be kept clear for a car, only the view and the barriers)
         c = np.asarray(Image.open(lib.site(tid, "cover.png")).convert("RGBA"), dtype=np.float32) / 255.0
-        s.woods, s.rock, s.water = c[..., 0], c[..., 1], c[..., 2]
+        s.woods, s.rock, s.water, s.open = c[..., 0], c[..., 1], c[..., 2], c[..., 3]
         s.y0 = float(road.py.min())
         x, z = g.mesh()
         s.d = road.near(x, z)["d"]
@@ -343,6 +390,26 @@ class Scene:
         p = lib.read(lib.work(tid, "places.json"), dict(round=[], box=[]))
         s.stands = [(q[0], q[1], q[2]) for q in p["round"]] + [(q[0], q[1], float(np.hypot(q[2], q[3]))) for q in p["box"]]
         s.boxes = p["box"]
+        s.put, s.slope, s.CLASSES = (lambda *a: put(s, *a)), (lambda x, z, e=1.5: slope(s, x, z, e)), CLASSES
+        s.crop = np.zeros_like(s.woods)    # 1 where something is planted (fields.py)
+        s.sea = next((np.array(w["out"], float) for w in s.info.get("water", []) if w["kind"] == "sea" and "out" in w), None)
+        s.inside = np.zeros(s.d.shape, bool)
+        s.paved = np.zeros(s.d.shape, np.uint8)     # (v8.3) between a town's houses: 1 paving, 2 asphalt, 3 a park's lawn (town.py)
+        s.parks, s.streets, s.built = [], [], []
+        if s.walled:
+            town = lib.read(lib.site(tid, "town.json"), {})
+            s.parks, s.streets, s.built = town.get("parks", []), town.get("streets", []), town.get("built", [])
+            f = lib.work(tid, "paved.npy")
+            if os.path.exists(f):
+                q = np.load(f)
+                s.paved = q if q.shape == s.d.shape else s.paved
+            more = lib.read(lib.site(tid, "places.json"), {}).get("clear", []) + lib.read(lib.site(tid, "town.json"), {}).get("areas", [])
+            s.stands += [(q[0], q[1], q[2]) for q in more]
+            if road.closed:
+                im = Image.new("1", (g.nx, g.nz))
+                ImageDraw.Draw(im).polygon([((a - g.x0) / g.step, (b - g.z0) / g.step) for a, b in zip(road.px, road.pz)], fill=1)
+                s.inside = np.asarray(im)
+            s.clearing = clearance(s)
         s.out = {k: [] for k in CLASSES}   # class: [(model, x, z, y, scale, turn, tint, hue, gx, gz), ...arrays]
         s.models, s.of = [], {}
         s.solid = []
@@ -350,6 +417,10 @@ class Scene:
 
     def at(s, a, x, z):
         return s.g.height(x, z, a)
+
+    def at_cell(s, a, x, z):
+        g = s.g
+        return a[np.clip(np.rint((z - g.z0) / g.step).astype(int), 0, g.nz - 1), np.clip(np.rint((x - g.x0) / g.step).astype(int), 0, g.nx - 1)]
 
     def patch(s, name, wave):
         if name not in s.noise:
@@ -378,8 +449,44 @@ def snow_line(s):
     return [round(float(np.median(r.py[turn])), 1), 22.0, 1.0]
 
 
+def clearance(s):
+    """on the grid: m to the nearest thing that stands there (30 at most), for the walled tracks with their thousands of things"""
+    g = s.g
+    out = np.full(s.d.shape, 30.0)
+
+    def least(x, z, r, dist):
+        k0, k1 = [int(np.clip((v - g.z0) // g.step, 0, g.nz - 1)) for v in (z - r, z + r + g.step)]
+        i0, i1 = [int(np.clip((v - g.x0) // g.step, 0, g.nx - 1)) for v in (x - r, x + r + g.step)]
+        if k1 <= k0 or i1 <= i0:
+            return
+        zz, xx = np.mgrid[k0:k1 + 1, i0:i1 + 1]
+        out[k0:k1 + 1, i0:i1 + 1] = np.minimum(out[k0:k1 + 1, i0:i1 + 1], dist(g.x0 + xx * g.step - x, g.z0 + zz * g.step - z))
+    for a, b, q in s.stands:
+        least(a, b, q + 30, lambda dx, dz, q=q: np.hypot(dx, dz) - q)
+    for x, z, hu, hw, yaw in s.built:
+        c, n = np.cos(yaw), np.sin(yaw)
+        least(x, z, max(hu, hw) + 14, lambda dx, dz, c=c, n=n, hu=hu, hw=hw: np.hypot(np.maximum(np.abs(dx * c - dz * n) - hu, 0), np.maximum(np.abs(dx * n + dz * c) - hw, 0)))
+    for p in s.spots:
+        if p["side"] == 0 or p["kind"] in ("village", "farm"):
+            continue
+        if "long" in p:
+            fx, fz = np.sin(p["yaw"]), np.cos(p["yaw"])
+            least(p["x"], p["z"], sum(p["long"]) + 30, lambda dx, dz, p=p, fx=fx, fz=fz: np.hypot(np.maximum(np.abs(dx * fz - dz * fx) - p["long"][0], 0), np.maximum(np.abs(dx * fx + dz * fz) - p["long"][1], 0)))
+        else:
+            least(p["x"], p["z"], p["r"] + 30, lambda dx, dz, p=p: np.hypot(dx, dz) - p["r"] * .94)
+        if p["kind"] in ("lookout", "stand", "mark:stand", "mark:grandstand"):   # (they look at the road)
+            i = int(np.argmin(np.hypot(s.road.px - p["x"], s.road.pz - p["z"])))
+            w = p.get("long", [p["r"]])[0]
+            t = np.array([s.road.tx[i], s.road.tz[i]])
+            for u in np.arange(-w, w + 1, 8.0):
+                least((p["x"] + s.road.px[i]) / 2 + t[0] * u, (p["z"] + s.road.pz[i]) / 2 + t[1] * u, 45, lambda dx, dz, p=p: np.hypot(dx, dz) - max(p["r"] * .9, 10))
+    return out
+
+
 def free(s, x, z, r, room=3.0):
     """away from buildings and from the places where people stand"""
+    if s.walled:
+        return (s.at(s.clearing, x, z) > r + room * .8) & (s.at(s.crop, x, z) < .4)
     ok = np.ones(x.size, bool)
     for a, b, q in s.stands:
         ok &= np.hypot(x - a, z - b) > q + r + room
@@ -489,7 +596,10 @@ def add(s, x, z, of, k=None, scale=1.0, solid=True, tilt=None, sink=0.0, room=No
     d = s.at(s.d, x, z)
     hard = H > 3.0
     # nothing solid near the road; what hangs over it keeps clear of the cars, too
-    ok = (k >= 0) & np.where(hard, d > lib.CLEAR + .6 + girth * size * 1.4, d > 1.6 + R * .75)
+    if s.walled:   # (no crown over the road or its barriers)
+        ok = (k >= 0) & np.where(hard, d > np.maximum(3.2 + girth * size * 1.4, R * .92 + .8), d > 1.7 + R * .95)
+    else:
+        ok = (k >= 0) & np.where(hard, d > lib.CLEAR + .6 + girth * size * 1.4, d > 1.6 + R * .75)
     ok &= free(s, x, z, np.where(hard, np.minimum(R * .5, 2.5), R * .8), 2.0 if room is None else room)
     ok &= s.at(s.water, x, z) < .66
     # room between the crowns, and for a car between the trunks where it can get
@@ -538,7 +648,7 @@ def field(s, spacing, lo, hi, density, soft=0.0):
     g = s.g
     x, z = lib.scatter(s.rng, g.x0 + 12, g.z0 + 12, g.x0 + (g.nx - 1) * g.step - 12, g.z0 + (g.nz - 1) * g.step - 12, spacing)
     d = s.at(s.d, x, z) + (s.rng.random(x.size) - .5) * soft
-    q = (d > lo) & (d <= hi)
+    q = (d > lo) & (d <= hi) & ~np.isin(s.at_cell(s.paved, x, z), (1, 2))   # (nothing comes up through a town's paving)
     x, z = x[q], z[q]
     q = s.rng.random(x.size) < density(x, z)
     return x[q], z[q]
@@ -553,12 +663,14 @@ def hollow(s, x, z):
 def forest(s):
     b = s.b
     soil = lambda x, z: 1 - smoothstep(.75, 1.05, s.at(s.steep, x, z))   # noqa: E731
-    full = lambda x, z: smoothstep(.18, .62, s.at(np.maximum(s.woods, np.where(s.d < 17, s.wild * smoothstep(9.5, 11, s.d), 0)), x, z)) * soil(x, z)   # noqa: E731
+    lo_ = 4.0 if s.walled else 11   # (m from the road)
+    close = s.wild * (smoothstep(3, 5, s.d) if s.walled else smoothstep(9.5, 11, s.d))
+    full = lambda x, z: smoothstep(.18, .62, s.at(np.maximum(s.woods, np.where(s.d < 17, close, 0)), x, z)) * soil(x, z)   # noqa: E731
     n = 0
     # old trees on their own and small groups in the open
     many = b["lone"] / 10000
     groups = fbm(s.g, 130, 3, .55, s.sd + 5)
-    for lo, hi, k in ((11, 160, 1.0), (160, 690, .6)):
+    for lo, hi, k in ((lo_, 160, 1.0), (160, 690, .6)):
         sp = 9.0
         den = lambda x, z: many * k * sp * sp * (.25 + 3.4 * smoothstep(.15, .7, s.at(groups, x, z))) * (1 - full(x, z)) * soil(x, z) * hollow(s, x, z)   # noqa: B023, E731
         x, z = field(s, sp, lo, hi, den)
@@ -566,12 +678,12 @@ def forest(s):
     # beside water
     if b["bank"]:
         den = lambda x, z: .55 * smoothstep(.10, .3, s.at(s.water, x, z)) * smoothstep(.62, .5, s.at(s.water, x, z)) * soil(x, z) * smoothstep(-.35, .3, s.at(groups, x, z))   # noqa: E731
-        x, z = field(s, 7.0, 11, 420, den)
+        x, z = field(s, 7.0, lo_, 420, den)
         n += add(s, x, z, b["bank"])
     # the woods
     for zone, (lo, hi) in enumerate((FIRST, NEXT, REST)):
         if b["woods"]:
-            x, z = field(s, b["spacing"][zone], lo, hi, full, 30.0)
+            x, z = field(s, b["spacing"][zone], lo_ if s.walled and zone == 0 else lo, hi, full, 30.0)
             n += add(s, x, z, b["woods"], scale=(1.0, 1.05, 1.18)[zone], gap=(1.0, .95, .8)[zone])
     # gardens
     for p in s.spots:
@@ -580,6 +692,7 @@ def forest(s):
             m = int((26 if p["kind"] == "village" else 9))
             a, q = s.rng.random(m * 3) * 6.283, r * np.sqrt(s.rng.uniform(.06 if p["kind"] == "village" else .4, 1.0, m * 3))
             n += add(s, p["x"] + np.cos(a) * q, p["z"] + np.sin(a) * q, GARDENS[s.biome], gap=2.2, room=3.5)
+    n += town_trees(s)
     for v in b.get("groves", []):
         for p in s.spots:
             if p["kind"] == v["spot"]:
@@ -589,6 +702,50 @@ def forest(s):
                 spots, s.spots = s.spots, [o for o in s.spots if o is not p]   # (palms stand in the oasis itself)
                 n += add(s, x[keep], z[keep], v["of"], gap=.75, room=3.0)
                 s.spots = spots
+    return n
+
+
+def town_trees(s):
+    """In a town's parks two rows of old trees round the lawns and a few among them; trees along its streets; in the gardens between its houses"""
+    if not (s.parks or s.streets or s.built):
+        return 0
+    n = 0
+    of = GARDENS.get(s.biome, [])
+    X = []
+    for x, z, a, b, yaw in s.parks:                          # a along the street the yaw points down, b across
+        e, f = np.array([np.sin(yaw), np.cos(yaw)]), np.array([np.cos(yaw), -np.sin(yaw)])
+        for u in np.arange(-a / 2 + 4, a / 2 - 3, 9.5):
+            for w in (-b / 2 + 3.5, b / 2 - 3.5):
+                X.append(np.array([x, z]) + e * u + f * w)
+        for w in np.arange(-b / 2 + 13, b / 2 - 12, 9.5):
+            for u in (-a / 2 + 4, a / 2 - 4):
+                X.append(np.array([x, z]) + e * u + f * w)
+        for _ in range(int(a * b / 330)):
+            X.append(np.array([x, z]) + e * s.rng.uniform(-a / 2 + 12, a / 2 - 12) + f * s.rng.uniform(-b / 2 + 12, b / 2 - 12))
+    if X:
+        X = np.array(X)
+        n += add(s, X[:, 0], X[:, 1], s.b["woods"], gap=.6, room=1.0)
+    X = []
+    for x0, z0, x1, z1, w in s.streets:
+        L = np.hypot(x1 - x0, z1 - z0)
+        e = np.array([x1 - x0, z1 - z0]) / max(L, 1.0)
+        for side in (-1, 1):
+            if s.rng.random() < .75:
+                for t in np.arange(6, L - 5, 13.0):
+                    X.append((x0 + e[0] * t - e[1] * side * (w / 2 + 1.6), z0 + e[1] * t + e[0] * side * (w / 2 + 1.6)))
+    if X and of:
+        X = np.array(X)
+        X = X[(s.rng.random(len(X)) < .8) & (s.at(s.d, X[:, 0], X[:, 1]) < 260)]
+        n += add(s, X[:, 0], X[:, 1], of, gap=.4, room=.8)
+    if s.biome in ("bay", "beach") and s.built:              # a cypress, a palm, a pot plant's worth of green wherever a yard is left
+        X = []
+        for x, z, hu, hw, yaw in s.built:
+            for _ in range(3):
+                a, r = s.rng.uniform(0, 6.283), max(hu, hw) + s.rng.uniform(1.0, 6.0)
+                X.append((x + np.cos(a) * r, z + np.sin(a) * r))
+        X = np.array(X)
+        X = X[s.at(s.d, X[:, 0], X[:, 1]) < 330]
+        n += add(s, X[:, 0], X[:, 1], of, gap=.7, room=.6)
     return n
 
 
@@ -761,9 +918,13 @@ def grass(s):
     thick = thick * (1 - .85 * smoothstep(.25, .8, s.rock)) * (1 - smoothstep(.9, 1.3, s.steep))
     wet = smoothstep(.12, .4, s.water)
     thick = np.where(s.water > .72, 0, np.maximum(thick, (.9 if b["thick"][0] > .3 else .30) * wet * (b["thick"][0] > .11)))
+    if s.walled:
+        thick = tended(s, thick) * smoothstep(-.5, 3, s.clearing) * ~np.isin(s.paved, (1, 2))
     n = fbm(g, 95, 4, .55, s.sd + 21)
     second = (b["second"][0] * (1 - w) + b["second"][1] * w) * smoothstep(-.35, .6, n + .25 * smoothstep(0, 60, g.h - s.y0) * (s.biome == "highland"))
     second = np.maximum(second, wet * (s.biome in ("jungle", "frozen")))
+    if s.walled:
+        second = np.maximum(second, s.mown)
     x, z = g.mesh()
     for v in b.get("groves", []):
         for p in s.spots:
@@ -776,14 +937,42 @@ def grass(s):
         k = {"village": .55, "farm": .6}.get(p["kind"], .25)
         if p["kind"] != "mark:oasis":
             thick = thick * (k + (1 - k) * smoothstep(p["r"] * .8, p["r"] * 1.15, q))
-    for a, c, r in s.stands:
+    for a, c, r in s.stands if not s.walled else []:
         thick = thick * smoothstep(r * .7, r * .7 + 3, np.hypot(x - a, z - c))
     white = s.line[2] * smoothstep(s.line[0] - s.line[1] / 2, s.line[0] + s.line[1] / 2, g.h) * (s.line[0] > -500)
     thick = thick * (1 - .80 * white)
     second = np.maximum(second, white * (b["grass"][1]["layer"] == 27))
+    if b.get("brink"):   # (thrift: thickest where the cliff breaks off)
+        w = np.minimum(w, 1 - s.brink)
+        b = dict(b, flowers=b["flowers"] * (1 + 2.5 * s.brink))
     flowers = b["flowers"] * (1 - w) * (1 - white) * smoothstep(-.2, .5, fbm(g, 70, 3, .5, s.sd + 23)) * (1 + 1.2 * smoothstep(14, 4, s.d))
     far = np.clip((s.d + 4) / 63.75, 0, 1)
     return (np.clip(np.stack([thick, second, flowers, far], -1), 0, 1) * 255 + .5).astype(np.uint8)
+
+
+def tended(s, thick):
+    """grass where people keep it: mown inside the circuit, lawns in the parks, none under corn, thin on sand; s.mown: the share of the short kind"""
+    b = s.b
+    s.mown = np.zeros_like(thick)
+    if b.get("mown") == "in" and s.inside.any():
+        q = ndimage.gaussian_filter((s.inside & (s.d < 400)).astype(float), 1.0) * (s.woods < .3)
+        s.mown = np.maximum(q, smoothstep(16, 8, s.d))
+    if b.get("lawn"):
+        s.mown = smoothstep(.05, .3, ndimage.gaussian_filter(s.woods, 1.5)) * 0
+    if s.biome in ("bay", "beach"):   # (watered green beside the road)
+        s.mown = smoothstep(7, 4, s.d)
+        thick = np.maximum(thick, .75 * s.mown * (s.water < .1))
+    if b.get("sand"):   # dunes: nothing on the beach itself, thickest on the crests behind it
+        thick = thick * (.35 + 1.5 * smoothstep(-.1, .5, fbm(s.g, 60, 3, .55, s.sd + 31))) * (1 - .9 * s.open)
+    if s.sea is not None and b.get("sand"):
+        level = next(float(w["level"]) for w in s.info["water"] if w["kind"] == "sea")
+        thick = thick * smoothstep(1.4, 2.6, s.g.h - level)
+    high = ndimage.maximum_filter(s.steep, size=5)
+    s.brink = smoothstep(.7, 1.1, high) * smoothstep(.55, .3, s.steep)
+    bare = fields.CROPS
+    for id, share in s.bare.items():
+        thick = np.where(share > 0, thick * bare[id]["bare"], thick)
+    return thick
 
 
 def pack(s, carpet):
@@ -815,7 +1004,7 @@ def pack(s, carpet):
         f.write(struct.pack("<I", len(raw)) + packed)
     looks = {}
     for m in s.models:
-        looks[m[2]] = LOOK.get(m[2], LOOK[""])
+        looks[m[2]] = dict(LOOK.get(m[2], LOOK[""]), **({"far": FAR[m[2]]} if m[2] in FAR else {}))
     lib.write(lib.site(s.tid, "plants.json"), dict(note="made by tools/land/plants.py", x0=g.x0, y0=y0, z0=g.z0, wide=wide, deep=deep, models=s.models, look=looks,
                                                    rock=s.b["rock"], snow=s.line, grass=s.b["grass"], grass_edge=1.3))
     return len(a), len(packed)
@@ -823,10 +1012,13 @@ def pack(s, carpet):
 
 def build(tid):
     s = Scene(tid)
+    laid = fields.lay_out(s, add) if s.walled else None
     counts = [forest(s), rocks(s), dead(s), bushes(s), low(s)]
     carpet = grass(s)
     was, now = seen.prune(s)
     n, size = pack(s, carpet)
     lib.write(lib.work(tid, "plants.json"), dict(round=s.solid, box=[]))
+    if laid:
+        print("%-16s          %d pieces of fields and hedges, %d trees planted" % ((tid,) + laid))
     return "%d trees, %d rocks, %d dead, %d bushes, %d low; %d of %d trees and bushes can be seen; %d models, %d solid, %.0f KB" % (
         *counts, now, was, len(s.models), len(s.solid), size / 1024)

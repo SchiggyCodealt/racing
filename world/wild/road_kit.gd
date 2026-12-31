@@ -13,7 +13,9 @@ extends RefCounted
 const Self = preload("res://world/wild/road_kit.gd")
 const Kit = preload("res://world/real/kit.gd")
 const RoadLook = preload("res://world/wild/road_look.gd")
+const Shade = preload("res://world/wild/shade.gd")
 const FILE := "res://assets/real/models/wild_road.glb"
+const RACE := "res://assets/real/models/wild_race.glb"  # (v8.3) what the walled tracks have besides (tools/real/wild_road/kit_race.py)
 const TEX := "res://assets/real/tex/"
 ## the cells of wr_signs (8 x 8): column, row; right, left = the way the road goes
 const SIGNS := {
@@ -25,11 +27,19 @@ const SIGNS := {
 	"start": Vector2(0, 3), "finish": Vector2(2, 3), "stop": Vector2(4, 3), "time": Vector2(5, 3), "flag": Vector2(6, 3), "snow": Vector2(7, 3),
 	"tape": Vector2(0, 4), "tape_yellow": Vector2(0, 4.5), "net": Vector2(0, 5), "spectators": Vector2(2, 5), "danger": Vector2(4, 5), "ice": Vector2(6, 5), "info": Vector2(7, 5),
 }
+## the cells of wr_boards (8 x 8)
+const BOARDS := {"orsa": Vector2(0, 0), "nova": Vector2(4, 0), "soleada": Vector2(0, 2), "voltage": Vector2(4, 2), "city": Vector2(0, 4), "airport": Vector2(4, 4),
+	"80": Vector2(0, 6), "60": Vector2(1, 6), "go": Vector2(2, 6), "closed": Vector2(3, 6), "exit": Vector2(4, 6), "tunnel": Vector2(6, 6), "way_out": Vector2(7, 6), "show": Vector2(0, 7), "track_rush": Vector2(4, 7)}
 ## how far away small things are still drawn (m); the rest always
 const FAR := {"reflector": 130.0, "delineator": 190.0, "snow_pole": 260.0, "stake": 170.0, "tape": 230.0, "net": 230.0, "firepoint": 170.0, "bolt": 60.0,
 	"flag": 420.0, "cp_stand": 480.0, "sign_low": 380.0, "sign_tri": 420.0, "sign": 460.0, "chevron": 380.0, "sign_wide": 320.0, "tent": 520.0, "banner_frame": 300.0, "banner": 460.0,
-	"bag": 160.0, "strap": 200.0, "blower": 220.0, "clock": 320.0, "wood_post": 420.0, "cone": 220.0, "pebble_a": 110.0, "pebble_b": 110.0, "pebble_c": 110.0, "pebble_d": 90.0, "sleeper": 200.0, "bale": 320.0, "tyre_stack": 320.0}
-const NO_SHADOW := ["reflector", "tape", "net", "pebble_a", "pebble_b", "pebble_c", "pebble_d", "banner", "block_paint"]
+	"bag": 160.0, "strap": 200.0, "blower": 220.0, "clock": 320.0, "wood_post": 420.0, "cone": 220.0, "pebble_a": 110.0, "pebble_b": 110.0, "pebble_c": 110.0, "pebble_d": 90.0, "sleeper": 200.0, "bale": 320.0, "tyre_stack": 320.0,
+	"white_post": 260.0, "festoon": 260.0, "led_tube": 320.0, "extinguishers": 160.0, "fan": 220.0, "small_sign": 300.0, "marshal": 420.0, "camera": 420.0, "fence_post": 420.0, "oval_post": 520.0}
+const SHADE := 100.0 # m: how far away barriers and the like still throw a shadow on the walled tracks
+const NO_SHADOW := ["festoon", "led_tube", "small_sign", "extinguishers", "fence_net", "oval_net", "lantern", "reflector", "tape", "net", "pebble_a", "pebble_b", "pebble_c", "pebble_d", "banner", "block_paint"]
+const LOW := 760.0 # barriers of the walled tracks: a metre high, less than a pixel beyond
+## (v8.3) walls whose shadow plain boxes throw (shade.gd): hundreds of stones each, along the whole road
+const BOXES := ["stone_a", "stone_b", "stone_c", "parapet_a", "parapet_b", "straw", "block"]
 
 static var _kit: Self = null
 static var _lock := Mutex.new()
@@ -37,6 +47,19 @@ static var _lock := Mutex.new()
 var look: RoadLook
 var _mats := {}
 var _meshes := {}
+
+
+## `mi` throws no shadow any more; the node returned does, as long as it is no more than `reach` m away.
+static func near_shade(mi: MultiMeshInstance3D, reach: float) -> MultiMeshInstance3D:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var out := MultiMeshInstance3D.new()
+	out.name = String(mi.name) + "-shade"
+	out.multimesh = mi.multimesh
+	out.material_override = mi.material_override
+	out.transform = mi.transform
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	out.visibility_range_end = reach if mi.visibility_range_end <= 0.0 else minf(reach, mi.visibility_range_end)
+	return out
 
 
 static func of(p_look: RoadLook) -> Self:
@@ -51,11 +74,12 @@ static func of(p_look: RoadLook) -> Self:
 
 
 func _load() -> void:
-	var root: Node = (load(FILE) as PackedScene).instantiate()
-	for n in root.get_children():
-		if n is MeshInstance3D:
-			_dress(String(n.name), n.mesh)
-	root.free()
+	for f: String in ([FILE, RACE] if look.walled else [FILE]):
+		var root: Node = (load(f) as PackedScene).instantiate()
+		for n in root.get_children():
+			if n is MeshInstance3D:
+				_dress(String(n.name), n.mesh)
+		root.free()
 
 
 ## The mesh in this place's materials (a copy: the next place has others).
@@ -66,7 +90,9 @@ func _dress(name: String, src: Mesh) -> Mesh:
 		var what := old.resource_name if old != null and old.resource_name != "" else "kit"
 		if old is ShaderMaterial and old.shader != null:  # (Monaco's: by its shader)
 			what = String(old.shader.resource_path).get_file().get_basename().trim_prefix("kit_")
-		m.surface_set_material(i, mat(what) if ["kit", "thin", "own", "own_thin", "sign", "cloth", "flag"].has(what) else old)
+		if what == "net" and not (old is ShaderMaterial and old.shader != null):
+			old = Kit.mat("net")
+		m.surface_set_material(i, mat(what) if ["kit", "thin", "own", "own_thin", "sign", "cloth", "flag", "light", "board", "names"].has(what) and not (what == "light" and old is ShaderMaterial and old.shader != null) else old)
 	_meshes[name] = m
 	return m
 
@@ -92,6 +118,13 @@ func mat(which: String) -> ShaderMaterial:
 		"sign", "cloth":
 			m.shader = load("res://world/wild/shaders/road_sign.gdshader")
 			m.set_shader_parameter("sign_tex", load(TEX + "wr_signs/map.webp"))
+		"board", "names":
+			m.shader = load("res://world/wild/shaders/road_sign.gdshader")
+			m.set_shader_parameter("sign_tex", load(TEX + "wr_%s/albedo.jpg" % ("boards" if which == "board" else "names")))
+			m.set_shader_parameter("glow", float(place.get("board_glow", 0.0)))
+		"light":
+			m.shader = load("res://world/wild/shaders/road_lamp.gdshader")
+			m.set_shader_parameter("glow", float(place.get("lamp_glow", 0.6)))
 		_:
 			m.shader = load("res://world/wild/shaders/road_kit%s.gdshader" % ("_thin" if which.ends_with("thin") else ""))
 			var own := which.begins_with("own")
@@ -143,6 +176,7 @@ class Batch:
 		return [made[h[0]][h[1]], h[2]]
 
 	func build(root: Node3D, prefix: String) -> void:
+		var shade := Shade.new(cell)
 		for piece: String in data:
 			var m := kit.mesh(piece)
 			if m == null:
@@ -163,7 +197,18 @@ class Batch:
 				mi.multimesh = mm
 				if FAR.has(piece):
 					mi.visibility_range_end = FAR[piece] + cell * 0.5
-				if NO_SHADOW.has(piece):
+				elif prefix == "barriers" and kit.look.walled:
+					mi.visibility_range_end = LOW + cell * 0.5
+				if NO_SHADOW.has(piece) or BOXES.has(piece):
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				elif kit.look.walled: # barriers all the way round: only those near by throw a shadow (they were half of all the sun's triangles)
+					root.add_child(Self.near_shade(mi, SHADE + cell * 0.5))
 				root.add_child(mi)
+				if BOXES.has(piece):
+					var box := Shade.box(m.get_aabb())
+					for q in mm.instance_count:
+						var o := q * 16
+						shade.add(box, Transform3D(Basis(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]), Vector3(buf[o + 2], buf[o + 6], buf[o + 10])),
+							Vector3(buf[o + 3], buf[o + 7], buf[o + 11])))
 				n += 1
+		shade.build(root, "shade-" + prefix)

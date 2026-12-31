@@ -17,7 +17,8 @@
 ## much the cars' headlights light the road, world/car_model.gd; none when missing);
 ## v6.28 extra: town (houses along the streets: {near, far} m from the road edge, at most max of
 ## them, h [min, max] m tall, facade colours and a roof colour; world/track_scenery.gd);
-## v8.0: real (the look of the theme on tracks with a real place, or since v8.2 with land of their own; units and keys: world/real/air.gd);
+## v8.0: real (the look of the theme on tracks with a real place, or since v8.2 with land of their own; units and keys: world/real/air.gd;
+## v8.3: real.light: "dusk" or "night" where windows, lamps and signs shine, "day" when missing: Themes.light_of());
 ## v6.4 extras: woods (a forest: {count, spacing, peak, near, open}, more trees close to the road, see
 ## world/track_scenery.gd; none = as before),
 ## sky.aurora (0..1: the northern lights, with auroraColor and auroraEdge for the
@@ -484,10 +485,240 @@ const THEMES := {
 			"loose": {"off": "land", "land": 0x7a705f, "dirt": 0x978a78, "gravel": 0x9d988e, "snow": 0xeef2f7},
 		},
 	},
+	# v8.3 (the eight tracks with walls all the way, docs/3d-walled.md): farmland, vineyards, speedway, quarry, bay, cliffs, beach, city
+	"farmland": {
+		# an early summer morning over green fields: a low bright sun, dew, small light clouds far off
+		"sky": {"zenith": 0x2c6cd2, "horizon": 0xdfe9ee, "below": 0x6d8a4f, "clouds": 0.3, "cloudLit": 0xfffaf0, "cloudShade": 0xa9b9cc, "haze": 0.7},
+		"sun": {"color": 0xffe6bf, "intensity": 3.1, "elevation": 22.0, "azimuth": 60.0},
+		"hemi": {"sky": 0xd6e8ff, "ground": 0x5a703c, "intensity": 0.32},
+		"env": 1.0,
+		"fog": {"color": 0xd2e0e6, "near": 240.0, "far": 2700.0},
+		"exposure": 1.0,
+		"bloom": {"strength": 0.24, "radius": 0.45, "threshold": 1.15},
+		"ground": {"a": 0x4a7d30, "b": 0x64943c, "dry": 0x93954f, "dirt": 0x7d6a4c, "rock": 0x88857c, "snow": -1, "far": 0x5e8a42},
+		"hills": 9.0, "mountains": 60.0, "mountainStyle": "peaks",
+		"accent": [0x1c5b33, 0xe6e5df], "lamps": false,
+		"scenery": ["broadleaf", "bush", "broadleaf", "birchGreen", "bush"],
+		"tuft": {"color": 0x669a3a, "tip": 0xa9c662},
+		"real": {
+			# Rustig Koppie, its sun brought down to 20 degrees: a deep fresh blue, a few small clouds, mist left in the low places
+			"sky": {"map": "farmland", "squeeze": 0.55, "energy": 0.46, "mean": [0.62, 1.006, 2.06], "tint": [1.10, 1.0, 0.86], "haze": 0.62, "haze_height": 0.08, "glow": 0.3, "neutral": 0.5},
+			"sun": {"color": 0xffe0b0, "energy": 2.15, "elevation": 20.0, "azimuth": 60.0},
+			"ground": {"albedo": [0.21, 0.26, 0.12], "lit": 0.7},
+			"fog": {"color": [1.0, 1.0, 1.0], "near": 220.0, "far": 8500.0, "curve": 0.62, "most": 0.88, "aerial": 0.0, "scatter": 0.2},
+			"tone": {"mapper": "agx", "exposure": 1.36, "white": 14.0, "contrast": 1.58, "saturation": 1.2, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 100.0, "strength": 0.3},
+			"weather": "fair",
+			"air": {"mist": 0.007, "mist_height": 2.4, "mist_all": 0.02, "mist_tint": [1.10, 0.98, 0.84], "own": {"mist": 1.0, "shade": 0.12, "wet": 0.1}},
+			"loose": {"off": "land", "land": 0x66573f, "dirt": 0x86735a, "gravel": 0x99917f},
+		},
+	},
+	"vineyards": {
+		# a late summer afternoon in the wine country: warm low light, tall clouds far off
+		"sky": {"zenith": 0x2f66bc, "horizon": 0xf0dcb6, "below": 0x7c7a48, "clouds": 0.5, "cloudLit": 0xfff0d6, "cloudShade": 0xa59a9c, "haze": 0.8},
+		"sun": {"color": 0xffd79c, "intensity": 3.3, "elevation": 20.0, "azimuth": 225.0},
+		"hemi": {"sky": 0xe6dcc8, "ground": 0x74643a, "intensity": 0.32},
+		"env": 1.0,
+		"fog": {"color": 0xe0d0b0, "near": 230.0, "far": 2700.0},
+		"exposure": 1.0,
+		"bloom": {"strength": 0.24, "radius": 0.45, "threshold": 1.15},
+		"ground": {"a": 0x64803a, "b": 0x88884a, "dry": 0xab9552, "dirt": 0x8a6d48, "rock": 0x9a9080, "snow": -1, "far": 0x72803e},
+		"hills": 12.0, "mountains": 140.0, "mountainStyle": "peaks",
+		"accent": [0x7a1f40, 0xf3ead2], "lamps": false,
+		"scenery": ["broadleaf", "bush", "broadleaf", "pine", "bush"],
+		"tuft": {"color": 0x93924a, "tip": 0xd8bf6c},
+		"real": {
+			# Kloofendal 48d (as Monaco, at half the size): rows of cumulus far off, in a warm low sun
+			"sky": {"map": "vineyards", "squeeze": 0.55, "energy": 0.42, "mean": [0.85, 0.998, 1.45], "tint": [1.18, 1.0, 0.78], "haze": 0.5, "haze_height": 0.085, "glow": 0.8, "neutral": 0.2},
+			"sun": {"color": 0xffd8a4, "energy": 2.4, "elevation": 17.0, "azimuth": 225.0},
+			"ground": {"albedo": [0.36, 0.29, 0.16], "lit": 0.7},
+			"fog": {"color": [1.14, 1.0, 0.80], "near": 260.0, "far": 8000.0, "curve": 0.62, "most": 0.88, "aerial": 0.0, "scatter": 0.25},
+			"tone": {"mapper": "agx", "exposure": 1.34, "white": 14.0, "contrast": 1.6, "saturation": 1.16, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 60.0, "strength": 0.3},
+			"weather": "clear",
+			"air": {"own": {"shade": 0.18}},
+			"loose": {"off": "land", "land": 0x80694a, "dirt": 0x9a7d58, "gravel": 0xa89879},
+		},
+	},
+	"speedway": {
+		# dusk over the big oval: a glowing horizon, floodlights on, long blue shadows
+		"sky": {"zenith": 0x2a3470, "horizon": 0xffa066, "below": 0x3c3440, "clouds": 0.5, "cloudLit": 0xffa684, "cloudShade": 0x5d5478, "haze": 1.3},
+		"sun": {"color": 0xff9d5c, "intensity": 2.3, "elevation": 9.0, "azimuth": 325.0},
+		"hemi": {"sky": 0x7c84c6, "ground": 0x3a3830, "intensity": 0.9},
+		"env": 1.15,
+		"fog": {"color": 0xb98078, "near": 180.0, "far": 2700.0},
+		"exposure": 1.1,
+		"bloom": {"strength": 0.5, "radius": 0.55, "threshold": 0.95},
+		"ground": {"a": 0x466c34, "b": 0x587c3a, "dry": 0x7a7848, "dirt": 0x66563f, "rock": 0x6e6a66, "snow": -1, "far": 0x466436},
+		"hills": 2.0, "mountains": 20.0, "mountainStyle": "peaks",
+		"accent": [0x27457c, 0xf0f0ee], "lamps": true, "headlights": 0.6,
+		"scenery": ["pine", "pineTall", "broadleaf", "bush"],
+		"tuft": {"color": 0x54783a, "tip": 0x8fa45a},
+		"real": {
+			# Belfast Sunset: rose and violet cloud, the sun on the horizon; the lamps are world/wild/road_look.gd's
+			"sky": {"map": "speedway", "squeeze": 0.55, "energy": 0.16, "mean": [1.036, 0.962, 1.272], "tint": [0.98, 1.0, 1.12], "haze": 0.6, "haze_height": 0.07, "glow": 0.4, "disc": 25.0, "neutral": 0.1},
+			"sun": {"color": 0xff9654, "energy": 0.85, "elevation": 5.0, "azimuth": 325.0},
+			"ground": {"albedo": [0.20, 0.21, 0.15], "lit": 0.5},
+			"fog": {"color": [1.0, 0.94, 1.02], "near": 300.0, "far": 8000.0, "curve": 0.62, "most": 0.88, "aerial": 0.0, "scatter": 0.3},
+			"tone": {"mapper": "agx", "exposure": 2.3, "white": 14.0, "contrast": 1.55, "saturation": 1.22, "punch": 1.0},
+			"glow": {"intensity": 0.3, "threshold": 7.0, "levels": [0.0, 0.7, 1.0, 0.9, 0.6, 0.3, 0.0]},
+			"wind": {"to": 80.0, "strength": 0.4},
+			"weather": "clear", "light": "dusk",
+			"air": {},
+			"loose": {"off": "land", "land": 0x5c523f, "dirt": 0x7a6c56, "gravel": 0x8f8a7d},
+		},
+	},
+	"quarry": {
+		# midday in the old quarry: a hot white sun, a clear sky, dust in the air
+		"sky": {"zenith": 0x2f78d0, "horizon": 0xebe2cc, "below": 0xb59f74, "clouds": 0.04, "cloudLit": 0xfffaf0, "cloudShade": 0xd2c6b0, "haze": 0.9},
+		"sun": {"color": 0xfff1d2, "intensity": 3.8, "elevation": 58.0, "azimuth": 140.0},
+		"hemi": {"sky": 0xf0e8d8, "ground": 0xa48c60, "intensity": 0.32},
+		"env": 1.0,
+		"fog": {"color": 0xe2d6bc, "near": 200.0, "far": 2500.0},
+		"exposure": 0.94,
+		"bloom": {"strength": 0.2, "radius": 0.45, "threshold": 1.3},
+		"ground": {"a": 0xb8a070, "b": 0xc9b384, "dry": 0x9a9058, "dirt": 0xa08a66, "rock": 0xb0a182, "snow": -1, "far": 0xa89a6c},
+		"hills": 10.0, "mountains": 120.0, "mountainStyle": "mesa",
+		"accent": [0xc9582a, 0xded8c8], "lamps": false,
+		"scenery": ["shrubDry", "rockGrey", "bush", "rock"],
+		"tuft": {"color": 0xa39a5c, "tip": 0xd8c886},
+		"real": {
+			# Qwantani Noon: not a cloud, bright towards the horizon
+			"sky": {"map": "quarry", "squeeze": 0.55, "energy": 0.40, "mean": [0.688, 1.026, 1.666], "tint": [0.80, 1.0, 1.16], "haze": 0.5, "haze_height": 0.09, "glow": 0.3, "neutral": 0.25},
+			"sun": {"color": 0xfff0d6, "energy": 2.7, "elevation": 56.0, "azimuth": 140.0},
+			"ground": {"albedo": [0.50, 0.42, 0.29], "lit": 0.85},
+			"fog": {"color": [1.06, 1.0, 0.92], "near": 220.0, "far": 7000.0, "curve": 0.62, "most": 0.9, "aerial": 0.0, "scatter": 0.15},
+			"tone": {"mapper": "agx", "exposure": 1.08, "white": 14.0, "contrast": 1.62, "saturation": 1.24, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 70.0, "strength": 0.35},
+			"weather": "clear",
+			"air": {"drift": [0.74, 0.61, 0.42], "own": {"drift": 0.4}},
+			"loose": {"off": "dirt", "dirt": 0xb9a27a, "gravel": 0xb5a88c, "sand": 0xd0b98c},
+		},
+	},
+	"bay": {
+		# sunset in the harbour town: the sun low over the sea, gold on the houses, the first lamps
+		"sky": {"zenith": 0x2c56a4, "horizon": 0xffc07a, "below": 0x35566e, "clouds": 0.42, "cloudLit": 0xffd09a, "cloudShade": 0x7d7490, "haze": 1.2},
+		"sun": {"color": 0xffb468, "intensity": 2.9, "elevation": 11.0, "azimuth": 112.0},
+		"hemi": {"sky": 0xb4b6d8, "ground": 0x8c6c4c, "intensity": 0.5},
+		"env": 1.1,
+		"fog": {"color": 0xe6b88c, "near": 260.0, "far": 3000.0},
+		"exposure": 1.05,
+		"bloom": {"strength": 0.36, "radius": 0.5, "threshold": 1.0},
+		"ground": {"a": 0xa09a8c, "b": 0xb3ab98, "dry": 0x8f9a5c, "dirt": 0x8c867a, "rock": 0xa49a88, "snow": -1, "far": 0x14465f},
+		"hills": 12.0, "mountains": 170.0, "mountainStyle": "peaks",
+		"accent": [0x1f5fa8, 0xf0eee6], "lamps": true, "headlights": 0.4,
+		"sea": {"level": 1.0, "water": 0x2a6486, "deep": 0x173c5a, "shallow": 0x58a0a8, "sand": 0xd8c4a0},
+		"town": {"near": 7.0, "far": 210.0, "max": 420, "h": [9.0, 34.0], "roof": 0xb4583c,
+			"facades": [0xf0c48a, 0xe8a888, 0xf3d68a, 0xf6efe2, 0xdc8f6e, 0xeccaa2, 0xd3dcb6, 0xf4b98e]},
+		"scenery": ["palm", "bushCoast", "palm", "broadleaf"],
+		"tuft": null,
+		"real": {
+			# Kloppenheim 06, the sun out over the sea (site.json: out): gilded clouds, rays; the town's lamps come on
+			"sky": {"map": "bay", "squeeze": 0.55, "energy": 0.23, "mean": [0.826, 1.019, 1.323], "tint": [1.22, 0.96, 0.80], "haze": 0.55, "haze_height": 0.07, "glow": 0.6, "neutral": 0.15},
+			"sun": {"color": 0xffae62, "energy": 1.75, "elevation": 7.5, "azimuth": 111.7},
+			"ground": {"albedo": [0.38, 0.31, 0.23], "lit": 0.5},
+			"fog": {"color": [1.2, 0.96, 0.72], "near": 400.0, "far": 9000.0, "curve": 0.62, "most": 0.86, "aerial": 0.0, "scatter": 0.3},
+			"tone": {"mapper": "agx", "exposure": 1.75, "white": 14.0, "contrast": 1.6, "saturation": 1.22, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 5.0, "levels": [0.0, 0.6, 1.0, 0.9, 0.6, 0.3, 0.0]},
+			"wind": {"to": 290.0, "strength": 0.35},
+			"weather": "clear", "light": "dusk",
+			"air": {},
+			"loose": {"off": "land", "land": 0x857558, "dirt": 0x9c8a6c, "gravel": 0xaba392},
+		},
+	},
+	"cliffs": {
+		# a breezy bright day on the Atlantic: fast clouds, patches of sun, haze over the sea
+		"sky": {"zenith": 0x2460bc, "horizon": 0xdce8ef, "below": 0x3c6a80, "clouds": 0.55, "cloudLit": 0xffffff, "cloudShade": 0x97a7ba, "haze": 0.7},
+		"sun": {"color": 0xfff2dc, "intensity": 3.2, "elevation": 34.0, "azimuth": 30.0},
+		"hemi": {"sky": 0xd8e8f8, "ground": 0x64744a, "intensity": 0.32},
+		"env": 1.0,
+		"fog": {"color": 0xd2e0e8, "near": 260.0, "far": 2900.0},
+		"exposure": 0.98,
+		"bloom": {"strength": 0.2, "radius": 0.45, "threshold": 1.25},
+		"ground": {"a": 0x5a8238, "b": 0x72924a, "dry": 0x9a9458, "dirt": 0x766850, "rock": 0x86847e, "snow": -1, "far": 0x688a4a},
+		"hills": 9.0, "mountains": 110.0, "mountainStyle": "peaks",
+		"accent": [0xb02020, 0xf2f2ee], "lamps": false,
+		"scenery": ["bushCoast", "rockGrey", "bush", "rock"],
+		"tuft": {"color": 0x7a9a48, "tip": 0xc2c474},
+		"real": {
+			# Table Mountain 1: torn, fast cloud in a deep blue sky; its shadows run over the turf and the sea
+			"sky": {"map": "cliffs", "squeeze": 0.55, "energy": 0.56, "mean": [0.883, 1.005, 1.296], "tint": [0.98, 1.0, 1.02], "haze": 0.72, "haze_height": 0.10, "glow": 0.22, "neutral": 0.25},
+			"sun": {"color": 0xfff0da, "energy": 2.35, "elevation": 26.0, "azimuth": 30.0},
+			"ground": {"albedo": [0.23, 0.27, 0.16], "lit": 0.75},
+			"fog": {"color": [0.92, 1.0, 1.08], "near": 260.0, "far": 6500.0, "curve": 0.6, "most": 0.92, "aerial": 0.0, "scatter": 0.12},
+			"tone": {"mapper": "agx", "exposure": 1.26, "white": 14.0, "contrast": 1.58, "saturation": 1.2, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 130.0, "strength": 1.0},
+			"weather": "fair",
+			"air": {"in_shade": 0.22, "own": {"shade": 0.45}},
+			"loose": {"off": "land", "land": 0x6b5e46, "dirt": 0x86775e, "gravel": 0x99948a},
+		},
+	},
+	"beach": {
+		# high summer at noon on the sea front: a big blue sky with small white clouds, turquoise water, white light
+		"sky": {"zenith": 0x1f70dc, "horizon": 0xd4ecf8, "below": 0x3a8ca4, "clouds": 0.26, "cloudLit": 0xffffff, "cloudShade": 0xb2c4d6, "haze": 0.55},
+		"sun": {"color": 0xfff6e4, "intensity": 3.6, "elevation": 60.0, "azimuth": 40.0},
+		"hemi": {"sky": 0xdceeff, "ground": 0xc4ae84, "intensity": 0.34},
+		"env": 1.0,
+		"fog": {"color": 0xcfe5f1, "near": 420.0, "far": 3500.0},
+		"exposure": 0.98,
+		"bloom": {"strength": 0.22, "radius": 0.45, "threshold": 1.2},
+		"ground": {"a": 0x86a052, "b": 0xa6aa62, "dry": 0xcdb884, "dirt": 0xc0a67c, "rock": 0x9a958a, "snow": -1, "far": 0x8ea05c},
+		"hills": 5.0, "mountains": 50.0, "mountainStyle": "peaks",
+		"accent": [0xd5a51c, 0x1f5fa8], "lamps": false,
+		"scenery": ["palm", "bushCoast", "palm", "rock"],
+		"tuft": {"color": 0x9aa862, "tip": 0xdccb90},
+		"real": {
+			# Kloppenheim 05: small fair-weather clouds in rows down to the horizon
+			"sky": {"map": "beach", "squeeze": 0.55, "energy": 0.54, "mean": [0.811, 1.005, 1.503], "tint": [0.80, 1.05, 1.16], "haze": 0.5, "haze_height": 0.06, "glow": 0.15, "neutral": 0.3},
+			"sun": {"color": 0xfff5e4, "energy": 2.6, "elevation": 60.0, "azimuth": 40.0},
+			"ground": {"albedo": [0.52, 0.45, 0.33], "lit": 0.85},
+			"fog": {"color": [0.86, 1.02, 1.16], "near": 700.0, "far": 12000.0, "curve": 0.62, "most": 0.82, "aerial": 0.0, "scatter": 0.1},
+			"tone": {"mapper": "agx", "exposure": 1.09, "white": 14.0, "contrast": 1.64, "saturation": 1.26, "punch": 1.0},
+			"glow": {"intensity": 0.35, "threshold": 4.0, "levels": [0.0, 0.6, 1.0, 0.8, 0.5, 0.3, 0.0]},
+			"wind": {"to": 300.0, "strength": 0.45},
+			"weather": "fair",
+			"air": {"own": {"shade": 0.06}},
+			"loose": {"off": "sand", "dirt": 0xc4a87e, "gravel": 0xc2b498, "sand": 0xe0c698},
+		},
+	},
+	"city": {
+		# a clear night after rain in the big city: lamps, neon, wet asphalt, the glow of the town on the sky, few stars
+		"sky": {"zenith": 0x0a1024, "horizon": 0x5a4238, "below": 0x14141c, "clouds": 0.12, "cloudLit": 0x5a4a48, "cloudShade": 0x12121c, "haze": 1.0, "stars": 0.35},
+		"sun": {"color": 0xb8c6f2, "intensity": 0.75, "elevation": 30.0, "azimuth": 300.0},
+		"hemi": {"sky": 0x6a6288, "ground": 0x3a3230, "intensity": 1.1},
+		"env": 2.2,
+		"fog": {"color": 0x2a2430, "near": 220.0, "far": 2600.0},
+		"exposure": 1.3,
+		"bloom": {"strength": 0.5, "radius": 0.5, "threshold": 0.8},
+		"ground": {"a": 0x44503c, "b": 0x4e5a44, "dry": 0x5e5c4c, "dirt": 0x504a42, "rock": 0x5c5d63, "snow": -1, "far": 0x2c3230},
+		"hills": 3.0, "mountains": 20.0, "mountainStyle": "peaks",
+		"accent": [0x1f5fa8, 0xe8e8e2], "lamps": true, "glow": true, "skyline": true, "headlights": 1.0,
+		"scenery": ["broadleaf", "bush", "broadleaf"],
+		"tuft": {"color": 0x3c5636, "tip": 0x647a50},
+		"real": {
+			# Kloppenheim 02 with a low moon, its stars taken out and a city's glow laid over its horizon (make_sky.py: DOME)
+			"sky": {"map": "city", "squeeze": 0.55, "energy": 0.018, "mean": [0.926, 0.995, 1.268], "tint": [0.98, 0.90, 0.95], "haze": 0.5, "haze_height": 0.08, "glow": 0.25, "neutral": 0.2},
+			"sun": {"color": 0xc8d4ff, "energy": 0.05, "elevation": 17.0, "azimuth": 305.0},
+			"ground": {"albedo": [0.10, 0.095, 0.09], "lit": 0.4},
+			"fog": {"color": [1.12, 0.94, 0.82], "near": 260.0, "far": 7000.0, "curve": 0.62, "most": 0.86, "aerial": 0.0, "scatter": 0.0},
+			"tone": {"mapper": "agx", "exposure": 1.6, "white": 14.0, "contrast": 1.5, "saturation": 1.35, "punch": 1.0},
+			"glow": {"intensity": 0.6, "threshold": 1.5, "levels": [0.0, 0.7, 1.0, 0.9, 0.6, 0.35, 0.0]},
+			"wind": {"to": 80.0, "strength": 0.25},
+			"weather": "clear", "light": "night",
+			"night": {"moon": 1.6, "glow": 0.12, "stars": 0.10, "north": 180.0, "soft": 2.2, "cleared": 1.0},
+			"air": {"own": {"wet": 0.75}},
+			"loose": {"off": "land", "land": 0x4c453b, "dirt": 0x6a6052, "gravel": 0x86837d},
+		},
+	},
 }
 
 const NAMES := ["meadow", "desert", "alpine", "canyon", "dusk", "night", "seaside", "autumn", "arctic", "highland",
-	"pinewood", "dunes", "frozen", "jungle", "riviera", "parkland", "styria", "sarthe", "pass"]
+	"pinewood", "dunes", "frozen", "jungle", "riviera", "parkland", "styria", "sarthe", "pass",
+	"farmland", "vineyards", "speedway", "quarry", "bay", "cliffs", "beach", "city"]
 
 ## Quality levels (scene.js QUALITY, plus what Godot does with them): render scale
 ## (the web's pixel-ratio cap at 1x DPI), bloom (glow), sun shadow map size and
@@ -542,6 +773,11 @@ const QUALITY_ORDER := ["ultra", "high", "medium", "low"]
 
 static func get_theme(theme_name: String) -> Dictionary:
 	return THEMES.get(theme_name, THEMES["meadow"])
+
+
+## (v8.3) "day", "dusk" or "night": whether windows, lamps and signs shine at a theme's place.
+static func light_of(theme_name: String) -> String:
+	return (get_theme(theme_name).get("real", {}) as Dictionary).get("light", "day")
 
 
 static func get_quality(level: String) -> Dictionary:

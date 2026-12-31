@@ -994,8 +994,32 @@ SPECIES = {
     "branch": dict(kind="sticks", h=2.6, girth=.055, arms=9, arm=1.0, twiggy=.8, bark="bark_dry", bark_tile=.5),
     "log": dict(kind="scan", model="dead_tree_trunk_02", tris=(1100, 260), tex="wood_a", scale=1.0, sink=.10, vary=[dict(model="dead_tree_trunk", tex="wood_b", scale=1.7, sink=.03, tris=(700, 180))]),
     "stump": dict(kind="scan", model="tree_stump_01", tris=(900, 220), tex="wood_c", scale=1.0, sink=.10),
+    # -- (v8.3) gardens, towns, coasts
+    "olive": dict(BR, h=5.4, clear=1.25, r=2.9, girth=.24, branches=21, card=.80, leaf="olive", bark="bark_dry", bark_tile=.8, el0=.35, el1=1.1, arch=.35, gnarl=.24, thick=1.5, flat=.35, round=.6, belly=.42, foot=.6, dome=.55, uneven=.5, lead=.62, crook=.05, lean=.10, step=.36, twig=.45, bare_in=.30, up=.25, bark_in=.8, mid=.30,
+                  vary=[dict(h=4.6, clear=.9, r=2.7, girth=.28, branches=19, lean=.16)]),
+    "plane": dict(BR, h=15.5, clear=4.2, r=5.6, girth=.30, branches=30, card=1.50, leaf="plane", bark="bark_plane", bark_tile=1.6, el0=.40, el1=1.1, arch=.30, gnarl=.12, thick=1.25, flat=.55, belly=.45, foot=.6, dome=.55, lead=.80, uneven=.38, step=.62, bark_in=.95,
+                  vary=[dict(h=10.5, clear=3.4, r=4.0, girth=.24, branches=26, card=1.3, uneven=.25, crook=.006, lean=.01)]),
+    "poplar": dict(BR, h=23, clear=1.6, r=1.75, girth=.26, branches=52, card=1.05, leaf="leafy", bark="bark_oak", bark_tile=1.3, el0=1.12, el1=1.35, arch=.10, gnarl=.05, thick=.7, flat=.3, belly=.30, foot=.55, dome=.75, lead=.95, uneven=.35, step=.52, twig=.30, lean=.015, crook=.006, mid=.28,
+                   vary=[dict(h=18, r=1.5, girth=.20, branches=44)]),
+    "umbrella_pine": dict(kind="old_tree", form="umbrella", h=12.0, trunk=7.4, low=7.8, r=5.4, girth=.30, tips=150, gap=.66, limbs=7, limb_r=.62, limb_to=.42, limb_curve=.6, inner=.74, card=1.10, per=5, leaf="pine", bark="bark_scots", bark_tile=1.5, lean=.06, crook=.04, sag=-.05, up=.55, round=.66, skip=3,
+                          vary=[dict(h=9.0, trunk=5.0, low=5.4, r=4.6, lean=.10, tips=125, girth=.26)]),
+    "cypress": dict(kind="column", h=11.5, trunk=.6, r=.88, girth=.17, cards=330, card=1.08, leaf="cypress", vary=[dict(h=8.2, r=.72, cards=260, card=.95)]),
+    "palm_slim": dict(PA, trunk=10.5, girth=.17, fronds=40, long=2.9, leaf="frond_date", bark="bark_palm", fat=.25, el0=1.35, el1=.45, droop=.30, wide=.25, lean=.05, seg=6, vary=[dict(trunk=7.6, lean=.09)]),
+    "fan_palm": dict(kind="old_palm", trunk=9.5, girth=.21, fronds=34, long=1.30, leaf="fan", bark="bark_palm", fat=.35, el0=1.40, el1=.80, elp=.9, stem=1.10, skirt=14, lean=.03, vary=[dict(trunk=1.6, girth=.17, fronds=24, long=.9, skirt=0, el1=.3)]),
+    "oleander": dict(SH, h=2.7, r=1.5, stems=16, girth=.03, card=.78, leaf="oleander", bark="bark_beech", el0=1.5, el1=.70, step=.32, up=.3, flat=.3, odd=.25, round=.6, twigs=0, vary=[dict(h=1.8, r=1.2, stems=13, card=.62)]),
+    "bougain": dict(SH, h=2.6, r=1.7, stems=16, girth=.03, card=.74, leaf=["bougain", "bougain", "leafy"], bark="bark_dry", el0=1.45, el1=.45, step=.30, droop=.35, flat=.4, odd=.30, round=.6, twigs=0),
+    "thrift": dict(kind="patch", size=1.3, cards=15, h=.34, w=.46, leaf="flowers2", uv=(.01, .02, .49, .497), vary=[dict(size=.8, cards=9, h=.28, w=.40, heaps=2)]),
+    "poppies": dict(kind="patch", size=2.2, cards=15, h=.66, w=.60, leaf="flowers2", uv=(.51, .02, .99, .497)),
+    "cow_parsley": dict(kind="patch", size=2.2, cards=15, h=.95, w=.80, leaf="flowers2", uv=(.01, .52, .49, .996)),
+    "willowherb": dict(kind="patch", size=1.8, cards=14, h=1.30, w=.90, leaf="flowers2", uv=(.51, .52, .99, .996)),
 }
-KIND = {"broad": broad, "shrub": shrub, "conifer": conifer, "crown": crown, "palm": palm, "bamboo": bamboo, "joshua": joshua, "cactus": cactus, "ball": ball, "patch": patch, "sticks": sticks, "scan": scan}
+import wild_crops  # noqa: E402
+
+SPECIES.update(wild_crops.FIELD)
+for _to, _of in (("bark_olive", "bark_dry"), ("bark_pine", "bark_scots")):   # (trees.py's names)
+    LA[_to] = LA[_of]
+KIND = {"row": wild_crops.row, "tile": wild_crops.tile, "old_tree": T.tree, "old_palm": T.palm, "column": T.column,
+        "broad": broad, "shrub": shrub, "conifer": conifer, "crown": crown, "palm": palm, "bamboo": bamboo, "joshua": joshua, "cactus": cactus, "ball": ball, "patch": patch, "sticks": sticks, "scan": scan}
 
 
 def job(a):
@@ -1004,12 +1028,18 @@ def job(a):
     e = []
     for lod in (0, 1):
         m = KIND[q["kind"]](q, seed, lod)
+        if q["kind"] in ("row", "tile", "old_tree", "old_palm", "column") or k == "olive":   # (u beyond 2.5 means a bamboo's culm to plants.gdshader; whole pictures further on it looks the same)
+            u = np.array(m.U)[:, 0].max()
+            if u > 2.4:
+                m.U = [(a - math.ceil(u - 2.4), b) for a, b in m.U]
         m.save(f"{OUT}/{k}_{v}_{lod}.bin")
         e.append(m.tris())
         P = np.array(m.P)
         if lod == 0:
             out = dict(h=round(float(P[:, 1].max()), 2), r=round(float(np.percentile(np.hypot(P[:, 0], P[:, 2]), 97)), 2))
     out["tris"] = e
+    if "far" in q:   # (wild_crops.py)
+        out["far"] = q["far"]
     out["leaf"] = q["leaf"] if isinstance(q.get("leaf"), str) else ""
     if q["kind"] == "scan":   # (a car runs into it)
         out["solid"] = circles(P, .3, .5)

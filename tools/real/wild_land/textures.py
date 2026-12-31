@@ -38,6 +38,10 @@ LAYERS = [
     # from the air, for the middle distance: 15, 20, 80 and 20 m wide
     ("tussock", "aerial_grass_rock", 0.45, 1.25, 0.35), ("waste", "aerial_ground_rock", 0.45, 1.5, 0.5),
     ("boulders", "aerial_rocks_01", 0.6, 1.0, 0.5), ("crag", "marble_cliff_05", 0.7, 1.5, 0.5),
+    # (v8.3) the walled tracks' places
+    ("turf", "make:turf", 1, 1, 1), ("asphalt", "asphalt_02", 0.5, 1.0, 0.8),
+    ("paving", "rectangular_paving", 0.6, 1.1, 0.6), ("quarry", "marble_cliff_03", 0.6, 1.1, 0.8),
+    ("seacliff", "marble_cliff_01", 0.6, 1.15, 0.45), ("damp", "damp_beach_sand", 0.35, 1.2, 0.8),
 ]
 
 
@@ -161,6 +165,40 @@ def make_ice(rng):
     h = -(big * 1.6 + mid * 0.8) + 0.12 * fractal(rng, n, 1.5, 3, 80)
     rough = 0.10 + 0.22 * scuff ** 2 + 0.35 * np.clip(big + mid * 0.6, 0, 1)
     return np.sqrt(np.clip(a, 0, 1)), normal_of(ndimage.gaussian_filter(h, 0.8, mode="wrap"), 0.9), rough, unit(-white + 0.3 * cloud)
+
+
+def make_turf(rng):
+    """short mown grass from above (tile 1.5 m): some 60,000 blades of 2 to 5 cm, clover between them"""
+    from PIL import ImageDraw
+    n, k = S, 2
+    im = Image.new("RGB", (n * k, n * k), (30, 26, 18))
+    hi = Image.new("L", (n * k, n * k), 0)
+    d, dh = ImageDraw.Draw(im), ImageDraw.Draw(hi)
+    thin = unit(fractal(rng, n, 1.6, 3, 60))
+    tone = unit(fractal(rng, n, 1.5, 2, 60))
+    for j in range(62000):
+        x, y = rng.random(2) * n
+        t = j / 62000  # later ones lie on top
+        if thin[int(y), int(x)] < 0.22 and rng.random() < 0.7:
+            continue
+        a, l = rng.random() * 2 * np.pi, rng.uniform(9, 30)
+        b = a + rng.normal(0, 0.5)
+        dead = rng.random() < 0.10
+        v = (0.30 + 0.62 * t) * rng.uniform(0.78, 1.18) * (0.86 + 0.28 * tone[int(y), int(x)])
+        c = np.array([168, 150, 98] if dead else [112 + 26 * rng.random(), 134 + 16 * rng.random(), 62]) * v
+        p = [(x, y), (x + np.cos(a) * l * 0.5, y + np.sin(a) * l * 0.5)]
+        p.append((p[1][0] + np.cos(b) * l * 0.5, p[1][1] + np.sin(b) * l * 0.5))
+        for ox in ((0, -n) if max(q[0] for q in p) > n else (0, n) if min(q[0] for q in p) < 0 else (0,)):
+            for oy in ((0, -n) if max(q[1] for q in p) > n else (0, n) if min(q[1] for q in p) < 0 else (0,)):
+                q = [((u + ox) * k, (w + oy) * k) for u, w in p]
+                w = 5 if rng.random() < 0.4 else 4
+                d.line(q, fill=tuple(int(u) for u in np.clip(c, 0, 255)), width=w)
+                dh.line(q, fill=int(60 + 190 * t), width=w)
+    a = np.asarray(im.resize((n, n), Image.LANCZOS), np.float32) / 255
+    h = ndimage.gaussian_filter(np.asarray(hi.resize((n, n), Image.LANCZOS), np.float32) / 255, 0.6, mode="wrap")
+    g = a.mean(-1, keepdims=True)  # (the biome gives the colour: only a hint of it here)
+    a = g + (a - g) * 0.32
+    return a, normal_of(h, 2.2), np.full_like(h, 0.92), unit(h)
 
 
 def trees(rng, spacing, kind):

@@ -23,6 +23,13 @@ road decals, signs, banners) is drawn by that script.
 The names on the banners are invented for this game. Lettering: Barlow Condensed (SIL Open Font License 1.1, see
 `assets/fonts`).
 
+## The tracks with walls all the way (v8.3)
+
+Made here, nothing comes from elsewhere: `tex/wr_setts` (cobbles), `tex/wr_masonry` (coursed stone), `tex/wr_boards` (hoardings, motorway
+signs) and `tex/wr_names` (the circuits' names) by `tools/real/wild_road/textures_race.py`; `models/wild_race.glb` (barriers, masts, signs) by
+`tools/real/wild_road/kit_race.py`. The brands (Orsa, Nova, Soleada, Voltage) are invented. Lettering: Barlow Condensed (SIL Open Font
+License 1.1).
+
 ## Map data
 
 - OpenStreetMap contributors and Overture Maps Foundation, ODbL 1.0: zebra crossings, benches, bollards, bins, hydrants,

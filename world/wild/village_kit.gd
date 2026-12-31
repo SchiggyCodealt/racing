@@ -4,14 +4,20 @@
 ##   kit.mesh("chalet_a", "near") -> Mesh       a level of a model: base, near, snow, move_<part>; null when it has none
 ##   kit.place(root, "chalet_a", xform, paint)  the model as nodes (base, near details, snow), with their ranges
 ##   kit.many(root, "bale", xforms, paints)     the same thing many times: a MultiMesh a chunk
+##   kit.mesh("chalet_a", "shade")              the simple shape that throws its shadow (tools/real/wild_places/bake_shade.gd), null: it does so itself;
+##                                              many(..., shades) gathers them, shades.build() makes them
 ##   WildKit.info("chalet_a")                   its entry of kinds.json: size [x0, x1, z0, z1, high], box, round, smoke, light
 extends RefCounted
 
 const Self = preload("res://world/wild/village_kit.gd")
+const Shade = preload("res://world/wild/shade.gd")
 const DIR := "res://assets/real/models/wild/"
 const TEX := "res://assets/real/tex/tr_wildplaces/"
 const CHUNK := 260.0
 const NEAR_CHUNK := 80.0
+## A model without a simple shape for its shadow: up to so many triangles (one; all of its kind) it goes to the patch's shadow as it is.
+const PLAIN := 2600
+const PLAIN_ALL := 60000
 ## Surfaces that are small things on a model (lamps, railings, panes): how far they are seen (m); they throw no shadow.
 const SMALL := {"glow": 230.0, "cut": 300.0, "glass": 260.0}
 
@@ -28,6 +34,15 @@ const LOOKS := {
 	"dunes": {"snow": 0.0, "dust": Color(0.80, 0.62, 0.40, 0.8), "moss": 0.0, "lamps": 0.12, "power": 0.8},
 	"frozen": {"snow": 1.0, "dust": Color(0.78, 0.82, 0.88, 0.5), "moss": 0.0, "lamps": 0.55, "power": 1.5},
 	"jungle": {"snow": 0.0, "dust": Color(0.45, 0.22, 0.12, 0.75), "moss": 0.62, "lamps": 0.55, "power": 1.4},
+	# (v8.3) the walled tracks
+	"farmland": {"snow": 0.0, "dust": Color(0.30, 0.25, 0.16, 0.35), "moss": 0.25, "lamps": 0.06, "power": 0.6},
+	"vineyards": {"snow": 0.0, "dust": Color(0.58, 0.46, 0.31, 0.45), "moss": 0.06, "lamps": 0.06, "power": 0.7},
+	"speedway": {"snow": 0.0, "dust": Color(0.38, 0.33, 0.24, 0.25), "moss": 0.05, "lamps": 0.7, "power": 1.6},
+	"quarry": {"snow": 0.0, "dust": Color(0.66, 0.56, 0.40, 0.75), "moss": 0.0, "lamps": 0.05, "power": 0.6},
+	"bay": {"snow": 0.0, "dust": Color(0.55, 0.46, 0.34, 0.3), "moss": 0.05, "lamps": 0.4, "power": 1.2},
+	"city": {"snow": 0.0, "dust": Color(0.20, 0.20, 0.21, 0.3), "moss": 0.0, "lamps": 0.7, "power": 2.0},
+	"cliffs": {"snow": 0.0, "dust": Color(0.30, 0.27, 0.20, 0.35), "moss": 0.3, "lamps": 0.08, "power": 0.7},
+	"beach": {"snow": 0.0, "dust": Color(0.76, 0.66, 0.48, 0.35), "moss": 0.0, "lamps": 0.04, "power": 0.6},
 }
 static var _kits := {}
 static var _meshes := {}
@@ -66,8 +81,14 @@ static func mesh(id: String, level := "base") -> Mesh:
 		_meshes[id] = load(DIR + id + ".res") if ResourceLoader.exists(DIR + id + ".res") else null
 		if _meshes[id] == null:
 			push_warning("no model " + id)
+	if level == "shade" and not _meshes.has(id + "|shade"):
+		var path := DIR + "shade/" + id + ".res"
+		_meshes[id + "|shade"] = load(path) if ResourceLoader.exists(path) else null
 	var m: Mesh = _meshes[id]
+	var simple: Mesh = _meshes.get(id + "|shade")
 	_lock.unlock()
+	if level == "shade":
+		return simple
 	if m == null or level == "base":
 		return m if m != null and m.get_surface_count() > 0 else null
 	return m.get_meta(level) if m.has_meta(level) else null
@@ -156,10 +177,21 @@ func place(root: Node3D, id: String, at: Transform3D, paint := Color.WHITE, near
 ## The same thing many times. Every surface is an own MultiMesh (a MultiMesh has one material) for each cluster of them, `chunk` m wide
 ## (the near details: smaller ones, so that few are drawn); returns the nodes, each with the meta "index": the places in `xforms` its
 ## instances have. far: how far it is seen; its lamps, railings and panes not so far.
-func many(root: Node3D, id: String, xforms: Array, paints: Array = [], far := 260.0, near := 70.0, shadow := true, chunk := CHUNK) -> Array:
+func many(root: Node3D, id: String, xforms: Array, paints: Array = [], far := 260.0, near := 70.0, shadow := true, chunk := CHUNK, shades: Shade = null) -> Array:
 	var cells := {"base": clusters(xforms, chunk)}
 	cells["snow"] = cells.base
 	var out := []
+	var simple := Self.mesh(id, "shade") if shadow and shades != null else null
+	var gathered := simple != null
+	var faces := PackedVector3Array()
+	if simple != null:
+		faces = simple.get_faces()
+	elif shadow and shades != null:   # no simple shape: small things as they are, all kinds of a patch in one draw call
+		faces = _casting(id)
+		gathered = faces.size() / 3 <= PLAIN and faces.size() / 3 * xforms.size() <= PLAIN_ALL and not faces.is_empty()
+	if gathered:
+		for x: Transform3D in xforms:
+			shades.add(faces, x, far if simple == null and far < 500.0 else 0.0)
 	for level: String in ["base", "near", "snow"]:
 		var m := Self.mesh(id, level) as ArrayMesh
 		if m == null or (level == "snow" and float(look.snow) < 0.5):
@@ -200,11 +232,22 @@ func many(root: Node3D, id: String, xforms: Array, paints: Array = [], far := 26
 						mi.set_meta("reach", mi.visibility_range_end)
 				if level == "near":
 					mi.set_meta("near", true)
-				if not shadow or level != "base" or SMALL.has(what):
+				if not shadow or gathered or level != "base" or SMALL.has(what):
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.set_meta("index", list)
 				root.add_child(mi)
 				out.append(mi)
+	return out
+
+
+## What of a model throws a shadow, as corners of triangles.
+static func _casting(id: String) -> PackedVector3Array:
+	var m := Self.mesh(id, "base") as ArrayMesh
+	var out := PackedVector3Array()
+	if m != null:
+		for s in m.get_surface_count():
+			if not SMALL.has(m.surface_get_name(s)):
+				out.append_array(surface(id, "base", s).get_faces())
 	return out
 
 

@@ -186,11 +186,14 @@ static func build_track(def: Dictionary) -> BuiltTrack:
 	t.start_line = 0 if closed else maxi(0, t.start_idx - 6)
 	t.kickers = find_kickers(t)
 	t.grid = Collision.build_wall_grid(t)
-	t.land = Land.of(String(def.get("site", "")))
 	_build_edges(t, def)
-	if t.open_edges:
+	if t.open_edges: # (behind walls the land is only for the eye: world/site.gd)
+		t.land = Land.of(String(def.get("site", "")))
 		_build_fences(t, def)
 		_build_walls(t)
+	elif Land.kind(String(def.get("site", ""))) == "wild":
+		_build_fences(t, def) # (only for the look: the car's walls are the road's edges all the way)
+		t.fence_near = t.fenced
 	return t
 
 
@@ -304,7 +307,7 @@ static func _build_fences(t: BuiltTrack, def: Dictionary) -> void:
 	var gap: int = ceili(FENCE_GAP / t.seg_len)
 	for i in n:
 		var near_loose: bool = false
-		for k in range(-gap, gap + 1):
+		for k in range(-gap, gap + 1) if t.has_surfaces() else []:
 			near_loose = near_loose or t.surface[t.wrap(i + k)] != Surfaces.ASPHALT
 		f[i] = 0 if near_loose else 3
 	var per_cp: float = float(n) / (def.points as Array).size()

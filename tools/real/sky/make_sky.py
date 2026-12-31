@@ -1,7 +1,7 @@
 """A theme's sky picture from a Poly Haven sky HDRI (CC0), for world/shaders/sky_real.gdshader (v8.0).
    python3 tools/real/sky/make_sky.py <hdri id> <name> [res=4k] [cache folder=/tmp/hdri] [size=4096x1024] [squeeze=1] [sun=degrees]
        -> assets/real/sky/<name>.hdr + .import
-   python3 tools/real/sky/make_sky.py all     the eleven skies of the off-road places (v8.2, PLACES below)
+   python3 tools/real/sky/make_sky.py all     the skies of the off-road places (v8.2) and of the walled tracks (v8.3): PLACES below, or those named
 
 What it does with the HDRI:
   - keeps the upper half only (the shader hazes the horizon and draws what is below it): v 0 = zenith, 1 = horizon;
@@ -32,7 +32,18 @@ PLACES={
     'dunes':('hilly_terrain_01_puresky','2560x512',15),
     'frozen':('snow_field_puresky','2048x512',15),
     'jungle':('overcast_soil_puresky','2560x512',45),
+    # (v8.3) the walled tracks
+    'farmland':('rustig_koppie_puresky','1536x384',20),
+    'vineyards':('kloofendal_48d_partly_cloudy_puresky','2048x512',42),
+    'speedway':('belfast_sunset_puresky','1536x384',4),
+    'quarry':('qwantani_noon_puresky','1024x256',58),
+    'bay':('kloppenheim_06_puresky','2048x512',7),
+    'cliffs':('table_mountain_1_puresky','2048x512',22),
+    'beach':('kloppenheim_05_puresky','2048x512',62),
+    'city':('kloppenheim_02_puresky','1024x256',17),
 }
+# (v8.3) A big city's lamps on the air over it: how much light, how high it reaches (sine), its colour, and where it is strongest (turns from the sun).
+DOME={'city':(7.0,0.11,(1.0,.62,.36),0.45)}
 
 def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'asset-fetch/1.0'}),timeout=300).read()
 
@@ -62,6 +73,16 @@ def resample(a,W,H,squeeze,s0,s1):
     s=c[:,i]*(1-f)+c[:,np.minimum(i+1,w)]*f
     return ((s[:,1:]-s[:,:-1])/(w/W)).astype(np.float32)
 
+def dome(a,e,power,high,col,at):
+    """A night sky without its stars (the shader draws sharp ones) and with the glow of a city over the horizon."""
+    from scipy.ndimage import median_filter,gaussian_filter
+    a=np.stack([gaussian_filter(median_filter(a[...,c],9,mode='nearest'),2.5,mode=('nearest','wrap')) for c in range(3)],-1)
+    a=.3*a+.7*np.median(a,1,keepdims=True) # (little is left of the moon's pillar of light, the shader makes its own)
+    H,W,_=a.shape; u=(np.arange(W)+.5)/W-.5-at; m=float(np.median(a)); h=np.sin(np.radians(e))[:,None]
+    k=.62+.38*np.cos(2*np.pi*u)+.10*np.sin(6*np.pi*u+1.3)+.07*np.sin(10*np.pi*u+.4)
+    g=power*m*(np.exp(-h/high)*.75+np.exp(-h/(high*3.2))*.25)*k
+    return (a+g[...,None]*np.array(col)).astype(np.float32)
+
 def make(hid,name,res='4k',cache='/tmp/hdri',size='4096x1024',squeeze=1.0,sun=None):
     a=fetch(hid,res,cache); h,w,_=a.shape; a=a[:h//2]; h2=h//2
     th=(np.arange(h2)+.5)/h*np.pi; ph=(np.arange(w)+.5)/w*2*np.pi
@@ -74,6 +95,7 @@ def make(hid,name,res='4k',cache='/tmp/hdri',size='4096x1024',squeeze=1.0,sun=No
     k=np.where(l2>cap,cap/np.maximum(l2,1e-6),1.0); a=a*(1-near*(1-k))[...,None]
     W,H=map(int,size.split('x')); a=resample(a,W,H,squeeze,el,sun if sun is not None else el)
     t=np.linspace(1,0,H+1); e=np.radians(90*(squeeze*t+(1-squeeze)*t*t)); cw=(np.sin(e[:-1])**2-np.sin(e[1:])**2)/W # (its share of the light on level ground)
+    if name in DOME: a=dome(a,(np.degrees(e[:-1])+np.degrees(e[1:]))/2,*DOME[name])
     A=(a*cw[:,None,None]).sum((0,1)); m=float(A@np.array([.2126,.7152,.0722])); a=a/m
     print('mean colour of its light',(A/m).round(3),' brightest pixel',a.max().round(1))
     em=(np.degrees(e[:-1])+np.degrees(e[1:]))/2

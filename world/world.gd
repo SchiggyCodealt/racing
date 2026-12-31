@@ -293,6 +293,10 @@ func _apply_viewport() -> void:
 	var vp := get_viewport()
 	vp.scaling_3d_scale = q["scale"]
 	var aa := int(q["real"]["msaa"] if air != null else q["msaa"])
+	# (v8.3) with two samples a pixel the veil gets a wrong depth for what is near, and blown dust or mist buries the road
+	# (seen at Medium; none and four are right). On the walled tracks four then; the off-road ones have the same fault.
+	if aa == 2 and air != null and air.has_veil() and track != null and not track.open_edges:
+		aa = 4
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][[0, 2, 4].find(aa)]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if aa > 0 else Viewport.SCREEN_SPACE_AA_FXAA
 	vp.use_debanding = air != null

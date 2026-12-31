@@ -11,6 +11,7 @@ extends RefCounted
 const RealTrack = preload("res://world/real/real_track.gd")
 const Themes = preload("res://world/themes.gd")
 const Kit = preload("res://world/wild/village_kit.gd")
+const Shade = preload("res://world/wild/shade.gd")
 const Give = preload("res://world/wild/village_give.gd")
 const Moves = preload("res://world/wild/village_moves.gd")
 const Ways = preload("res://world/wild/village_ways.gd")
@@ -18,6 +19,8 @@ const Smoke = preload("res://world/wild/village_smoke.gd")
 const SOLID_LINES: PackedStringArray = ["wall_dry", "wall_mud"]
 ## What rolls away instead of falling over, and what is thrown through the air.
 const ROLLS: PackedStringArray = ["bale_round", "bale_round2"]
+## (v8.3) Where it is warm only one chimney in so many smokes.
+const HEARTHS := {"vineyards": 6, "bay": 6, "beach": 6, "farmland": 2, "cliffs": 3}
 
 
 static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
@@ -39,9 +42,14 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 		var s := float(t[5])
 		var at := Transform3D(Basis(Vector3.UP, float(t[4])).scaled(Vector3.ONE * s), Vector3(t[1], t[3], t[2]))
 		var snowy := snow_at(site, at.origin)
-		var e: Array = by.get_or_add([id, snowy], [[], []])
+		var high := float((info.size as Array)[4])
+		var off: bool = not site.track.open_edges and high < 14.0 and site.near(t[1], t[2]).d > (28.0 if high < 5.0 else 52.0)   # (v8.3) too far from the road for its shadow to be missed
+		var e: Array = by.get_or_add([id, snowy, off], [[], []])
 		e[0].append(at)
 		e[1].append(paint(t[6]))
+		if info.has("smoke") and HEARTHS.has(biome) and hash(at.origin) % int(HEARTHS[biome]) != 0 and (info.size as Array)[4] < 14.0 and id != "grill":
+			info = info.duplicate()
+			info.erase("smoke")
 		for q: Array in info.get("smoke", []):
 			smokes.append(at * Vector3(q[0], q[1], q[2]))
 		for q: Array in info.get("light", []):
@@ -49,13 +57,17 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 		for q: Array in info.get("fire", []):
 			fires.append(at * Vector3(q[0], q[1], q[2]))
 		if info.has("move"):
-			moves.parts(Kit.of(biome, snowy), id, at, info.move)
+			moves.parts(Kit.of(biome, snowy), id, at, info.move, paint(t[6]))
 		if info.has("beam"):
 			moves.lighthouse(at * Vector3(info.beam[0][0], info.beam[0][1], info.beam[0][2]))
 		if info.has("beacon"):
 			moves.beacon(at * Vector3(info.beacon[0][0], info.beacon[0][1], info.beacon[0][2]))
+	var shades := Shade.new(Kit.CHUNK)
 	for key: Array in by:
-		_many(root, Kit.of(biome, key[1]), key[0], by[key][0], by[key][1])
+		var nodes := _many(root, Kit.of(biome, key[1]), key[0], by[key][0], by[key][1], not key[2], null if Kit.info(key[0]).has("float") else shades)
+		if Kit.info(key[0]).has("float"):                    # (v8.3) boats rock
+			moves.rock(nodes, by[key][0], float(Kit.info(key[0]).float))
+	shades.build(root, "shade")
 	# fences and walls, and what gives way
 	var give := Give.new()
 	give.name = "give"
@@ -98,16 +110,19 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var sm := Smoke.new()
 	sm.name = "smoke"
 	sm.setup(smokes, fires, lights, Kit.of(biome).look, biome)
+	sm.dust(d.get("dust", []), Color(Kit.of(biome).look.dust))
 	root.add_child(sm)
 
 
 ## The same model wherever it stands. Large things are seen from everywhere, small ones up to some hundred metres.
-static func _many(root: Node3D, kit: RefCounted, id: String, xforms: Array, paints: Array) -> void:
+static func _many(root: Node3D, kit: RefCounted, id: String, xforms: Array, paints: Array, shadow := true, shades: Shade = null) -> Array:
 	var s: Array = Kit.info(id).size
 	var big := maxf(maxf(float(s[1]) - float(s[0]), float(s[3]) - float(s[2])), float(s[4]))
 	var thin := (float(s[1]) - float(s[0])) * (float(s[3]) - float(s[2])) < 2.5       # poles, masts of boards
 	var far := 0.0 if big > 16.0 else (1500.0 if big > 7.0 else (420.0 if big > 3.0 else 200.0))
-	kit.many(root, id, xforms, paints, minf(far, 520.0) if thin and big < 14.0 else far, 75.0 if big > 7.0 else 45.0, big > 1.2)
+	if Kit.info(id).has("far"):
+		far = float(Kit.info(id).far)
+	return kit.many(root, id, xforms, paints, minf(far, 520.0) if thin and big < 14.0 else far, 75.0 if big > 7.0 else 45.0, shadow and big > 1.2, Kit.CHUNK, shades)
 
 
 static func paint(hex: String) -> Color:

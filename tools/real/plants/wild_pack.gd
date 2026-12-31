@@ -1,6 +1,6 @@
 extends SceneTree
 ## wild_pack.gd (v8.2): the wild plants' and rocks' models (wild_trees.py, wild_rocks.py) as Godot meshes, and what is known of them.
-##   godot --headless --path . --script res://tools/real/plants/wild_pack.gd [-- /tmp/plants/mesh]
+##   godot --headless --path . --script res://tools/real/plants/wild_pack.gd [-- /tmp/plants/mesh [id ...: only these]]
 ## -> assets/real/models/plants/wild/<id>_<variant>_<0 near | 1 middle>.res and kit.json {id: [{h, r, tris, kind, girth, solid}, ...]}
 
 const Pack = preload("res://tools/real/plants/pack.gd")
@@ -8,13 +8,22 @@ const OUT := "res://assets/real/models/plants/wild/"
 
 
 func _initialize() -> void:
-	var dir := OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else "/tmp/plants/mesh"
+	var args := OS.get_cmdline_user_args()
+	var dir := args[0] if not args.is_empty() else "/tmp/plants/mesh"
+	var only := args.slice(1)
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/meshes.json"))
 	var bytes := 0
 	for f in DirAccess.get_files_at(OUT):
-		if f.ends_with(".res"):
+		if f.ends_with(".res") and only.is_empty():
 			DirAccess.remove_absolute(OUT + f)
+	if not only.is_empty(): # (what is there stays as it is)
+		var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OUT + "kit.json"))
+		for id in only:
+			old[id] = info[id]
+		info = old
 	for id: String in info:
+		if not only.is_empty() and not id in only:
+			continue
 		for v in (info[id] as Array).size():
 			for lod in 2:
 				var path := "%s/%s_%d_%d.bin" % [dir, id, v, lod]

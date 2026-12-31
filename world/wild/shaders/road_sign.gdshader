@@ -10,6 +10,7 @@ global uniform vec4 real_wind;
 uniform sampler2D sign_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 dust : source_color = vec3(0.4, 0.34, 0.27);
+uniform float glow = 0.0;                 // lit boards at night (v8.3)
 
 varying vec2 at;
 varying vec3 wpos;
@@ -40,6 +41,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = mix(0.55, 0.22, real_wet);
 	SPECULAR = 0.4;
+	EMISSION = c * glow;
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 }

@@ -15,7 +15,7 @@ extends RefCounted
 
 const Self = preload("res://world/real/real_track.gd")
 const LAYERS: PackedStringArray = ["land", "road", "trackside", "city", "landmarks", "plants", "life"]
-const WILD_LAYERS: PackedStringArray = ["land", "road", "trackside", "village", "plants", "life"]
+const WILD_LAYERS: PackedStringArray = ["land", "road", "trackside", "village", "town", "plants", "life"]
 ## Tests and pictures: only these layers (empty: all).
 static var only := PackedStringArray()
 

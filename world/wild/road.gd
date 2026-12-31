@@ -3,6 +3,8 @@
 ## The road itself lies exactly where the cars drive (TrackCtx.surf_y); the verge (RoadLook: ridges, snow banks, the flanks of
 ## the jumps) runs from its edge down onto the land and thins out there by alpha, ragged, so there is no straight line between
 ## road and land and no gap. What it looks like is shaders/road.gdshaderinc; road_look.gd says what lies where.
+## (v8.3) A track with walls all the way (RoadLook.walled) is put together by _walled(): road_race.gd (the surface, paint, kerbs),
+## road_walls.gd (barriers), road_works.gd (bridges, tunnel, ramps), trackside_race.gd; only the verge below them is the same.
 extends RefCounted
 
 const RealTrack = preload("res://world/real/real_track.gd")
@@ -12,6 +14,10 @@ const RoadKit = preload("res://world/wild/road_kit.gd")
 const Gates = preload("res://world/wild/road_gates.gd")
 const Barriers = preload("res://world/wild/road_barriers.gd")
 const Things = preload("res://world/wild/road_things.gd")
+const Race = preload("res://world/wild/road_race.gd")
+const Walls = preload("res://world/wild/road_walls.gd")
+const Works = preload("res://world/wild/road_works.gd")
+const RaceSide = preload("res://world/wild/trackside_race.gd")
 const CHUNK := 200  # samples a mesh (about 400 m)
 const ACROSS: PackedFloat32Array = [1.0, 0.5, 0.0, -0.5, -1.0]
 const TUCK := 0.35  # m that the road's own mesh runs on under the verge
@@ -23,6 +29,9 @@ static func build(node: Node3D, site: Site, c: RefCounted) -> void:
 	var t0 := Time.get_ticks_usec()
 	var k := RoadLook.of(site, c)
 	ms["look"] = (Time.get_ticks_usec() - t0) / 1000
+	if k.walled:
+		_walled(node, root, k, ms)
+		return
 	t0 = Time.get_ticks_usec()
 	var mats := materials(k)
 	var i := 0
@@ -41,6 +50,34 @@ static func build(node: Node3D, site: Site, c: RefCounted) -> void:
 	Gates.build(node, root, k, Things.of(node))
 	_cones(node, k)
 	ms["gates"] = (Time.get_ticks_usec() - t0) / 1000
+	node.stats["road_ms"] = ms
+
+
+## The road of a walled track.
+static func _walled(node: Node3D, root: Node3D, k: RoadLook, ms: Dictionary) -> void:
+	var step := func(what: String, f: Callable) -> void:
+		var t0 := Time.get_ticks_usec()
+		f.call()
+		ms[what] = (Time.get_ticks_usec() - t0) / 1000
+	step.call("mesh", func() -> void:
+		Race.build(root, k)
+		var mat := materials(k)[1]
+		var i := 0
+		var q := 0
+		while i < k.c.segs:
+			var j := mini(i + CHUNK, k.c.segs)
+			root.add_child(_verge(k, i, j, mat, q))
+			i = j
+			q += 1)
+	step.call("barriers", func() -> void: Walls.build(root, k))
+	step.call("works", func() -> void:
+		var b := RoadKit.Batch.new(RoadKit.of(k), 300.0)
+		Works.build(root, k, b)
+		b.build(root, "works"))
+	step.call("gates", func() -> void:
+		Things.of(node)  # (nothing gives way here, all of it is behind the walls; and there are no cones)
+		_cones(node, k)
+		RaceSide.gates(node, root, k))
 	node.stats["road_ms"] = ms
 
 
@@ -88,7 +125,7 @@ static func materials(k: RoadLook) -> Array[ShaderMaterial]:
 		m.set_shader_parameter("paint", Color.html(p.paint))
 		m.set_shader_parameter("centre", Vector4(p.centre[0], p.centre[1], p.centre[2], p.centre[3]))
 		m.set_shader_parameter("edge_line", Vector2(p.edge[0], p.edge[1]))
-		m.set_shader_parameter("paint_worn", p.worn)
+		m.set_shader_parameter("paint_worn", float(p.get("worn", 0.4)))
 		m.set_shader_parameter("aged", float(p.get("aged", 0.5)))
 		var lips := Vector4.ONE * -1000.0
 		var feet := lips
@@ -240,6 +277,8 @@ static func _verge(k: RoadLook, i0: int, i1: int, mat: Material, q: int) -> Mesh
 				var way := g.pos[mini(v + 1, first + r * m + m - 1)] - g.pos[v - 1]
 				g.nor[v] = (along.cross(way) * side).normalized()
 		for r in rows - 1:
+			if k.walled and k.plan.bare(c.wrap(i0 + r)):
+				continue  # (a bridge, a tunnel, a ramp on posts)
 			for e in m - 1:
 				var a := first + r * m + e
 				if o == 0:

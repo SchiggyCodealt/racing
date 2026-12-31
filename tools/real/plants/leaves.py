@@ -201,13 +201,14 @@ def make(name):
      'light':lambda:spray(58,['point_a','point_b','point_c','point_d'],11,N*.13,(.75,.9,.7),(.18,.14,.09),(.5,1),twigs=9)}[name]()
 def main(out,prev=None,only=()):
     os.makedirs(out,exist_ok=True); W,H=GRID; A=np.zeros((H*OUT,W*OUT,4),np.float32); M=np.zeros_like(A)
-    if only: A,M=[np.asarray(Image.open(f'{out}/leaves_{n}.png')).astype(np.float32)/255 for n in('albedo','normal')]
+    if only: A,M=[np.asarray(Image.open(f'{out}/leaves_{n}.png').resize((W*OUT,H*OUT),Image.BICUBIC)).astype(np.float32)/255 for n in('albedo','normal')]
     A,M=A.copy(),M.copy()
     for k,n in enumerate(LAYERS):
         if only and n not in only: continue
         a,m=make(n); y,x=(k//W)*OUT,(k%W)*OUT; A[y:y+OUT,x:x+OUT]=a; M[y:y+OUT,x:x+OUT]=m; s=a[...,3]>.5; print(k,n,'covers %.0f%%'%(s.mean()*100),'colour',lin(a[...,:3][s]).mean(0).round(3),flush=True)
     for n,d in(('albedo',A),('normal',M)):
-        p=f'{out}/leaves_{n}.png'; Image.fromarray((np.clip(d,0,1)*255+.5).astype(np.uint8)).save(p,optimize=True); print(p,os.path.getsize(p)//1024,'KB')
+        p=f'{out}/leaves_{n}.png'; i=Image.fromarray((np.clip(d,0,1)*255+.5).astype(np.uint8)); (i if n=='albedo' else i.resize((W*OUT//2,H*OUT//2),Image.BOX)).save(p,optimize=True)  # (v8.3: the normals at half the size)
+        print(p,os.path.getsize(p)//1024,'KB')
         open(p+'.import','w').write(f'''[remap]
 
 importer="2d_array_texture"

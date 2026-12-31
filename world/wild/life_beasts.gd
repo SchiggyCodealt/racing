@@ -28,12 +28,15 @@ const KINDS := {
 ## Coats [first colour, second], sRGB; dapple: how much of the second.
 const COATS := {
 	"cow": {"alpine": [["a3937f", "b8a893"], ["85735f", "9c8a75"], ["b3a390", "c6b7a3"], ["94826e", "a89681"]], "highland": [["7a3a1a", "8d4a24"], ["8f4a20", "a05c30"], ["5a2c16", "7a3a1a"], ["2a1d16", "3a2a20"]],
-		"canyon": [["7b3b22", "d8c8ae"], ["33231b", "cbbba4"], ["96512f", "e0d2ba"], ["5c2d1b", "c9b79c"]], "": [["e4ddd0", "1c1815"], ["e2dacb", "231c18"], ["e6dfd2", "7a4024"], ["ddd3c2", "16120f"]]},
-	"goat": {"": [["e4dccb", "cdbfa6"], ["8a5a34", "d8c8ac"], ["2a221c", "8c7a64"], ["b79468", "efe6d4"], ["d9cfbd", "5a4330"]]},
+		"canyon": [["7b3b22", "d8c8ae"], ["33231b", "cbbba4"], ["96512f", "e0d2ba"], ["5c2d1b", "c9b79c"]],
+		"farmland": [["e6dfd2", "15110f"], ["e2dacb", "1c1815"], ["e6dfd2", "191412"], ["e4ddd0", "5e2f1c"]], "cliffs": [["1b1614", "e2dace"], ["6e3a20", "e0d6c6"], ["241c18", "2f2520"], ["7d4526", "8f5534"]],
+		"speedway": [["2a1d17", "3a2a22"], ["6b3820", "7d4526"], ["1a1513", "e2dace"], ["8a5636", "a06a46"]], "": [["e4ddd0", "1c1815"], ["e2dacb", "231c18"], ["e6dfd2", "7a4024"], ["ddd3c2", "16120f"]]},
+	"goat": {"quarry": [["5a4634", "2c221a"], ["3b2e24", "8c7a64"], ["7a6248", "3a2c20"], ["9a8a74", "4a3a2c"]], "cliffs": [["d8d0c2", "4a4038"], ["3b3029", "9a8c7a"], ["e4dccb", "cdbfa6"], ["6a5846", "2e251e"]],
+		"": [["e4dccb", "cdbfa6"], ["8a5a34", "d8c8ac"], ["2a221c", "8c7a64"], ["b79468", "efe6d4"], ["d9cfbd", "5a4330"]]},
 	"horse": {"": [["6b3a1e", "7a4526"], ["3b2214", "4a2b1a"], ["8a5230", "965e3a"], ["b9b2a8", "8d877f"], ["1f1713", "2a1f19"]]},
 	"dog": {"arctic": [["dcd8d0", "4a4a4c"], ["cfcac2", "2c2c2e"], ["8f8a84", "e0dcd6"]], "": [["7a5232", "d9cbb4"], ["1c1815", "cbb48e"], ["b08a5a", "e2d6c0"], ["d8d0c2", "5a4030"]]},
 	"hen": {"": [["7a3a1c", "8d4a26"], ["e2dccf", "d6cfc0"], ["2a221d", "5a3a24"], ["a8683a", "c08a52"]]},
-	"": {"": [["ffffff", "ffffff"], ["f0e8dc", "f0e8dc"], ["e2dace", "e2dace"], ["fff6ea", "fff6ea"]]},
+	"": {"cliffs": [["f4eee2", "f4eee2"], ["e8dfd0", "e8dfd0"], ["fffaf0", "fffaf0"], ["d9d0c2", "d9d0c2"]], "": [["ffffff", "ffffff"], ["f0e8dc", "f0e8dc"], ["e2dace", "e2dace"], ["fff6ea", "fff6ea"]]},
 }
 const DAPPLE := {"cow": 1.0, "goat": 0.8, "horse": 0.25, "dog": 1.0, "hen": 0.7}
 const MANES := {"horse": Color(0.03, 0.022, 0.018), "dog": Color(0.30, 0.24, 0.18), "hen": Color(0.05, 0.05, 0.04), "goat": Color(0.45, 0.38, 0.30), "reindeer": Color(0.62, 0.57, 0.50), "ibex": Color(0.12, 0.08, 0.05)}

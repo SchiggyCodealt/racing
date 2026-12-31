@@ -11,6 +11,8 @@ const DEEP := 2200.0
 
 var mat: ShaderMaterial
 var woods: ShaderMaterial
+## (v8.3) more materials that take the haze's numbers (land_haze.gdshaderinc): the sea's, the far houses'
+var hazy: Array[ShaderMaterial] = []
 var _fog: Array = []
 
 
@@ -139,7 +141,7 @@ func _process(_dt: float) -> void:
 				var s := l.light_color.srgb_to_linear()
 				light = Vector3(s.r, s.g, s.b) * l.light_energy
 				break
-		for m: ShaderMaterial in [mat, woods]:
+		for m: ShaderMaterial in [mat, woods] + hazy:
 			m.set_shader_parameter("haze_color", now[1])
 			m.set_shader_parameter("haze", now[2] if now[0] else Vector4(1, 2, 1, 0))
 			m.set_shader_parameter("haze_sun", now[3])

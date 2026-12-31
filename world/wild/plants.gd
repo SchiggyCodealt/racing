@@ -12,6 +12,9 @@
 ## Grass, heath and flowers are one carpet that moves with the camera (plants_grass.gd). Cars push bushes and grass aside and
 ## tear off leaves (plants_push.gd, by TrackMesh.touchers).
 ##
+## Fields (v8.3, class "crop"): pieces of rows LONG m long and squares of corn SIDE m wide (tools/real/plants/wild_crops.py), near and middle like the
+## others, without shadows; far away plain ridges and slabs (plants_crop.gdshader), a chunk of all kinds in one or two draw calls.
+##
 ## Rocks: assets/real/models/plants/wild/rock_*.res, kinds of rock in plants.json "rock" (one a biome).
 extends RefCounted
 
@@ -22,6 +25,7 @@ const Push = preload("res://world/wild/plants_push.gd")
 const SHADER = preload("res://world/wild/plants.gdshader")
 const FAR_SHADER = preload("res://world/wild/plants_far.gdshader")
 const ROCK_SHADER = preload("res://world/wild/plants_rock.gdshader")
+const CROP_SHADER = preload("res://world/wild/plants_crop.gdshader")
 const DIR := "res://assets/real/models/plants/wild/"
 ## By the class number in plants.bin. near, far: share of the trees' distances; cell: m, for the view; pic: far pictures up to this many m
 ## beyond (0 = as far as one sees), -1 none; shade: throws shadows; soft: gives way to cars; share: thinned by q.real.plants
@@ -31,11 +35,16 @@ const CLASSES := {
 	"low": {"near": 0.45, "far": 0.75, "cell": 20.0, "pic": -1.0, "shade": true, "share": true},
 	"rock": {"near": 0.75, "far": 4.2, "cell": 64.0, "pic": -1.0, "shade": true, "share": false},
 	"pebble": {"near": 0.35, "far": 0.60, "cell": 20.0, "pic": -1.0, "shade": false, "share": true},
+	"crop": {"near": 0.85, "far": 0.95, "cell": 32.0, "pic": -1.0, "shade": false, "share": false},
 }
-const ORDER: PackedStringArray = ["tree", "bush", "low", "rock", "pebble"]
+const ORDER: PackedStringArray = ["tree", "bush", "low", "rock", "pebble", "crop"]
 const FAR_CELL := {"tree": 512.0, "bush": 1024.0}
+const CROP_CELL := 640.0
+const CORNERS := 24 # of a far piece
 const FADE := 9.0          # m over which one model gives way to the next, branch by branch
 const SHADE := 0.2         # shadows: from the light model up to this share of the way from near to far, then the far picture
+## Places so thickly planted that less has to do: near: share of the distance up to which a tree is the full model; shade: instead of SHADE.
+const SPARE := {"vineyards": {"near": 0.72, "shade": -0.12}}
 
 static var _kit: Dictionary = {}
 static var _lock := Mutex.new()
@@ -79,6 +88,7 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 			mats[key].set_shader_parameter("push", push.map)
 	root.set_meta("mats", mats)
 	root.set_meta("far_mat", far_mat)
+	root.set_meta("spare", SPARE.get(site.info.get("biome", ""), {}))
 	node.stats["plants"] = counts
 	apply_quality(node, load("res://world/themes.gd").get_quality("high"))
 
@@ -160,7 +170,17 @@ static func _read(site: Site, info: Dictionary, raw: PackedByteArray, view: View
 			far[key][0].append_array(buf)
 			far[key][1] = minf(far[key][1], lo)
 			far[key][2] = maxf(far[key][2], hi)
+		elif what == "crop":
+			var key := [what, Vector2i((Vector2(cell) * float(CLASSES[what].cell) / CROP_CELL).floor()), _corners(info.models[m])]
+			if not far.has(key):
+				far[key] = [PackedFloat32Array(), INF, -INF]
+			far[key][0].append_array(buf)
+			far[key][1] = minf(far[key][1], lo)
+			far[key][2] = maxf(far[key][2], hi)
 	for key: Array in far:
+		if key[0] == "crop":
+			_far_crop(root, key[1], far[key], info, key[2])
+			continue
 		_far(root, key[0], key[1], far[key], far_mat)
 	return counts
 
@@ -184,6 +204,109 @@ static func _far(root: Node3D, what: String, cell: Vector2i, of: Array, base: Sh
 	root.add_child(mi)
 
 
+## The fields far away, a chunk of all kinds in one or two draw calls: every piece a ridge or a slab.
+static func _far_crop(root: Node3D, cell: Vector2i, of: Array, info: Dictionary, corners: int) -> void:
+	if not root.has_meta("crop_mat"):
+		root.set_meta("crop_mat", _crop_mat(info))
+		root.set_meta("crop_mesh", {8: _crop_mesh(8), CORNERS: _crop_mesh(CORNERS)})
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = root.get_meta("crop_mesh")[corners]
+	mm.instance_count = (of[0] as PackedFloat32Array).size() / 16
+	mm.buffer = of[0]
+	mm.custom_aabb = AABB(Vector3(cell.x * CROP_CELL - 9.0, float(of[1]) - 2.0, cell.y * CROP_CELL - 9.0), Vector3(CROP_CELL + 18.0, float(of[2]) - float(of[1]) + 6.0, CROP_CELL + 18.0))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.name = "crop_far_%d_%d_%d" % [corners, cell.x, cell.y]
+	mi.material_override = root.get_meta("crop_mat")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("what", "crop")
+	mi.set_meta("reach", CROP_CELL * 0.75)
+	root.add_child(mi)
+
+
+## How many corners the far form of a model has: two faces for a piece of one row, six for the others.
+static func _corners(e: Array) -> int:
+	var k: Array = kit()[e[0]]
+	return CORNERS if k[0].kind == "tile" or int((k[int(e[1])].far as Array)[3]) > 1 else 8
+
+
+## The mesh of the far pieces: four-sided faces whose corners stand in the material's picture "forms", a line for each model.
+static func _crop_mesh(corners: int) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var n := PackedVector3Array()
+	v.resize(corners)
+	for i in corners:
+		n.append(Vector3.UP)
+		uv.append(Vector2(i, 0.0))
+	for q in corners / 4:
+		idx.append_array([q * 4, q * 4 + 1, q * 4 + 2, q * 4 + 1, q * 4 + 3, q * 4 + 2])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+## Colours and forms of all the crops, a line for each model of the track.
+static func _crop_mat(info: Dictionary) -> ShaderMaterial:
+	var many: int = info.models.size()
+	var forms := Image.create_empty(CORNERS * 2, many, false, Image.FORMAT_RGBAF)
+	var looks := Image.create_empty(3, many, false, Image.FORMAT_RGBAF)
+	for i in many:
+		var e: Array = info.models[i]
+		var k: Dictionary = kit()[e[0]][int(e[1])]
+		if not k.has("far"):
+			continue
+		_form(forms, i, kit()[e[0]][0].kind == "tile", k.far)
+		var c: Array = info.look.get(e[2], {}).get("far", [[0.1, 0.15, 0.03], [0.05, 0.07, 0.02]])
+		var rough := minf(0.12 * float(k.far[1]), 0.16)
+		for j in 3:
+			var rgb: Vector3 = _v3(c[j]) if j < c.size() else Vector3.ZERO
+			looks.set_pixel(j, i, Color(rgb.x, rgb.y, rgb.z, rough))
+	var m := ShaderMaterial.new()
+	m.shader = CROP_SHADER
+	m.set_shader_parameter("forms", ImageTexture.create_from_image(forms))
+	m.set_shader_parameter("looks", ImageTexture.create_from_image(looks))
+	return m
+
+
+## The far form of a piece of a row along x (a tent with a narrow top; or several) or of a square field (a lid with its four sides): corners (alpha: 0 at
+## the foot .. 1 on top), then their normals. of: [width, height, length, rows, m from row to row], as tools/real/plants/wild_crops.py gives it.
+static func _form(into: Image, line: int, square: bool, of: Array) -> void:
+	var high := float(of[1])
+	var half := float(of[2]) * 0.5
+	var at := [0]
+	var quad := func(p: Array, q: Array, shade: Array) -> void:
+		for i in 4:
+			var n: Vector3 = (q[i] as Vector3).normalized()
+			into.set_pixel(at[0], line, Color(p[i].x, p[i].y, p[i].z, shade[i]))
+			into.set_pixel(at[0] + CORNERS, line, Color(n.x, n.y, n.z))
+			at[0] += 1
+	if square:
+		var top := [Vector3(-half, high, -half), Vector3(half, high, -half), Vector3(-half, high, half), Vector3(half, high, half)]
+		quad.call(top, [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP], [1.0, 1.0, 1.0, 1.0])
+		for e: Array in [[0, 1, Vector3.FORWARD], [2, 3, Vector3.BACK], [0, 2, Vector3.LEFT], [1, 3, Vector3.RIGHT]]:
+			var a: Vector3 = top[e[0]]
+			var b: Vector3 = top[e[1]]
+			var o: Vector3 = e[2]
+			quad.call([a, b, a - Vector3(0.0, high, 0.0), b - Vector3(0.0, high, 0.0)], [o + Vector3.UP, o + Vector3.UP, o + Vector3.UP * 0.3, o + Vector3.UP * 0.3], [0.9, 0.9, 0.0, 0.0])
+		return
+	var w := float(of[0]) * 0.5
+	for r in mini(int(of[3]), CORNERS / 8):
+		var z := (r - (float(of[3]) - 1.0) * 0.5) * float(of[4])
+		for s: float in [-1.0, 1.0]:
+			quad.call([Vector3(-half, high, z + s * w * 0.12), Vector3(half, high, z + s * w * 0.12), Vector3(-half, 0.0, z + s * w), Vector3(half, 0.0, z + s * w)],
+				[Vector3(0.0, 1.0, s * 0.35), Vector3(0.0, 1.0, s * 0.35), Vector3(0.0, 0.45, s), Vector3(0.0, 0.45, s)], [1.0, 1.0, 0.0, 0.0])
+
+
 ## Distances, shares and shadows of a quality level (themes.gd: real.plants, plant_near, plant_far, grass).
 static func apply_quality(node: Node3D, q: Dictionary) -> void:
 	var root: Node3D = node.get_node_or_null("plants")
@@ -193,14 +316,16 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 	var near := float(r["plant_near"])
 	var far := float(r["plant_far"])
 	var low: bool = int(r["shadow"]) <= 2048
-	var shade := lerpf(near, far, SHADE)
+	var spare: Dictionary = root.get_meta("spare")
+	var shade := lerpf(near, far, float(spare.get("shade", SHADE)))
 	var ends := {}
 	var share := {}
 	var from := {}
 	for what: String in CLASSES:
 		var c: Dictionary = CLASSES[what]
-		ends[what + "near"] = [0.0, near * c.near]
-		ends[what + "mid"] = [near * c.near, far * c.far]
+		var full: float = near * c.near * (float(spare.get("near", 1.0)) if what == "tree" else 1.0)
+		ends[what + "near"] = [0.0, full]
+		ends[what + "mid"] = [full, far * c.far]
 		# shadows: trees and big rocks always (without them they float), small things not on low
 		ends[what + "shade"] = [0.0, shade if what in ["tree", "rock"] else 0.0 if low else shade * (0.62 if what == "bush" else 0.35)]
 		share[what] = float(r["plants"]) if c.share else 1.0
@@ -208,6 +333,8 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 	var mats: Dictionary = root.get_meta("mats")
 	for key: String in mats:
 		_reach(mats[key], ends[key.get_slice("|", 0)])
+	if root.has_meta("crop_mat"):
+		_reach(root.get_meta("crop_mat"), [from["crop"], 0.0])
 	var fm: ShaderMaterial = root.get_meta("far_mat")
 	for what: String in ["tree", "bush"]:
 		var m: ShaderMaterial = fm if what == "tree" else fm.get_meta("bush")
@@ -219,7 +346,7 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 	for mi: GeometryInstance3D in root.get_children().filter(func(n: Node) -> bool: return n is MultiMeshInstance3D):
 		var what: String = mi.get_meta("what")
 		var reach: float = mi.get_meta("reach")
-		var stop: float = 0.0 if CLASSES[what].pic == 0.0 else from[what] + CLASSES[what].pic * far / 130.0
+		var stop: float = 0.0 if CLASSES[what].pic == 0.0 or what == "crop" else from[what] + CLASSES[what].pic * far / 130.0
 		mi.visibility_range_begin = maxf(0.0, (shade if what == "tree" else from[what]) - FADE - reach)
 		mi.visibility_range_end = 0.0 if stop == 0.0 else stop + reach
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if what == "tree" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

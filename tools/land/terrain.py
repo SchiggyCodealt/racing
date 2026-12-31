@@ -14,6 +14,8 @@ One generator for every biome (BIOMES), fed by the road alone:
 cover.png (one pixel a grid point): R woods 0..1 (how dense), G stones and rock, B wet ground (0.3 .. 0.7) and open water (1),
 A open meadow / bare sand / clear snow (what the biome's open ground is).
 spots.json: [{kind, x, z, r (level this far), y, yaw (its front faces that way), s, side}].
+The eight walled tracks (v8.3: farmland, vineyards, speedway, quarry, bay, cliffs, beach, city) have their places drawn by hand in walled.py, which uses
+the same tools and says what is new in their files (the sea, bridges, tunnels, villages).
 site.json: {kind, biome, weather, water: [{kind: "lake", level, poly: [[x, z], ...]} or {kind: "river" | "wash" (a dry bed), frozen,
 line: [[x, z, level, half width], ...] downstream}]}.
 """
@@ -357,13 +359,13 @@ def bed(h, r, level, half, dry):
     return np.where((out >= 0) & (out < 45), np.maximum(h, level + 0.7 * smoothstep(-0.5, 5, out) - 0.02 * np.maximum(out - 20, 0)), np.where(out < 0, low, h))
 
 
-def fit(road, g, h, q, rim=5.7, reach=22.0, rounds=90):
+def fit(road, g, h, q, rim=5.7, reach=22.0, rounds=90, free=None):
     """Bends h so that it meets the road's edges; the change dies away over about `reach` m (a screened membrane: smooth everywhere)."""
     i, f, j, d = q["i"], q["f"], q["j"], q["d"]
     hw = road.at(road.hw, i, f, j)
     lat = np.clip(q["lat"], -hw, hw)
     want = road.at(road.py, i, f, j) - lat * np.tan(road.at(road.bank, i, f, j)) - np.where(d < 0, 0.30, 0.25)
-    fixed = d < rim
+    fixed = d < rim if free is None else (d < rim) & ~free  # (free: under a bridge)
     c = np.where(fixed, want - h, 0.0)
     goal = c.copy()
     k = (g.step / reach) ** 2
@@ -516,22 +518,25 @@ def where_cost(where, road, i, y01, s01, shore):
     return c
 
 
-def place_spots(road, g, h, tid, sd, ice, wet):
-    """The level places, by the rules of GENERAL and SPOTS."""
+def place_spots(road, g, h, tid, sd, ice, wet, fixed=None, want=None):
+    """The level places, by the rules of GENERAL and SPOTS. fixed, want: (walled.py) places that are there already, and the list of the others."""
     rng = np.random.default_rng(sd + 2)
     n = road.count
     y01 = (road.py - road.py.min()) / max(np.ptp(road.py), 1.0)
     s01 = np.clip(road.s(np.arange(n)) / road.length, 0, 1)
-    want = [("start", 30, 2, "start")] + ([] if road.closed else [("finish", 30, 1, "finish")]) + SPOTS.get(tid, []) + [("lookout", 10, 5, "corner")]
+    walls = want is not None
+    want = want or [("start", 30, 2, "start")] + ([] if road.closed else [("finish", 30, 1, "finish")]) + SPOTS.get(tid, []) + [("lookout", 10, 5, "corner")]
     want.sort(key=lambda w: 0 if w[0] in ("start", "finish") else (1 if w[0].startswith("mark") else (2 if w[0] == "village" else (4 if w[0] == "farm" else 3))))
     dry = ndimage.distance_transform_edt(wet < 0.9) * g.step  # m to open water
-    spots = []
+    spots = list(fixed or [])
     ang = np.arange(8) * np.pi / 4
     fin = road.finish_idx if not road.closed else 0
     for kind, r, count, where, *pond in want:
         got = 0
         idx = np.arange(4, n - 4, 5)
         far = [14.0, 22.0, 30.0] if kind == "lookout" else ([13.0, 18.0, 26.0, 40.0] if r < 45 else [16.0, 26.0, 45.0, 70.0, 100.0])
+        if walls:
+            far = [4.0, 8.0, 14.0, 22.0] if where in ("corner", "straight") else [20.0, 40.0, 70.0]
         if pond:
             far = [f for f in range(42, 90, 8)]
         i, side, gap = (a.ravel() for a in np.meshgrid(idx, [-1.0, 1.0], far, indexing="ij"))
@@ -560,6 +565,9 @@ def place_spots(road, g, h, tid, sd, ice, wet):
             for foot, lip, land, height in road.kickers:
                 near = np.abs(i - (lip + 12)) < 14
                 cost[near] -= 24
+        elif where == "straight":  # along a straight, near the road's height
+            k = ndimage.maximum_filter1d(np.abs(road.kappa), int(70 / road.seg_len), mode="wrap" if road.closed else "nearest")[i]
+            cost += 60 * smoothstep(1 / 900, 1 / 300, k) + 1.5 * np.abs(level - road.py[i])
         elif where == "shore":
             soft = ndimage.gaussian_filter(ice.astype(np.float32), 5)
             cost -= 50 * g.height(x, z, soft)
@@ -567,7 +575,7 @@ def place_spots(road, g, h, tid, sd, ice, wet):
             cost += where_cost(where, road, i, y01, s01, shore)
         for o in spots:
             cost[np.hypot(x - o["x"], z - o["z"]) < r + o["r"] + (10 if kind == "lookout" else 16)] = np.inf
-        apart = {"lookout": 160.0, "farm": 200.0}.get(kind, 0.0)
+        apart = {"lookout": 160.0, "farm": 200.0, "stand": 160.0}.get(kind, 0.0)
         while got < count and np.isfinite(cost).any():
             a = int(np.argmin(cost))
             spots.append(dict(kind=kind, x=round(float(x[a]), 1), z=round(float(z[a]), 1), r=float(r), y=round(float(level[a]), 2), side=float(side[a]),
@@ -656,6 +664,7 @@ def g_steep(h, step):
 
 def build(tid):
     road = lib.Road(tid)
+    import walled  # (it uses this file)
     b = BIOMES.get(road.theme, BIOMES["alpine"])
     sd = lib.seed(tid)
     yaw = np.unwrap(np.arctan2(road.tx, road.tz))
@@ -666,6 +675,14 @@ def build(tid):
     q = road.near(x, z)
     d = q["d"]
     y0 = road.py.min()
+    if road.theme in walled.LOOKS:
+        g, spots, info, c, d, wet = walled.build(tid, road)
+        g.save(tid)
+        Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).save(lib.site(tid, "cover.png"))
+        lib.write(lib.site(tid, "spots.json"), spots)
+        lib.write(lib.site(tid, "site.json"), dict(kind="wild", biome=road.theme, weather=walled.WEATHER[road.theme], **info))
+        return "%d x %d, %.1f MB, %.0f..%.0f m; %d spots, %d waters, bridges %s, tunnels %s" % (
+            g.nx, g.nz, g.h.nbytes / 1e6, g.h.min(), g.h.max(), len(spots), len(info["water"]), info.get("bridges"), info.get("tunnels"))
     # how open the road is there (1: loose, no barrier; cars may go 60 m out)
     loose = ndimage.gaussian_filter1d((road.fenced == 0).astype(float), 8, mode=mode)
     loose = ndimage.gaussian_filter(road.at(loose, q["i"], q["f"], q["j"]), 5)
@@ -779,7 +796,7 @@ def build(tid):
     lib.write(lib.site(tid, "spots.json"), spots)
     lib.write(lib.site(tid, "site.json"), dict(kind="wild", biome=road.theme, weather=WEATHER.get(road.theme, "clear"), water=water))
     steep = g.steep()
-    near = steep[(d > 3) & (d < lib.LIMIT) & (open_ > 0.5)]
+    near = steep[(d > 3) & (d < lib.LIMIT) & ((open_ > 0.5) | (road.fenced == 3).all())]
     sea = d[(wet > 0.9)].min() if (wet > 0.9).any() else np.inf
     return "%d x %d, %.1f MB, %.0f..%.0f m, slope within 60 m of loose road: mean %.0f %%, under 25 %%: %.0f %%, 99th %.0f %%; %d spots, %d waters (nearest %.0f m)" % (
         g.nx, g.nz, g.h.nbytes / 1e6, g.h.min(), g.h.max(), near.mean() * 100, (near < 0.25).mean() * 100, np.percentile(near, 99) * 100, len(spots), len(water), sea)

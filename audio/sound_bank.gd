@@ -61,6 +61,7 @@ const RACE_MUSIC := {
 	"desert": "dust", "canyon": "dust", "alpine": "dust", "pass": "dust", "autumn": "dust",
 	"pinewood": "overdrive", "dunes": "dust", "frozen": "neon", "jungle": "dust",
 	"riviera": "neon", "parkland": "overdrive", "styria": "dust", "sarthe": "overdrive",
+	"farmland": "overdrive", "vineyards": "overdrive", "speedway": "neon", "quarry": "dust", "bay": "neon", "cliffs": "overdrive", "beach": "overdrive", "city": "neon",
 }
 const MENU_MUSIC := "menu"
 

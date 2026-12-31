@@ -72,14 +72,24 @@ const WILD_RULES: Dictionary = {
 	minCrestRadius = 450.0,
 	asphaltRun = 150.0, # m, the longest stretch of asphalt at least
 }
+## (v8.3) and for the walled tracks on real land: hills, but no loose ground
+const WALLED_RULES: Dictionary = {
+	maxHeight = 130.0,
+	clearance = 14.0,
+	minCrestRadius = 450.0,
+}
 const RUN_IN: float = 36.0
 const RUN_OFF: float = 250.0
 const THEMES: Array[String] = ["meadow", "desert", "alpine", "canyon", "dusk", "night", "seaside", "autumn", "arctic", "highland",
-	"pinewood", "dunes", "frozen", "jungle", "riviera", "parkland", "styria", "sarthe", "pass"]
+	"pinewood", "dunes", "frozen", "jungle", "riviera", "parkland", "styria", "sarthe", "pass",
+	"farmland", "vineyards", "speedway", "quarry", "bay", "cliffs", "beach", "city"]
 const DEGR: float = PI / 180.0
 ## (v8.2) tracks in land of their own (data/sites/<id>/, made by tools/land/; docs/3d-offroad.md)
 const WILD: Array[String] = ["hairpin-valley", "ramp-rally", "mountain-pass", "canyon-run", "forest-rally", "northern-lights",
 	"summit-rush", "pine-ridge", "dune-sea", "frozen-lake", "monsoon-trail"]
+## (v8.3) the same for the tracks with walls all the way: the land is only for the eye (docs/3d-walled.md)
+const WALLED: Array[String] = ["rookie-oval", "banked-speedway", "technical-trial", "grand-marathon", "coastal-gp", "night-highway",
+	"lighthouse-bay", "seaside-stunts"]
 
 ## The designs, in menu order: {kind, meta, make (Callable), close (closeLoop options), req}
 var designs: Array[Dictionary] = []
@@ -218,21 +228,19 @@ static func _trace(meta: Dictionary) -> Dictionary:
 
 
 func _define() -> void:
-	# 1 - Rookie Oval: a wide, flowing beginner circuit with gentle slopes.
-	_circuit({id = "rookie-oval", name = "Rookie Oval", difficulty = 1, width = 22, theme = "meadow",
-		description = "A wide, flowing loop with gentle slopes: learn the car and carry speed through the sweepers."},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 22, y = 2})
-			.S(a, {y = 2}).width(20, 60)
-			.L(110, 100, {bank = 6})
-			.S(b, {y = 3})
-			.L(70, 70, {bank = 6, y = 4})
-			.S(160, {y = 5}).R(40, 150).L(40, 150).S(100, {y = 3.5})
-			.L(90, 90, {bank = 6})
-			.S(160).width(22, 60)
-			.L(90, 120, {bank = 5, y = 2.5})
-			.S(100, {y = 2})),
-		{a0 = 300, b0 = 200, minA = 150, minB = 60},
-		{minLength = 1600, width = [18, 22], maxGrade = 0.06, kickers = 0})
+	# 1 - Rookie Oval (v8.3: over the farmland): a wide, flowing beginner circuit. Down to the stream, a
+	# long climb through the meadows, an S over the top of the rise and a sweeping run back down.
+	_loop({id = "rookie-oval", name = "Rookie Oval", difficulty = 1, width = 22, theme = "farmland",
+		description = "A wide, flowing loop over gentle farmland hills: learn the car and carry speed through the sweepers."},
+		func() -> Turtle: return Turtle.loop([
+			[55, 455, 7, 100, {bank = 6}],                      # down at the stream
+			[285, 445, 11, 80, {bank = 6}],
+			[300, 270, 17, 150, {bank = 4}],                    # the S over the rise
+			[400, 80, 21, 130, {bank = 5}],
+			[385, -225, 15, 95, {bank = 6}],
+			[5, -300, 10, 105, {bank = 6, then = [[10, "width", 22, 60]]}],
+		], 400, {width = 22, y = 9, then = [[60, "width", 20, 60], [80, "y", 9]]}).ease(25),
+		{minLength = 1600, width = [18, 22], maxGrade = 0.06, minClimb = 10, kickers = 0})
 
 	# 2 - Hairpin Valley (v8.2: a real mountainside): from the village on the valley floor up three
 	# switchbacks, 55 m to the ridge, along it over two crests with the whole valley below, and down
@@ -279,108 +287,105 @@ func _define() -> void:
 		], 420, {width = 15, y = 7.5, then = [[95, "jump", {h = 4.2, ramp = 22, run = 40, y = 7.5}], [250, "surface", "dirt"]]}).ease(18),
 		{minLength = 2000, kickers = 4, kickerHeight = [4, 7]})
 
-	# 4 - Banked Speedway: huge banked bowls, banked esses and long straights.
-	_circuit({id = "banked-speedway", name = "Banked Speedway", difficulty = 3, width = 18, theme = "dusk",
-		description = "Steep banked bowls hold the car at full speed: trust the banking and stay flat out."},
+	# 4 - Banked Speedway (v8.3): a superspeedway: a dogleg on the front stretch, a tall banked bowl, a
+	# back stretch over the infield tunnel's rise, a second dogleg and two more bowls, all of it flat out.
+	_circuit({id = "banked-speedway", name = "Banked Speedway", difficulty = 3, width = 18, theme = "speedway",
+		description = "Tall banked bowls and two doglegs hold the car at full speed: trust the banking and stay flat out."},
 		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 18, y = 6})
 			.S(a, {y = 6})
-			.L(95, 170, {bank = 24})
-			.S(b)
-			.L(85, 160, {bank = 26})
-			.S(20, {y = 6}).hill(320, 3)
-			.L(45, 180, {bank = 12}).R(45, 180, {bank = 12})
-			.S(120)
-			.L(180, 150, {bank = 28})
-			.S(120, {y = 6})),
-		{a0 = 400, b0 = 120, minA = 200, minB = 60},
-		{minLength = 2500, bank = [20, 30], kickers = 0})
+			.L(22, 330, {bank = 12})                 # the front stretch's dogleg
+			.S(110, {y = 6})
+			.L(158, 150, {bank = 27})                # the big bowl
+			.S(60, {y = 7}).S(170, {y = 11.5}).S(170, {y = 7.5})  # over the infield tunnel
+			.R(40, 210, {bank = 14})
+			.S(110, {y = 8})
+			.L(130, 135, {bank = 29})                # the tall bowl
+			.S(b, {y = 11})
+			.L(90, 165, {bank = 25})
+			.S(130, {y = 6})),
+		{a0 = 250, b0 = 120, minA = 200, minB = 50},
+		{minLength = 2500, bank = [20, 30], minClimb = 5, kickers = 0})
 
-	# 5 - Technical Trial: everything mixed, the road narrows and widens.
-	# v6.6: the switchback climb's two hairpins turn on 24 m (was 15) on a 16 m road (14).
-	_circuit({id = "technical-trial", name = "Technical Trial", difficulty = 4, width = 14, theme = "canyon",
-		description = "Narrow chicanes, a jump, banked sweepers and a switchback climb: rhythm beats top speed."},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 16, y = 3})
-			.S(a, {y = 3}).width(12, 40)
-			.L(90, 30, {bank = 5})
-			.S(40).kicker({h = 5, ramp = 26, land = 40, run = 120, lead = 10})
-			.width(10, 40).SL(55, 24, {}, 12).S(40).width(14, 40).hill(200, -2)
-			.L(90, 30, {y = 4})
-			.S(190).width(16, 30).S(30, {y = 9})
-			.hairpin("R", 24, {y = 10}).S(170, {y = 12})
-			.hairpin("L", 24, {y = 13}).width(14, 40).S(230, {y = 13})
-			.L(90, 40, {bank = 8})
-			.S(b)
-			.R(40, 60, {bank = 12}).L(80, 60, {bank = 14}).R(40, 60, {bank = 12})
-			.S(60, {y = 8}).width(10, 40)
-			.L(35, 30).R(35, 30).S(40, {y = 4}).width(16, 60)
-			.L(90, 45, {bank = 10, y = 3})
-			.S(100, {y = 3})),
-		{a0 = 150, b0 = 150, minA = 100, minB = 40},
-		{minLength = 2500, width = [10, 16], widthSpread = 5.5})
+	# 5 - Technical Trial (v8.3: down a quarry and up again): along the rim, a jump off its first bench, a
+	# narrow chicane, down the haul road to the lake at the bottom, round it, and a switchback climb back up
+	# through banked sweepers. The road narrows to 10 m and widens to 16.
+	_loop({id = "technical-trial", name = "Technical Trial", difficulty = 4, width = 14, theme = "quarry",
+		description = "Down the quarry's terraces and up again: a jump, narrow chicanes, banked sweepers and switchbacks."},
+		func() -> Turtle: return Turtle.loop([
+			[14, 262, 50, 30, {then = [[5, "jump", {h = 5, ramp = 26, drop = 4, run = 40, y = 50}], [205, "width", 10, 40]]}],
+			[345, 266, 44, 26],                                 # the chicane between the blocks
+			[395, 222, 41, 26, {then = [[10, "width", 14, 40]]}],
+			[640, 205, 31, 45, {bank = 8}],
+			[650, -60, 17, 55, {bank = 10}],                    # down the haul road
+			[505, -45, 11, 60, {bank = 6}],
+			[430, 78, 9, 70, {bank = 7}],                       # round the lake
+			[262, 85, 11, 48, {bank = 7, then = [[10, "width", 16, 30]]}],
+			[245, -75, 23, 26, {bank = 7}],
+			[425, -118, 34, 24, {bank = 7, then = [[10, "width", 14, 40]]}],
+			[270, -172, 42, 60, {bank = 12}],                   # the banked sweepers
+			[150, -150, 47, 60, {bank = 14}],
+			[20, -205, 51, 42, {bank = 9, then = [[0, "width", 16, 50]]}],
+		], 270, {width = 16, y = 50, then = [[60, "width", 12, 40], [110, "y", 50]]}).ease(14),
+		{minLength = 2500, width = [10, 16], widthSpread = 5.5, minClimb = 38, kickers = 1})
 
-	# 6 - Grand Marathon: the long point-to-point run with every element.
-	# Four long rows joined by U-turns (a banked bowl, a switchback, a wide banked turn).
-	_sprint({id = "grand-marathon", name = "Grand Marathon", difficulty = 5, width = 15, theme = "meadow",
-		description = "Over 6 km point to point: jumps, switchbacks, banked bowls and narrow chicanes in one run."},
-		func() -> Turtle: return (Turtle.new({width = 16, y = 2, yaw = PI / 2})
-			.S(RUN_IN, {y = 2}) # road behind the start position
-			# row 1 (east): start, fast sweepers, first jump
-			.S(260, {y = 2}).width(15, 60)
-			.L(30, 220, {bank = 6}).R(30, 220, {bank = 6})
-			.S(60).kicker({h = 5, ramp = 26, land = 40, run = 140})
-			.S(100).R(25, 180).L(25, 180).S(140, {y = 5})
-			.R(30, 150, {bank = 6}).L(30, 150, {bank = 6}).S(100, {y = 5})
-			# U-turn 1: banked bowl
-			.L(180, 115, {bank = 24}).S(80, {y = 5})
-			# row 2 (west): climb, switchback tongue, narrow chicanes
-			# (v6.6: the tongue's turns are 24 m, were 20 and 16 at the hairpin, on a 17 m road, was 15;
-			# the straight after it is shorter by as much as the tongue grew, so rows 3 and 4 stay put)
-			.S(190).width(17, 30).S(30, {y = 9})
-			.R(90, 24).S(110, {y = 12}).hairpin("L", 24, {y = 13}).S(110, {y = 15}).R(90, 24, {y = 15}).width(15, 30)
-			.S(80).width(11, 40).S(60).SR(45, 28, {}, 12).S(60).width(15, 40)
-			.S(232.2, {y = 12}).R(20, 200).L(20, 200)
-			.S(120, {y = 11})
-			# U-turn 2: a slow double-right
-			.R(90, 35, {bank = 6}).S(170).R(90, 35, {bank = 6, y = 10})
-			# row 3 (east): descent, banked esses, second jump
-			.S(240, {y = 7})
-			.L(50, 100, {bank = 15}).R(50, 100, {bank = 15})
-			.S(120, {y = 6})
-			.kicker({h = 6, ramp = 30, land = 50, run = 150, drop = 2})
-			.S(120, {y = 4}).R(30, 120).L(30, 120)
-			.S(160, {y = 4})
-			# U-turn 3: wide banked turn
-			.L(180, 110, {bank = 20})
-			# row 4 (west): technical run home
-			.S(180, {y = 3}).width(12, 40)
-			.R(60, 35).L(120, 40, {bank = 8}).R(60, 35).width(16, 40)
-			.S(300, {y = 2}).L(25, 250).R(25, 250)
-			.S(250, {y = 2})
-			.S(RUN_OFF, {y = 2})), # run-off after the finish line
-		{minLength = 6000})
+	# 6 - Grand Marathon (v8.3: through a wine country): the long point-to-point run with every element.
+	# Vineyard slopes and a village, a banked bowl, switchbacks up into the forest, over the tops past the
+	# castle, a narrow twisting descent, a second bowl down in the valley, the viaduct and a village home.
+	_sprint({id = "grand-marathon", name = "Grand Marathon", difficulty = 5, width = 15, theme = "vineyards",
+		description = "Over 6 km through the vineyards: jumps, switchbacks, banked bowls, a viaduct and narrow villages."},
+		func() -> Turtle: return Turtle.new({width = 16, x = 0, z = 0, y = 22, then = [[150, "y", 22], [150, "width", 15]]}).road([
+			[400, 0, 25, 240, {bank = 6}],
+			[650, -120, 33, 220, {bank = 6, then = [[0, "jump", {h = 5, ramp = 26, drop = 1, run = 40, y = 34}]]}],
+			[1080, -125, 28, 130, {bank = 6}],
+			[1230, 20, 23, 110, {bank = 6, then = [[0, "width", 12, 40]]}],
+			[1420, 32, 24, 45],                                 # the first village
+			[1475, -50, 27, 45, {then = [[10, "width", 16, 40]]}],
+			[1830, -95, 36, 105, {bank = 22}],                  # the banked bowl among the vines
+			[1810, -330, 46, 105, {bank = 22, then = [[20, "width", 15, 40]]}],
+			[1560, -350, 55, 140],
+			[1420, -480, 64, 80, {bank = 7, then = [[0, "width", 17, 30]]}],
+			[1190, -510, 78, 25, {bank = 8}],                   # the switchbacks
+			[1395, -600, 92, 25, {bank = 8, then = [[20, "width", 15, 40]]}],
+			[1130, -665, 107, 110],                             # the forest on the tops
+			[930, -590, 112, 130],
+			[800, -455, 104, 70, {bank = 7, then = [[0, "width", 11, 40]]}],
+			[650, -470, 95, 42],
+			[590, -560, 87, 42, {then = [[0, "width", 15, 40]]}],
+			[380, -585, 73, 130, {then = [[10, "jump", {h = 6, ramp = 30, drop = 5, run = 40, y = 69}]]}],
+			[-30, -490, 58, 100, {bank = 7}],
+			[-235, -585, 43, 110, {bank = 20}],                 # the wide bowl in the valley
+			[-210, -860, 32, 120, {bank = 18, then = [[10, "y", 31], [225, "y", 31]]}],
+			[165, -930, 30, 160],
+			[430, -900, 24, 120, {then = [[0, "width", 12, 40]]}],
+			[560, -945, 22, 38, {bank = 5}],                    # the second village
+			[640, -915, 21, 38, {bank = 5, then = [[0, "width", 16, 40]]}],
+			[960, -985, 24, 250],
+			[1240, -960, 22, 250, {then = [[-330, "y", 21], [-250, "y", 21]]}],
+			[1900, -990, 21, 0],
+		]).ease(20),
+		{minLength = 6000, minClimb = 80, kickers = 2})
 
-	# 7 - Coastal GP: a fast, flowing grand-prix circuit; wide main straight, narrower twisty sector.
-	_circuit({id = "coastal-gp", name = "Coastal GP", difficulty = 3, width = 14, theme = "dusk",
-		description = "A fast grand-prix circuit at sunset: big braking zones, quick esses and a narrow final sector."},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 18, y = 2})
-			.S(a, {y = 2}).width(14, 80)
-			.R(90, 30, {bank = 4})
-			.L(30, 60)
-			.S(150, {y = 3})
-			.R(60, 110, {bank = 8}).L(40, 150, {bank = 6})
-			.S(b, {y = 4})
-			.R(120, 70, {bank = 10})
-			.S(330, {y = 8})
-			.L(50, 60, {bank = 6}).R(50, 60, {bank = 6})
-			.S(160, {y = 7})
-			.R(90, 45, {bank = 6})
-			.S(330, {y = 5}).width(12, 40)
-			.L(35, 30).R(35, 30)
-			.S(150, {y = 3}).width(18, 60)
-			.R(70, 90, {bank = 8, y = 2})
-			.S(120, {y = 2})),
-		{a0 = 400, b0 = 200, minA = 250, minB = 100},
-		{minLength = 2800, width = [12, 18], widthSpread = 5.5, kickers = 0})
+	# 7 - Coastal GP (v8.3: through a harbour town): along the harbour front, up through the town in fast
+	# sweeps to the terraces 40 m above, down two hairpins to the sea and back through the long
+	# covered stretch under the cliff; a wide main straight, a narrow final sector.
+	_loop({id = "coastal-gp", name = "Coastal GP", difficulty = 3, width = 14, theme = "bay",
+		description = "A harbour-town grand prix at sunset: up through the streets, hairpins down and a dash along the sea."},
+		func() -> Turtle: return Turtle.loop([
+			[-14, 350, 5, 30, {bank = 4}],                      # away from the quay
+			[-130, 335, 9, 60],
+			[-310, 390, 18, 95, {bank = 7}],
+			[-465, 245, 29, 90, {bank = 7}],
+			[-455, 75, 38, 80, {bank = 5}],                     # the square at the top
+			[-575, -65, 43, 70, {bank = 6}],
+			[-545, -215, 42, 50, {bank = 6}],
+			[-290, -235, 32, 23, {bank = 6}],                   # the hairpins down
+			[-500, -345, 21, 24, {bank = 6, then = [[10, "width", 13, 40]]}],
+			[-210, -390, 9, 60, {bank = 6}],
+			[-70, -500, 5.5, 60, {bank = 6}],                   # out on the point
+			[25, -350, 5, 170, {bank = 6}],                     # along the sea, under the cliff
+			[-3, -170, 5, 90, {bank = 2, then = [[0, "width", 18, 60]]}],
+		], 420, {width = 18, y = 4.5, then = [[60, "y", 4.5], [110, "width", 14, 80]]}).ease(18),
+		{minLength = 2700, width = [12, 18], minClimb = 35, hairpins = 1, kickers = 0})
 
 	# 8 - Mountain Pass (v8.2: a real pass, 130 m up): a dirt road through the spruce woods of the
 	# valley, three asphalt switchbacks up its headwall, packed snow past the lake and the pass house,
@@ -439,67 +444,59 @@ func _define() -> void:
 		], 300, {width = 13, y = 10, then = [[80, "width", 12]]}).width(13, 40).ease(15),
 		{minLength = 2600, width = [12, 13], kickers = 2})
 
-	# 10 - Night Highway: long straights joined by slow, heavy-braking corners; the fastest circuit, built for nitro.
-	_circuit({id = "night-highway", name = "Night Highway", difficulty = 2, width = 18, theme = "night",
-		description = "Kilometre-long straights under the lights: brake hard for the slow corners and fire the nitro out of them."},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 18, y = 3})
-			.S(a, {y = 3})
-			.R(90, 28, {bank = 4}).S(70).R(90, 28, {bank = 4})
-			.S(300, {y = 3}).hill(400, 3).L(12, 500).R(12, 500).S(200, {y = 4})
-			.R(90, 30, {bank = 4})
-			.S(b, {y = 4})
-			.R(90, 120, {bank = 12})
-			.S(250, {y = 3})
-			.R(90, 45, {bank = 6})
-			.S(60)
-			.L(90, 30, {bank = 4})
-			.S(100, {y = 3})),
-		{a0 = 650, b0 = 160, minA = 450, minB = 100},
-		{minLength = 2800, kickers = 0})
+	# 10 - Night Highway (v8.3: a ring through the city): long straights joined by slow, heavy-braking
+	# corners; over the river on two bridges, over a cross street, and down through a tunnel under the
+	# blocks. The fastest circuit, built for nitro.
+	_loop({id = "night-highway", name = "Night Highway", difficulty = 2, width = 18, theme = "city",
+		description = "Kilometre-long straights, two bridges and a tunnel: brake hard for the slow corners, fire the nitro out."},
+		func() -> Turtle: return Turtle.loop([
+			[-8, 700, 11, 30, {bank = 4}],
+			[-205, 735, 10, 32, {bank = 4, then = [[40, "y", 10], [200, "y", 15], [320, "y", 15], [480, "y", 10]]}],  # the big bridge
+			[-262, 130, 10, 520, {bank = 3, then = [[10, "y", 10.5], [155, "y", 14], [300, "y", 10]]}],  # over the cross street
+			[-292, -345, 10, 34, {bank = 4, then = [[5, "y", 9.7], [140, "y", 3.5], [-140, "y", 3.5], [-5, "y", 9.7]]}],  # the tunnel
+			[232, -352, 10, 105, {bank = 12}],
+			[238, -165, 10, 40, {bank = 6}],
+			[14, -150, 10, 30, {bank = 4}],
+		], 720, {width = 18, y = 10, then = [[90, "y", 10], [350, "y", 14], [470, "y", 14], [620, "y", 11]]}).ease(25),
+		{minLength = 2800, minClimb = 10, kickers = 0})
 
-	# 11 - Lighthouse Bay: long, constant-radius sweepers round the bay; made for holding drifts.
-	_circuit({id = "lighthouse-bay", name = "Lighthouse Bay", difficulty = 3, width = 17, theme = "seaside",
-		description = "Long sweeping bends round the bay, past the lighthouse: throw the car sideways and hold the drift."},
-		func(a: float, b: float) -> Turtle: return (Turtle.new({width = 18, y = 2})
-			.S(a, {y = 2}).width(17, 60)
-			.L(110, 104, {bank = 4})
-			.S(70, {y = 3})
-			.R(50, 80, {bank = 4})
-			.S(92, {y = 4})
-			.L(40, 92)
-			.S(b, {y = 5})
-			.L(140, 63, {bank = 5})
-			.S(126, {y = 6})
-			.L(80, 80, {bank = 4})
-			.R(170, 109, {bank = 5, y = 5})
-			.L(70, 75, {bank = 4, y = 4})
-			.S(92, {y = 3})
-			.L(140, 69, {bank = 5}).width(18, 60)
-			.S(115, {y = 2})),
-		{a0 = 185, b0 = 80, minA = 120, minB = 40},
-		{minLength = 2200, kickers = 0})
+	# 11 - Lighthouse Bay (v8.3: an Atlantic coast): long, constant-radius sweepers made for holding
+	# drifts: along the cliff tops, down to the fishing harbour, up over the moor and round the lighthouse
+	# on its headland.
+	_loop({id = "lighthouse-bay", name = "Lighthouse Bay", difficulty = 3, width = 17, theme = "cliffs",
+		description = "Long sweepers along the cliffs, down to the harbour and round the lighthouse: hold the drift."},
+		func() -> Turtle: return Turtle.loop([
+			[60, 20, 31, 120, {bank = 4}],
+			[215, 145, 18, 95, {bank = 4}],
+			[425, 125, 8, 85, {bank = 5}],                      # the harbour
+			[470, -80, 11, 80, {bank = 5}],
+			[270, -160, 23, 95, {bank = 4}],
+			[95, -130, 32, 110, {bank = 4}],
+			[-75, -245, 39, 105, {bank = 4}],                   # over the moor
+			[-385, -240, 43, 85, {bank = 5}],
+			[-430, -90, 41, 130, {bank = 4}],
+			[-470, 70, 39, 66, {bank = 5, then = [[0, "width", 18, 60]]}],  # the headland
+		], 330, {width = 18, y = 36, then = [[60, "width", 17, 60], [90, "y", 36]]}).ease(20),
+		{minLength = 2200, minClimb = 30, kickers = 0})
 
-	# 12 - Seaside Stunts: a point-to-point run down the coast over six kickers.
-	_sprint({id = "seaside-stunts", name = "Seaside Stunts", difficulty = 4, width = 16, theme = "seaside",
-		description = "Six kickers down the coast road, with step-downs and a 7.5 m launch: line up straight and fly far."},
-		func() -> Turtle: return (Turtle.new({width = 16, y = 13, yaw = PI / 2})
-			.S(RUN_IN, {y = 13})
-			.S(100, {y = 13})
-			.kicker({h = 4.5, drop = 2})
-			.L(90, 55, {bank = 8}).S(30).cp().S(30)
-			.kicker({h = 5.5, drop = 2})
-			.R(100, 50, {bank = 8}).S(30).cp().S(30)
-			.kicker({h = 7, drop = 1})
-			.R(70, 70, {bank = 6}).S(30).cp().S(30)
-			.kicker({h = 4, drop = 3})
-			.L(110, 50, {bank = 8}).S(30).cp().S(30)
-			.kicker({h = 6, drop = 2})
-			.R(70, 80, {bank = 6}).S(30).cp().S(30)
-			.kicker({h = 7.5, drop = 2})
-			.R(60, 70, {bank = 6})
-			.S(60, {y = 1}).cp().S(300)
-			.S(RUN_OFF, {y = 1})),
-		{minLength = 3000, kickers = 6})
+	# 12 - Seaside Stunts (v8.3: along the front of a resort): a point-to-point run over six kickers:
+	# off the cliff-top green, down to the promenade, inland over the dunes and back to the sea front.
+	_sprint({id = "seaside-stunts", name = "Seaside Stunts", difficulty = 4, width = 16, theme = "beach",
+		description = "Six kickers along the sea front, with step-downs and a 7.5 m launch: line up straight and fly far."},
+		func() -> Turtle: return Turtle.new({width = 16, x = 0, z = 0, y = 22, then = [[105, "jump", {h = 4.5, drop = 3, run = 40, y = 22}]]}).road([
+			[430, 0, 18, 55, {bank = 8, then = [[0, "jump", {h = 5.5, drop = 4, run = 40, y = 17}]]}],
+			[640, 285, 11, 60, {bank = 8, then = [[0, "jump", {h = 7, drop = 2, run = 40, y = 9}]]}],
+			[1015, 300, 6, 75, {bank = 7}],                     # the promenade
+			[1130, 185, 8, 60, {bank = 6}],
+			[1290, 70, 15, 60, {bank = 7, then = [[10, "jump", {h = 4.5, drop = 6, run = 40, y = 16}]]}],  # off the dune
+			[1640, 95, 9, 55, {bank = 8}],
+			[1720, 270, 6, 55, {bank = 8, then = [[0, "jump", {h = 6, drop = 1, run = 40, y = 6}]]}],  # by the pier
+			[2085, 285, 6, 80, {bank = 7}],
+			[2215, 170, 12, 70, {bank = 7, then = [[0, "jump", {h = 7.5, drop = 6, run = 40, y = 12}]]}],
+			[2560, 190, 6, 120, {bank = 5, then = [[60, "y", 5], [-255, "y", 5]]}],
+			[3080, 290, 5, 0],
+		]).ease(12),
+		{minLength = 3000, minClimb = 15, kickers = 6})
 
 	# 13 - Forest Rally (v6.4; v8.2: rolling hills): a rally stage through an autumn forest, nearly all
 	# dirt: over the hills, down to the mill at the stream, up again; asphalt through the village at
@@ -831,7 +828,7 @@ func _realise(d: Dictionary) -> Dictionary:
 		def.surfaces = f.surfaces # (v6.3; all-asphalt tracks have no key, as before)
 	if d.get("traced", false):
 		def.site = meta.id # (v8.0: the real place around it, world/site.gd)
-	elif WILD.has(String(meta.id)):
+	elif WILD.has(String(meta.id)) or WALLED.has(String(meta.id)):
 		def.site = meta.id # (v8.2: its own land)
 	def.checkpoints = f.checkpoints
 	def.points = f.points
@@ -850,7 +847,7 @@ func _validate(e: Dictionary) -> Dictionary:
 	var f: Dictionary = e.f
 	var req: Dictionary = e.req
 	var wild: bool = WILD.has(String(def.id))
-	var RU: Dictionary = RULES.merged(WILD_RULES if wild else {}, true).merged(req.get("rules", {}), true)
+	var RU: Dictionary = RULES.merged(WILD_RULES if wild else (WALLED_RULES if WALLED.has(String(def.id)) else {}), true).merged(req.get("rules", {}), true)
 	var turtle: Turtle = e.turtle
 	var tr: BuiltTrack = TrackBuilder.build_track(def)
 	var issues: Array[String] = []

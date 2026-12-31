@@ -11,6 +11,10 @@ const Beasts = preload("res://world/wild/life_beasts.gd")
 const ODD: PackedStringArray = ["viaduct_arch", "viaduct_end", "cable_pylon", "bridge", "jetty", "arch", "temple", "castle", "dam", "mill", "rowboat", "fishboat", "longboat"]
 const FOLK_OFF := 12.0
 const BEAST_OFF := 9.0
+## (v8.3) On the tracks with walls all the way nobody can leave the road: things and people may stand close behind the wall, nothing has to be solid.
+const WALL_THINGS := 1.9
+const WALL_FOLK := 1.5
+const WALL_BEASTS := 2.5
 
 var t: Variant
 
@@ -72,11 +76,13 @@ func _things(site: Site, d: Dictionary) -> void:
 				off = minf(off, site.near(p.x, p.z).d)
 		var hard: bool = not (info.box as Array).is_empty() or not (info.round as Array).is_empty()
 		var name := "%s (%.0f, %.0f)" % [q[0], q[1], q[2]]
-		if off < (Land.CLEAR - 0.6 if hard else 4.0) and not ODD.has(q[0]):
+		var walled := not site.track.open_edges
+		var wet := lo < _sea(site) + 0.3                       # out in the water or on a quay
+		if off < (WALL_THINGS if walled else (Land.CLEAR - 0.6 if hard else 4.0)) and not ODD.has(q[0]):
 			near.append("%s %.1f m" % [name, off])
-		if not ODD.has(q[0]) and (at.origin.y > hi + 0.5 or at.origin.y < lo - 0.5):
+		if not ODD.has(q[0]) and not wet and (at.origin.y > hi + 0.5 or at.origin.y < lo - 0.5):
 			high.append("%s %.2f in %.2f .. %.2f" % [name, at.origin.y, lo, hi])
-		if hard and off < 60.0:
+		if hard and off < 60.0 and not walled:
 			var found := false
 			for box: Array in info.box + info.round:
 				var p := at * Vector3(box[0], 0.0, box[1])
@@ -90,6 +96,14 @@ func _things(site: Site, d: Dictionary) -> void:
 	t.check(open.is_empty(), "what looks solid near the road is solid %s" % [open.slice(0, 6)])
 
 
+## The level of the sea at a track that has one, else far below everything.
+static func _sea(site: Site) -> float:
+	for w: Variant in site.info.get("water", []):
+		if w is Dictionary and w.get("kind", "") == "sea":
+			return float(w.level)
+	return -1e9
+
+
 func _folk(site: Site, d: Dictionary) -> void:
 	var near := 0
 	var least := INF
@@ -97,12 +111,16 @@ func _folk(site: Site, d: Dictionary) -> void:
 	for q: Array in d.people:
 		var off: float = site.near(q[0], q[1]).d
 		least = minf(least, off)
-		near += 1 if off < FOLK_OFF - 0.3 else 0
-		inside += 1 if _in_solid(site.track.land, Vector2(q[0], q[1]), 0.0) else 0
+		near += 1 if off < (WALL_FOLK if not site.track.open_edges else FOLK_OFF - 0.3) else 0
+		inside += 1 if site.track.land != null and _in_solid(site.track.land, Vector2(q[0], q[1]), 0.0) else 0
 	t.check(d.people.size() > 300 and near == 0, "%d people, none nearer than %.1f m to the road" % [d.people.size(), least])
 	t.check(inside <= d.people.size() / 100, "nobody stands in a wall (%d)" % inside)
 	var crowd := Crowd.new(Folk.DIR)
 	Folk.fill(crowd, site, d, 1)
+	var raised := {}                                             # (v8.3) on a camper's roof
+	for q: Array in d.people:
+		if q[3] == "roof":
+			raised[Vector2(q[0], q[1]).snapped(Vector2(0.1, 0.1))] = true
 	var off_ground := 0
 	var bad := 0
 	for i in crowd.who.size():
@@ -110,7 +128,7 @@ func _folk(site: Site, d: Dictionary) -> void:
 		for v in r:
 			bad += 0 if is_finite(v) else 1
 		var up := r[7] - site.height(r[3], r[11])
-		off_ground += 1 if up < -0.02 or up > 0.75 else 0
+		off_ground += 1 if up < -0.02 or up > 0.75 and not raised.has(Vector2(r[3], r[11]).snapped(Vector2(0.1, 0.1))) and site.height(r[3], r[11]) > _sea(site) + 0.3 else 0
 	t.check(bad == 0 and off_ground == 0 and crowd.who.size() >= d.people.size(), "they stand on the ground (%d not, %d with those who walk)" % [off_ground, crowd.who.size()])
 	crowd.free()
 
@@ -122,7 +140,8 @@ func _herds(site: Site, d: Dictionary) -> void:
 	for i in b._p.size():
 		if b._state[i] != Beasts.FILE:
 			least = minf(least, site.near(b._p[i].x, b._p[i].y).d)
-	t.check(b.count() > 40 and least > BEAST_OFF, "%d animals, none nearer than %.1f m to the road" % [b.count(), least])
+	var walled := not site.track.open_edges
+	t.check((walled or b.count() > 40) and least > (WALL_BEASTS if walled else BEAST_OFF), "%d animals, none nearer than %.1f m to the road" % [b.count(), least])
 	# a car drives through the middle of the three herds nearest to the road
 	var order := []
 	for k in b._herds.size():
@@ -151,8 +170,8 @@ func _herds(site: Site, d: Dictionary) -> void:
 		for i: int in h.who:
 			ran += 1 if b._p[i].distance_to(b._first[0][i]) > 1.0 else 0
 			road += 1 if site.near(b._p[i].x, b._p[i].y).d < 3.0 else 0
-			wall += 1 if _in_solid(site.track.land, b._p[i], 0.0) else 0
-	t.check(ran > 0 and hit == 0, "a car through a herd touches none, %d run" % ran)
+			wall += 1 if site.track.land != null and _in_solid(site.track.land, b._p[i], 0.0) else 0
+	t.check((ran > 0 or order.is_empty()) and hit == 0, "a car through a herd touches none, %d run" % ran)
 	t.check(road == 0 and wall <= 1, "they run neither onto the road nor into walls (%d, %d)" % [road, wall])
 	b.reset()
 	var back := true

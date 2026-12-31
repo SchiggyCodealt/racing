@@ -9,6 +9,8 @@
 //     turned copy eight times the size), then the big noises
 //   - what grows or lies on the ground stands up: for the middle distance the line of sight is followed down through lumps
 //     of `tufts` m, so a field seen from a car has fronts and gaps, not a painted sheet
+// (v8.3) For the walled tracks' places, all off unless a biome sets it: a patchwork of fields (or a town's blocks) read from a tile
+// (fields.png), lots of asphalt and paving round the buildings, mown stripes along the road, the sea's edge (sand, wet sand, black rock).
 
 global uniform float real_wet;
 global uniform vec4 real_wind;
@@ -18,10 +20,10 @@ uniform sampler2DArray tex_a : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2DArray tex_d : filter_linear_mipmap_anisotropic, repeat_enable; // R roughness, G A normal, B height
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; // R G slope of lumps, B big clouds, A finer ones
 
-uniform vec4 role_a[9]; // colour / mean of the photo, lush; w: tile m
-uniform vec4 role_b[9]; // the same, dry; w: layer
-uniform vec4 role_c[9]; // relief, roughness, from the air: tile m, layer
-uniform vec4 role_m[9]; // mean of the photo / mean of the one from the air
+uniform vec4 role_a[11]; // colour / mean of the photo, lush; w: tile m
+uniform vec4 role_b[11]; // the same, dry; w: layer
+uniform vec4 role_c[11]; // relief, roughness, from the air: tile m, layer
+uniform vec4 role_m[11]; // mean of the photo / mean of the one from the air
 uniform vec4 snow = vec4(-1e5, 1.0, 1.0, 0.0); // line m, band m, slope it slides off, amount
 uniform float drift = 0.0;
 uniform float ripples = 0.0;
@@ -34,6 +36,19 @@ uniform float fine = 1.0;   // 0: without the costly parts (low quality)
 uniform vec2 strata = vec2(4.0, 0.0);
 uniform vec2 steep = vec2(0.65, 1.0);
 
+uniform sampler2D fields_tex : filter_linear, repeat_enable; // tools/real/wild_land/fields.py
+uniform vec4 fields = vec4(0.0); // size of the tile m (0 = none), how much, from so far off the road m, width of a hedge m
+uniform vec4 crop_a[6];          // colour, lush; w: up to this share of the fields
+uniform vec4 crop_b[6];          // dry; w: role whose photo it takes
+uniform vec4 crop_c[6];          // rows: m apart, how strong, share of bare ground between; stripes: how strong
+uniform vec3 crop_soil = vec3(0.1);
+uniform vec3 role_i[11];         // 1 / mean of the photo
+uniform float laid_out = 1.0;    // 0: on the map itself, where real rows, hedges, lanes and streets stand: only the fields' tints
+uniform float streets = 0.0;     // 1: the lanes between the fields are streets with pavements
+uniform float mown = 0.0;        // stripes of the mower along the road
+uniform vec4 tide = vec4(0.0);   // the sea: level m, sand up to so high over it m, wet up to m, on
+uniform float drills = 0.0;      // a quarry's faces: the halves of the blast holes
+
 uniform vec4 growth = vec4(0.4, 1e5, 60.0, 0.3); // where there is no cover map: share of woods, tree line m, its band m, rock
 
 const int OPEN = 0;
@@ -45,6 +60,9 @@ const int VERGE = 5;
 const int WET = 6;
 const int CAP = 7;
 const int CANOPY = 8;
+const int LOT = 9;
+const int PAVE = 10;
+const int ROLES = 11;
 const float MOOR = 13.0;
 const vec3 MOOR_MEAN = vec3(0.1152, 0.0959, 0.0634);
 const vec2 BLOW = vec2(0.825, 0.565); // where the wind of all these years blew to (terrain.py: WIND)
@@ -62,6 +80,8 @@ struct Place {
 	float crest;
 	float px;   // m one pixel covers (sharp side)
 	float line; // m: the snow line here
+	float lot;  // 0..1: a lot
+	float pave; // ... of 0 asphalt, 0.5 tilled earth, 1 paving
 };
 
 struct Look {
@@ -189,6 +209,20 @@ float ripple(float x) {
 	return x < 0.62 ? mix(-0.03, -0.13, x / 0.62) : mix(-0.13, 0.20, smoothstep(0.62, 0.74, x)) * smoothstep(1.04, 0.86, x);
 }
 
+// the field at p: which crop, m to its edge, along its rows, kind of the edge
+void field_at(vec2 p, out int crop, out float edge, out vec2 row, out float kind) {
+	vec2 uv = p / fields.x;
+	vec4 t = texelFetch(fields_tex, ivec2(fract(uv) * 1024.0), 0);
+	edge = texture(fields_tex, uv).g * 0.0311 * fields.x;
+	kind = t.a;
+	float w = t.b * 3.1293; // (255 / 256 of half a turn)
+	row = vec2(-sin(w), cos(w));
+	crop = 0;
+	for (int i = 0; i < 5; i++) {
+		crop += t.r > crop_a[i].w ? 1 : 0;
+	}
+}
+
 Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	vec2 p = q.p.xz;
 	vec3 to = q.p - cam;
@@ -198,7 +232,7 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	// down through what stands on the ground
 	float high = 0.5;
 	vec2 lean = vec2(0.0);
-	float stand = tufts * clamp(q.d * 0.25 + 0.15, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.6, q.cover.b)) * (1.0 - smoothstep(0.5, 0.9, slope))
+	float stand = tufts * (1.0 - q.lot) * clamp(q.d * 0.25 + 0.15, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.6, q.cover.b)) * (1.0 - smoothstep(0.5, 0.9, slope))
 			* smoothstep(0.004, 0.012, q.px) * (1.0 - smoothstep(0.18, 0.55, q.px)) * fine;
 	if (stand > 0.004) {
 		float lod = max(log2(q.px * 46.0), 0.0);
@@ -235,42 +269,151 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	float dry = clamp(0.5 + (n2.b - 0.5) * 1.2 + (n1.b - 0.5) * 0.8 + (q.crest - 0.5) * 0.9 - (q.flow - 0.2) * 0.9, 0.0, 1.0);
 
 	// how much of what: every line lies over the ones before
-	float w[9];
-	for (int i = 0; i < 9; i++) {
+	float w[ROLES];
+	for (int i = 0; i < ROLES; i++) {
 		w[i] = 0.0;
 	}
 	w[OPEN] = 1.0;
 	float t = smoothstep(0.24, 0.76, n1.b * 0.5 + n2.a * 0.5 + (patchy - 0.5) * 0.7 + rag * 0.55);
 	w[PATCH] = t;
 	w[OPEN] = 1.0 - t;
+	int crop = 0;
+	int crop_role = -1;
+	vec3 crop_lush = vec3(1.0);
+	vec3 crop_dry = vec3(1.0);
+	float rows = 1.0;
+	float in_field = 0.0;
+	float stripe = 0.0;
+	float hedge = 0.0;
+	if (fields.x > 0.0) {
+		float edge;
+		vec2 row;
+		float kind;
+		field_at(p, crop, edge, row, kind);
+		in_field = fields.y * smoothstep(fields.z, fields.z * 1.7, q.d + rag * fields.z * 0.5);
+		crop_role = int(crop_b[crop].w + 0.5);
+		crop_lush = crop_a[crop].rgb;
+		crop_dry = crop_b[crop].rgb;
+		if (q.px > 1.5) { // a pixel is long there: two more along it, so that far fields don't flicker
+			vec2 big = dot(pdx, pdx) > dot(pdy, pdy) ? pdx : pdy;
+			big *= min(1.0, 0.3 * fields.x / max(length(big), 0.01));
+			for (int i = 0; i < 2; i++) {
+				int c2;
+				float e2;
+				vec2 r2;
+				float k2;
+				field_at(p + big * (i == 0 ? 0.33 : -0.33), c2, e2, r2, k2);
+				crop_lush += crop_a[c2].rgb;
+				crop_dry += crop_b[c2].rgb;
+				edge += e2;
+				kind = max(kind, k2);
+			}
+			crop_lush /= 3.0;
+			crop_dry /= 3.0;
+			edge /= 3.0;
+		}
+		in_field *= laid_out < 0.5 && streets < 0.5 ? smoothstep(0.8, 7.0, edge) : 1.0; // no borders there: one tint into the next
+		w[PATCH] *= 1.0 - in_field;
+		w[OPEN] *= 1.0 - in_field;
+		w[crop_role] += in_field;
+		vec4 c = crop_c[crop];
+		stripe = smoothstep(-0.12, 0.12, abs(fract(dot(p, row) / 11.0) - 0.5) - 0.25) - 0.5;
+		if (c.x > 0.0 && laid_out > 0.5) {
+			float x = dot(p, row) + (n3.a - 0.5) * 0.35 * c.x;
+			float v = abs(fract(x / c.x) - 0.5) * 2.0;
+			v = smoothstep(c.z - 0.22, c.z + 0.22, v + (n3.a - 0.5) * 0.5 * near + tuft * 0.6);
+			v = mix(v, 1.0 - c.z, smoothstep(0.22, 0.55, q.px / c.x));
+			rows = mix(1.0, v, c.y);
+			// every so many rows a wider gap, a tractor's lane: seen when the rows no longer are
+			v = abs(fract(x / (c.x * 9.0)) - 0.5) * 2.0;
+			rows *= 1.0 - c.y * 0.55 * smoothstep(0.80, 0.92, v) * (1.0 - smoothstep(0.18, 0.5, q.px / (c.x * 9.0)));
+			rows = mix(1.0, rows, smoothstep(2.0, 3.5, edge));
+		}
+		float soft = max(q.px * 0.6, 0.15);
+		if (laid_out < 0.5) {
+			rows = 1.0;
+			float s = streets * in_field * (1.0 - smoothstep(2.3 - soft, 2.3 + soft, edge)); // a strip of paving round every plot
+			for (int i = 0; i < ROLES; i++) {
+				w[i] *= 1.0 - s;
+			}
+			w[PAVE] += s;
+		} else if (streets > 0.5) {
+			float s = (1.0 - smoothstep(5.2 - soft, 5.2 + soft, edge)) * step(0.5, kind) * in_field;
+			float s2 = (1.0 - smoothstep(8.2 - soft, 8.2 + soft, edge)) * step(0.5, kind) * in_field;
+			for (int i = 0; i < ROLES; i++) {
+				w[i] *= 1.0 - s2;
+			}
+			w[LOT] += s;
+			w[PAVE] += s2 - s;
+			rows = mix(rows, 1.0, s2);
+			crop_role = s2 > 0.5 ? -1 : crop_role;
+		} else {
+			float s = (1.0 - smoothstep(0.35, 0.6 + soft, abs(edge - 1.0) + (n3.a - 0.5) * 0.3)) * step(0.8, kind);
+			s *= 1.0 - smoothstep(0.5, 1.6, q.px) * 0.55;
+			s *= in_field;
+			float grass = (1.0 - smoothstep(2.4, 3.4 + soft, edge + rag)) * in_field * (1.0 - s);
+			for (int i = 0; i < ROLES; i++) {
+				w[i] *= 1.0 - max(s, grass * 0.8);
+			}
+			w[VERGE] += s;
+			w[PATCH] += grass * 0.8;
+			hedge = (1.0 - smoothstep(fields.w - soft, fields.w + soft, edge + rag * 1.5 + (n1.b - 0.5) * 3.0)) * step(0.5, kind) * smoothstep(0.25, 0.6, q.px) * in_field;
+		}
+	}
 	float wood = smoothstep(0.25, 0.70, q.cover.r + rag * 0.5);
 	w[WOODS] = wood;
 	w[OPEN] *= 1.0 - wood;
 	w[PATCH] *= 1.0 - wood;
+	w[VERGE] *= 1.0 - wood;
+	w[LOT] *= 1.0 - wood;
+	w[PAVE] *= 1.0 - wood;
 	float rocky = smoothstep(steep.x * 0.55, steep.x, slope + rag * 0.3) * 0.6;
 	t = smoothstep(0.30, 0.95, max(q.cover.g + rag * 0.9, rocky + rag * 0.5));
 	w[STONES] = t;
 	for (int i = 0; i < STONES; i++) {
 		w[i] *= 1.0 - t;
 	}
+	w[VERGE] *= 1.0 - t;
+	w[LOT] *= 1.0 - t;
+	w[PAVE] *= 1.0 - t;
 	float wet = smoothstep(0.35, 0.60, q.cover.b + rag * 0.25);
 	float worn = 0.5 + 1.3 * q.loose + 3.4 * q.wide;
 	float verge = 1.0 - smoothstep(worn * 0.5, worn * 1.5 + 0.7, q.d + rag * (1.0 + worn * 0.9));
 	t = verge;
-	w[VERGE] = t;
+	w[VERGE] = w[VERGE] * (1.0 - t) + t;
 	for (int i = 0; i < VERGE; i++) {
 		w[i] *= 1.0 - t;
+	}
+	w[LOT] *= 1.0 - t;
+	w[PAVE] *= 1.0 - t;
+	if (q.lot > 0.0) { // asphalt, tilled earth (under crops) or paving
+		for (int i = 0; i < ROLES; i++) {
+			w[i] *= 1.0 - q.lot;
+		}
+		w[q.pave < 0.25 ? LOT : q.pave < 0.75 ? (streets > 0.5 ? OPEN : VERGE) : PAVE] += q.lot; // (in a city: a park's lawn)
 	}
 	w[WET] = wet;
 	for (int i = 0; i < WET; i++) {
 		w[i] *= 1.0 - wet;
 	}
+	w[LOT] *= 1.0 - wet;
+	w[PAVE] *= 1.0 - wet;
 	float broken = (n1.a - 0.5) * 0.35 + (n2.a - 0.5) * 0.45; // no wall is one piece
 	float wall = smoothstep(steep.x, steep.y, slope + rag * 0.35 + broken);
 	t = wall;
 	w[CLIFF] = w[CLIFF] * (1.0 - t) + t;
 	for (int i = 0; i < 7; i++) {
 		w[i] *= i == CLIFF ? 1.0 : 1.0 - t;
+	}
+	w[LOT] *= 1.0 - t;
+	w[PAVE] *= 1.0 - t;
+	float above = q.p.y - tide.x; // m over the sea
+	if (tide.w > 0.0) { // sand (or shingle) at its edge, drifted up; the rest of the land above it
+		t = (1.0 - smoothstep(tide.y * 0.55, tide.y * 1.25, above + rag * tide.y * 0.7)) * (1.0 - smoothstep(0.32, 0.62, slope + rag * 0.25)) * (1.0 - q.lot) * tide.w;
+		for (int i = 0; i < ROLES; i++) {
+			w[i] *= 1.0 - t;
+		}
+		w[CAP] = t;
 	}
 	float white = 0.0; // snow
 	if (snow.w > 0.0) { // from its line up, first in hollows and on the shady side, off the steep rock and where the wind blows
@@ -292,10 +435,14 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 		w[CAP] = t;
 	}
 	t = wood * (1.0 - wall) * (1.0 - wet) * smoothstep(0.35, 0.80, q.px); // far away one sees the crowns
+	t = max(t, hedge * (1.0 - wall) * (1.0 - wet));
 	for (int i = 0; i < 8; i++) {
 		w[i] *= 1.0 - t;
 	}
 	w[CANOPY] = t;
+	w[LOT] *= 1.0 - t;
+	w[PAVE] *= 1.0 - t;
+	float level_ = clamp(w[LOT] + w[PAVE], 0.0, 1.0); // laid flat by people
 
 	// wind ripples, a hand from one to the next, near the camera; further apart long low ones; none where the sand slides
 	vec3 wave = vec3(0.0, 0.0, 1.0);
@@ -320,7 +467,7 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	for (int k = 0; k < 3; k++) {
 		int best = 0;
 		float m = -1.0;
-		for (int i = 0; i < 9; i++) {
+		for (int i = 0; i < ROLES; i++) {
 			if (w[i] > m) {
 				m = w[i];
 				best = i;
@@ -381,9 +528,23 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 				m = clamp(0.5 + (n1.a - 0.5) * 1.6 + (n3.a - 0.5) * 1.6 + (n2.b - 0.5) * 0.8, 0.0, 1.0);
 			}
 		}
-		a *= mix(role_a[r].rgb, role_b[r].rgb, m);
+		if (r == crop_role) {
+			vec3 c = mix(crop_soil, mix(crop_lush, crop_dry, m), rows) * role_i[r];
+			a *= mix(mix(role_a[r].rgb, role_b[r].rgb, m), c, in_field);
+			a *= 1.0 + crop_c[crop].w * in_field * stripe * (1.0 - smoothstep(1.2, 5.0, q.px));
+		} else {
+			a *= mix(role_a[r].rgb, role_b[r].rgb, m);
+		}
 		if (r == CANOPY && snow.x > -1e4) { // snow on the crowns
 			a = mix(a, vec3(0.62, 0.66, 0.72), smoothstep(-0.2, 1.6, (q.p.y - q.line) / snow.y) * (0.10 + 0.42 * smoothstep(0.45, 0.95, d.y)));
+		}
+		if (mown > 0.0 && r == OPEN && q.d < 60.0) { // the mower went along the road, there and back
+			float v = smoothstep(-0.05, 0.05, abs(fract(q.d / 5.6) - 0.5) - 0.25) - 0.5;
+			a *= 1.0 + v * mown * (1.0 - smoothstep(0.6, 1.6, q.px)) * (1.0 - smoothstep(35.0, 60.0, q.d + rag * 20.0));
+		}
+		if (r == CLIFF && drills > 0.0) { // blasted faces: half a bore hole every other metre, dust below
+			float v = abs(fract((abs(q.n.x) > abs(q.n.z) ? q.p.z : q.p.x) / 1.7 + (n1.a - 0.5) * 0.12) - 0.5);
+			a *= 1.0 - drills * (1.0 - smoothstep(0.03, 0.05 + q.px * 0.5, v)) * (1.0 - smoothstep(0.1, 0.4, q.px)) * smoothstep(0.45, 0.6, n2.a * 0.5 + n1.b * 0.5);
 		}
 		float rel = role_c[r].x;
 		if (r <= PATCH || r == CAP || r == VERGE) {
@@ -412,7 +573,7 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 		glass += id[k] == WET ? b * ice : 0.0;
 		side += id[k] == CLIFF ? b : 0.0;
 		float ly = role_b[id[k]].w;
-		shine += b * (ly < 3.5 || (ly > 12.5 && ly < 16.5) ? 0.06 : ly > 4.5 && ly < 5.5 || ly > 8.5 && ly < 10.5 ? 0.18 : 0.35);
+		shine += b * (ly < 3.5 || (ly > 12.5 && ly < 16.5) || ly == 20.0 ? 0.06 : ly > 4.5 && ly < 5.5 || ly > 8.5 && ly < 10.5 ? 0.18 : 0.35);
 	}
 	o.a /= sum;
 	dd /= sum;
@@ -447,8 +608,9 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	// the shape: lumps of a few metres, then the photo's own
 	float soft = 1.0 - smoothstep(0.4, 3.0, q.px);
 	vec2 b = ((n1.rg * 2.0 - 1.0) * 0.42 * soft + (n3.rg * 2.0 - 1.0) * 0.36 * near) * (1.0 - glass) * mix(1.0, 0.16, ripples);
+	b *= 1.0 - 0.92 * level_;
 	b += (n2.rg * 2.0 - 1.0) * smoothstep(0.3, 2.0, q.px) * min(slope + 0.1, 1.0) * 1.1 * (1.0 - ripples); // far slopes: gullies and ribs
-	b += dd.zw * (1.0 - smoothstep(0.1, 0.8, q.px)) * 0.85 * (1.0 - 0.7 * ripples * (1.0 - wet));
+	b += dd.zw * (1.0 - smoothstep(0.1, 0.8, q.px)) * 0.85 * (1.0 - 0.7 * ripples * (1.0 - wet)) * (1.0 - 0.6 * level_);
 	vec3 up = vec3(b.x + wave.x, 0.0, -b.y + wave.y) - vec3(lean.x, 0.0, lean.y) * (1.0 - glass) * mix(1.0, 0.5, white);
 	if (side > 0.01) { // on a rock face the slopes are along it
 		vec3 along = normalize(vec3(-q.n.z, 0.0, q.n.x) + 1e-4);
@@ -459,7 +621,7 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	o.rough = clamp(dd.x, 0.05, 1.0);
 	o.spec = shine;
 	o.ao = q.sky * mix(1.0, 0.75 + 0.5 * dd.y, near);
-	o.a *= mix(1.0, 0.62 + 0.76 * high, bare * smoothstep(0.0, 0.05, tufts));
+	o.a *= mix(1.0, 0.62 + 0.76 * high, bare * smoothstep(0.0, 0.05, tufts) * (1.0 - level_));
 	o.a *= mix(vec3(1.0), 0.90 + 0.14 * vec3(high, high, 0.6 + 0.4 * high), white);
 	// grass and leaves let light through: less contrast than a wall
 	o.a *= mix(0.68 + 0.64 * dd.y, 1.0, max(max(white, glass), ripples * 0.8 * (1.0 - wet)));
@@ -474,6 +636,16 @@ Look ground(Place q, vec2 pdx, vec2 pdy, vec3 cam) {
 	}
 	if (glass > 0.0) {
 		o.spec = mix(o.spec, 0.5, glass);
+	}
+
+	if (tide.w > 0.0 && above < 9.0) { // wet from the last wave, black where spray keeps the rock wet
+		float wave_ = (n1.b - 0.5) * 0.6 + rag * 0.25;
+		float damp = (1.0 - smoothstep(tide.z * 0.35, tide.z, above + wave_ * tide.z)) * (1.0 - side) * tide.w;
+		float black = (1.0 - smoothstep(1.2, 5.5, above + (n1.a - 0.5) * 4.0)) * side * tide.w;
+		o.a *= mix(1.0, 0.46, damp) * mix(vec3(1.0), vec3(0.34, 0.35, 0.33), black);
+		o.rough = mix(mix(o.rough, 0.34, damp * smoothstep(tide.z * 0.8, 0.0, above)), 0.45, black * 0.7);
+		o.spec = mix(o.spec, 0.4, max(damp, black * 0.8));
+		o.n = normalize(mix(o.n, q.n, damp * 0.6));
 	}
 
 	// wet: dark and smooth; water stands where it is level

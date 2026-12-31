@@ -7,6 +7,8 @@ uniform sampler2D beside : filter_linear, repeat_disable;   // R loose road, G c
 uniform sampler2D shape : filter_linear, repeat_disable;    // R sky, G flow, B crest
 uniform sampler2D line : filter_linear, repeat_disable;     // m: the snow line
 uniform sampler2D cover : filter_linear, repeat_disable;    // R woods, G stones, B wet, A open
+uniform sampler2D lots : filter_linear, repeat_disable;     // (v8.3) R m into a lot (128 + 8 a m), G paving
+uniform float has_lots = 0.0;
 uniform vec4 grid = vec4(0.0, 0.0, 4.0, 0.0); // x0, z0, step
 uniform vec2 grid_n = vec2(2.0);
 
@@ -55,5 +57,13 @@ Place here(vec3 wp, vec3 n, float d, float px) {
 	q.crest = sh.b;
 	q.line = snow.x < -1e4 ? snow.x : texture(line, (at / 8.0 + 0.5) / vec2(textureSize(line, 0))).r;
 	q.cover = texture(cover, uv);
+	q.lot = 0.0;
+	q.pave = 0.0;
+	if (has_lots > 0.0) {
+		vec2 l = texture(lots, uv).rg;
+		float soft = 0.12 + px * 0.6;
+		q.lot = smoothstep(-soft, soft, (l.r * 255.0 - 128.0) / 8.0 + (texture(noise_tex, p / 5.0).a - 0.5) * 0.35);
+		q.pave = l.g;
+	}
 	return q;
 }

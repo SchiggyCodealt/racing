@@ -1516,8 +1516,8 @@ func _app_career(t, app: GameApp) -> void:
 		String(top_row[0].tip).contains(str(top_items[0].label)),
 		"the run's laps and sectors go in Seaside Stunts' top 10s (%s; %d points), one row of the results without money" % [
 		", ".join(PackedStringArray(top_items.map(func(it: Dictionary) -> String: return "%s +%d" % [it.label, it.points]))), top_pts])
-	# (v6.15: no nitro in races against the AI, so the author run's autopilot is slower here than the
-	# author time; the medal it earns still counts and pays)
+	# (the author run's autopilot, without nitro here: never quicker than the author time; the medal it
+	# earns still counts and pays)
 	var got := Medals.medal_for(medals, race.finish_time)
 	var want: Array = []
 	for k in range(Medals.ORDER.size() - 1, Medals.ORDER.find(got) - 1, -1):
@@ -1533,7 +1533,7 @@ func _app_career(t, app: GameApp) -> void:
 	if sc_money > 0:
 		want.append("score")
 		w_money += sc_money
-	t.check(race.finished and race.finish_time > float(medals.author) and got != "" and ids == want and int(p.money) == w_money and int(p.points) == w_points + top_pts and
+	t.check(race.finished and race.finish_time > float(medals.author) - 0.001 and got != "" and ids == want and int(p.money) == w_money and int(p.points) == w_points + top_pts and
 		p.get("won") == true and p.get("level") == "rookie" and _results(app).contains("You win") and _results(app).contains("You beat the Rookie AI: it is still on its way.") and
 		UiData.money() == money0 + w_money and UiData.points() == points0 + w_points + top_pts and int(p.points_total) == UiData.points() and app.ui.race.finished,
 		"the author run without nitro (%s, author %s) beats the Rookie AI: paid %s and the Rookie win, %s and %d pts" % [

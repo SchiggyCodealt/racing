@@ -1,6 +1,6 @@
 // sky_night.gdshader (v8.2)
 // ------------------------------------------------------------------
-// The night sky of northern-lights (themes.gd "arctic".real.sky.night, world/real/air.gd): a photographed moonlit sky
+// The night sky of northern-lights and, without them, of night-highway (themes.gd "arctic" and "city", real.night; world/real/air.gd): a photographed moonlit sky
 // (sky_real.gdshaderinc) with the moon, stars as sharp points and the northern lights: curtains of light 100 to 250 km up,
 // crossing the sky from east to west, that fold and drift slowly.
 //
@@ -15,6 +15,7 @@ global uniform vec4 real_wind;
 uniform float moon = 9.0;          // brightness of the moon's face
 uniform float glow = 0.5;          // the bright air round it
 uniform float stars = 1.0;
+uniform float cleared = 0.35;      // the light left in the picture round the moon (its own moon gave its neighbourhood away); 1: it has none
 uniform float aurora = 1.0;
 uniform vec3 aurora_low = vec3(0.10, 1.0, 0.42);
 uniform vec3 aurora_high = vec3(0.42, 0.16, 0.85);
@@ -102,18 +103,17 @@ void sky() {
 	vec3 col = textureLod(sky_map, sky_uv(d), AT_CUBEMAP_PASS ? 4.0 : 1.0).rgb * tint;
 	float hz = haze_amount * exp(-h / max(haze_height, 0.001));
 	vec3 halo = sun_color * (pow(sd, 5.0) * 0.5 + pow(sd, 60.0) * 1.3 + pow(sd, 700.0) * 4.0 + pow(sd, 9000.0) * 14.0) * glow;
-	// (the picture's own moon gave its neighbourhood away)
-	col *= mix(1.0, 0.35, smoothstep(0.80, 0.97, sd));
+	col *= mix(1.0, cleared, smoothstep(0.80, 0.97, sd));
 	if (AT_CUBEMAP_PASS) {
 		col = mix(col, haze_col(d), clamp(hz, 0.0, 1.0)) + halo;
 		col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), neutral) * energy;
-		col += northern_lights(d, 9) * aurora;
+		if (aurora > 0.0) col += northern_lights(d, 9) * aurora;
 		col = mix(col, ground, smoothstep(0.01, -0.09, d.y));
 	} else {
 		float px = max(length(dFdx(d)), length(dFdy(d)));
 		vec3 st = star_field(d, 46.0, 0.13, px, 1.0) + star_field(d.zxy, 130.0, 0.07, px, 0.3);
 		col = (col + halo) * energy + st * stars * smoothstep(0.02, 0.3, h);
-		col += northern_lights(d, 32) * aurora;
+		if (aurora > 0.0) col += northern_lights(d, 32) * aurora;
 		vec3 air = haze_col(d) * energy;
 		col = mix(col, air, clamp(hz, 0.0, 1.0) * (1.0 - 0.5 * smoothstep(0.0, 0.12, h)));
 		col = mix(col, air, smoothstep(0.0, -0.02, d.y));

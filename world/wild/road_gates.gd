@@ -29,32 +29,14 @@ static func build(node: Node3D, root: Node3D, k: RoadLook, things: Things) -> vo
 	node.cp_materials.resize(t.cp_samples.size())
 	var made := []
 	for q in t.cp_samples.size():
-		var m: StandardMaterial3D = node._strip_material(TrackMesh.GATE_STATE["next"])
-		m.emission_texture = _panel()
-		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		m.albedo_texture = _panel()
-		m.roughness = 0.4
-		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
+		var m := light_material(node)
 		node.cp_materials[q] = m
 		var i := t.cp_samples[q]
 		for side: float in [1.0, -1.0]:
 			var x := stand(k, i, side, 1.5, 0.22)
 			x.basis = x.basis.scaled(Vector3.ONE * 1.12)
 			var h := b.add("cp_stand", x, Color.WHITE, k.snow[i], 0.3)
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			# (its arrows point at the road)
-			for q2: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-				st.set_normal(Vector3.BACK)
-				st.set_uv(Vector2(q2.x if side > 0.0 else 1.0 - q2.x, q2.y))
-				st.add_vertex(Vector3((q2.x - 0.5) * 1.06, 2.35 + (0.5 - q2.y) * 1.26, 0.03))
-			var mi := MeshInstance3D.new()
-			mi.name = "checkpoint-light-%d-%s" % [q, "l" if side > 0.0 else "r"]
-			mi.mesh = st.commit()
-			mi.material_override = m
-			mi.transform = x
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(mi)
+			var mi := light(root, x, m, q, side)
 			made.append([x.origin, [[b, h]], mi])
 			# a feather flag before it, so it is seen from afar by day
 			var y := stand(k, t.wrap(i - 3), side, 2.6, -0.5 * side)
@@ -66,25 +48,61 @@ static func build(node: Node3D, root: Node3D, k: RoadLook, things: Things) -> vo
 			things.nodes(id, [q[2]])
 
 
-static var _panel_tex: ImageTexture = null
+## The lit face of a checkpoint's stand (cp_stand of the kit) that stands at x, its arrows pointing at the road.
+static func light(root: Node3D, x: Transform3D, m: Material, q: int, side: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q2: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		st.set_normal(Vector3.BACK)
+		st.set_uv(Vector2(q2.x if side > 0.0 else 1.0 - q2.x, q2.y))
+		st.add_vertex(Vector3((q2.x - 0.5) * 1.08, 2.35 + (0.5 - q2.y) * 1.28, 0.03))
+	var mi := MeshInstance3D.new()
+	mi.name = "checkpoint-light-%d-%s" % [q, "l" if side > 0.0 else "r"]
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.transform = x
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return mi
 
 
-## The light of a checkpoint: lamps in rows, two dark arrows pointing right.
-static func _panel() -> ImageTexture:
-	if _panel_tex == null:
-		var im := Image.create(96, 112, false, Image.FORMAT_RGB8)
-		for y in 112:
-			for x in 96:
-				var d := Vector2(fposmod(x + 0.5, 4.0) - 2.0, fposmod(y + 0.5, 4.0) - 2.0).length()
-				var v := clampf((2.1 - d) / 0.9, 0.0, 1.0) * 0.55 + 0.45
+## What the game colours: a black panel of LEDs, those of two arrows alight.
+static func light_material(node: Node3D) -> StandardMaterial3D:
+	var m: StandardMaterial3D = node._strip_material(TrackMesh.GATE_STATE["next"])
+	m.emission_texture = _panel(true)
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.albedo_texture = _panel(false)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.4
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
+	return m
+
+
+static var _panel_tex := {}
+
+
+## A checkpoint's panel: 22 x 26 LEDs, two arrows pointing right. lit: what shines (the strip's glow is made for thin strips: toned down here,
+## or the arrows burn out to one white patch); else the face by daylight, black with the dots of the lamps in it.
+static func _panel(lit: bool) -> ImageTexture:
+	if not _panel_tex.has(lit):
+		var im := Image.create(22 * 8, 26 * 8, false, Image.FORMAT_RGB8)
+		for y in 26 * 8:
+			for x in 22 * 8:
+				var d := Vector2(fposmod(x + 0.5, 8.0) - 4.0, fposmod(y + 0.5, 8.0) - 4.0).length()
+				var dot := clampf(4.1 - d, 0.0, 1.0)
 				# (how far along the row the arrow is that ends here)
-				var a := x + absf(y - 55.5) * 0.62
-				if absf(y - 55.5) < 38.0 and ((a > 44.0 and a < 58.0) or (a > 70.0 and a < 84.0)):
-					v = 0.05
+				var off := absf(floorf(y / 8.0) - 12.5)
+				var a := floorf(x / 8.0) + off * 0.68
+				var on := off < 12.0 and ((a > 7.4 and a < 13.0) or (a > 15.9 and a < 21.5))
+				var v := 0.0
+				if lit:
+					v = lerpf(0.13, 0.64, dot) if on else 0.03 * dot
+				else:
+					v = lerpf(0.10, 0.55 if on else 0.22, dot)
 				im.set_pixel(x, y, Color(v, v, v))
 		im.generate_mipmaps()
-		_panel_tex = ImageTexture.create_from_image(im)
-	return _panel_tex
+		_panel_tex[lit] = ImageTexture.create_from_image(im)
+	return _panel_tex[lit]
 
 
 ## The frame of something that stands e m beyond the road's edge (behind the barrier, if one is there) and faces the cars that

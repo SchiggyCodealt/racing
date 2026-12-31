@@ -1,7 +1,8 @@
 # Sky and light of the realistic tracks
 
 All from [Poly Haven](https://polyhaven.com) ("Pure Sky" editions), CC0. Changed by `tools/real/sky/make_sky.py`: the upper half only,
-the sun taken out, brightness set to 1 on level ground; the eleven of v8.2 also with the sun's height moved a little, rows closer at the horizon, smaller.
+the sun taken out, brightness set to 1 on level ground; those since v8.2 also with the sun's height moved a little, rows closer at the horizon, smaller;
+`city` also without its stars and with the glow of a town laid over its horizon.
 
 | File | From | Author | Size |
 |---|---|---|---|
@@ -17,6 +18,14 @@ the sun taken out, brightness set to 1 on level ground; the eleven of v8.2 also 
 | `sky/dunes.hdr` (dune-sea) | [Hilly Terrain 01](https://polyhaven.com/a/hilly_terrain_01_puresky) | Jarod Guest and Sergej Majboroda | 2560 x 512 |
 | `sky/frozen.hdr` (frozen-lake) | [Snow Field](https://polyhaven.com/a/snow_field_puresky) | Jarod Guest and Sergej Majboroda | 2048 x 512 |
 | `sky/jungle.hdr` (monsoon-trail) | [Overcast Soil](https://polyhaven.com/a/overcast_soil_puresky) | Jarod Guest and Sergej Majboroda | 2560 x 512 |
+| `sky/farmland.hdr` (rookie-oval) | [Rustig Koppie](https://polyhaven.com/a/rustig_koppie_puresky) | Greg Zaal and Jarod Guest | 1536 x 384 |
+| `sky/vineyards.hdr` (grand-marathon) | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal and Jarod Guest | 2048 x 512 |
+| `sky/speedway.hdr` (banked-speedway) | [Belfast Sunset](https://polyhaven.com/a/belfast_sunset_puresky) | Dimitrios Savva, Greg Zaal and Jarod Guest | 1536 x 384 |
+| `sky/quarry.hdr` (technical-trial) | [Qwantani Noon](https://polyhaven.com/a/qwantani_noon_puresky) | Greg Zaal and Jarod Guest | 1024 x 256 |
+| `sky/bay.hdr` (coastal-gp) | [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06_puresky) | Greg Zaal and Jarod Guest | 2048 x 512 |
+| `sky/cliffs.hdr` (lighthouse-bay) | [Table Mountain 1](https://polyhaven.com/a/table_mountain_1_puresky) | Greg Zaal and Jarod Guest | 2048 x 512 |
+| `sky/beach.hdr` (seaside-stunts) | [Kloppenheim 05](https://polyhaven.com/a/kloppenheim_05_puresky) | Greg Zaal and Jarod Guest | 2048 x 512 |
+| `sky/city.hdr` (night-highway) | [Kloppenheim 02](https://polyhaven.com/a/kloppenheim_02_puresky) | Greg Zaal and Jarod Guest | 1024 x 256 |
 
 Made by `tools/real/sky/make_air.py` from noise, no pictures: `sky/air_noise.png` (mist, cloud shadows, blowing sand, aurora) and
 `sky/puffs.png` (dust, computed as small clouds with the light that passes through them from three sides).

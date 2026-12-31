@@ -56,7 +56,7 @@ func _load(sid: String, p_track: BuiltTrack) -> void:
 	step = g.step
 	nx = int(g.nx)
 	nz = int(g.nz)
-	h = p_track.land.h if p_track.land != null else FileAccess.get_file_as_bytes(path("ground.bin")).to_float32_array()
+	h = p_track.land.h if p_track.land != null else Land.read_heights(path("ground.bin"))
 	kind = Land.kind(sid)
 	if FileAccess.file_exists(path("site.json")):
 		info = json("site")

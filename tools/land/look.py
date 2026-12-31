@@ -10,8 +10,12 @@ nx, nz (uint32), then zlib-packed, one after the other (world/wild/land.gd makes
   tiles  float32x2 lowest and highest ground in every tile of 64 m (16 grid steps), rows along x
   line   float16   every 8th grid point ((nx + 7) / 8 a row): m, the snow line there (only for the biomes with one, else 1e4)
   far    float32   the snow line of the land beyond the grid
+(v8.3) land_lots.bin, only for the places in LOTS: nx, nz (uint32), then zlib: uint8x2 every grid point: m into a lot (128 + 8 a metre, < 128
+outside), 255 = paved, 128 = tilled earth (where plants.py left .land/<id>.crops.npy: true at the grid points under vines and
+other crops), 0 = asphalt.
 Then far.py: the land beyond the grid (land_far.bin), and rocks.py: rock faces on the steep parts (land_rocks.bin).
 """
+import os
 import struct
 import zlib
 
@@ -115,6 +119,65 @@ def snow_line(road, g, d):
     return ndimage.gaussian_filter(out, 3)[k, k], base + lift
 
 
+# the ground round the buildings of the walled tracks' places: spot: (half length, half depth as shares of its radius, 1 = paving 0 = asphalt)
+LOTS = {
+    "farmland": {"start": (0.95, 0.62, 0), "mark:clubhouse": (0.80, 0.55, 0)},
+    "speedway": {"start": (1.0, 0.7, 0), "mark:grandstand": (1.0, 0.8, 1), "mark:tower": (0.9, 0.9, 0), "mark:infield": (0.85, 0.34, 0)},
+    "vineyards": {"start": (0.7, 0.45, 0), "mark:winery": (0.7, 0.6, 1), "mark:castle": (0.5, 0.5, 1)},
+    "quarry": {"start": (0.8, 0.5, 0)},
+    "bay": {"start": (1.0, 0.8, 0), "mark:harbour": (1.0, 0.8, 1), "mark:church": (0.95, 0.9, 1), "mark:hotel": (0.95, 0.8, 1), "mark:stand": (1.0, 0.8, 0), "village": (0.75, 0.7, 1)},
+    "cliffs": {"start": (0.8, 0.55, 0), "mark:lighthouse": (0.6, 0.6, 1), "mark:harbour": (0.9, 0.7, 1)},
+    "beach": {"start": (1.0, 0.75, 0), "mark:funfair": (0.95, 0.9, 1), "mark:huts": (0.8, 0.35, 1), "mark:pier": (0.6, 0.6, 1)},
+    "city": {"start": (1.0, 0.8, 0), "mark:station": (1.0, 0.9, 1), "mark:towers": (1.0, 0.9, 1)},
+}
+
+
+def lots(tid, g, road, biome):
+    path = lib.site(tid, "land_lots.bin")
+    if biome not in LOTS:
+        if os.path.exists(path):
+            os.remove(path)
+        return ""
+    x, z = g.mesh()
+    m, pave = np.full(x.shape, -16.0), np.zeros(x.shape, np.uint8)
+    tilled = lib.work(tid, "crops.npy")
+    if os.path.exists(tilled):
+        c = np.load(tilled)
+        if c.shape == m.shape and c.any():
+            c = c > 0.5
+            m = np.clip((ndimage.distance_transform_edt(c) - ndimage.distance_transform_edt(~c)) * g.step - np.where(c, g.step / 2, -g.step / 2), -16, 15)
+            pave[ndimage.binary_dilation(c, iterations=2)] = 128
+    town = lib.work(tid, "paved.npy")
+    if os.path.exists(town):                                # the ground between a town's houses (town.py): paving, asphalt, lawns (in a city: 128)
+        c = np.load(town)
+        if c.shape == m.shape and c.any():
+            on = c > 0
+            q = np.clip((ndimage.distance_transform_edt(on) - ndimage.distance_transform_edt(~on)) * g.step, -16, 15)
+            near = ndimage.distance_transform_edt(c == 0, return_distances=False, return_indices=True)
+            kind = np.array([255, 255, 0, 128], np.uint8)[c[near[0], near[1]]]
+            pave = np.where(q > m, kind, pave).astype(np.uint8)
+            m = np.maximum(m, q)
+    for s in lib.read(lib.site(tid, "spots.json"), []):
+        q = LOTS[biome].get(s["kind"])
+        if q is None:
+            continue
+        ax, az = np.sin(s["yaw"]), np.cos(s["yaw"])  # towards the road
+        u, v = x - s["x"], z - s["z"]
+        l, w = s.get("long", (s["r"] * q[0], s["r"] * q[1]))  # (walled.py: half length along the road, half depth)
+        a, b = np.abs(u * az - v * ax) - l, np.abs(u * ax + v * az) - w
+        c = 3.0  # round corners
+        d = -(np.hypot(np.maximum(a + c, 0), np.maximum(b + c, 0)) + np.minimum(np.maximum(a + c, b + c), 0) - c)
+        if q[2]:
+            pave[d > np.maximum(m, -8)] = 255
+        else:
+            pave[d > np.maximum(m, -8)] = 0
+        m = np.maximum(m, d)
+    blob = np.stack([np.round(np.clip(128 + 8 * m, 0, 255)).astype("u1"), pave], -1).tobytes()
+    with open(path, "wb") as f:
+        f.write(struct.pack("<II", g.nx, g.nz) + zlib.compress(blob, 9))
+    return ", lots %d KB" % (os.path.getsize(path) // 1024)
+
+
 def build(tid):
     road = lib.Road(tid)
     g = lib.Ground.load(tid)
@@ -137,7 +200,8 @@ def build(tid):
     pack = zlib.compress(blob, 9)
     with open(lib.site(tid, "land_look.bin"), "wb") as f:
         f.write(struct.pack("<II", g.nx, g.nz) + pack)
-    return "%d KB" % (len(pack) // 1024)
+    more = lots(tid, g, road, lib.read(lib.site(tid, "site.json")).get("biome", "alpine"))
+    return "%d KB" % (len(pack) // 1024) + more
 
 
 if __name__ == "__main__":

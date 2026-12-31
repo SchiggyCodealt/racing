@@ -1,5 +1,5 @@
 """wild_far.py (v8.2): the pictures of the wild plants that stand in for them far away (world/wild/plants_far.gdshader).
-  /opt/bpyenv/bin/python tools/real/plants/wild_far.py [preview=/tmp/x.jpg]      (after wild_leaves.py and wild_trees.py)
+  /opt/bpyenv/bin/python tools/real/plants/wild_far.py [id ...: only these, the others stay as they are] [preview=/tmp/x.jpg]   (after wild_leaves.py and wild_trees.py)
 -> assets/real/models/plants/wild/far_albedo.png (colour, A = cut-out), far_normal.png (half as large: x, y of the normal seen from the
 camera, B = shade, A = 1 leaf / 0 bark) and far.json {id: [{i, w, h} or null, ...]}: i the model's number, w and h the picture's size in metres.
 Four sides of each model, 45 degrees apart (the other four are their mirror images), CELL px each, ACROSS in a row."""
@@ -16,7 +16,7 @@ from shoot import Part, fill, frame, lin, nz, shoot, srgb  # noqa: E402
 from wild_leaves import LAYERS  # noqa: E402
 
 CELL, ACROSS, OUT = (96, 192), 20, "assets/real/models/plants/wild"
-NONE = {"patch", "ball", "scan"}
+NONE = {"patch", "ball", "scan", "row", "tile"}
 _tex = {}
 
 
@@ -66,12 +66,23 @@ def job(a):
 if __name__ == "__main__":
     info = json.load(open("/tmp/plants/mesh/meshes.json"))
     jobs = [(k, v) for k in info for v in range(len(info[k])) if info[k][0]["kind"] not in NONE and info[k][v]["h"] > 1.0 and k not in ("taro", "bracken", "branch")]
-    down = -(-len(jobs) * 4 // ACROSS)
+    only = [a for a in sys.argv[1:] if "=" not in a]
+    old = json.load(open(OUT + "/far.json")) if only else dict(of={})
+    first = 0
+    if only:
+        first = 1 + max(p["i"] for k, v in old["of"].items() for p in v if p is not None and k not in only)
+        jobs = [j for j in jobs if j[0] in only]
+    down = -(-(first + len(jobs)) * 4 // ACROSS)
     A, N = np.zeros((down * CELL[1], ACROSS * CELL[0], 4), np.float32), np.zeros((down * CELL[1] // 2, ACROSS * CELL[0] // 2, 4), np.float32)
     N[..., :2] = .5
-    far = {k: [None] * len(info[k]) for k in info}
+    if only:
+        for nm, d, q in (("albedo", A, 1), ("normal", N, 2)):
+            x = np.asarray(Image.open(f"{OUT}/far_{nm}.png").convert("RGBA")).astype(np.float32) / 255
+            n = min(-(-first * 4 // ACROSS) * CELL[1] // q, len(x))
+            d[:n] = x[:n]
+    far = {k: old["of"][k] if only and k not in only and k in old["of"] else [None] * len(info[k]) for k in info}
     with Pool(3) as p:
-        for i, (k, v, f, out) in enumerate(p.imap(job, jobs)):
+        for i, (k, v, f, out) in enumerate(p.imap(job, jobs), first):
             far[k][v] = dict(i=i, **f)
             for s, (a, n) in enumerate(out):
                 y, x = (i * 4 + s) // ACROSS, (i * 4 + s) % ACROSS

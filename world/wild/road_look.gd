@@ -13,10 +13,13 @@
 ##   k.edge(i, side, e) -> Vector3  a point on the ground e m outside the road's edge, on the verge as it is drawn
 ##   k.foot(x, z) -> float          the ground at (x, z) as it is drawn (road, verge or land): what stands there stands on this
 ##   k.place                        PLACES entry: colours, paint, barriers, signs
+## (v8.3) The walled tracks (k.walled: barriers at both edges all the way) are drawn by road_race.gd and what it calls, from their
+## rows in WALLED and k.plan (road_plan.gd: kerbs, kinds of barrier, bridges, the tunnel, lamps ...).
 extends RefCounted
 
 const Self = preload("res://world/wild/road_look.gd")
 const TrackCtx = preload("res://world/track_ctx.gd")
+const Plan = preload("res://world/wild/road_plan.gd")
 const VNoise = preload("res://world/noise.gd")
 const Biomes = preload("res://world/wild/land_biomes.gd")
 const KINDS := {"shoulder": 1, "dirt": 0, "gravel": 1, "sand": 2, "snow": 3, "ice": 4, "mud": 5}
@@ -56,9 +59,60 @@ const PLACES := {
 		"barriers": ["rail_rust", "blocks"], "ends": "tyre_stack", "poles": "post", "rust": 0.65, "dirty": 1.0},
 }
 
+## The tracks with walls. tone, paint, dirt, gravel, rust, dirty, yellow as above; and
+##   dust [colour, how much 0..1] on the asphalt; rubber: how black the racing line, groove: how wide; aged; joints: m between joints across; lanes: m, a
+##   motorway's lanes; wet: 0..1 after rain; stone: of its cobbles; cobbles: true = in its towns, or the kinds of spot they lie round
+##   centre, edge: painted lines as above; kerbs: two colours; apron: m of it beside the road; band [m, colour]: painted inner edge
+##   street: "all" or the spots round which the road is a street (crossings, covers); zebra: false = none
+##   walls: road_plan.gd _wall(); club: the tints of painted steel and blocks, belts: of the tyre walls
+##   lamps {piece, every (m), side, out (m from the edge), high, reach (of the arm), power, color, cone, light: energy of the real ones}
+##   tunnel, gallery: m, how long; flyovers, footbridges: how many; bridge: "stone" or "steel"; row: its name on wr_names
+##   lamp_glow, board_glow: how bright lamps and lit boards look (against the place's daylight)
+##   boards: hoardings a km; brands: rows of tr_banners it uses; banner: share of the walls under printed cloth
+const WALLED := {
+	"farmland": {"dirt": "#6f5f49", "gravel": "#847c6c", "tone": "#525355", "paint": "#dcdcd6", "dust": ["#6d6350", 0.08], "rubber": 1.9, "groove": 6.0, "aged": 0.45,
+		"centre": [0.0, 12.0, 0.0, 0.0], "edge": [0.45, 0.06], "kerbs": ["#1d6b3a", "#e6e5df"], "apron": 1.0, "dirty": 0.6, "rust": 0.10,
+		"walls": {"base": ["club", "club", "armco", "club"], "outside": "tyres", "sharp": 130.0, "start": "club", "fence": ["start", "tyres"]}, "club": ["#1c5b33", "#dedfda"], "belts": ["#1c5b33", "#dedfda"],
+		"footbridges": 1, "row": 0, "boards": 7.0, "banner": 0.22, "gantry": "#1c5b33"},
+	"speedway": {"dirt": "#6b6455", "gravel": "#7d7a70", "tone": "#47484b", "paint": "#e4e4de", "dust": ["#5b564c", 0.06], "rubber": 1.2, "groove": 13.0, "aged": 0.25, "joints": 0.0,
+		"centre": [0.0, 12.0, 0.0, 0.0], "edge": [0.35, 0.05], "band": [2.7, "#7d93a8"], "apron": 1.0, "dirty": 0.35,
+		"walls": {"base": ["white"], "fence": ["outer", "start"]}, "club": ["#27457c", "#e8e8e6"], "belts": ["#b02020", "#dedfda"],
+		"lamps": {"piece": "flood", "every": 118.0, "side": "outside", "out": 6.5, "high": 25.0, "reach": 0.4, "power": 3800.0, "color": "#f1f4ff", "cone": 0.0, "light": 420.0, "range": 95.0},
+		"row": 1, "boards": 9.0, "banner": 0.34, "flags": true, "gantry": "#22252b", "lamp_glow": 14.0, "board_glow": 0.35},
+	"quarry": {"dirt": "#a08a66", "gravel": "#a2947a", "tone": "#6e6a62", "paint": "#cfcab8", "dust": ["#b39c74", 0.42], "rubber": 0.75, "aged": 0.75,
+		"centre": [0.0, 12.0, 0.0, 0.0], "edge": [0.40, 0.055], "kerbs": ["#c9582a", "#ded8c8"], "apron": 1.0, "dirty": 1.0, "rust": 0.30, "yellow": true,
+		"walls": {"base": ["lego", "armco", "lego", "lego_high"], "outside": "tyres", "water": "armco", "start": "lego", "fence": ["lego_high"]}, "club": ["#c99a1c", "#1d1d1f"], "belts": ["#c9582a", "#d8d3c6"],
+		"footbridges": 1, "bridge": "steel", "row": 2, "boards": 4.0, "banner": 0.12, "gantry": "#c9582a"},
+	"vineyards": {"dirt": "#8a7050", "gravel": "#9a8a6e", "tone": "#6b6862", "paint": "#d8d6cc", "dust": ["#a08c6a", 0.17], "rubber": 0.55, "aged": 0.60, "stone": "#8f8371", "cobbles": true,
+		"centre": [3.0, 12.0, 0.055, 0.0], "edge": [0.40, 0.055], "apron": 0.9, "dirty": 0.8, "rust": 0.25, "street": [],
+		"walls": {"base": ["wood", "stone", "rail", "wood", "stone"], "outside": "bales", "town": "parapet", "water": "rail", "bridge": "stone", "start": "wood", "fence": []}, "club": ["#5c1730", "#e6dfc8"], "belts": ["#5c1730", "#e6dfc8"],
+		"bridge": "stone", "row": 3, "boards": 1.6, "banner": 0.10, "gantry": "#5c1730"},
+	"bay": {"dirt": "#8d8068", "gravel": "#a09a8c", "tone": "#54565a", "paint": "#e0ded6", "dust": ["#8a8272", 0.08], "rubber": 1.35, "aged": 0.45, "stone": "#92887a", "cobbles": ["mark:church"],
+		"centre": [3.0, 9.0, 0.06, 0.0], "edge": [0.42, 0.06], "kerbs": ["#1f5fa8", "#e8e6df"], "apron": 2.2, "dirty": 0.5, "street": "all",
+		"walls": {"base": ["concrete", "armco", "concrete"], "outside": "tecpro", "water": "sea", "bridge": "concrete", "start": "concrete", "fence": ["concrete", "tecpro"]}, "club": ["#2a6db0", "#dedfda"], "belts": ["#1f5fa8", "#e8e6df"],
+		"lamps": {"piece": "prom", "every": 30.0, "side": "inland", "out": 1.5, "high": 4.3, "reach": 0.0, "power": 26.0, "color": "#ffd9a0", "cone": 0.0, "light": 6.0, "range": 16.0},
+		"gallery": 88.0, "footbridges": 1, "bridge": "stone", "row": 4, "boards": 6.0, "banner": 0.40, "gantry": "#17408c", "lamp_glow": 5.0, "board_glow": 0.12},
+	"cliffs": {"dirt": "#6f6450", "gravel": "#8a8576", "tone": "#484b4e", "paint": "#e4e3da", "dust": ["#8a8068", 0.15], "rubber": 1.15, "groove": 7.0, "aged": 0.72, "stone": "#77756f", "cobbles": true,
+		"centre": [3.0, 9.0, 0.075, 0.0], "edge": [0.40, 0.07], "kerbs": ["#b02020", "#e6e5df"], "apron": 0.9, "dirty": 0.6, "rust": 0.35, "street": ["mark:harbour"],
+		"walls": {"base": ["stone", "rail_posts", "stone"], "outside": "bales", "town": "parapet", "water": "rail_posts", "bridge": "parapet", "start": "rail_posts", "fence": []}, "club": ["#b02020", "#eeeeea"], "belts": ["#b02020", "#eeeeea"],
+		"bridge": "stone", "row": 6, "boards": 1.6, "banner": 0.10, "gantry": "#e8e8e4"},
+	"beach": {"dirt": "#c0a67c", "gravel": "#b8a98a", "sand": "#d3b98c", "tone": "#6a6966", "paint": "#e6e2d4", "dust": ["#cbb184", 0.26], "rubber": 0.75, "aged": 0.35,
+		"centre": [3.0, 9.0, 0.06, 0.0], "edge": [0.40, 0.06], "kerbs": ["#d5a51c", "#1f5fa8"], "apron": 2.0, "dirty": 0.45, "street": "all", "yellow": true,
+		"walls": {"base": ["rw"], "outside": "tyres", "ramp": "ramp", "bridge": "concrete", "fence": []}, "club": ["#c01c1c", "#eeeeea"], "belts": ["#d5a51c", "#1f5fa8"],
+		"footbridges": 1, "row": 7, "boards": 6.0, "banner": 0.30, "gantry": "#e2b21e", "show": true, "lamp_glow": 2.2},
+	"city": {"dirt": "#5b5a57", "gravel": "#6b6a68", "tone": "#44464a", "paint": "#e8e8e2", "dust": ["#55534e", 0.05], "rubber": 0.55, "aged": 0.40, "joints": 12.0, "lanes": 3.6, "wet": 0.78,
+		"centre": [0.0, 18.0, 0.0, 0.0], "edge": [0.40, 0.09], "apron": 2.2, "dirty": 0.6, "street": "all", "zebra": false,
+		"walls": {"base": ["step", "step_noise", "step", "step_noise_b", "step"], "outside": "step", "bridge": "step", "fence": []}, "club": ["#1f5fa8", "#dedfda"], "belts": ["#c01c1c", "#dedfda"],
+		"lamps": {"piece": "mast", "every": 34.0, "side": "turns", "out": 1.25, "high": 9.75, "reach": 2.7, "power": 520.0, "color": "#ffdcae", "cone": 1.0, "light": 160.0, "range": 27.0},
+		"tunnel": 300.0, "flyovers": 2, "footbridges": 1, "bridge": "steel", "row": 5, "boards": 5.0, "banner": 0.0, "gantry": "#5b6068", "gantries": 4, "lamp_glow": 16.0, "board_glow": 0.55},
+}
+
 static var _cache := {}
 static var _lock := Mutex.new()
 
+## barriers at both edges all the way; what lies where on such a track
+var walled := false
+var plan: Plan
 var c: TrackCtx
 var site: Site
 var t: BuiltTrack
@@ -105,13 +159,16 @@ func _make(p_site: Site, p_c: TrackCtx) -> void:
 	c = p_c
 	t = c.track
 	n = t.count
-	place = PLACES.get(t.theme, PLACES.alpine)
+	walled = not t.open_edges
+	place = WALLED.get(t.theme, WALLED.farmland) if walled else PLACES.get(t.theme, PLACES.alpine)
 	sl = maxf(1.0, roundf(n * t.seg_len / 240.0)) * 240.0 / n if t.closed else t.seg_len
 	slots = Surfaces.slots(t)
 	_shares()
 	_line()
 	_ridges()
 	_verge()
+	if walled:
+		plan = Plan.new(self)
 
 
 ## The surface in slot k (0, 1): its name, "" when the track has none.
@@ -254,6 +311,11 @@ func _ridges() -> void:
 		for q in len + 1:
 			kick[t.wrap(int(k.foot) + q)] = 1.0
 	kick = smooth(kick, 2)
+	if walled:
+		ridge_l.resize(n)
+		ridge_r.resize(n)
+		cones = Cones.new(t)
+		return
 	var r1: float = RIDGE.get(ground(0), 0.0)
 	var r2: float = RIDGE.get(ground(1), 0.0)
 	ridge_l.resize(n)
@@ -300,6 +362,9 @@ const PLOUGHED: PackedFloat32Array = [0.0, 0.26, 0.92, 1.0, 0.66, 0.24, 0.0]
 ## The ground beside the road as it is drawn: from the road's edge down like loose earth lies until it meets the land, plus the ridge.
 func _verge() -> void:
 	var m := COLS.size()
+	# (walled: level out to the apron's end, under it; the slope begins there)
+	var flat := float(place.apron) if walled else 0.12
+	var deep := 0.05 if walled else 0.0
 	for side: float in [1.0, -1.0]:
 		var y := PackedFloat32Array()
 		var ext := PackedFloat32Array()
@@ -310,12 +375,12 @@ func _verge() -> void:
 			var top := c.edge_y(i, side)
 			var f := lerpf(1.0, 1.9, kick[i] * clampf((w1[i] + w2[i]) * 2.0, 0.0, 1.0))  # (its flanks are trodden earth too)
 			var last := COLS[m - 1]
-			if kick[i] > 0.02 or absf(t.bank[i]) > 0.05:
+			if kick[i] > 0.02 or absf(t.bank[i]) > 0.05 or walled:
 				var e := last
 				while e < 9.0:
 					var x := t.px[i] + t.nx[i] * side * (t.hw[i] + e)
 					var z := t.pz[i] + t.nz[i] * side * (t.hw[i] + e)
-					if top - (e - 0.3) * TALUS <= site.height(x, z):
+					if top - (e - flat - 0.18) * TALUS <= site.height(x, z):
 						break
 					e += 1.0
 				f = maxf(f, (e + 1.0) / last if e > last else 1.0)
@@ -328,13 +393,18 @@ func _verge() -> void:
 			var top := c.edge_y(i, side)
 			var ox := t.px[i] + t.nx[i] * side * t.hw[i]
 			var oz := t.pz[i] + t.nz[i] * side * t.hw[i]
-			y[i * m] = top
+			y[i * m] = top - deep
+			var steep := TALUS
+			if walled:
+				# (steeper where the land is still far below at its end)
+				var e := out(m - 1, ext[i])
+				steep = maxf(TALUS, (top - deep - site.height(ox + t.nx[i] * side * e, oz + t.nz[i] * side * e)) / maxf(e - flat, 0.5))
 			for q in range(1, m):
 				var e := out(q, ext[i])
 				var g := site.height(ox + t.nx[i] * side * e, oz + t.nz[i] * side * e)
-				var fall := top - maxf(e - 0.12, 0.0) * TALUS
+				var fall := top - deep - maxf(e - flat, 0.0) * steep
 				# (the land may stand higher than the road: it is followed up over the first metre)
-				var h := maxf(fall, g) if g < top else lerpf(top, g, smoothstep(0.0, 1.2, e))
+				var h := maxf(fall, g) if g < top else lerpf(top, g, smoothstep(0.0, 1.2, e - flat + 0.12))
 				y[i * m + q] = h + r[i] * lerpf(RIDGE_AT[q], PLOUGHED[q], snow[i]) + 0.012
 		if side > 0.0:
 			y_l = y

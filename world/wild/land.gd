@@ -5,6 +5,8 @@
 ##   far     land_far.gd + land_far.gdshader: from the grid's edge to the horizon (land_far.bin, tools/land/far.py)
 ##   rocks   land_rocks.scn (tools/land/rocks.py) + land_rocks.gdshader: rock faces standing out of the steep parts
 ##   water   land_water.gd + land_water.gdshader: lakes and rivers of site.json
+##   sea     (v8.3) land_sea.gd + land_sea.gdshader: the open sea of a coast; lots: asphalt and paving round the buildings (land_lots.bin)
+##   town    (v8.3) land_town.gd + land_town.gdshader: villages and a skyline beyond the grid
 ## All of it has one look, land.gdshaderinc, with the numbers of the place's biome from land_biomes.gd.
 extends RefCounted
 
@@ -13,6 +15,8 @@ const Biomes = preload("res://world/wild/land_biomes.gd")
 const View = preload("res://world/wild/land_view.gd")
 const Far = preload("res://world/wild/land_far.gd")
 const Water = preload("res://world/wild/land_water.gd")
+const Sea = preload("res://world/wild/land_sea.gd")
+const Town = preload("res://world/wild/land_town.gd")
 const TEX := "res://assets/real/tex/tr_wild/"
 
 
@@ -20,6 +24,9 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 	var root := RealTrack.root(node, "land")
 	var look := unpack(site)
 	var n := Vector2(site.nx, site.nz)
+	var biome := String(site.info.get("biome", "alpine"))
+	look.sea = Sea.of(site)
+	look.lots = _lots(site)
 	look.heights = _tex(site.nx, site.nz, Image.FORMAT_RF, site.h.to_byte_array())
 	look.cover = load(site.path("cover.png"))
 	var mat := _here(material(site, "land", look), site, look)
@@ -45,6 +52,15 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
+	if not (look.sea as Dictionary).is_empty():
+		var m := _here(material(site, "land_sea", look), site, look)
+		Biomes.apply_sea(m, biome)
+		look.sea_mat = m
+		root.add_child(Sea.make(site, look.sea, m))
+		var wall := Sea.quays(site, look.sea)
+		if wall != null:
+			root.add_child(wall)
+	var town := Town.make(site, biome)
 	var d := Far.load_bin(site.path("land_far.bin"))
 	if not d.is_empty():
 		var f := Far.new()
@@ -58,6 +74,12 @@ static func build(node: Node3D, site: Site, _c: RefCounted) -> void:
 		w.set_shader_parameter("noise_tex", load(TEX + "noise.png"))
 		Biomes.apply_woods(w, String(site.info.get("biome", "alpine")), look.snow)
 		f.setup(m, w, d, site.track)
+		if look.has("sea_mat"):
+			f.hazy.append(look.sea_mat)
+		if town != null:
+			f.hazy.append(town.get_meta("mat"))
+			town.remove_meta("mat")
+			f.add_child(town)
 		root.add_child(f)
 
 
@@ -77,6 +99,13 @@ static func _here(m: ShaderMaterial, site: Site, look: Dictionary) -> ShaderMate
 		m.set_shader_parameter(k, look[k])
 	m.set_shader_parameter("grid", Vector4(site.x0, site.z0, site.step, 0.0))
 	m.set_shader_parameter("grid_n", Vector2(site.nx, site.nz))
+	if Biomes.of(String(site.info.get("biome", ""))).has("fields"):
+		m.set_shader_parameter("laid_out", 0.0)
+		var f: Vector4 = m.get_shader_parameter("fields")
+		m.set_shader_parameter("fields", Vector4(f.x, f.y * (1.0 if Biomes.of(String(site.info.biome)).has("streets") else 0.6), f.z, f.w))
+	if look.lots != null:
+		m.set_shader_parameter("lots", look.lots)
+		m.set_shader_parameter("has_lots", 1.0)
 	return m
 
 
@@ -88,7 +117,17 @@ static func material(site: Site, shader: String, look: Dictionary) -> ShaderMate
 	m.set_shader_parameter("tex_d", load(TEX + "detail.png"))
 	m.set_shader_parameter("noise_tex", load(TEX + "noise.png"))
 	Biomes.apply(m, String(site.info.get("biome", "alpine")), look.low, look.high, look.snow)
+	if not (look.sea as Dictionary).is_empty():
+		Biomes.apply_shore(m, String(site.info.get("biome", "alpine")), float(look.sea.level))
 	return m
+
+
+## (v8.3) land_lots.bin: m into a lot, paving; null where the place has none.
+static func _lots(site: Site) -> ImageTexture:
+	var f := FileAccess.get_file_as_bytes(site.path("land_lots.bin"))
+	if f.is_empty() or f.decode_u32(0) != site.nx or f.decode_u32(4) != site.nz:
+		return null
+	return _tex(site.nx, site.nz, Image.FORMAT_RG8, f.slice(8).decompress(site.nx * site.nz * 2, FileAccess.COMPRESSION_DEFLATE))
 
 
 ## land_look.bin: {dist, beside, shape, line: textures; tiles, tx, tz; low, high: the ground's lowest and highest; snow: the snow line far away}

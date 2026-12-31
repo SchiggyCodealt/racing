@@ -5,12 +5,18 @@ neuroevolution and can watch learn in real time. Pick one of 9 cars, chase the m
 23 tracks, fire the nitro, score points for clean driving, race the ghost of your own best run,
 and play with a keyboard or a gamepad.
 
-**Version 8.2.0 has eleven new tracks**: every track with dirt, snow, gravel, sand, ice or mud lies in real land now, with hills, woods,
-villages, people, animals, its own light and weather, on a road laid out anew. You can leave the road there (see [Off the road](#off-the-road)).
-Version 8.1.0 brought the new cars, all nine with a realistic body, a cockpit with working instruments and new upgrade pieces, seen from
-behind, from the bonnet or from the driver's seat (**V**), and Monaco as it really is (its road, hills, houses, Casino, tunnel, harbour, crowds). The
-other 11 tracks still look as before and are next (see [HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on), [docs/3d-redesign.md](docs/3d-redesign.md) and
-[docs/3d-offroad.md](docs/3d-offroad.md)).
+**Version 8.3.0 has eight more new tracks**: the invented circuits with walls all the way lie in real land now too, on roads laid out anew: a
+farmland oval, a superspeedway at dusk, a stone quarry, a wine country, a harbour town at sunset, a big city at night, Atlantic cliffs and a
+seaside resort (see [Tracks](#tracks)). Version 8.2.0 did the same for the eleven tracks with dirt, snow, gravel, sand, ice or mud, where you can
+also leave the road (see [Off the road](#off-the-road)). Version 8.1.0 brought the new cars, all nine with a realistic body, a cockpit with
+working instruments and new upgrade pieces, seen from behind, from the bonnet or from the driver's seat (**V**), and Monaco as it really is (its
+road, hills, houses, Casino, tunnel, harbour, crowds). Three tracks still look as before and are next: Silverstone, Spielberg and Le Mans (see
+[HANDOFF.md](HANDOFF.md#the-3d-redesign-v800-on), [docs/3d-redesign.md](docs/3d-redesign.md), [docs/3d-offroad.md](docs/3d-offroad.md) and
+[docs/3d-walled.md](docs/3d-walled.md)).
+
+| Coastal GP | Night Highway |
+| --- | --- |
+| ![Coastal GP: a car on the start straight of a harbour town at sunset, a full grandstand and pastel hotels on the right, a marina on the left](docs/screenshots/coastal-gp.jpg) | ![Night Highway: a car on a wet motorway between lit towers at night](docs/screenshots/night-highway.jpg) |
 
 | Hairpin Valley | Canyon Run |
 | --- | --- |
@@ -457,7 +463,7 @@ There are nine cars. Each handles differently and has its own best times, ghosts
 - **Vortex** (orange): a mid-engine hypercar. The most power, the highest top speed of the first eight cars and strong grip at
   speed, but light and twitchy at the limit, and its nitro tank lasts only 3 s. In the medal autopilot's hands it is
   third, behind the Sarthe and the Apex, on most tracks with little or no loose road, second to the Sarthe on Banked
-  Speedway ; on dirt and snow it keeps little of its grip. In your hands it rewards precise driving.
+  Speedway; on dirt and snow it keeps little of its grip. In your hands it rewards precise driving.
 - **Apex** (white and red, version 6.22.0): an open-wheel formula car with front and rear wings, the dearest
   car until the Sarthe ($40,000). At 780 kg it is the lightest, with the most grip (2.05 g in a slow corner), the shortest braking
   (20.7 m from 100 km/h) and the sharpest steering, and its wings press it onto the road harder the faster it goes
@@ -465,7 +471,7 @@ There are nine cars. Each handles differently and has its own best times, ghosts
   limit, so its nitro is for the straights: from 150 km/h three seconds of it add 20 km/h.
   Its top speed is middling (the wings drag), so the Vortex still beats it on Banked Speedway. It has rear-wheel
   drive and slick tyres: on dirt and snow it keeps the least grip of all (63 % and 51 %). In the medal autopilot's hands it is the quickest car on Technical Trial, Coastal GP and Lighthouse
-  Bay (by 1 to 6 %), second to the Sarthe on the other all-asphalt tracks but Banked Speedway, and well behind the
+  Bay (by up to 3 %), second to the Sarthe on the other all-asphalt tracks but Banked Speedway, and well behind the
   Quadra and the Dune where the ground is loose.
 - **Quadra** (white and yellow, version 6.24.0): a boxy 1980s rally coupe in the style of the Group B cars: slab
   sides, box wheel arches, a big wing on the boot lid and four rally lamps on the air dam. All four wheels are
@@ -474,7 +480,7 @@ There are nine cars. Each handles differently and has its own best times, ghosts
   any car there, stops the shortest on snow and lands jumps softly. It is draggy and its top speed is low
   (244.9 km/h), and with all-wheel drive it pulls itself straight, so drifts are short. In the medal autopilot's hands
   it is the quickest car on most tracks with loose ground, second to the Dune on Forest Rally; on the all-asphalt tracks it is about level with the Racer on the
-  twisty ones and seventh or eighth of the nine overall. It costs $26,000.
+  twisty ones and mostly sixth or seventh of the nine. It costs $26,000.
 - **Sarthe** (black and lime, version 6.29.0): a closed-cockpit Le Mans prototype, named after the French region
   where the 24-hour race is run; its own design, with no badges of a real make. Long, low and wide, with tall front
   wheel arches, a bubble cockpit and a shark fin down to a wide rear wing. A hybrid: the engine drives the rear wheels
@@ -482,9 +488,9 @@ There are nine cars. Each handles differently and has its own best times, ghosts
   reaches 200 km/h quicker than any other car (5.82 s) and its boost lasts 6 s, as long as the Thunder's. Its wings
   press it down harder the faster it goes (2.34 g on the 120 m circle, second only to the Apex), and it stops almost
   as short (23.7 m from 100 km/h). It is long, so it is slow to turn into hairpins, and on its slick tyres it keeps
-  two thirds of its grip on dirt and 54 % on snow. In the medal autopilot's hands it is the quickest car on eight tracks
-  (Rookie Oval, Banked Speedway, Grand Marathon, Night Highway, Seaside Stunts and the three grand-prix circuits) by
-  1 to 2.7 %, second to the Apex on the other three all-asphalt tracks, and in the middle or behind on the tracks
+  two thirds of its grip on dirt and 54 % on snow. In the medal autopilot's hands it is the quickest car on nine tracks
+  (Rookie Oval, Banked Speedway, Grand Marathon, Night Highway, Seaside Stunts, the three grand-prix circuits and Le Mans) by
+  0.7 to 5 %, second to the Apex on the other three all-asphalt tracks, and in the middle or behind on the tracks
   with the most loose road. It costs $50,000,
   the dearest car.
 
@@ -639,24 +645,24 @@ aim for is the yellow row at the top right: it is struck through once the clock 
 it. The results show the medal the run earned and how far you are from the next.
 
 Gold, silver and bronze are 6 %, 20 % and 30 % slower than the author time, rounded up to a whole second (for
-example the Racer's Rookie Oval medals are 2:01.867, 2:10, 2:27 and 2:39). Author times:
+example the Racer's Rookie Oval medals are 2:01.100, 2:09, 2:26 and 2:38). Author times:
 
 <!-- times -->
 
 | Track | Racer | Kestrel | Thunder | Drifter | Dune | Vortex | Apex | Quadra | Sarthe |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Rookie Oval | 2:01.867 | 2:05.550 | 2:01.867 | 2:04.367 | 2:09.683 | 1:52.250 | 1:40.967 | 2:04.367 | 1:39.250 |
+| Rookie Oval | 2:01.100 | 2:02.433 | 2:01.200 | 2:03.383 | 2:07.833 | 1:48.967 | 1:39.317 | 2:03.033 | 1:38.633 |
 | Hairpin Valley | 3:52.450 | 3:48.517 | 4:08.950 | 3:55.967 | 3:50.133 | 4:03.233 | 3:51.717 | 3:45.733 | 3:54.933 |
 | Ramp Rally | 3:12.167 | 3:13.650 | 3:21.950 | 3:08.767 | 3:12.867 | 3:20.067 | 3:08.950 | 3:06.400 | 3:08.300 |
-| Banked Speedway | 2:01.017 | 2:17.317 | 1:55.450 | 2:04.017 | 2:23.150 | 1:48.600 | 1:54.550 | 2:10.850 | 1:46.333 |
-| Technical Trial | 3:50.300 | 3:46.467 | 3:52.567 | 3:50.067 | 3:52.117 | 3:35.650 | 3:26.417 | 3:52.117 | 3:28.500 |
-| Grand Marathon | 2:30.667 | 2:33.000 | 2:29.483 | 2:32.283 | 2:39.033 | 2:19.267 | 2:15.117 | 2:33.017 | 2:12.250 |
-| Coastal GP | 3:07.950 | 3:09.750 | 3:13.283 | 3:09.533 | 3:16.167 | 2:54.900 | 2:43.417 | 3:10.633 | 2:45.050 |
+| Banked Speedway | 2:01.383 | 2:16.550 | 1:57.233 | 2:04.150 | 2:22.300 | 1:49.567 | 1:55.450 | 2:10.200 | 1:47.983 |
+| Technical Trial | 3:36.800 | 3:33.683 | 3:39.383 | 3:37.000 | 3:38.867 | 3:22.767 | 3:07.667 | 3:35.967 | 3:13.000 |
+| Grand Marathon | 2:22.783 | 2:25.650 | 2:19.483 | 2:25.117 | 2:32.417 | 2:08.950 | 2:04.283 | 2:25.283 | 2:00.450 |
+| Coastal GP | 3:37.833 | 3:37.300 | 3:39.533 | 3:40.900 | 3:43.117 | 3:22.933 | 3:07.900 | 3:39.917 | 3:10.100 |
 | Mountain Pass | 2:10.233 | 2:07.017 | 2:17.950 | 2:10.500 | 2:08.283 | 2:13.967 | 2:07.233 | 2:05.233 | 2:11.083 |
 | Canyon Run | 4:15.800 | 4:12.333 | 4:28.283 | 4:16.733 | 4:17.917 | 4:23.533 | 4:05.867 | 4:15.067 | 4:10.733 |
-| Night Highway | 3:15.450 | 3:19.050 | 3:15.050 | 3:16.367 | 3:24.583 | 2:58.767 | 2:52.467 | 3:17.367 | 2:49.550 |
-| Lighthouse Bay | 2:38.067 | 2:37.433 | 2:40.467 | 2:40.817 | 2:43.533 | 2:28.617 | 2:07.350 | 2:41.417 | 2:14.950 |
-| Seaside Stunts | 1:08.233 | 1:09.650 | 1:08.617 | 1:07.967 | 1:10.500 | 1:01.433 | 0:58.550 | 1:07.567 | 0:57.200 |
+| Night Highway | 3:19.383 | 3:22.550 | 3:19.750 | 3:18.300 | 3:27.550 | 3:01.767 | 2:55.300 | 3:19.817 | 2:52.567 |
+| Lighthouse Bay | 2:30.167 | 2:32.350 | 2:30.050 | 2:33.067 | 2:37.817 | 2:15.800 | 2:03.283 | 2:30.933 | 2:03.633 |
+| Seaside Stunts | 1:08.317 | 1:10.300 | 1:07.250 | 1:08.017 | 1:11.500 | 1:03.733 | 1:00.833 | 1:07.817 | 0:58.117 |
 | Forest Rally | 3:35.417 | 3:32.867 | 3:48.467 | 3:34.467 | 3:31.200 | 3:52.583 | 3:42.383 | 3:33.300 | 3:43.450 |
 | Northern Lights | 3:23.800 | 3:17.700 | 3:35.983 | 3:19.050 | 3:21.400 | 3:40.817 | 3:09.750 | 3:06.967 | 3:18.150 |
 | Summit Rush | 1:51.217 | 1:50.867 | 1:57.367 | 1:50.933 | 1:50.017 | 1:55.700 | 1:46.117 | 1:48.700 | 1:49.117 |
@@ -676,9 +682,9 @@ nitro tank. The author time is the fastest of 50 runs of a simple autopilot with
 settings, driving each car with the same physics as you: it burns nitro on the straights and its points
 refill the tank as yours do (`tools/medals.gd`, see [Tests and tools](#tests-and-tools)). The autopilot only
 follows the centre line and uses nitro simply, so a driver with a real racing line and good nitro timing can beat
-even the author time. A medal counts to the millisecond the race display shows. (On the all-asphalt tracks that still have
-the browser version's layouts the first four cars' author, gold and silver times are the browser version's; its bronze
-is 1.5 × the author time. The eleven tracks with loose ground have new roads and new times since version 8.2.0, Monaco since 8.1.0.)
+even the author time. A medal counts to the millisecond the race display shows. (Silverstone, Spielberg and Le Mans have the times
+of the versions they came with. The eleven tracks with loose ground have new roads and new times since version 8.2.0, the eight others with
+invented roads since 8.3.0, Monaco since 8.1.0.)
 
 **The faster bronze (version 6.9.0).** Until version 6.8.0 bronze was 1.5 × the author time; it is 1.3 × now, 13 to
 54 s faster depending on the track and car. The medals your best times hold are worked out from the times when they
@@ -1503,18 +1509,18 @@ Valley, Ramp Rally, Mountain Pass, Canyon Run, Forest Rally, Northern Lights, Su
 
 | # | Track | Type | Length | Lowest to highest | Place | Road | Difficulty | What it asks of you |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Rookie Oval | 3 laps | 2.17 km/lap | 3 m | meadows | asphalt | ★ | A wide, flowing loop with gentle slopes: learn the car and carry speed through the sweepers. |
+| 1 | Rookie Oval | 3 laps | 2.14 km/lap | 14 m | farmland, hedgerows | asphalt | ★ | A wide, flowing loop over gentle farmland hills: learn the car and carry speed through the sweepers. |
 | 2 | Hairpin Valley | 3 laps | 2.79 km/lap | 55 m | a high valley in the Alps, the first snow | asphalt 58 %, packed snow 42 % | ★★ | Climb three switchbacks into the snow, cross the ridge and drop down two more: brake early, power out. |
 | 3 | Ramp Rally | 3 laps | 2.70 km/lap | 22 m | red desert under mesas | dirt 76 %, asphalt 24 % | ★★★ | Four kicker jumps from 4 to 7 m: hit each ramp straight and land on the long run-outs. |
-| 4 | Banked Speedway | 3 laps | 2.84 km/lap | 3 m | dusk | asphalt | ★★★ | Steep banked bowls hold the car at full speed: trust the banking and stay flat out. |
-| 5 | Technical Trial | 3 laps | 2.70 km/lap | 12 m | a gorge of banded red rock | asphalt | ★★★★ | Narrow chicanes, a jump, banked sweepers and a switchback climb: rhythm beats top speed. |
-| 6 | Grand Marathon | Sprint | 7.20 km | 13 m | meadows | asphalt | ★★★★★ | Over 6 km point to point: jumps, switchbacks, banked bowls and narrow chicanes in one run. |
-| 7 | Coastal GP | 3 laps | 2.90 km/lap | 6 m | dusk | asphalt | ★★★ | A fast grand-prix circuit at sunset: big braking zones, quick esses and a narrow final sector. |
+| 4 | Banked Speedway | 3 laps | 2.83 km/lap | 5 m | a superspeedway at dusk | asphalt | ★★★ | Tall banked bowls and two doglegs hold the car at full speed: trust the banking and stay flat out. |
+| 5 | Technical Trial | 3 laps | 2.70 km/lap | 46 m | an old stone quarry | asphalt | ★★★★ | Down the quarry's terraces and up again: a jump, narrow chicanes, banked sweepers and switchbacks. |
+| 6 | Grand Marathon | Sprint | 7.17 km | 91 m | wine country | asphalt | ★★★★★ | Over 6 km through the vineyards: jumps, switchbacks, banked bowls, a viaduct and narrow villages. |
+| 7 | Coastal GP | 3 laps | 2.97 km/lap | 38 m | a Mediterranean harbour town, sunset | asphalt | ★★★ | A harbour-town grand prix at sunset: up through the streets, hairpins down and a dash along the sea. |
 | 8 | Mountain Pass | Sprint | 4.71 km | 128 m | a mountain pass | asphalt 53 %, dirt 24 %, packed snow 23 % | ★★★★ | A sprint over the pass: a dirt valley, switchbacks up to the snowy summit and a fast, twisting descent. |
 | 9 | Canyon Run | 3 laps | 3.21 km/lap | 21 m | a gorge of banded red rock | dirt 58 %, asphalt 42 % | ★★★★★ | Out and back through narrow red-rock badlands with jumps, blind crests and tight S-bends: the hardest circuit. |
-| 10 | Night Highway | 3 laps | 3.12 km/lap | 3 m | night | asphalt | ★★ | Kilometre-long straights under the lights: brake hard for the slow corners and fire the nitro out of them. |
-| 11 | Lighthouse Bay | 3 laps | 2.35 km/lap | 4 m | the seaside | asphalt | ★★★ | Long sweeping bends round the bay, past the lighthouse: throw the car sideways and hold the drift. |
-| 12 | Seaside Stunts | Sprint | 3.02 km | 16 m | the seaside | asphalt | ★★★★ | Six kickers down the coast road, with step-downs and a 7.5 m launch: line up straight and fly far. |
+| 10 | Night Highway | 3 laps | 3.12 km/lap | 11 m | a big city at night | asphalt | ★★ | Kilometre-long straights, two bridges and a tunnel: brake hard for the slow corners, fire the nitro out. |
+| 11 | Lighthouse Bay | 3 laps | 2.44 km/lap | 35 m | Atlantic cliffs | asphalt | ★★★ | Long sweepers along the cliffs, down to the harbour and round the lighthouse: hold the drift. |
+| 12 | Seaside Stunts | Sprint | 3.21 km | 21 m | a seaside resort | asphalt | ★★★★ | Six kickers along the sea front, with step-downs and a 7.5 m launch: line up straight and fly far. |
 | 13 | Forest Rally | 3 laps | 2.76 km/lap | 20 m | beech and maple woods in autumn | dirt 86 %, asphalt 14 % | ★★★ | A dirt rally stage through the autumn woods: flowing bends to slide through, crests and a jump. |
 | 14 | Northern Lights | 3 laps | 3.09 km/lap | 32 m | Lapland, night, northern lights | packed snow 75 %, asphalt 25 % | ★★★★ | Packed snow under the aurora: banked snow bowls, a jump and long slides. Smooth hands win here. |
 | 15 | Summit Rush | Sprint | 4.75 km | 124 m | glens, heather, a snowy top | asphalt 48 %, dirt 33 %, packed snow 19 % | ★★★★★ | The finale over the mountain: asphalt, a dirt forest climb, snow on the summit and a flying descent. |
@@ -1544,6 +1550,22 @@ people, animals, traffic, weather and light belong to each place. Nothing of it 
 | Frozen Lake | Monsoon Trail |
 | --- | --- |
 | ![Frozen Lake: a car on dark cracked ice between low banks of snow, a rocky shore behind](docs/screenshots/frozen-lake.jpg) | ![Monsoon Trail: the Dune buggy on wet red mud with puddles, jungle hills in the rain](docs/screenshots/monsoon-trail.jpg) |
+
+The **eight tracks with walls all the way** followed in version 8.3.0: same name, idea and about the same length, on new roads with real hills
+(Grand Marathon climbs and drops 91 m, Technical Trial 46 m down into its quarry and up again), between barriers as such a place has them. As on
+the eleven, your records, ghosts and medals of the old roads are put away and the medals pay again; money, cars, upgrades and open tracks stay.
+
+| Rookie Oval | Banked Speedway |
+| --- | --- |
+| ![Rookie Oval: the red Racer in a long bend between green and white barriers, a farm with silos and spectators with flags behind](docs/screenshots/rookie-oval.jpg) | ![Banked Speedway: a car on the start straight at dusk, a long lit grandstand full of people beside it](docs/screenshots/banked-speedway.jpg) |
+
+| Technical Trial | Grand Marathon |
+| --- | --- |
+| ![Technical Trial: a car in a bend at the bottom of a quarry, a wheel loader and a turquoise lake below its terraces](docs/screenshots/technical-trial.jpg) | ![Grand Marathon: a car between vineyards on the way to a stone village, a castle on its rock above](docs/screenshots/grand-marathon.jpg) |
+
+| Lighthouse Bay | Seaside Stunts |
+| --- | --- |
+| ![Lighthouse Bay: a car in a bend with red and white kerbs, the lighthouse on its headland and the sea ahead](docs/screenshots/lighthouse-bay.jpg) | ![Seaside Stunts: a car between red and white blocks along a beach full of parasols, palms and a turquoise sea](docs/screenshots/seaside-stunts.jpg) |
 
 #### The grand-prix circuits (version 6.28.0)
 

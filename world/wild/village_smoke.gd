@@ -40,6 +40,20 @@ func setup(smokes: Array[Vector3], fires: Array[Vector3], lights: Array[Vector3]
 		add_child(_many("flames", rows, _cards(5), FLAME, 260.0, Vector3(1.0, 2.0, 1.0)))
 
 
+## (v8.3) Dust that hangs over a crusher and where machines dig: [x, y, z, how high it rises, its size].
+func dust(list: Array, colour: Color) -> void:
+	var rows := PackedFloat32Array()
+	for i in list.size():
+		var q: Array = list[i]
+		for k in 3:
+			_row(rows, Vector3(q[0] + 1.6 * sin(k * 2.1 + i), q[1], q[2] + 1.6 * cos(k * 2.1 + i)), Vector4(fposmod(i * 0.37 + k * 0.29, 1.0), float(q[3]) * (0.8 + 0.2 * k), float(q[4]), 1.0))
+	if rows.is_empty():
+		return
+	var mi := _many("dust", rows, _ribbon(RIBBON), SMOKE, 420.0, Vector3(9.0, 14.0, 9.0))
+	(mi.material_override as ShaderMaterial).set_shader_parameter("tint", Vector3(colour.r, colour.g, colour.b))
+	add_child(mi)
+
+
 static func _row(into: PackedFloat32Array, p: Vector3, c: Vector4) -> void:
 	into.append_array(PackedFloat32Array([1.0, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, p.y, 0.0, 0.0, 1.0, p.z, c.x, c.y, c.z, c.w]))
 

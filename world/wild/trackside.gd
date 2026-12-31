@@ -30,6 +30,10 @@ var rng := RandomNumberGenerator.new()
 static func build(node: Node3D, site: Site, c: RefCounted) -> void:
 	var root := RealTrack.root(node, "trackside")
 	RealTrack.root(node, "road")
+	var look := RoadLook.of(site, c)
+	if look.walled:  # (v8.3)
+		load("res://world/wild/trackside_race.gd").build(root, look)
+		return
 	var s := new()
 	s.k = RoadLook.of(site, c)
 	s.t = s.k.t
@@ -63,6 +67,15 @@ static func apply_quality(node: Node3D, q: Dictionary) -> void:
 				n.visibility_range_end = float(n.get_meta("far")) * lerpf(0.45, 1.0, share)
 			if n is MultiMeshInstance3D and String(n.name).contains("pebble"):
 				n.visible = share > 0.55
+			# (v8.3) the lamps of the walled tracks: on Low they light the road only (its shader), fewer are mirrored in the wet
+			if n is Light3D:
+				n.visible = share > 0.55
+			if n is MeshInstance3D and n.layers == 2 and n.mesh != null:
+				var m := n.mesh.surface_get_material(0) as ShaderMaterial
+				if m != null and m.get_shader_parameter("lamps_tex") != null:
+					if not m.has_meta("ahead"):
+						m.set_meta("ahead", m.get_shader_parameter("lamp_ahead"))
+					m.set_shader_parameter("lamp_ahead", int(m.get_meta("ahead")) if share > 0.55 else 1)
 
 
 # ---- where things may stand ----------------------------------------------------------------
@@ -232,7 +245,7 @@ func _jumps() -> void:
 				var x := Gates.stand(k, i, side, 2.4 + q * 0.3, -0.6 * side)
 				if _free(x.origin, 0.3):
 					_flag(x, 2 if q == 0 else 4)
-		if t.surface[int(j.lip)] != Surfaces.ASPHALT:
+		if t.has_surfaces() and t.surface[int(j.lip)] != Surfaces.ASPHALT:
 			_ramp(j)
 		# printed cloth along the landing
 		_banners(t.wrap(int(j.lip) + roundi((int(j.land) - int(j.lip)) * 0.4)), 1.0 if rng.randf() < 0.5 else -1.0, 5.0, 4, rng.randi_range(0, 7))
@@ -284,7 +297,7 @@ func _banners(i: int, side: float, e: float, n: int, row: int) -> void:
 ## A warning where the road's ground changes, and the place's own.
 func _changes() -> void:
 	var last := -1000
-	for i in t.count:
+	for i in t.count if t.has_surfaces() else 0:
 		var j := t.wrap(i + 1)
 		if t.surface[i] == t.surface[j] or i - last < roundi(90.0 / t.seg_len):
 			continue
@@ -477,7 +490,7 @@ func _posts() -> void:
 func _stones() -> void:
 	var stone: Color = k.stone()
 	for i in t.count:
-		var kind := t.surface[i]
+		var kind: int = t.surface[i] if t.has_surfaces() else Surfaces.ASPHALT
 		var share: float = {"dirt": 0.55, "gravel": 0.8, "mud": 0.4, "asphalt": 0.25, "sand": 0.08, "snow": 0.10}.get(Surfaces.id(kind), 0.0)
 		share *= 1.0 - 0.8 * k.snow[i]
 		for side: float in [1.0, -1.0]:

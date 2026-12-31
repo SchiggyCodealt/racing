@@ -17,3 +17,11 @@ Made here from numbers by `tools/real/plants/trees.py`; the pictures of them for
 
 `data/sites/monaco/plants.json`: trees, tree rows, gardens and woods of the map from Overture Maps / OpenStreetMap,
 (c) OpenStreetMap contributors, ODbL 1.0; filled up by rules in `tools/real/plants/positions.py`.
+
+## The wild tracks and the eight walled tracks (`models/plants/wild/`)
+
+- Pictures (`leaves_albedo.png`, `leaves_normal.png`): put together by `tools/real/plants/wild_leaves.py` from the CC0 pictures above and drawn from
+  numbers. For the walled tracks `wild_crops.py` takes cypress, olive, plane, fan palm, oleander, bougainvillea, plane bark and clipped hedge from the
+  Monaco picture above and draws the rest itself: vine leaves and grapes, wheat and maize, sunflowers, lavender, thrift, poppies, cow parsley, willowherb.
+- Models: made from numbers by `wild_trees.py` and `wild_crops.py` (vines, lavender, corn, hedges), packed by `wild_pack.gd`; their far pictures by `wild_far.py`.
+- Where they stand: by the rules in `tools/land/plants.py` and `fields.py`. Nothing bought, copied or taken from a map.

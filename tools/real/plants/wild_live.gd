@@ -3,7 +3,7 @@ extends SceneTree
 ##   xvfb-run ... godot --path . --resolution 960x540 --script res://tools/real/plants/wild_live.gd &
 ##   echo "track=pine-ridge spots=~900,@900+20+1.5+40 out=/tmp/x" > /tmp/plants/live/cmd      then wait for /tmp/plants/live/done
 ## Keys: track, spots (as tests/visual/real_shots.gd), out, quality; plants=1: read the shaders, models and places again from the disk; tex=1: the
-## leaves' pictures too (from the PNG, no import needed); size=640x360; fov=30: closer to it; quit=1.
+## leaves' pictures too (from the PNG, no import needed); size=640x360; count=1: calls and triangles of the plants alone; fov=30: closer to it; quit=1.
 
 const RealTrack = preload("res://world/real/real_track.gd")
 const DIR := "/tmp/plants/live/"
@@ -103,6 +103,17 @@ func run(o: Dictionary) -> PackedStringArray:
 		get_root().get_texture().get_image().save_png(file)
 		var r := world.render_stats()
 		said.append("%s: seen %d / %d, shadows %d / %d" % [file, r.visible_calls, r.visible_primitives, r.shadow_calls, r.shadow_primitives])
+		print(said[-1])
+		if o.has("count"): # (once more without the plants: what they alone take)
+			var plants: Node3D = world.track_node.get_node("plants")
+			plants.visible = false
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var q := world.render_stats()
+			plants.visible = true
+			said.append("   plants alone: seen %d / %d, shadows %d / %d" % [r.visible_calls - q.visible_calls, r.visible_primitives - q.visible_primitives,
+				r.shadow_calls - q.shadow_calls, r.shadow_primitives - q.shadow_primitives])
+			print(said[-1])
 	RenderingServer.render_loop_enabled = false
 	return said
 

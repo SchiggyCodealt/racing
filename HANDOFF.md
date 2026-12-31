@@ -4,8 +4,9 @@ Status notes for whoever (person or AI agent) picks this project up next.
 Read this first, then [README.md](README.md) for how the game works and how to run everything.
 The history of versions 1-5 (the browser game) is in [web/HANDOFF.md](web/HANDOFF.md).
 
-_Last updated: 2026-12-30 (v8.2.0: release 2a of the 3D redesign, the 11 tracks with loose ground on new roads in real land, with the off-road
-rules; see [The 3D redesign](#the-3d-redesign-v800-on). Next, without asking: release 2b, the other 8 invented tracks (docs/3d-walled.md), then 3.
+_Last updated: 2026-12-30 (v8.3.0: release 2b of the 3D redesign, the 8 invented tracks with walls all the way on new roads in real land; see
+[The 3D redesign](#the-3d-redesign-v800-on). Next, without asking: release 3, Silverstone, Spielberg and Le Mans (docs/3d-circuits.md).
+v8.2.0: release 2a, the 11 tracks with loose ground on new roads in real land, with the off-road rules.
 v8.1.0: release 1, all nine cars with new bodies, cockpits, three cameras and new upgrade pieces, and the new Monaco.
 v8.0.0: a sample on a branch, Monaco and the Racer.
 v7.6.0: more settings for an AI's training; see [Training controls](#training-controls-v760).
@@ -144,7 +145,7 @@ contracts and who owns which file, is [docs/3d-redesign.md](docs/3d-redesign.md)
 - Changed tracks start fresh and pay again; money, cars and open tracks stay. Download up to about 400 MB.
 - **Order since 2026-12-29**: the sample (v8.0.0, done); **release 1, the cars** (v8.1.0, done; the new Monaco goes with it); **release 2a**, the 11
   tracks with loose ground reshaped, with the off-road rules above, life and weather there (v8.2.0, done); **release 2b**, the other 8 invented tracks ("same
-  idea, better road"); **release 3**, Silverstone, Spielberg, Le Mans. Each goes to `main` with a Windows zip. The owner's words (2026-12-29): "do not ask
+  idea, better road"; v8.3.0, done); **release 3**, Silverstone, Spielberg, Le Mans. Each goes to `main` with a Windows zip. The owner's words (2026-12-29): "do not ask
   for permission or stop to ask if i have enough usage anymore moving forward", so go straight on from one to the next.
 
 What is there (step 1): a track whose definition has `site` is built by `world/real/real_track.gd` in layers (`land road trackside city
@@ -228,6 +229,28 @@ The land itself (roads, heights, looks) is in [docs/3d-offroad.md](docs/3d-offro
 - **Opponents**: one `--train` pass (80 generations; 4 processes, `--share=k/4 --threads=1`, 1 h 50 min in all), then `--missing` for the levels, no `--tune` yet: every network beats the author time
   (by 0.5 to 22 %). `--tune` may make the Elite level a little faster still.
 - **Known to be weak**: no graphics card here, so the frame rate is the owner's to tell; sheep, people and boats are simple up close; Pine Ridge and Forest Rally are the heaviest views.
+
+### Release 2b, the 8 walled tracks (v8.3.0)
+
+The plan and who built what: [docs/3d-walled.md](docs/3d-walled.md). Everything of release 2a's land holds here too (data by `tools/land/make.py`, layers `world/wild/`), and:
+
+- **Walls**: `t.open_edges` is false, `t.land` is null: the car hits the road's edge as before, nothing beside the road is part of the physics. So only the road (`data/tracks.json`)
+  makes medals and opponents due again; the look can change freely. `t.fences` runs along both sides the whole way, for the look (`world/wild/road_race.gd`, `trackside_race.gd`).
+- **New in the kit**: the sea (`land_sea.gd`, `site.json` `water` kind "sea"), towns (`world/wild/town*.gd`, data `town.json` / `city.bin` by `tools/land/town.py`: stands, pits, the night city with its
+  traffic and train, harbour, pier, funfair), fields in rows (`tools/land/fields.py`, class "crop" in `plants.gd`), bridges, a tunnel and stunt ramps (`road_works.gd`).
+- **What a view costs**: `tests/visual/what_costs.gd -- track=<id> at=<m,m> by=calls` says in seconds, without drawing, which parts are in sight and in the sun's shadow maps. Draw calls went down by
+  `world/wild/shade.gd`: what stands still throws its shadow as one plain mesh a patch, whatever its kind. `village_kit.gd` `many(..., shades)` gathers houses by their simple shapes and small things
+  (up to PLAIN triangles) as they are; roads throw shadows only at ramps.
+- **The download**: the menu's pictures are packed lossily (`compress/mode=1` in their `.import`), Monaco's leaf normals are half as large, `tools/pack_ground.gd` packs the heights in the
+  release's copy of the project (`Land.read_heights` reads both forms, bit for bit the same; the files in git stay plain numbers) and `tools/release.sh` zips with 7-Zip where it is there.
+  All that took 22 MB off, so that the zip is 383 MB (8.2.0: 355).
+- **Opponents**: `--train` (80 generations) for all 72, `--tune` for those that leaned on walls, then the levels. Elite is 3 to 11 % under the author time. Eight levels of six pairs still stood 0.9 to 1.1 s
+  against a wall; `--tune --walls-cost=4 --patience=60 --tune-gens=200 --from=<copy>` for those six (12 to 43 minutes each) and `--missing` cured it: 30 of 30 races without touching one.
+- **Menu pictures**: `tools/photos.gd` SHOTS; `try=8 quality=low` shows eight places of a track to pick from. `docs/screenshots/<track>.jpg` are the same shots at 1280x720.
+- **Known to be weak**: no graphics card here, so the frame rate is the owner's to tell. A view costs 330 to 970 draw calls and 0.7 to 1.75 million triangles, the sun's shadows
+  included (the most calls at Technical Trial 1300 m and Seaside Stunts 800 m, the most triangles at Grand Marathon 200 m); graphics memory about 350 MB a track, given back when it is left.
+- **Checked**: all unit tests (`AI_ONLY=<part,part>` runs only some of the AI's, `SIM_PART=k/n` and `GAME_ONLY=` were there already), the real game's scenarios at 640x360 on Low, the exported game itself.
+  Each window of the real game takes 6 to 7 GB of memory where there is no graphics card: not more than two at a time here.
 
 ## Status: v7.6.0, the training controls done (see [Training controls](#training-controls-v760)); round 11 done (the MIT licence; presets; the newer upgrade parts on the car; an AI that brakes) (see [Round 11](#round-11-presets-garage-parts-a-braking-ai-v730-on)); the UI redesign done (the menus; the race display, a pause menu and the results; an AI's training) (see [The UI redesign](#the-ui-redesign-v700-on)); round 10 done (the race page; the garage with a turning car) (see [Round 10](#round-10-the-race-page-and-the-garage-v6420-on)); round 9 items 1, 3, 4, 5, 6 and 7 of 8 done (the brakes; the suspension; the wing; the tyre compounds; the nitro tune; the looks; item 2, the gearbox, skipped by the owner; item 8, the presets, came with v7.3.0) (see [Round 9](#round-9-eight-upgrade-ideas-v6360-on)); round 8 done (the supercharger with its trial of arrows; the aero tune); round 7 done (money for the author margin and the score; nitro back in Race the AI; top-10 laps and sectors with points; Le Mans and 10-car endurance races); round 6 done (cones and run-off instead of barriers on loose tracks, the HUD moves; Monaco, Silverstone and Spielberg; the Sarthe, a Le Mans prototype); round 5 done (all 9: the Reset button, the car page and tidier menu, the F1-style leaderboard, the weight upgrade, the Apex formula car, four rally stages, the Quadra rally car that the owner added on 2026-11-13, faster and closer AI opponents, the minimap with sectors and the sector records); round 4 done (AI nitro, upgrades to 10, reset everything); round 3 items 1-2 done (Race the field, championships); round 2 done (dirt and snow polish, car upgrades, sound and music); before them all nine features of round 1 (two more cars and detailed models; AI training with every car; dirt and snow; three new tracks; money, points and AI opponents; more forgiving corners; a terminal; tracks that open one at a time; a faster bronze)
 

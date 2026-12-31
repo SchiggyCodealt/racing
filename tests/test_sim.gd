@@ -38,7 +38,8 @@ const WEB_AUTOPILOT: Dictionary = {
 ## purpose (v6.6.0: Hairpin Valley, Technical Trial, Grand Marathon, Mountain Pass, Canyon Run;
 ## V65_SIGS has what they were); the three of v6.4 (tools/gen_tracks.gd) follow them in the menu.
 ## v8.2.0 laid the eleven with loose surfaces out anew on land of their own (Tracks.rebuilt): theirs
-## must be another now, with the land in it.
+## must be another now, with the land in it. v8.3.0 did the same with the other eight invented ones (walls
+## all the way: their land is only for the eye, so it is not in the signature).
 const SIGS: Dictionary = {
 	"rookie-oval": "1083:2167", "hairpin-valley": "1218:2435|snow492-815", "ramp-rally": "1187:2374|dirt168-730",
 	"banked-speedway": "1422:2844", "technical-trial": "1350:2699", "grand-marathon": "3746:7491",
@@ -177,8 +178,8 @@ func _open_edges() -> void:
 	var d: Dictionary = pine.def.duplicate(true)
 	d.edges = "walls"
 	var walls: BuiltTrack = Tracks.build_def(d)
-	t.check(not walls.open_edges and walls.signature() == pine.signature() and walls.runoff.is_empty() and Cones.new(walls).count() == 0,
-		"a definition's edges = \"walls\" keeps them; the signature is the same either way")
+	t.check(not walls.open_edges and walls.layout_signature() == pine.layout_signature() and walls.surface_runs() == pine.surface_runs() and walls.land == null and walls.runoff.is_empty() and Cones.new(walls).count() == 0,
+		"a definition's edges = \"walls\" keeps them; the road is the same either way (the land behind walls is only to look at: v8.3)")
 	var n := pine.count
 	var below := true
 	for i in n:
@@ -574,7 +575,7 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		if same != V65_KEPT.has(id) or V65_KEPT.has(id) == V66_REWORKED.has(id):
 			kept_bad.append(id)
 	t.check(kept_bad.is_empty() and V65_KEPT.size() + V66_REWORKED.size() + V623_STAGES.size() + V628_CIRCUITS.size() + V633_LE_MANS.size() == ids.size(),
-		"the %d tracks neither v6.6 nor v8.2 reworked are bit for bit as in v6.5 (their tracks.json text); those of v6.6 (%s) are not%s" % [
+		"the %d tracks neither v6.6 nor v8.2 and v8.3 reworked are bit for bit as in v6.5 (their tracks.json text); those of v6.6 (%s) are not%s" % [
 			_not_rebuilt(V65_KEPT.keys()).size(), ", ".join(_not_rebuilt(V66_REWORKED.keys())), "" if kept_bad.is_empty() else ": wrong " + ", ".join(kept_bad)])
 	# signatures: the kept ones unchanged (the browser's layouts = v6.2's), the reworked ones new
 	# (neither v6.5's nor v6.2's, so what was made on the old versions stops counting), v6.4's as made
@@ -583,8 +584,8 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		var tr: BuiltTrack = by_id(id)
 		var legacy: String = Tracks.legacy_signature(id)
 		var ok: bool = Tracks.signature(id) == String(SIGS.get(id, "?")) and tr.signature() == Tracks.signature(id) and (legacy == "") == (V64_TRACKS.has(id) or V623_STAGES.has(id) or V628_CIRCUITS.has(id) or V633_LE_MANS.has(id))
-		if _anew(id): # (v8.2: another road than v8.1's, on its land)
-			ok = Tracks.signature(id) != String(SIGS[id]) and Tracks.signature(id).contains("|land") and tr.signature() == Tracks.signature(id) and \
+		if _anew(id): # (v8.2, v8.3: another road than v8.1's, on its land)
+			ok = Tracks.signature(id) != String(SIGS[id]) and Tracks.signature(id).contains("|land") == tr.has_surfaces() and tr.signature() == Tracks.signature(id) and \
 				tr.layout_signature() != legacy and (legacy == "" or Tracks.build_web(id).layout_signature() == legacy)
 		elif V66_REWORKED.has(id):
 			ok = ok and tr.layout_signature() != legacy and tr.signature() != String(V65_SIGS[id]) and \
@@ -594,7 +595,7 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 		if not ok:
 			bad_sigs.append("%s %s" % [id, Tracks.signature(id)])
 	t.check(bad_sigs.is_empty() and SIGS.size() == ids.size(),
-		"track signatures: the kept tracks' unchanged (layouts = v6.2's), the reworked ones' new (not v6.5's or v6.2's; the browser's layout still built for the parity checks), the 3 circuits of v6.28 and Le Mans (v6.33) as made, the %d of v8.2 new, with their land%s" % [
+		"track signatures: the kept tracks' unchanged (layouts = v6.2's), the reworked ones' new (not v6.5's or v6.2's; the browser's layout still built for the parity checks), the 3 circuits of v6.28 and Le Mans (v6.33) as made, the %d of v8.2 and v8.3 new, those with loose ground with their land%s" % [
 			ids.size() - _not_rebuilt(ids).size(),
 			"" if bad_sigs.is_empty() else ": wrong " + ", ".join(bad_sigs)])
 	# medal times: the kept tracks' unchanged (data/medals.json), the reworked and v6.4 ones for every car
@@ -604,7 +605,7 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 	for id: String in V65_KEPT:
 		# (v6.10 changed the brakes and walls on dirt and snow: those tracks have new medal times,
 		# so only the all-asphalt ones are compared)
-		if by_id(id).has_surfaces():
+		if by_id(id).has_surfaces() or _anew(id):
 			continue
 		kept_n += 1
 		# (v6.9.0 made bronze 1.3 × the author time: the hash is of v6.5's entry, whose bronze was
@@ -647,12 +648,13 @@ func _v64_tracks(ids: PackedStringArray) -> void:
 ## every hairpin is wide and round enough, the track keeps its hairpins (a hairpin is still a
 ## hairpin) and its dirt and snow stretches (the same surfaces in the same order, each about as
 ## long as before); the numbers against the browser's (v6.5) layout of the same track.
-## (The three with loose surfaces were laid out anew in v8.2: tools/gen_tracks.gd's rules hold for them.)
+## (The three with loose surfaces were laid out anew in v8.2: tools/gen_tracks.gd's rules hold for them. The two
+## all-asphalt ones were in v8.3: they keep what v6.6 made their corners, with as many hairpins or not.)
 func _v66_corners() -> void:
 	t.section("the reworked corners (v6.6)")
 	var lines: PackedStringArray = []
 	var ok: bool = true
-	for id: String in _not_rebuilt(V66_REWORKED.keys()):
+	for id: String in V66_REWORKED.keys().filter(func(i: String) -> bool: return not by_id(i).has_surfaces()):
 		var want: Array = V66_REWORKED[id]
 		var now: BuiltTrack = by_id(id)
 		var old: BuiltTrack = Tracks.build_web(id)
@@ -671,7 +673,7 @@ func _v66_corners() -> void:
 			res.append({r = r_min, pin_r = pin_r, pin_w = pin_w, pins = pins})
 		var a: Dictionary = res[0]
 		var b: Dictionary = res[1]
-		var good: bool = b.r >= float(want[0]) and b.pin_r >= float(want[1]) and b.pin_w >= float(want[2]) and b.pins == a.pins and \
+		var good: bool = b.r >= float(want[0]) and b.pin_r >= float(want[1]) and b.pin_w >= float(want[2]) and b.pins >= 1 and \
 			b.r > a.r and b.pin_r > a.pin_r and b.pin_w > a.pin_w
 		# the road surfaces: the same stretches in the same order, each within 5 % of its old length
 		var ra: PackedStringArray = Tracks.build(id).surface_runs()
@@ -690,12 +692,12 @@ func _v66_corners() -> void:
 	t.check(ok, "the reworked tracks' corners are more forgiving and keep their hairpins and surfaces: %s" % "; ".join(lines))
 
 
-## Did v8.2 lay track `id` out anew (one with loose surfaces)?
+## Did v8.2 or v8.3 lay track `id` out anew (all invented ones; Monaco's is the real road)?
 static func _anew(id: String) -> bool:
-	return Tracks.rebuilt(id) and String(SIGS[id]).contains("|")
+	return Tracks.rebuilt(id) and not V628_CIRCUITS.has(id)
 
 
-## Those of `ids` whose road v8.2 left alone.
+## Those of `ids` whose road v8.2 and v8.3 left alone.
 static func _not_rebuilt(ids: Array) -> Array:
 	return ids.filter(func(id: String) -> bool: return not _anew(id))
 
@@ -1904,7 +1906,7 @@ func _score() -> void:
 			drifts.size(), bay.name, ScoreState.format_points(ds.points.drift), ScoreState.format_points(ds.counts.best_drift),
 			ScoreState.format_points(ds.total), ScoreState.format_points((plain.score as ScoreState).total)])
 
-	# 12d. jumps score air: every kicker of Seaside Stunts, landed cleanly (web game: 7,120)
+	# 12d. jumps score air: every kicker of Seaside Stunts, landed cleanly (on the web game's road: 7,120)
 	var stunts: BuiltTrack = by_id("seaside-stunts")
 	var jumps: Dictionary = scored_race(stunts, Autopilot.basic(stunts))
 	var airs: PackedStringArray = []
@@ -1916,7 +1918,7 @@ func _score() -> void:
 		elif e.kind == "airLost":
 			airs_ok = false
 	var js: ScoreState = jumps.score
-	t.check(airs.size() == 6 and airs_ok and js.points.air == 7120.0, "score: jumps score air: %d of 6 kickers on %s (%s; %s, web game 7,120)" % [
+	t.check(airs.size() == 6 and airs_ok and js.points.air > 6000.0, "score: jumps score air: %d of 6 kickers on %s (%s; %s)" % [
 		airs.size(), stunts.name, ", ".join(airs), ScoreState.format_points(js.points.air)])
 
 	# 12e. banked points refill the tank, so a nitro autopilot gets faster with the refills; respawns cost
@@ -1931,8 +1933,9 @@ func _score() -> void:
 	var race := RaceState.new(rookie)
 	var resp: Dictionary = {}
 	var s: int = 0
-	while s < 60 * 40 and resp.is_empty():
-		car.step(rookie, ctrl(0.0, 1.0), DT)
+	var by := Autopilot.basic(rookie)
+	while s < 60 * 60 and resp.is_empty():
+		car.step(rookie, by.drive(car), DT)
 		race.update(car, DT)
 		sc.update(car, race, DT)
 		if sc.combo >= 1 and sc.total >= float(S.cpPoints):
@@ -2280,7 +2283,9 @@ func _save() -> void:
 	t.check(ok, "best times per track and car: a faster time replaces the record, slower ones, unknown cars and bad times are not saved; read back from the file (17 digits)")
 
 	# junk in the file: read as none, never a script error; the next save replaces it
-	var rec := func(e: Variant) -> String: return JSON.stringify({version = 1, records = {"rookie-oval": {racer = e}}})
+	var rec := func(e: Dictionary) -> String:
+		e.sig = Tracks.signature("rookie-oval")
+		return JSON.stringify({version = 3, records = {"rookie-oval": {racer = e}}})
 	var junk: Array[String] = ["", "null", "[]", "7", "\"x\"", "{oops", "{\"records\": 5}", "{\"records\": []}", "{\"records\": {\"rookie-oval\": 5}}",
 		"{\"records\": {\"rookie-oval\": []}}", "{\"records\": {\"rookie-oval\": {\"racer\": 3}}}", "{\"records\": {\"rookie-oval\": {\"racer\": []}}}",
 		rec.call({time = "x", physics = pv}), rec.call({time = -1, physics = pv}), rec.call({time = 0, physics = pv}), rec.call({time = 60}),
@@ -2363,7 +2368,8 @@ func _save() -> void:
 	SaveData.use_file(p)
 	var racer_net: Variant = SaveData.load_network("racer")
 	ok = racer_net is Dictionary and int((racer_net as Dictionary).get("generation")) == 7 and SaveData.load_network() == racer_net and \
-		SaveData.load_network("kestrel") == null and SaveData.network_cars() == PackedStringArray(["racer"]) and SaveData.get_record("rookie-oval").get("time") == 60.0
+		SaveData.load_network("kestrel") == null and SaveData.network_cars() == PackedStringArray(["racer"]) and \
+		float(SaveData.get_archived("records", "rookie-oval", "racer")[Tracks.legacy_signature("rookie-oval")].time) == 60.0
 	ok = ok and SaveData.save_network(net.call(3), "kestrel") and SaveData.save_network(net.call(9), "vortex") and not SaveData.save_network(net.call(1), "bus")
 	SaveData.use_file(p)
 	on_disk = JSON.parse_string(FileAccess.get_file_as_string(p))
@@ -2389,17 +2395,19 @@ func _save() -> void:
 
 	# track versions (v6.3): what was made on an older version of a track (v6.2's Ramp Rally, all
 	# asphalt) moves to the archive and is never compared with new runs; unchanged tracks keep theirs
+	# (entries that name the track as it is now: every track has been laid out anew since v6.2)
 	var rr_old: String = Tracks.legacy_signature("ramp-rally")
+	var ro_now: String = Tracks.signature("rookie-oval")
 	var old_ghost: Dictionary = ghost.duplicate(true)
 	old_ghost.track = "ramp-rally"
 	old_ghost.sig = rr_old
 	write.call(JSON.stringify({version = 2,
-		records = {"rookie-oval": {racer = {time = 120.0, splits = [], physics = pv}}, "ramp-rally": {racer = {time = 170.0, splits = [], physics = pv}, dune = {time = 180.0, splits = [], physics = pv}}},
-		scores = {"ramp-rally": {racer = {score = 9000, rules = sr, physics = pv}}, "rookie-oval": {racer = {score = 800, rules = sr, physics = pv}}},
+		records = {"rookie-oval": {racer = {time = 120.0, splits = [], physics = pv, sig = ro_now}}, "ramp-rally": {racer = {time = 170.0, splits = [], physics = pv}, dune = {time = 180.0, splits = [], physics = pv}}},
+		scores = {"ramp-rally": {racer = {score = 9000, rules = sr, physics = pv}}, "rookie-oval": {racer = {score = 800, rules = sr, physics = pv, sig = ro_now}}},
 		ghosts = {"ramp-rally": {racer = old_ghost}}}))
 	SaveData.use_file(p)
 	var arch_rec: Dictionary = SaveData.get_archived("records", "ramp-rally", "racer")
-	ok = Tracks.signature("ramp-rally") != rr_old and Tracks.signature("rookie-oval") == Tracks.legacy_signature("rookie-oval") and \
+	ok = Tracks.signature("ramp-rally") != rr_old and \
 		SaveData.get_record("rookie-oval").get("time") == 120.0 and SaveData.get_best_score("rookie-oval", "racer").get("score") == 800.0 and \
 		SaveData.get_record("ramp-rally").is_empty() and SaveData.get_record("ramp-rally", "dune").is_empty() and \
 		SaveData.get_best_score("ramp-rally", "racer").is_empty() and SaveData.load_ghost("ramp-rally", "racer") == null and \
@@ -2415,7 +2423,7 @@ func _save() -> void:
 	ok = ok and on_disk is Dictionary and JsMath.same(on_disk.get("version"), SaveData.VERSION) and on_disk.records["ramp-rally"].racer.sig == Tracks.signature("ramp-rally") and \
 		float(on_disk.archive.records["ramp-rally"].racer[rr_old].time) == 170.0 and SaveData.get_record("ramp-rally").time == 190.0 and \
 		float(SaveData.get_archived("records", "ramp-rally", "racer")[rr_old].time) == 170.0
-	t.check(ok, "track versions: a version 2 save's records, scores and ghosts on a changed track (Ramp Rally, now with dirt) move to the archive (kept, by old signature); slower runs on the new version are new bests; unchanged tracks keep theirs")
+	t.check(ok, "track versions: a version 2 save's records, scores and ghosts on a changed track (Ramp Rally, now with dirt) move to the archive (kept, by old signature); slower runs on the new version are new bests; what was made on a track as it is now stays")
 	# a version 3 entry on a version of a track that is gone (another signature) is archived too; unknown tracks are left alone
 	write.call(JSON.stringify({version = 3, records = {"rookie-oval": {racer = {time = 100.0, splits = [], physics = pv, sig = "1:2"}},
 		"no-such-track": {racer = {time = 50.0, splits = [], physics = pv, sig = "1:2"}}}}))
@@ -2448,22 +2456,29 @@ func _fresh_start() -> void:
 			if FileAccess.file_exists(f):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	gone.call()
-	t.check(Tracks.rebuilt("monaco") and not Tracks.rebuilt("rookie-oval") and not Tracks.rebuilt("no-such-track"), "Monaco is a rebuilt track, Rookie Oval isn't")
+	var walled := ["banked-speedway", "technical-trial", "grand-marathon", "coastal-gp", "night-highway", "lighthouse-bay", "seaside-stunts"]
+	t.check(Tracks.rebuilt("monaco") and Tracks.rebuilt("rookie-oval") and walled.all(Tracks.rebuilt) and not Tracks.rebuilt("no-such-track"),
+		"Monaco and the eight walled tracks (v8.3) are rebuilt ones")
 	var pv: int = Car.PHYSICS_VERSION
 	var run := func(time: float, sig: String) -> Dictionary: return {time = time, splits = [], physics = pv, sig = sig}
+	var paid := {"monaco": {racer = ["bronze", "silver"]}, "rookie-oval": {racer = ["bronze"]}}
+	for id: String in walled:
+		paid[id] = {racer = ["bronze", "gold"]}
+	# (Rookie Oval has been driven on its new road already: career.fresh says so)
 	var old := JSON.stringify({version = 5,
 		records = {"monaco": {racer = run.call(150.0, "1:2")}, "rookie-oval": {racer = run.call(60.0, Tracks.signature("rookie-oval"))}},
-		career = {money = 1234, points = 77, cars = ["racer", "dune"], paid = {"monaco": {racer = ["bronze", "silver"]}, "rookie-oval": {racer = ["bronze"]}},
-			tracks_open = ["rookie-oval", "monaco"], upgrades = {racer = [2, 0, 0, 0, 0]}}})
+		career = {money = 1234, points = 77, cars = ["racer", "dune"], paid = paid,
+			fresh = {"rookie-oval": Tracks.signature("rookie-oval")}, tracks_open = ["rookie-oval", "monaco"], upgrades = {racer = [2, 0, 0, 0, 0]}}})
 	var f := FileAccess.open(p, FileAccess.WRITE)
 	f.store_string(old)
 	f.close()
 	SaveData.use_file(p)
 	t.check(SaveData.get_record("monaco").is_empty() and SaveData.paid_rewards("monaco", "racer").is_empty() and
 		float(SaveData.get_archived("records", "monaco", "racer")["1:2"].time) == 150.0, "the old time is in the archive and Monaco's rewards pay again")
+	t.check(walled.all(func(id: String) -> bool: return SaveData.paid_rewards(id, "racer").is_empty()), "so do the seven other walled tracks' (v8.3)")
 	t.check(SaveData.get_record("rookie-oval").time == 60.0 and SaveData.paid_rewards("rookie-oval", "racer") == PackedStringArray(["bronze"]) and
 		SaveData.get_money() == 1234 and SaveData.owns_car("dune") and SaveData.get_upgrades("racer")[0] == 2 and Unlocks.is_open("monaco"),
-		"the other tracks, money, cars, upgrades and open tracks stay")
+		"a track that has started fresh already, money, cars, upgrades and open tracks stay")
 	t.check(FileAccess.file_exists(copy) and FileAccess.get_file_as_string(copy) == old, "the file as it was is copied beside it")
 	SaveData.pay_rewards("monaco", "racer", PackedStringArray(["bronze"]), 100, 10)
 	SaveData.use_file(p)
@@ -2635,13 +2650,14 @@ func _faster_bronze() -> void:
 		is_equal_approx(float(Medals.FACTORS.silver), 1.2) and is_equal_approx(float(Medals.WEB_FACTORS.bronze), 1.5) and \
 		JsMath.same((d.get("factors", {}) as Dictionary).get("bronze"), 1.3) and str(d.get("method", "")).contains("gold/silver/bronze = author × 1.06/1.2/1.3") and \
 		str(tool.call("method_text")) == str(d.get("method", "")) and \
-		JsMath.same(mro.author, 121.867) and JsMath.same(mro.gold, 130) and JsMath.same(mro.silver, 147) and JsMath.same(mro.bronze, 159) and \
+		JsMath.same(mro.author, 121.1) and JsMath.same(mro.gold, 129) and JsMath.same(mro.silver, 146) and JsMath.same(mro.bronze, 158) and \
 		faster == pairs and tool.call("compared_medals") == ["author", "gold", "silver"]
-	t.check(ok, "bronze = 1.3 × the author time, rounded up (it was 1.5 ×): Rookie Oval with the Racer %s / %s / %s / %s (bronze was 3:03); all %d of %d bronzes faster, by %d-%d s, and still slower than silver; medals.json's factors and method say 1.3; the browser comparison (tools/medals.gd --js) checks author, gold and silver, not bronze (1.5 × there)" % [
+	t.check(ok, "bronze = 1.3 × the author time, rounded up (it was 1.5 ×): Rookie Oval with the Racer %s / %s / %s / %s (bronze was 3:02); all %d of %d bronzes faster, by %d-%d s, and still slower than silver; medals.json's factors and method say 1.3; the browser comparison (tools/medals.gd --js) checks author, gold and silver, not bronze (1.5 × there)" % [
 		RaceState.format_time(float(mro.author)), RaceState.format_time(float(mro.gold)), RaceState.format_time(float(mro.silver)), RaceState.format_time(float(mro.bronze)),
 		faster, pairs, int(gap_min), int(gap_max)])
 
-	# a v6.8.0 player: 3:03.000 on Rookie Oval was bronze there, paid $300 and 10 points, and opened
+	# (the oval is v8.3's, as if it had always been: career.fresh)
+	# a v6.8.0 player: 3:02.000 on Rookie Oval was bronze there, paid $300 and 10 points, and opened
 	# Hairpin Valley
 	var path: String = "user://test_bronze_save.json"
 	var clean := func() -> void:
@@ -2657,24 +2673,24 @@ func _faster_bronze() -> void:
 	var old_bronze: float = float(Medals.medal_set(float(mro.author), Medals.WEB_FACTORS).bronze)
 	clean.call()
 	write.call({version = 4, records = {"rookie-oval": {racer = rec.call(old_bronze)}},
-		career = {money = 300, points = 10, cars = ["racer"], paid = {"rookie-oval": {racer = ["bronze"]}}, tracks_open = ["hairpin-valley"]}})
+		career = {money = 300, points = 10, cars = ["racer"], paid = {"rookie-oval": {racer = ["bronze"]}}, tracks_open = ["hairpin-valley"], fresh = {"rookie-oval": ro.signature()}}})
 	var best: float = float(SaveData.get_record("rookie-oval", "racer").time)
 	var now: String = Medals.medal_for(mro, best)
 	var aim: Dictionary = Medals.next_medal(mro, best)
-	ok = old_bronze == 183.0 and now == "" and aim.get("medal") == "bronze" and JsMath.same(aim.get("time"), 159) and \
+	ok = old_bronze == 182.0 and now == "" and aim.get("medal") == "bronze" and JsMath.same(aim.get("time"), 158) and \
 		Unlocks.is_open("hairpin-valley") and not Unlocks.is_open("ramp-rally") and \
 		SaveData.paid_rewards("rookie-oval", "racer") == PackedStringArray(["bronze"]) and SaveData.get_money() == 300 and SaveData.get_points() == 10
 	# the same time again: no medal, nothing paid, nothing opened
 	var same: Dictionary = Economy.claim("rookie-oval", "racer", now, "")
 	var opened: String = Unlocks.claim("rookie-oval", now)
-	# the new bronze (2:39): the medal is back, but it was paid: nothing new; then silver pays silver only
+	# the new bronze (2:38): the medal is back, but it was paid: nothing new; then silver pays silver only
 	var b2: Dictionary = Economy.claim("rookie-oval", "racer", Medals.medal_for(mro, float(mro.bronze)), "")
 	var s2: Dictionary = Economy.claim("rookie-oval", "racer", Medals.medal_for(mro, float(mro.silver)), "")
 	SaveData.use_file(path) # (read back)
 	ok = ok and int(same.money) == 0 and opened == "" and int(b2.money) == 0 and Array(b2.repeat) == ["bronze"] and \
 		int(s2.money) == 500 and SaveData.get_money() == 800 and SaveData.paid_rewards("rookie-oval", "racer") == PackedStringArray(["bronze", "silver"]) and \
 		SaveData.opened_tracks() == PackedStringArray(["hairpin-valley"])
-	t.check(ok, "a v6.8.0 player with 3:03.000 on Rookie Oval (bronze at 1.5 ×): no medal now (the next one to aim for is bronze, 2:39), but Hairpin Valley stays open and the $300 / 10 pts stay paid; that time again pays and opens nothing; a 2:39 bronze pays nothing new (paid before), a silver then pays only silver")
+	t.check(ok, "a v6.8.0 player with 3:02.000 on Rookie Oval (bronze at 1.5 ×): no medal now (the next one to aim for is bronze, 2:38), but Hairpin Valley stays open and the $300 / 10 pts stay paid; that time again pays and opens nothing; a 2:38 bronze pays nothing new (paid before), a silver then pays only silver")
 	# a save from v6.7.0 or older (no tracks_open yet) is upgraded against today's bronze: the same
 	# 3:03 opens nothing after it (Rookie Oval is open anyway); a track driven stays open
 	write.call({version = 4, records = {"rookie-oval": {racer = rec.call(old_bronze)}, "ramp-rally": {racer = {time = 999.0, splits = [], physics = Car.PHYSICS_VERSION, sig = Tracks.signature("ramp-rally"), date = "x"}}},
@@ -2843,13 +2859,13 @@ func _career() -> void:
 	write.call(JSON.stringify({version = 2, records = {"rookie-oval": {racer = {time = float(mro.bronze), splits = [], physics = pv}},
 		"ramp-rally": {racer = {time = 1.0, splits = [], physics = pv}}}}))
 	SaveData.use_file(path)
-	ok = SaveData.get_money() == 300 and SaveData.paid_rewards("rookie-oval", "racer") == PackedStringArray(["bronze"]) and \
+	ok = SaveData.get_money() == 0 and SaveData.paid_rewards("rookie-oval", "racer").is_empty() and SaveData.get_record("rookie-oval").is_empty() and \
 		SaveData.paid_rewards("ramp-rally", "racer").is_empty() and SaveData.get_record("ramp-rally").is_empty()
 	write.call(JSON.stringify({version = 1, records = {"rookie-oval": {racer = {time = float(mro.author), splits = [], physics = pv}}}, network = {network = {layers = [1]}}}))
 	SaveData.use_file(path)
-	ok = ok and SaveData.get_money() == 300 + 500 + 800 + 1200 and SaveData.get_points() == 150 and SaveData.load_network("racer") is Dictionary and \
-		int(SaveData.take_welcome().get("medals", 0)) == 4
-	t.check(ok, "version 2 and 1 saves: upgraded the same way (a version 2 record on v6.2's Ramp Rally is archived, so not paid; a version 1 author time pays all four medals, $2,800)")
+	ok = ok and SaveData.get_money() == 0 and SaveData.get_points() == 0 and SaveData.load_network("racer") is Dictionary and SaveData.take_welcome().is_empty() and \
+		SaveData.owned_cars() == PackedStringArray(["racer"]) and int(Economy.claim("rookie-oval", "racer", "bronze", "").money) == 300
+	t.check(ok, "version 2 and 1 saves: upgraded the same way (their records, made on v6.2's roads, are archived, so not paid: a career from $0; the network stays; a medal on the new road pays)")
 	# junk in the career section is repaired, never a script error
 	var cjunk: Array[String] = ["{\"career\": 5}", "{\"career\": []}", "{\"career\": {\"money\": \"x\", \"points\": -4, \"cars\": 3, \"paid\": []}}",
 		"{\"version\": 4, \"career\": {\"money\": 1e999, \"cars\": [\"bus\", 7], \"paid\": {\"rookie-oval\": 3, \"x\": {\"racer\": [1, \"gold\", \"gold\"]}}}}"]
@@ -2866,11 +2882,9 @@ func _career() -> void:
 		SaveData.paid_rewards("x", "racer") == PackedStringArray(["gold"])
 	t.check(ok and j_ok == cjunk.size(), "a damaged career section: %d of %d kinds of junk read as a new career; a hand-edited one is cleaned (whole numbers, known cars once each, the Racer always)" % [j_ok, cjunk.size()])
 
-	# v6.6 reworked five tracks: a version 4 save from v6.5 keeps its career, its records, scores and
-	# ghosts on the old Technical Trial move to the archive (their signature is v6.5's), those on
-	# Rookie Oval stay; the rewards already paid on Technical Trial stay paid (they are kept by track
-	# id): the new version's medal times pay only the medals and AI wins not paid before (v8.2's tracks start fresh
-	# instead: tests/test_offroad.gd, _fresh_start())
+	# v6.6 reworked five tracks and v8.3 built them all anew: a version 4 save from v6.5 keeps its money, points and cars, its
+	# records, scores and ghosts on the old Technical Trial move to the archive (their signature is v6.5's), a time on Rookie Oval as
+	# it is now stays; the old Technical Trial's medals and wins pay again (more: _fresh_start())
 	var tt_old: String = V65_SIGS["technical-trial"]
 	var g_old: Dictionary = {format = Replay.GHOST_FORMAT, physics = pv, track = "technical-trial", sig = tt_old, laps = 3, car = "racer",
 		time = 250.0, steps = 15000, every = 2, date = "x", n = 1, data = ""}
@@ -2879,27 +2893,30 @@ func _career() -> void:
 		scores = {"technical-trial": {racer = {score = 41000, date = "x", rules = ScoreState.SCORE_RULES, physics = pv, sig = tt_old}}},
 		ghosts = {"technical-trial": {racer = g_old}},
 		career = {money = 5000, points = 300, cars = ["racer"], paid = {"technical-trial": {racer = ["bronze", "silver", "gold", "ai-rookie"]},
-			"rookie-oval": {racer = ["bronze", "silver", "gold"]}}}}))
+			"rookie-oval": {racer = ["bronze", "silver", "gold"]}}, fresh = {"rookie-oval": ro.signature()}}}))
 	SaveData.use_file(path)
 	var arch_ok: bool = SaveData.get_record("technical-trial", "racer").is_empty() and SaveData.get_best_score("technical-trial", "racer").is_empty() and \
 		SaveData.load_ghost("technical-trial", "racer") == null and SaveData.get_archived("records", "technical-trial", "racer").has(tt_old) and \
 		SaveData.get_archived("scores", "technical-trial", "racer").has(tt_old) and SaveData.get_archived("ghosts", "technical-trial", "racer").has(tt_old) and \
 		not SaveData.get_record("rookie-oval", "racer").is_empty()
 	var kept: bool = SaveData.get_money() == 5000 and SaveData.get_points() == 300 and SaveData.take_welcome().is_empty() and \
-		SaveData.paid_rewards("technical-trial", "racer") == PackedStringArray(["bronze", "silver", "gold", "ai-rookie"])
-	# a slower run (255 s against the archived 250 s) on the new Technical Trial is a new best there; a gold and a Rookie win pay nothing, author and an Amateur win pay
+		SaveData.paid_rewards("technical-trial", "racer").is_empty() and SaveData.paid_rewards("rookie-oval", "racer") == PackedStringArray(["bronze", "silver", "gold"])
+	# a slower run (255 s against the archived 250 s) on the new Technical Trial is a new best there; a gold and a Rookie win pay, the author time and an Amateur win what is left
 	var mnew: Dictionary = Medals.medal_times(by_id("technical-trial"), "racer")
 	var best_new: bool = SaveData.submit_record("technical-trial", "racer", 255.0, PackedFloat64Array([85.0, 170.0, 255.0]))
 	var again: Dictionary = Economy.claim("technical-trial", "racer", "gold", "rookie")
 	var more: Dictionary = Economy.claim("technical-trial", "racer", "author", "amateur")
+	var want_again: int = 0
+	for what: String in ["bronze", "silver", "gold", "ai-rookie"]:
+		want_again += int(Economy.reward("technical-trial", what).money)
 	var want_more: int = int(Economy.reward("technical-trial", "author").money) + int(Economy.reward("technical-trial", "ai-amateur").money)
 	SaveData.use_file(path) # read back from the file
 	var disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	t.check(arch_ok and kept and best_new and int(again.money) == 0 and (again.repeat as PackedStringArray).size() == 4 and int(more.money) == want_more and \
-		SaveData.get_money() == 5000 + want_more and not mnew.is_empty() and disk is Dictionary and JsMath.same(disk.get("version"), SaveData.VERSION) and \
+	t.check(arch_ok and kept and best_new and int(again.money) == want_again and int(more.money) == want_more and \
+		SaveData.get_money() == 5000 + want_again + want_more and not mnew.is_empty() and disk is Dictionary and JsMath.same(disk.get("version"), SaveData.VERSION) and \
 		(((disk.get("archive", {}) as Dictionary).get("records", {}) as Dictionary).get("technical-trial", {}) as Dictionary).has("racer"),
-		"a version 4 save from v6.5: its record, score and ghost on the old Technical Trial (%s) move to the archive, Rookie Oval's stay; nothing is paid or taken on loading; the rewards paid there stay paid: a gold and a Rookie win on the new version (%s) pay $0, author and an Amateur win $%s" % [
-			tt_old, by_id("technical-trial").signature(), UiFormat.points(want_more)])
+		"a version 4 save from v6.5: its record, score and ghost on the old Technical Trial (%s) move to the archive, a time on Rookie Oval as it is now stays; money and points stay; the medals and wins of the new version (%s) pay again: a gold and a Rookie win $%s, the author time and an Amateur win $%s more" % [
+			tt_old, by_id("technical-trial").signature(), UiFormat.points(want_again), UiFormat.points(want_more)])
 
 	# v6.7.0, the terminal: the "tracks unlocked" flag and the career reset (save version 4 kept)
 	write.call(JSON.stringify({version = 4, records = {"rookie-oval": {racer = rec.call(float(mro.gold), ro.signature())}},

@@ -18,13 +18,18 @@ from skimage import measure
 import lib
 
 GODOT = os.environ.get("GODOT", "/opt/godot/Godot_v4.7.2-stable_linux.x86_64")
-# steep: slopes (m per m) where the skin begins and is whole; beds: m a layer (0: crags); out: m it stands out at most
+# fine: m from the road up to which the rock is cut in 2 m steps, 4 m beyond (90); steep: slopes (m per m) where the skin begins and is whole; beds: m a layer (0: crags); out: m it stands out at most
 STYLES = {
     "alpine": dict(steep=(0.80, 1.05), beds=0.0, out=2.4), "pass": dict(steep=(0.78, 1.05), beds=0.0, out=2.6),
     "highland": dict(steep=(0.82, 1.1), beds=0.0, out=2.0), "arctic": dict(steep=(0.95, 1.25), beds=0.0, out=2.0),
     "frozen": dict(steep=(0.85, 1.15), beds=0.0, out=2.2), "autumn": dict(steep=(0.9, 1.2), beds=1.6, out=1.6),
     "pinewood": dict(steep=(0.95, 1.2), beds=0.0, out=1.6), "jungle": dict(steep=(1.75, 2.2), beds=0.0, out=2.4),
     "desert": dict(steep=(0.7, 0.95), beds=4.6, out=2.6), "canyon": dict(steep=(0.65, 0.95), beds=4.2, out=3.0),
+    # (v8.3) blasted benches of a quarry: blocks, little standing out; sea cliffs: crags broken along beds; the others: few and small
+    "farmland": dict(steep=(0.95, 1.2), beds=1.4, out=1.2), "vineyards": dict(steep=(0.9, 1.15), beds=1.6, out=1.6),
+    "speedway": dict(steep=(1.0, 1.25), beds=0.0, out=1.2), "quarry": dict(steep=(0.75, 1.05), beds=3.4, out=1.5),
+    "bay": dict(steep=(0.85, 1.1), beds=0.0, out=2.2), "cliffs": dict(steep=(0.80, 1.05), beds=2.6, out=3.0, fine=230),
+    "beach": dict(steep=(0.9, 1.15), beds=2.0, out=1.5), "city": dict(steep=(1.1, 1.4), beds=0.0, out=1.0),
 }
 BLOCK = 96.0
 
@@ -109,7 +114,7 @@ def build(tid, g=None, road=None):
             if c.max() < 0.4 or c.shape[0] < 3 or c.shape[1] < 3:
                 continue
             near = d[bk:bk + nb + 1, bi:bi + nb + 1].min()
-            v = 2.0 if near < 90 else 4.0
+            v = 2.0 if near < st.get("fine", 90) else 4.0
             m0, m1 = int(round((c.shape[0] - 1) * g.step / v)), int(round((c.shape[1] - 1) * g.step / v))
             kk, ii = np.meshgrid(bk + np.arange(m0 + 1) * v / g.step, bi + np.arange(m1 + 1) * v / g.step, indexing="ij")
             H = ndimage.map_coordinates(coef, [kk, ii], order=3, mode="nearest", prefilter=False)

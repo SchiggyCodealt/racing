@@ -52,7 +52,8 @@ def eyes(s):
     """where the camera may be: all along the road, higher (jumps) now and then, and beside it"""
     r, g = s.road, s.g
     E = []
-    for every, lat, up in ((12, 0, 2.6), (48, 0, 8.0), (36, 28, 2.6), (36, -28, 2.6), (60, 55, 2.6), (60, -55, 2.6)):
+    walled = getattr(s, "walled", False)   # (there the camera stays over the road)
+    for every, lat, up in ((12, 0, 2.6), (48, 0, 8.0), (24, 9, 3.2), (24, -9, 3.2)) if walled else ((12, 0, 2.6), (48, 0, 8.0), (36, 28, 2.6), (36, -28, 2.6), (60, 55, 2.6), (60, -55, 2.6)):
         i = np.arange(0, r.count, max(1, int(round(every / r.seg_len))))
         x, z = r.point(i, lat + np.sign(lat) * r.hw[i])
         E.append(np.stack([x, np.maximum(r.py[i] if lat == 0 else -1e9, g.height(x, z)) + up, z], 1))
@@ -90,7 +91,7 @@ def hidden(s, names):
     fl = ctypes.c_float
     native().seen(len(a), p(x), p(y), p(z), p(h), p(w), p(pic), p(rows), len(E), p(ex), p(ey), p(ez), fl(s.g.x0), fl(s.g.z0), fl(s.g.step),
                   s.g.nx, s.g.nz, p(ground), fl(960.0), p(best))
-    keep = (best >= LEAST) | (s.at(s.d, a[:, 1], a[:, 2]) < KEEP) | ~known[m]
+    keep = (best >= LEAST) | (s.at(s.d, a[:, 1], a[:, 2]) < (16.0 if getattr(s, "walled", False) else KEEP)) | ~known[m]
     return {name: keep[cls == name] for name in names if (cls == name).any()}
 
 

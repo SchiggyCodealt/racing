@@ -10,10 +10,12 @@ var _track := []      # [node, axis, basis]: the telescope follows a star
 var _cars := []       # {node, line: PackedVector3Array, at, out}
 var _trains := []     # {nodes, a, b, cars, long, at}
 var _lamps := []      # [node, kind]
+var _swing := []      # (v8.3) [node, axis, basis, how far (radians), speed, phase]: a digger, a flag, a kite
+var _boats := []      # (v8.3) [MultiMesh, index, Transform3D, how much, phase]
 var _t := 0.0
 
 
-func parts(kit: RefCounted, id: String, at: Transform3D, moves: Dictionary) -> void:
+func parts(kit: RefCounted, id: String, at: Transform3D, moves: Dictionary, paint := Color.WHITE) -> void:
 	for part: String in moves:
 		var m: Mesh = Kit.mesh(id, "move_" + part)
 		if m == null:
@@ -23,12 +25,26 @@ func parts(kit: RefCounted, id: String, at: Transform3D, moves: Dictionary) -> v
 		mi.mesh = m
 		kit.dress(mi, m)
 		mi.transform = at * Transform3D(Basis.IDENTITY, Vector3(d.at[0], d.at[1], d.at[2]))
+		if d.kind == "swing":
+			mi.set_instance_shader_parameter("own_paint", paint)
 		add_child(mi)
-		var axis := Vector3(d.axis[0], d.axis[1], d.axis[2])
-		if d.kind == "track":
+		var axis := Vector3(d.axis[0], d.axis[1], d.axis[2]).normalized()
+		if d.kind == "swing":
+			_swing.append([mi, axis, mi.basis, float(d.by), float(d.speed), fposmod(at.origin.x * 0.7 + at.origin.z, TAU)])
+			mi.visibility_range_end = 600.0
+		elif d.kind == "track":
 			_track.append([mi, axis, mi.basis])
 		else:
 			_turn.append([mi, axis, float(d.speed), mi.basis])
+
+
+## (v8.3) Boats on the water: the MultiMeshes they are drawn with, where they lie, how lively they are.
+func rock(nodes: Array, xforms: Array, much: float) -> void:
+	for mi: MultiMeshInstance3D in nodes:
+		var index: PackedInt32Array = mi.get_meta("index")
+		for k in index.size():
+			var x: Transform3D = xforms[index[k]]
+			_boats.append([mi, k, x, much, fposmod(x.origin.x * 0.31 + x.origin.z * 0.17, TAU)])
 
 
 func setup(site: Site, d: Dictionary, kit: RefCounted) -> void:
@@ -155,6 +171,16 @@ func _process(delta: float) -> void:
 	_t += dt
 	for q: Array in _turn:
 		(q[0] as Node3D).basis = (q[3] as Basis) * Basis(q[1], fposmod(_t * float(q[2]), TAU))
+	for q: Array in _swing:
+		(q[0] as Node3D).basis = (q[2] as Basis) * Basis(q[1], float(q[3]) * (sin(_t * float(q[4]) + float(q[5])) + 0.35 * sin(_t * float(q[4]) * 2.3)))
+	for q: Array in _boats:
+		var mi: MultiMeshInstance3D = q[0]
+		if not mi.is_visible_in_tree():
+			continue
+		var x: Transform3D = q[2]
+		var a := _t * 0.9 + float(q[4])
+		var b := x.basis * Basis.from_euler(Vector3(0.035 * sin(a * 1.1), 0.02 * sin(a * 0.4), 0.016 * sin(a * 0.83 + 1.0)) * float(q[3]))
+		mi.multimesh.set_instance_transform(q[1], Transform3D(b, x.origin + Vector3(0.0, 0.05 * float(q[3]) * sin(a), 0.0)))
 	for q: Array in _track:
 		(q[0] as Node3D).basis = (q[2] as Basis) * Basis(q[1], 0.55 * sin(_t * 0.045))
 	for q: Array in _lamps:

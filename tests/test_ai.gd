@@ -72,25 +72,11 @@ func run(checker: Variant) -> bool:
 	t = checker
 	NeuralNetwork.rng.seed = 2024
 	fixture_text = FileAccess.get_file_as_string(FIXTURE)
-	_network()
-	_network_files()
-	_network_cars()
-	_sensors()
-	_sensors_cars()
-	_braking_margin()
-	_rules()
-	_fleet_parity()
-	_settings()
-	_fleet_cars()
-	_fleet_surfaces()
-	_fleet_upgrades()
-	_training()
-	_training_cars()
-	_train_screen()
-	_train_tune()
-	_train_screen_cars()
-	_opponents()
-	_field_races()
+	# AI_ONLY=opponents,braking_margin (environment): only these parts (to run a failed one again)
+	var only := OS.get_environment("AI_ONLY").split(",", false)
+	for part: String in ["network", "network_files", "network_cars", "sensors", "sensors_cars", "braking_margin", "rules", "fleet_parity", "settings", "fleet_cars", "fleet_surfaces", "fleet_upgrades", "training", "training_cars", "train_screen", "train_tune", "train_screen_cars", "opponents", "field_races"]:
+		if only.is_empty() or only.has(part):
+			call("_" + part)
 	return true
 
 
@@ -535,7 +521,7 @@ func _fleet_parity() -> void:
 	else:
 		_refills_seen = 0
 		_wall_costs_seen = 0
-		for c: Array in [["rookie-oval", "ride", 6, 31], ["hairpin-valley", "crash", 6, 32]]:
+		for c: Array in [["rookie-oval", "ride", 6, 31], ["hairpin-valley", "crash", 6, 32], ["banked-speedway", "ride", 6, 32]]:
 			_lockstep(c[0], c[1], c[2], c[3])
 		t.check(_refills_seen > 0, "the tanks refill at clean gates on both paths alike (%d refills)" % _refills_seen)
 		t.check(_wall_costs_seen > 0, "walls take points off a car that has some left, on both paths alike (%d scores compared)" % _wall_costs_seen)
@@ -1327,7 +1313,8 @@ func _braking_margin() -> void:
 				bad += " %s/%s (%.1f m/s²)" % [tid, id, hardest]
 	t.check(plans_ok, "every car on every track has a plan: a speed for every 2 m, never dropping faster than its brakes manage%s" % bad)
 	# a flat bend: mu × (g + downforce at that speed) holds the car on its radius
-	var gp := Tracks.build("coastal-gp")
+	# (Monaco: v8.3's other roads are cambered all the way round)
+	var gp := Tracks.build("monaco")
 	var racer := Cars.spec("racer")
 	var h := Sensors.track_headings(gp)
 	var v := Sensors.speed_plan(gp, racer)
@@ -1338,7 +1325,7 @@ func _braking_margin() -> void:
 		if absf(gp.bank[i]) < 0.01 and absf(gp.phys_kv[i]) < 1e-4 and bend > 0.01 and v[i] <= v[i + 1] and v[i] <= v[i - 1]: # (the slowest point of a bend)
 			held += 1
 			off = maxf(off, absf(v[i] * v[i] * bend / (racer.mu * (racer.gravity + racer.downforce / racer.mass * v[i] * v[i])) - 1.0))
-	t.check(held > 0 and off < 0.02, "in a flat bend it is the speed the tyres hold, downforce counted (%d bends of the Coastal Grand Prix, at most %.1f %% off)" % [held, off * 100.0])
+	t.check(held > 0 and off < 0.02, "in a flat bend it is the speed the tyres hold, downforce counted (%d bends of Monaco, at most %.1f %% off)" % [held, off * 100.0])
 	# better brakes brake later, softer tyres corner faster; the same track and car: the same plan
 	var brakes := PackedInt32Array(Opponents.UPGRADES)
 	brakes[7] = 5
@@ -1629,10 +1616,9 @@ func _training_cars() -> void:
 		var fin: Variant = tr.best_times.get("rookie-oval", {}).get("finish")
 		var last: Dictionary = h[h.size() - 1]
 		# (the same random first generation for every car: one of them may finish by luck, so the
-		# whole population's average is the measure, with a finish and a best that never drops. It rises by
-		# 187 to 680 in 12 generations, 375 on average, over four seeds and these eight cars; with v7.4's 19
-		# inputs by 201 to 798, 388 on average)
-		t.check(tr.best_fitness > 1500.0 and tr.best_fitness >= float(h[0].best) and float(last.avg) > float(h[0].avg) + 150.0 and fin != null,
+		# whole population's average is the measure, with a finish and a best that never drops. On the oval
+		# of v8.3 it rises by 149 to 794 in 12 generations, 400 on average, over four seeds and these eight cars)
+		t.check(tr.best_fitness > 1500.0 and tr.best_fitness >= float(h[0].best) and float(last.avg) > float(h[0].avg) + 120.0 and fin != null,
 			"%s: 40 random drivers on rookie-oval (walls: crash), 12 generations: best %.0f -> %.0f, average %.0f -> %.0f, best finish %s (%.1f s)" % [
 				Cars.get_car(id).name, h[0].best, tr.best_fitness, h[0].avg, last.avg, UiFormat.time(fin) if fin != null else "none",
 				(Time.get_ticks_msec() - t0) / 1000.0])

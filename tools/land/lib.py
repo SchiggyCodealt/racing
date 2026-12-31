@@ -13,6 +13,8 @@ from scipy.spatial import cKDTree
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WILD = ["hairpin-valley", "ramp-rally", "mountain-pass", "canyon-run", "forest-rally", "northern-lights",
         "summit-rush", "pine-ridge", "dune-sea", "frozen-lake", "monsoon-trail"]
+WALLED = ["rookie-oval", "banked-speedway", "technical-trial", "grand-marathon", "coastal-gp", "night-highway", "lighthouse-bay", "seaside-stunts"]
+STAND_IN = {"farmland": "highland", "vineyards": "autumn", "speedway": "highland", "quarry": "canyon", "bay": "highland", "cliffs": "highland", "beach": "pinewood", "city": "pinewood"}
 CLEAR = 10.0   # nothing solid nearer to the road's edge (m; sim/land.gd)
 LIMIT = 60.0   # how far out a car may drive (m; TrackBuilder.RUNOFF)
 STEP = 4.0

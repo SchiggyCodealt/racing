@@ -2,7 +2,7 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://cu10vhrct5uls"
+uid="uid://p33bw1rbdy82"
 path.bptc="res://.godot/imported/leaves_albedo.png-8a5f41effa9e38edfe6ba1da48d116d0.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
@@ -26,4 +26,4 @@ compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 slices/horizontal=6
-slices/vertical=6
+slices/vertical=8

@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, diffuse_lambert_wrap;
 global uniform vec4 real_wind;
 uniform float far = 420.0;
+uniform vec3 tint = vec3(0.62, 0.64, 0.68);                // (v8.3) of dust it is the ground's colour
 varying float v_a;
 varying float v_id;
 
@@ -54,7 +55,7 @@ void fragment() {
 	float n = noise(c) * 0.62 + noise(c * 2.7 + 5.0) * 0.38;
 	float a = 1.0 - smoothstep(0.15, 1.0, abs(x) + (n - 0.45) * 1.2 * smoothstep(0.0, 0.35, t));
 	a *= mix(1.0, smoothstep(0.18, 0.72, n), smoothstep(0.05, 0.6, t)) * (1.0 - smoothstep(0.85, 1.0, abs(x)));
-	ALBEDO = vec3(0.62, 0.64, 0.68);
+	ALBEDO = tint;
 	ALPHA = a * v_a;
 	BACKLIGHT = vec3(0.3);
 }

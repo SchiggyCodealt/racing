@@ -80,13 +80,25 @@ func _load(sid: String) -> void:
 	step = g.step
 	nx = int(g.nx)
 	nz = int(g.nz)
-	h = FileAccess.get_file_as_bytes(dir + "ground.bin").to_float32_array()
+	h = read_heights(dir + "ground.bin")
 	sig = String(g.get("sig", ""))
 	var s: Dictionary = {}
 	if FileAccess.file_exists(dir + "solids.json"):
 		s = JSON.parse_string(FileAccess.get_file_as_string(dir + "solids.json"))
 		sig += String(s.get("sig", ""))
 	set_solids(s.get("round", []), s.get("box", []))
+
+
+## The heights of a ground.bin: float32 as they are, or (v8.3, in the released game: tools/pack_ground.gd) their four bytes as the four channels
+## of a PNG, bit for bit the same and a fifth smaller.
+static func read_heights(path: String) -> PackedFloat32Array:
+	var raw := FileAccess.get_file_as_bytes(path)
+	if raw.slice(0, 8).hex_encode() != "89504e470d0a1a0a":
+		return raw.to_float32_array()
+	var img := Image.new()
+	if img.load_png_from_buffer(raw) != OK or img.get_format() != Image.FORMAT_RGBA8:
+		push_error("%s: not a ground" % path)
+	return img.get_data().to_float32_array()
 
 
 ## The solids and their hash grid (each listed in every cell its bounding circle touches).

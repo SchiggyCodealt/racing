@@ -802,7 +802,7 @@ func _views(t) -> void:
 
 func _tracks(t) -> void:
 	t.section("track meshes")
-	for id: String in ["rookie-oval", "night-highway", "lighthouse-bay", "seaside-stunts"]:
+	for id: String in ["silverstone", "spielberg", "le-mans"]: # (v8.3: the last ones without a land of their own)
 		var tr := Tracks.build(id)
 		var t0 := Time.get_ticks_msec()
 		var node := TrackMesh.build(tr)
@@ -909,7 +909,7 @@ func _wild_roads(t) -> void:
 		for l: Node3D in [road, side]:
 			for n in l.get_children():
 				var m: Mesh = n.multimesh.mesh if n is MultiMeshInstance3D else (n.mesh if n is MeshInstance3D else null)
-				if m == null:
+				if m == null or n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: # (a barrier's twin that throws its shadow, near by only)
 					continue
 				draws += m.get_surface_count()
 				var many: int = n.multimesh.instance_count if n is MultiMeshInstance3D else 1
@@ -921,10 +921,16 @@ func _wild_roads(t) -> void:
 		var arr: Array = (road.get_node(^"road-surface-0") as MeshInstance3D).mesh.surface_get_arrays(0)
 		var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var row := 1   # points across: those of the first sample (UV: m left of the middle, m along); five, or more where a band is painted
+		while is_equal_approx(uv[row].y, uv[0].y):
+			row += 1
 		for v in range(0, pos.size(), 37):
-			var i := v / 5
+			var i := v / row
 			off_edge = maxf(off_edge, pos[v].distance_to(node.ctx.P(i, uv[v].x)))
+		var bridges: Array = site.info.get("bridges", [])   # (there the road stands free of the ground)
 		for i in range(0, tr.count, 7):
+			if bridges.any(func(b: Array) -> bool: return i >= int(b[0]) - 6 and i <= int(b[1]) + 6):
+				continue
 			for s: float in [1.0, -1.0]:
 				var far := RoadLook.out(RoadLook.COLS.size() - 1, k.ext_l[i] if s > 0.0 else k.ext_r[i])
 				var p := k.edge(i, s, far - 0.001)
@@ -980,7 +986,7 @@ func _wild_roads(t) -> void:
 		var down: int = things._down.count(1)
 		given += down
 		node.reset_cones()
-		give_ok = give_ok and down > 20 and things._down.count(1) == 0
+		give_ok = give_ok and (down > 20 or not tr.open_edges) and things._down.count(1) == 0
 		# the checkpoints' lights
 		for q in tr.cp_samples.size():
 			var seen := {}
@@ -1005,9 +1011,9 @@ func _wild_roads(t) -> void:
 		quality_ok = quality_ok and low < high * 0.75 and is_equal_approx(ranges.call(), high)
 		node.free()
 	RealTrack.only = PackedStringArray()
-	t.check(ids.size() == 11 and no_nodes.is_empty(), "%d tracks with a land of their own: surface, verge, arches, checkpoint lights, barriers %s" % [ids.size(), "" if no_nodes.is_empty() else str(no_nodes)])
+	t.check(ids.size() == 19 and no_nodes.is_empty(), "%d tracks with a land of their own: surface, verge, arches, checkpoint lights, barriers %s" % [ids.size(), "" if no_nodes.is_empty() else str(no_nodes)])
 	t.check(worst_ms < 3000, "road and trackside build in %d ms at most" % worst_ms)
-	t.check(worst_draws < 420 and worst_tris < 1500000, "a whole track of them: %d draw calls and %d triangles at most, before anything is hidden" % [worst_draws, worst_tris])
+	t.check(worst_draws < 700 and worst_tris < 1500000, "a whole track of them: %d draw calls and %d triangles at most, before anything is hidden" % [worst_draws, worst_tris])
 	t.check(off_edge < 0.01 and gap < 0.06, "the road lies where the cars drive (%.3f m off), its verge ends on the land (%.3f m)" % [off_edge, gap])
 	t.check(hole < 0.45, "barriers without a gap: every metre of their lines has a piece within %.2f m (%s)" % [hole, hole_at])
 	t.check(in_road.is_empty(), "no sign, post or tent stands on a road %s" % ["" if in_road.is_empty() else str(in_road)])

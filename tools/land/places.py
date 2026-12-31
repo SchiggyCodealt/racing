@@ -12,6 +12,9 @@ places.json (heights are looked up again in the game, except the buildings'):
   movers   [kind, speed (m/s), [[x, z], ...], height]      a closed course (tractor, boats, sledge)
   cables, trains, wires, poles, fire, heli                 see village.gd and life.gd
   clear    [x, z, radius]                                  no plants here
+(v8.3) of the walled tracks (places_walled.py) also: people's acts "roof" (on a camper) and "bathe" (in the shallows); paths of the kind "walk"
+  (nothing is drawn, people stroll there); movers with [.., where on the course (0 .. 1), paint]; and
+  dust     [x, y, z, how high it rises, size]              over a crusher, where machines dig
 """
 import math
 
@@ -61,6 +64,25 @@ B = {
     "jungle": dict(houses=["stilt_a", "stilt_b", "stilt_c", "stilt_a"], farm=["stilt_b", "stilt_d", "stilt_d"], loose=1, garden="fence_cane", pasture="fence_cane", paints=["7a5a3a", "8a6a42", "5f6f4a", "6f4a34"],
                    herds=[("buffalo", 6), ("buffalo", 5)], wild=[("buffalo", 3), ("goat", 4)], birds=[("egret", 9), ("egret", 7)], cars=["scooter", "pickup", "scooter", "jeep"],
                    scenes=dict(stilt_d=4, stall2=3, prayer=2, pots=1, crates=1, woodcart=2), lamp="lantern_paper", yard=["pots", "laundry2", "scooter", "crates", "stall2"], wet=1),
+    # ---- (v8.3) the walled tracks: placed by places_walled.py
+    "farmland": dict(houses=["farmhouse_a", "farmhouse_b", "cottage_b", "cottage_a", "cottage_c"], farm=["farmhouse_a", "barnbig", "silos"], church="church", garden="fence_picket", pasture="fence_rail", paints=["2f4a63", "7a2822", "3f5f4a", "8c8a80"],
+                     herds=[("cow", 12), ("horse", 5), ("sheep", 15)], wild=[("deer", 3)], birds=[("crow", 11), ("crow", 9)], cars=["car_a", "car_b", "car_c", "van", "jeep"],
+                     scenes=dict(bale_round2=4, haywagon=2, trough=2, hives=1, scarecrow=1, bench=1), lamp="lantern", yard=["laundry", "bench", "crates", "woodpile2", "trough"]),
+    "vineyards": dict(houses=["mas_a", "mas_b", "mas_c", "mas_d", "mas_e", "mas_a", "mas_d", "mas_f"], farm=["mas_c", "mas_f", "mas_a"], church="belfry", garden="wall_dry", pasture="fence_rail", paints=["e8d9b8", "efe3cc", "e6c79a", "d9b98a"],
+                      herds=[("sheep", 14), ("horse", 5), ("goat", 9)], wild=[("deer", 3)], birds=[("crow", 10), ("eagle", 2)], cars=["car_a", "car_b", "car_c", "van", "scooter"],
+                      scenes=dict(casks=3, haywagon=2, hives=2, shrine=1, woodcart=1), lamp="lantern", yard=["pots", "laundry2", "bench", "crates", "barrels"]),
+    "speedway": dict(houses=["tin_a", "tin_b", "cabin_b"], farm=["ranchbarn", "silos", "tin_c"], loose=1, garden="fence_board", pasture="fence_board", paints=["8a3324", "c7b48a", "5b7a86", "6b4a35"],
+                     herds=[("cow", 9)], wild=[("deer", 3)], birds=[("crow", 9), ("geese", 11)], cars=["car_a", "car_b", "pickup", "jeep", "van", "car_c"], scenes=dict(logs=1, bench=1), lamp="lantern", yard=["barrels", "crates"]),
+    "quarry": dict(houses=["sitehut"], farm=["sitehut", "tank", "sitehut"], loose=1, garden="fence_wire2", pasture="fence_wire2", paints=["4f7f9e", "c9a13a", "e4e0d2"], herds=[("goat", 7)], wild=[("goat", 5)], birds=[("crow", 8), ("eagle", 2)],
+                   cars=["pickup", "jeep", "van", "car_c"], scenes=dict(heap_c=3, tank=1, barrels=1), lamp="lantern", yard=["barrels", "crates", "tank"]),
+    "bay": dict(houses=["mas_a", "mas_b", "mas_e"], farm=["mas_c", "mas_f", "mas_a"], garden="wall_dry", pasture="fence_rail", paints=["e8d9b8", "efe3cc", "e6c79a", "e3b98e"], herds=[("goat", 7)], wild=[], birds=[("gull", 14), ("gull", 11)],
+                cars=["car_a", "car_b", "car_c", "van", "scooter"], scenes=dict(bench=1), lamp="lantern", yard=["pots", "laundry2", "bench"]),
+    "city": dict(houses=["mas_e"], farm=["mas_c", "mas_f"], garden="steelfence", pasture="steelfence", paints=["c9c6bb"], herds=[("dog", 2)], wild=[], birds=[], cars=["car_a", "car_b", "car_c", "van"], scenes=dict(bench=1), lamp="lantern", yard=["bench"]),
+    "cliffs": dict(houses=["cottage_a", "cottage_c", "cottage_b", "cottage_a", "cottage_d", "fish_b"], farm=["cottage_c", "cottage_d", "cottage_b"], church="church", garden="wall_dry", pasture="wall_dry", paints=["2f5a78", "9a2a20", "3f6a55", "c9c4b4"],
+                   herds=[("sheep", 16), ("sheep", 13), ("cow", 7)], wild=[("sheep", 5), ("goat", 4)], birds=[("gull", 14), ("gull", 12), ("gull", 10)], cars=["car_a", "jeep", "car_c", "camper", "van"],
+                   scenes=dict(bench=2, cairn=1, trough=1, coble=1), lamp="lantern", yard=["potstack", "laundry", "bench", "nets", "woodpile", "rowboat"]),
+    "beach": dict(houses=["mas_a", "mas_d", "mas_b", "mas_e", "mas_f"], farm=["mas_c", "mas_a"], garden="fence_picket", pasture="fence_rail", paints=["7fa9b8", "e9dcc0", "d98f78", "9db98f", "e6c56e", "f0ebe0"], herds=[("dog", 2)], wild=[], birds=[("gull", 14), ("gull", 11), ("gull", 9)],
+                  cars=["car_a", "car_b", "camper", "van", "car_c", "scooter"], scenes=dict(bench=1), lamp="lantern", yard=["surfrack", "bench"]),
 }
 
 
@@ -1048,6 +1070,9 @@ class Places(Land):
 
 
 def build(tid):
+    if tid in lib.WALLED:
+        import places_walled                                 # (it builds on this file)
+        return places_walled.build(tid)
     p = Places(tid)
     print(tid)
     by = lambda k: [s for s in p.spots if s["kind"] == k]  # noqa: E731

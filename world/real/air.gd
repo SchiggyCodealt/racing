@@ -24,7 +24,9 @@
 ##   real.air    {mist: 1/m where it is thickest, mist_height: m, mist_all: 0..1 outside hollows too, bank: 1/m in low clouds,
 ##               bank_at: 0..1 between the lowest and the highest road, bank_half: m, bank_sky: 0..1, drift: colour}: what the
 ##               veil draws (world/shaders/air_veil.gdshader), scaled by the weather's mist, bank, drift and shade (cloud shadows)
-##   real.night  {moon, glow, stars, aurora, north: degrees, lamp: the aurora's light on the snow}: world/shaders/sky_night.gdshader
+##               (v8.3) own: {mist, bank, drift, shade, wet ...}: the place's own amounts of these in its usual weather, instead of the weather's
+##   real.night  {moon, glow, stars, aurora, north: degrees, lamp: the aurora's light on the snow, cleared: 1 when the
+##               picture has no moon of its own}: world/shaders/sky_night.gdshader
 ##   real.loose  the colours of what the wheels throw up there, by surface, and `off`: what lies beside asphalt (an entry of
 ##               CarEffects.LOOSE; "land" = grass and earth)
 extends Node3D
@@ -233,6 +235,8 @@ func _now() -> Dictionary:
 	w["veil"] = maxf(0.0, float(w["veil"]) - float(o["veil"]))
 	for k: String in ["mist", "bank", "drift", "shade", "leaves", "passing"]:
 		w[k] = float(w.get(k, 0.0))
+	if weather == _own:
+		w.merge((look.get("air", {}) as Dictionary).get("own", {}), true)
 	return w
 
 
@@ -585,6 +589,11 @@ func _hollows(g: Image, size: Vector2) -> Image:
 	return Image.create_from_data(w, d, false, Image.FORMAT_RG8, out)
 
 
+## Whether the full-screen pass over the land is drawn now.
+func has_veil() -> bool:
+	return _veil != null and _veil.visible
+
+
 func _set_veil(w: Dictionary, sun_light: Vector3, sky_e: float, dir: Vector3) -> void:
 	_rain = float(w["rain"])
 	_passing = float(w["passing"])
@@ -672,7 +681,8 @@ func _make_night() -> void:
 	var n: Dictionary = look["night"]
 	var a := deg_to_rad(float(n.get("north", 180.0)))
 	for k: String in ["moon", "glow", "stars", "aurora"]:
-		_mat.set_shader_parameter(k, float(n[k]))
+		_mat.set_shader_parameter(k, float(n.get(k, 0.0)))
+	_mat.set_shader_parameter("cleared", float(n.get("cleared", 0.35)))
 	_mat.set_shader_parameter("north", Vector2(sin(a), cos(a)))
 	_mat.set_shader_parameter("noise_map", NOISE)
 	_lamp_energy = float(n.get("lamp", 0.0))
